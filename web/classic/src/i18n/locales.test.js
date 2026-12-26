@@ -10500,3 +10500,60 @@ test('R28-DK travel advisor labels and placeholders match across seven locales',
     }
   }
 });
+
+test('R28-DL 珍宝阁顾问七语键和插值一致，日文保留汉字假名，繁中无简体残留', () => {
+  const prefix = 'games.wendao.sectShopAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectShopAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.sectShopAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(25);
+  expect(new Set(keys)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      const label = lang + ' · ' + key;
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'zh-TW' || lang === 'ja') {
+        expect(text, label).not.toMatch(
+          /[阁门顾问优级换购币灵额还够达锁开闭战药术资单价计满仅种选库暂场拥]/u,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[宝兑预余从总后发数当无会为这与经复现费过关]/u,
+        );
+      }
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+      }
+    }
+  }
+});

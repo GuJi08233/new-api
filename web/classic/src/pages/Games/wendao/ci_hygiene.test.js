@@ -122,6 +122,13 @@ test.each([
   ],
   [
     'sect',
+    'SectShopAdvisorPanel',
+    'sect_shop_advisor',
+    '.sc-shop-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'SectManualAdvisorPanel',
     'sect_manual_advisor',
     '.sc-manual-advisor',
@@ -214,7 +221,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor'].includes(name))
+        if (['collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -266,7 +273,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor'].includes(name)) {
+    if (['tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -469,9 +476,12 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/travel_advisor.test.jsx',
     'sect/HaggleBoothPanel.jsx',
     'sect/TomeStudyPanel.jsx',
+    'sect/SectShopAdvisorPanel.jsx',
+    'sect/sect_shop_advisor.js',
     'sect/SectManualAdvisorPanel.jsx',
     'sect/sect_manual_advisor.js',
     'sect/sect_manual_advisor.test.jsx',
+    'sect/sect_shop_advisor.test.jsx',
     'sect/MeritSteleCard.jsx',
     'sect/SectWeeklyExamCard.jsx',
     'sect/SectEconomyPanel.jsx',
@@ -714,6 +724,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/alliance_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
+    'sect/SectShopAdvisorPanel.jsx',
+    'sect/sect_shop_advisor.js',
     'sect/SectManualAdvisorPanel.jsx',
     'sect/sect_manual_advisor.js',
     'sect/SectMarketAdvisorPanel.jsx',

@@ -108,6 +108,8 @@ import SectArrayAdvisorPanel from '../sect/SectArrayAdvisorPanel';
 import SectArrayPanel from '../sect/SectArrayPanel';
 import * as arrayAdvisor from '../sect/array_advisor';
 import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
+import SectShopAdvisorPanel from '../sect/SectShopAdvisorPanel';
+import * as shopAdvisor from '../sect/sect_shop_advisor';
 import * as manualAdvisor from '../sect/sect_manual_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
@@ -2941,6 +2943,69 @@ test('游历顾问展开后每秒心跳零重绘，归来和图鉴更新会刷�
     );
     expect(render).toHaveBeenCalledTimes(2);
     expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('珍宝阁顾问展开后父级每秒更新，面板零重绘，静态余额变化才重算', () => {
+  const clock = testClock();
+  const render = spyOn(SectShopAdvisorPanel, 'type');
+  const derive = spyOn(shopAdvisor, 'deriveSectShopAdvisor');
+  const prices = [{ id: 'pill_qi', price: 0.2 }];
+  const pills = {};
+  function Parent({ balance }) {
+    const now = useWendaoNow();
+    const view = shopAdvisor.sectShopAdvisorView({
+      info: { balance, shop: { enabled: true, items: prices } },
+      sect: { founded: false, pills, now, res: { stone: 50, herb: now } },
+      hero: { treasure_shop: shop },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <SectShopAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (balance) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent balance={balance} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(0));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-shop-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(0);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-shop-advisor-report',
+    });
+    const props = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).toHaveBeenCalledTimes(0);
+    expect(report.props).toBe(props);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(0.2)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(derive.mock.results[1].value[1].rows[0].max).toBe(1);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

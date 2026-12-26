@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useContext } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   FlaskConical,
@@ -28,9 +28,13 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { StatusContext } from '../../../context/Status';
 import GameShop from '../common/GameShop';
+import { useWendaoState } from '../wendao/context';
 import { useSectText } from './parts';
-import { TALISMANS } from './text';
+import SectShopAdvisorPanel from './SectShopAdvisorPanel';
+import { sectShopAdvisorView, shopItems, shopStock } from './sect_shop_advisor';
+import { getItemText, TALISMANS } from './text';
 
 const ITEM_ICONS = {
   spirit_talisman: Sparkles,
@@ -45,24 +49,38 @@ const ITEM_ICONS = {
 // 三种符箓都只对宗门有用：没开宗时不列背包，商店也只卖丹药(服务端同样不收)。
 const Shop = ({ info, sect, busy, act, onBuy }) => {
   const { t } = useTranslation();
-  const text = useSectText();
-  const items = sect.items || {};
+  const itemText = useSectText()?.items ?? getItemText(t);
+  const shell = useWendaoState();
+  const quotaPerUnit = useContext(StatusContext)?.[0]?.status?.quota_per_unit;
+  if (!sect) return null;
+  const founded = sect.founded === true;
+  const view = sectShopAdvisorView({
+    info,
+    sect,
+    balance: shell?.info?.balance,
+    quotaPerUnit,
+    hero: shell?.heroState?.hero,
+    res: shell?.heroState?.res,
+    pills: shell?.heroState?.pills,
+    standing: shell?.sectState?.standing,
+    book: shell?.worldState?.duelBook,
+  });
   // 背包里的件数：符箓按背包计，丹药按丹房里的库存计。
-  const owned = { ...items };
+  const owned = {};
+  for (const id of TALISMANS) owned[id] = shopStock(sect.items, id) ?? 0;
   for (const pill of ['heal', 'qi', 'break'])
-    owned[`pill_${pill}`] = sect.pills?.[pill] || 0;
-  const bag = TALISMANS.filter((id) => items[id] > 0);
-  const shop =
-    sect.founded || !info?.shop
-      ? info?.shop
-      : {
-          ...info.shop,
-          items: info.shop.items.filter((item) => item.id.startsWith('pill_')),
-        };
+    owned[`pill_${pill}`] = shopStock(view.pills, pill) ?? 0;
+  const bag = TALISMANS.filter((id) => owned[id] > 0);
+  const shop = info?.shop && {
+    enabled: view.enabled === true,
+    items: shopItems(view.prices).filter(
+      (item) => founded || item.id.startsWith('pill_'),
+    ),
+  };
   return (
     <div className='sc-shop'>
-      {sect.founded && <h4 className='sc-heading'>{t('背包')}</h4>}
-      {!sect.founded ? null : bag.length === 0 ? (
+      {founded && <h4 className='sc-heading'>{t('背包')}</h4>}
+      {!founded ? null : bag.length === 0 ? (
         <p className='sc-muted'>{t('背包里还没有符箓')}</p>
       ) : (
         <div className='sc-bag'>
@@ -73,9 +91,9 @@ const Shop = ({ info, sect, busy, act, onBuy }) => {
                 <Icon size={16} />
                 <div>
                   <strong>
-                    {text.items[id].name} × {items[id]}
+                    {itemText[id].name} × {owned[id]}
                   </strong>
-                  <span className='sc-muted'>{text.items[id].desc}</span>
+                  <span className='sc-muted'>{itemText[id].desc}</span>
                 </div>
                 <Button
                   size='small'
@@ -90,16 +108,17 @@ const Shop = ({ info, sect, busy, act, onBuy }) => {
           })}
         </div>
       )}
+      <SectShopAdvisorPanel {...view} />
       <GameShop
         shop={shop}
-        texts={text.items}
+        texts={itemText}
         icons={ITEM_ICONS}
         owned={owned}
-        maxStack={info?.max_item_stack || 99}
-        symbol={info?.symbol}
+        maxStack={view.stack}
+        symbol={typeof info?.symbol === 'string' ? info.symbol : undefined}
         busy={busy}
         note={
-          sect.founded
+          founded
             ? t('符箓放进背包，丹药直接放进丹房；用掉一件少一件')
             : t('丹药直接放进库房；符箓只对自己的宗门有用，开宗立派以后才卖')
         }

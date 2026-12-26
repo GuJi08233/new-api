@@ -3962,3 +3962,129 @@ test('论剑大厅忽略畸形战报和赛季奖励，不能凭损坏的目标�
     act(() => tree?.unmount());
   }
 });
+
+test('精简商店快照保留原货品、购买数量和符箓操作，顾问切换不请求或提交', async () => {
+  const { default: Shop } = await import('./Shop');
+  const { value } = makeShell();
+  value.heroState.hero.treasure_shop = {
+    day: '2026-12-25',
+    version: 1,
+    offers: [{ item: 'herb', count: 200, price_stone: 50, bought: false }],
+  };
+  const info = {
+    shop: {
+      enabled: true,
+      items: [
+        null,
+        { id: 'constructor', price: 1 },
+        { id: 'recruit_order', price: 0.1 },
+        { id: 'pill_heal', price: 0.15 },
+      ],
+    },
+  };
+  value.heroState.res = { stone: 50 };
+  value.heroState.pills = { heal: 96 };
+  const sect = { founded: false, res: {}, pills: { heal: 99 } };
+  const confirmMock = mock();
+  const buy = mock();
+  const action = mock();
+  const page = (snapshot) =>
+    wrap(<Shop info={info} sect={snapshot} act={action} onBuy={buy} />, value, {
+      confirmMock,
+    });
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(sect));
+    });
+    const cards = () =>
+      tree.root.findAllByProps({ className: 'game-shop-card' });
+    expect(cards()).toHaveLength(1);
+    const count = cards()[0].findByType('input');
+    act(() => count.props.onChange({ target: { value: '3' } }));
+    const panel = tree.root.findByProps({
+      'data-testid': 'sect-shop-advisor-panel',
+    });
+    act(() => panel.findByType('button').props.onClick());
+    const herb = panel.findByProps({
+      'data-testid': 'sect-shop-advisor-item-herb',
+    });
+    expect(herb.props['data-planned']).toBe(true);
+    const choices = panel
+      .findByProps({ role: 'group' })
+      .findAllByType('button');
+    act(() => choices[1].props.onClick());
+    expect(count.props.value).toBe(3);
+    expect(getSpy).not.toHaveBeenCalled();
+    expect(postSpy).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+    expect(confirmMock).not.toHaveBeenCalled();
+    act(() => cards()[0].findByType('button').props.onClick());
+    expect(buy).not.toHaveBeenCalled();
+    confirmMock.mock.calls[0][0].onOk();
+    expect(buy.mock.calls).toEqual([['pill_heal', 3]]);
+    act(() =>
+      tree.update(page({ founded: true, items: { recruit_order: 1 } })),
+    );
+    expect(cards()).toHaveLength(2);
+    tree.root
+      .findByProps({ className: 'sc-bag' })
+      .findByType('button')
+      .props.onClick();
+    expect(action.mock.calls).toEqual([['item', { item: 'recruit_order' }]]);
+    act(() => tree.update(page(null)));
+    expect(tree.toJSON()).toBeNull();
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+test('商店顾问读取站点记账单位和共享余额，心跳保留展开内容，余额变动重算本次上限', async () => {
+  const { default: Shop } = await import('./Shop');
+  const { StatusContext } = await import('../../../context/Status');
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const { value } = makeShell();
+  const status = [{ status: { quota_per_unit: 7 } }];
+  const info = {
+    balance: 50,
+    shop: {
+      enabled: true,
+      items: [{ id: 'pill_heal', price: 0.1428571428571429 }],
+    },
+  };
+  const page = (now, balance) =>
+    wrap(
+      <StatusContext.Provider value={status}>
+        <I18nextProvider i18n={language}>
+          <Shop info={info} sect={{ pills: value.sectState.sect.pills, now }} />
+        </I18nextProvider>
+      </StatusContext.Provider>,
+      { ...value, now, info: { ...value.info, balance } },
+    );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(BASE_NOW, 0.4285714285714286));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-shop-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-shop-advisor-report',
+    });
+    expect(textOf(report)).toContain('持有 0.4285714285714286 游戏币');
+    expect(textOf(report)).toContain('本次最多 3 件');
+    const before = report.props;
+    act(() => tree.update(page(BASE_NOW + 1, 0.4285714285714286)));
+    expect(report.props).toBe(before);
+    act(() => tree.update(page(BASE_NOW + 2, 0)));
+    expect(textOf(report)).toContain('还差 0.1428571428571429 游戏币');
+    expect(textOf(report)).toContain('本次最多 0 件');
+    act(() => tree.update(page(BASE_NOW + 3, 20)));
+    expect(textOf(report)).toContain('本次最多 20 件');
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
