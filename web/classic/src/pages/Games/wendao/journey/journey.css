@@ -1385,6 +1385,20 @@ For commercial licensing, please contact support@quantumnous.com
   flex-direction: column;
   gap: 10px;
 }
+/* Long translated actions must wrap inside the bag and preset cards. */
+.jn-gear .eq-card,
+.jn-gear .eq-btn-group {
+  min-width: 0;
+  max-width: 100%;
+}
+.jn-gear .eq-btn-group button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .jn-card-actions {
   position: sticky;
   top: 0;

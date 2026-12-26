@@ -383,7 +383,7 @@ function powerAt(beast, rules, extraPct = 0) {
   );
 }
 
-function beastMods(kind, power) {
+export function beastMods(kind, power) {
   const value = Math.min(power, MAX_POWER);
   if (!value) return {};
   switch (kind) {

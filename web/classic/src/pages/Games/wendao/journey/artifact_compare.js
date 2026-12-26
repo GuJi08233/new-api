@@ -90,9 +90,10 @@ export function artifactGearMods(gear, rules) {
   return result;
 }
 
-function modsScore(mods) {
-  return Object.entries(mods || {}).reduce(
-    (score, [stat, value]) => score + safeInt(value) * gearAffixWeight(stat),
+export function modsScore(mods) {
+  return Object.keys(CAPS).reduce(
+    (score, stat) =>
+      score + clamp(mods?.[stat], CAPS[stat]) * gearAffixWeight(stat),
     0,
   );
 }
@@ -110,7 +111,7 @@ function summaryFor(byId, equippedIds, rules) {
     equipped[slot] = { ...gear, score: gearScore };
     score += gearScore;
     addCappedMods(mods, artifactGearMods(gear, rules));
-    const element = safeInt(gear.element ?? 0, -1);
+    const element = safeInt(gear.element, -1);
     if (element >= 0 && element < ELEMENTS) counts[element]++;
   }
   const gearMods = { ...mods };
@@ -144,6 +145,27 @@ function validAffixCount(gear) {
       Object.hasOwn(AFFIX_MIN_QUALITY, affix.stat) &&
       quality >= AFFIX_MIN_QUALITY[affix.stat],
   ).length;
+}
+
+export function gearBuildRatings(totalMods) {
+  return BUILD_RULES.map((rule) => {
+    let got = 0;
+    let possible = 0;
+    for (const [stat, weight] of Object.entries(rule.weight)) {
+      const target = rule.target[stat];
+      got += Math.min(Math.max(safeInt(totalMods?.[stat]), 0), target) * weight;
+      possible += target * weight;
+    }
+    return {
+      key: rule.key,
+      fit_pct: possible
+        ? Math.min(
+            100,
+            Math.floor((got * 100 + Math.floor(possible / 2)) / possible),
+          )
+        : 0,
+    };
+  });
 }
 
 function ratingFor(summary) {
@@ -188,26 +210,7 @@ function ratingFor(summary) {
     Math.floor((qualityPct * 45 + enhancePct * 25 + affixCoverage * 20) / 100) +
       setPoints,
   );
-  const builds = BUILD_RULES.map((rule) => {
-    let got = 0;
-    let possible = 0;
-    for (const [stat, weight] of Object.entries(rule.weight)) {
-      const target = rule.target[stat];
-      got +=
-        Math.min(Math.max(safeInt(summary.totalMods[stat]), 0), target) *
-        weight;
-      possible += target * weight;
-    }
-    return {
-      key: rule.key,
-      fit_pct: possible
-        ? Math.min(
-            100,
-            Math.floor((got * 100 + Math.floor(possible / 2)) / possible),
-          )
-        : 0,
-    };
-  });
+  const builds = gearBuildRatings(summary.totalMods);
   const grade = score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 50 ? 'B' : 'C';
   const recommendation =
     equipped.length === 0

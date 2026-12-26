@@ -1,0 +1,172 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-build-advisor {
+  --ba-gold: #76500f;
+  --ba-warning: #983320;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--ba-gold);
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+body[theme-mode='dark'] .jn-build-advisor,
+html.dark .jn-build-advisor {
+  --ba-gold: #efca83;
+  --ba-warning: #ffac94;
+}
+
+.jn-build-advisor button {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+}
+
+.jn-build-advisor button[aria-expanded] {
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 3px #20252c,
+    inset 0 0 0 4px #9f814f;
+  background: linear-gradient(115deg, #1c222c, #363d46 55%, #20252c);
+  color: #ffe2a2;
+  font: 700 16px/1.45 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.jn-build-advisor button strong {
+  min-width: 0;
+  flex: 1;
+}
+
+.jn-build-advisor button:focus-visible {
+  outline: 2px solid var(--ba-gold);
+  outline-offset: 2px;
+}
+
+.jn-build-advisor button svg {
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.jn-build-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-build-advisor button svg {
+    transition: none;
+  }
+}
+
+.jn-ba-report,
+.jn-ba-report .jn-ba-slots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+}
+
+.jn-ba-report section {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-paper);
+}
+
+.jn-ba-report .jn-ba-advice {
+  border-inline-start: 3px solid var(--ba-gold);
+}
+
+.jn-ba-report :is(h4, p, ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jn-ba-report h4 {
+  font: 700 15px/1.5 var(--wd-serif);
+}
+
+.jn-ba-report :is(h4, strong, .jn-ba-gold) {
+  color: var(--ba-gold);
+}
+
+.jn-ba-report .jn-ba-warning {
+  color: var(--ba-warning);
+}
+
+.jn-ba-report li {
+  padding-block-start: 6px;
+}
+
+.jn-ba-report li + li {
+  margin-block-start: 6px;
+  border-block-start: 1px solid var(--wd-line);
+}
+
+.jn-ba-report ol {
+  padding-inline-start: 1.4em;
+  list-style: decimal;
+}
+
+.jn-ba-line,
+.jn-ba-fits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.jn-ba-fits {
+  margin-top: 8px;
+}
+
+.jn-ba-report .jn-ba-slots {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  padding-inline: 0;
+}
+
+.jn-ba-report .jn-ba-slots li {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--wd-line);
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}

@@ -245,6 +245,7 @@ test.each([
     'button',
   ],
   ['journey', 'StatAdvisorPanel', 'stat_advisor', '.jn-stat-advisor', 'button'],
+  ['journey', 'BuildAdvisorPanel', 'build_advisor', '.jn-build-advisor', 'button'],
   ['journey', 'GearAdvisorPanel', 'gear_advisor', '.jn-gear-advisor', 'button'],
   ['journey', 'MapAdvisorPanel', 'map_advisor', '.jn-map-advisor', 'button'],
   [
@@ -307,7 +308,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['haggle_advisor', 'alliance_boss_advisor', 'collection_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
+        if (['haggle_advisor', 'alliance_boss_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -361,7 +362,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['mentor_advisor', 'alliance_boss_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['mentor_advisor', 'alliance_boss_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -574,6 +575,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/StatAdvisorPanel.jsx',
     'wendao/journey/stat_advisor.js',
     'wendao/journey/stat_advisor.test.jsx',
+    'wendao/journey/BuildAdvisorPanel.jsx',
+    'wendao/journey/build_advisor.js',
+    'wendao/journey/build_advisor.test.jsx',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
     'wendao/journey/gear_advisor.test.jsx',
@@ -961,6 +965,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/StatSheet.jsx',
     'wendao/journey/StatAdvisorPanel.jsx',
     'wendao/journey/stat_advisor.js',
+    'wendao/journey/BuildAdvisorPanel.jsx',
+    'wendao/journey/build_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',

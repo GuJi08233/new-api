@@ -255,3 +255,20 @@ describe('artifact compare panel', () => {
     expect(equip).not.toHaveBeenCalled();
   });
 });
+
+test('missing elements never form a phantom metal set in a compact comparison', () => {
+  const result = compareArtifact(
+    {
+      gear_bag: [
+        { id: 1, slot: 'robe', element: 0 },
+        { id: 2, slot: 'boots' },
+      ],
+      equip: { robe: 1 },
+    },
+    2,
+  );
+  expect(result.previewSets).toEqual([]);
+  expect(result.previewMods.damage).toBe(0);
+  expect(result.previewRating.best_set_pieces).toBe(1);
+  expect(result.scoreDelta).toBe(20);
+});

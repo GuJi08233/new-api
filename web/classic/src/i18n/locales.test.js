@@ -12372,3 +12372,52 @@ test('每日授业顾问七语文案覆盖面板、保留游戏区块和全部�
     }
   }
 });
+
+test('R29-EC build advice uses matching seven-language keys outside the protected 63', () => {
+  const prefix = 'games.wendao.buildAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/BuildAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    [...source.matchAll(/\bt\(\s*['"](games\.wendao\.buildAdvisor\.\w+)['"]/g)]
+      .map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(keys).toHaveLength(31);
+  expect(new Set(keys)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(keys);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        expect(text, label).not.toMatch(/[顾问备灵兽发换试齐评还伤术项总仅击档护战]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[顾问装备灵兽发换试齐评数还伤术项总属仅击档护战触门级启领带学这张请预览当时态宝对与从后剑台体过验暂实择选围远调变为锁获资离无]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -314,3 +314,113 @@ describe('local workbench', () => {
     expect(find('boots').props.value).toBe(4);
   });
 });
+
+test('advisor uses the worn baseline through previews and keeps the draft and action payloads intact', async () => {
+  const { action, onEquip } = mount();
+  const toggle = () =>
+    rendered.root.findByProps({ 'data-testid': 'build-advisor-toggle' });
+  expect(toggle().props['aria-expanded']).toBe(false);
+  choose('boots', 4);
+  act(() => toggle().props.onClick());
+  const report = () =>
+    rendered.root.findByProps({ 'data-testid': 'build-advisor-report' });
+  const baseline = report().props;
+  expect(find('boots').props.value).toBe(4);
+  await click('mode-0');
+  expect(report().props).toBe(baseline);
+  expect(find('delta-damage').children).toEqual(['+29%']);
+  await click('mode-free');
+  act(() => toggle().props.onClick());
+  expect(action).not.toHaveBeenCalled();
+  expect(onEquip).not.toHaveBeenCalled();
+  choose('save', 0);
+  await click('apply');
+  expect(action.mock.calls).toEqual([
+    ['equip_gear', { index: 4 }],
+    ['save_build_preset', { index: 0, name: 'Fire' }],
+  ]);
+});
+
+test('compact workbench can open the advisor with no bag or saved slots', () => {
+  act(() => {
+    rendered = create(
+      <I18nextProvider i18n={i18n}>
+        <BuildWorkbench hero={{}} />
+      </I18nextProvider>,
+    );
+  });
+  act(() =>
+    rendered.root
+      .findByProps({ 'data-testid': 'build-advisor-toggle' })
+      .props.onClick(),
+  );
+  expect(find('mode-0').props.disabled).toBe(true);
+  expect(find('apply').props.disabled).toBe(true);
+  expect(JSON.stringify(rendered.toJSON())).toContain(
+    i18n.t('games.wendao.buildAdvisor.noPresets'),
+  );
+});
+
+test('compact fight totals and summary gear give the same baseline and clear delta', () => {
+  const bag = [hero.gear_bag[1]];
+  for (const source of [
+    { gear_bag: bag, equip: { robe: 2 } },
+    { sheet: { equip: { equipped: { robe: bag[0] } } } },
+  ]) {
+    const data = { ...source, fight_mods: { vigor: 56, damage: 7 } };
+    const current = evaluateBuild(data);
+    expect(current.mods).toMatchObject({ vigor: 56, damage: 7 });
+    expect(current.equip).toEqual({ robe: 2 });
+    const empty = evaluateBuild(data, { equip: {} });
+    expect(empty.mods).toMatchObject({ vigor: 36, damage: 7 });
+    expect(diffBuildSnapshots(current, empty).deltaHP).toBe(-20);
+  }
+});
+
+test('the workbench cannot summon a patrolling beast or submit its blocked preset', async () => {
+  const action = mock(async () => true);
+  const away = { ...hero, beast_patrols: [{ beast_id: 2, ready: true }] };
+  act(() => {
+    rendered = create(
+      <I18nextProvider i18n={i18n}>
+        <BuildWorkbench hero={away} act={action} />
+      </I18nextProvider>,
+    );
+  });
+  const values = find('beast')
+    .findAllByType('option')
+    .map((o) => o.props.value);
+  expect(values).toEqual([0, 1, 3]);
+  await click('mode-0');
+  expect(find('apply').props.disabled).toBe(true);
+  await click('apply');
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('a damaged snapshot cannot break the workbench before the advisor opens', () => {
+  const bad = {
+    gear_bag: [null, { id: 3, slot: '__proto__' }],
+    beasts: [null, { id: 9, kind: 'constructor' }],
+    arms: { weapons: {}, skills: 9, loadout: { weapons: 42, skill: {} } },
+    cards: {},
+    sheet: { hp: 123 },
+    relic_bonuses: [null],
+    tribulation: { trials: {} },
+    build_presets: [{ name: {}, weapons: 1, skill: {} }],
+  };
+  act(() => {
+    rendered = create(
+      <I18nextProvider i18n={i18n}>
+        <BuildWorkbench hero={bad} initialSelection={{ mode: 0 }} />
+      </I18nextProvider>,
+    );
+  });
+  const toggle = rendered.root.findByProps({
+    'data-testid': 'build-advisor-toggle',
+  });
+  act(() => toggle.props.onClick());
+  expect(find('apply').props.disabled).toBe(true);
+  expect(JSON.stringify(rendered.toJSON())).toContain(
+    i18n.t('games.wendao.buildAdvisor.invalid'),
+  );
+});

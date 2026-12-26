@@ -1612,6 +1612,52 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(action).toHaveBeenCalledWith('equip_gear', { index: 42 });
   });
 
+  test('配装顾问保留行囊缺行警告，原方案按钮能保存、应用和清除且不提交坏方案', async () => {
+    const store = makeStore();
+    const action = mock(async () => true);
+    const hero = {
+      gear_bag: [null, { id: 7, slot: 'robe', element: 2 }],
+      equip: { robe: 7 },
+      arms: { weapons: ['sword'], skills: ['quake'] },
+      beasts: [null],
+      beast_patrols: [null],
+      build_presets: [
+        { name: '水', weapons: ['sword'], skill: 'quake', equip: { robe: 7 } },
+        null,
+        { name: {}, weapons: 3, skill: {}, equip: { robe: 7, boots: 7 } },
+      ],
+    };
+    act(() => {
+      rendered = create(wrap(store, <Gear hero={hero} info={{}} act={action} />));
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    act(() => byId('workbench-toggle').props.onClick());
+    act(() => byId('build-advisor-toggle').props.onClick());
+    expect(
+      byId('build-advisor-report')
+        .findAllByType('li')
+        .some((n) => n.children.includes('games.wendao.buildAdvisor.partial')),
+    ).toBe(true);
+    expect(byId('build-preset-apply-2').props.disabled).toBe(true);
+    expect(byId('build-preset-apply-0').props.disabled).toBe(false);
+    expect(action).not.toHaveBeenCalled();
+    act(() =>
+      byId('build-preset-name-1').props.onChange({
+        target: { value: '  玄水  ' },
+      }),
+    );
+    for (const id of ['apply-0', 'save-1', 'delete-0']) {
+      await act(async () => {
+        await byId('build-preset-' + id).props.onClick();
+      });
+    }
+    expect(action.mock.calls).toEqual([
+      ['apply_build_preset', { index: 0 }],
+      ['save_build_preset', { index: 1, name: '玄水' }],
+      ['delete_build_preset', { index: 0 }],
+    ]);
+  });
+
   test('精简收藏仍能切换三种筛选、搜索和参悟，坏行不改变操作下标', () => {
     const store = makeStore();
     const actFn = mock(() => {});

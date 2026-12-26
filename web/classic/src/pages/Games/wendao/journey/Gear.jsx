@@ -55,6 +55,7 @@ import {
   getEquipSetNames,
   getEquipSlotText,
   getRefineKindText,
+  indexGearBag,
   refineEffect,
 } from '../cave/text';
 import {
@@ -73,6 +74,11 @@ import {
   getWeaponNames,
 } from '../doufa/text';
 import BuildWorkbench from './BuildWorkbench';
+import {
+  bounded,
+  buildPresetBlocker,
+  buildPresetName,
+} from './build_workbench';
 import ArtifactComparePanel from './ArtifactComparePanel';
 import ForgePityBar from './ForgePityBar';
 import GearAdvisorPanel from './GearAdvisorPanel';
@@ -137,7 +143,9 @@ const Gear = React.memo(function Gear({
 
   const refineBonus = hero.refine_bonus;
   const relicBonusMap = Object.fromEntries(
-    (hero.relic_bonuses || []).map((item) => [item.id, item]),
+    bounded(hero.relic_bonuses, 8)
+      .filter(Boolean)
+      .map((item) => [item.id, item]),
   );
   const hasRefineBonus =
     refineBonus &&
@@ -172,16 +180,27 @@ const Gear = React.memo(function Gear({
       .filter(Boolean)
       .map((g) => g.id),
   );
-  const bagIdSet = new Set(gearBag.map((g) => g.id));
-  const buildPresets = hero.build_presets || [];
+  const gearById = indexGearBag(gearBag);
+  const buildPresets = Array.isArray(hero.build_presets)
+    ? hero.build_presets.slice(0, MAX_BUILD_PRESETS)
+    : [];
   const presetGearIds = new Set();
   for (const preset of buildPresets) {
-    if (!preset?.equip) continue;
+    if (
+      !preset?.equip ||
+      typeof preset.equip !== 'object' ||
+      Array.isArray(preset.equip)
+    )
+      continue;
     for (const gid of Object.values(preset.equip)) {
-      if (gid > 0) presetGearIds.add(gid);
+      if (Number.isSafeInteger(gid) && gid > 0) presetGearIds.add(gid);
     }
   }
-  const beastById = new Map((hero.beasts || []).map((b) => [b.id, b]));
+  const beastById = new Map(
+    bounded(hero.beasts, 4)
+      .filter(Boolean)
+      .map((b) => [b.id, b]),
+  );
   const dismantleBonus = dismantleBonusPct(hero);
   const maxPresetName = info.max_build_preset_name || MAX_BUILD_PRESET_NAME;
   const totalEquipTags = formatModTags(equipSummary.total_mods, t);
@@ -265,7 +284,7 @@ const Gear = React.memo(function Gear({
       {workbenchOpen && (
         <BuildWorkbench
           info={info}
-          hero={gearHero}
+          hero={hero}
           busy={busy}
           act={act}
           onEquip={onEquip}
@@ -304,32 +323,34 @@ const Gear = React.memo(function Gear({
         >
           {Array.from({ length: MAX_BUILD_PRESETS }, (_, idx) => {
             const preset = buildPresets[idx] || null;
-            const slotLabel = preset?.name || t('方案 {{n}}', { n: idx + 1 });
-            const inputVal =
-              presetNames[idx] !== undefined
-                ? presetNames[idx]
-                : preset?.name || '';
-            const ownedGearCount = preset?.equip
-              ? Object.values(preset.equip).filter((id) => bagIdSet.has(id))
-                  .length
-              : 0;
-            const weaponsLabel = (preset?.weapons || [])
-              .map((w) => weaponNames[w] || w)
+            const name = buildPresetName(preset?.name);
+            const slotLabel = name || t('方案 {{n}}', { n: idx + 1 });
+            const inputVal = presetNames[idx] ?? name;
+            const ownedGearCount = EQUIP_SLOTS.filter(
+              (slot) => gearById.get(preset?.equip?.[slot])?.slot === slot,
+            ).length;
+            const weaponsLabel = bounded(preset?.weapons, 2)
+              .filter(
+                (w) => typeof w === 'string' && Object.hasOwn(weaponNames, w),
+              )
+              .map((w) => weaponNames[w])
               .join(' / ');
-            const skillLabel = preset?.skill
-              ? skillNames[preset.skill] || preset.skill
-              : '';
-            const beastObj =
-              preset?.beast > 0 ? beastById.get(preset.beast) : null;
-            const patrolling = hero.beast_patrols?.some(
-              (patrol) => patrol.beast_id === preset?.beast,
-            );
-            const beastLabel =
-              preset?.beast > 0
-                ? beastObj?.name ||
-                  beastNames[beastObj?.kind] ||
-                  t('灵兽 #{{id}}', { id: preset.beast })
-                : t('无灵兽');
+            const skillLabel =
+              typeof preset?.skill === 'string' &&
+              Object.hasOwn(skillNames, preset.skill)
+                ? skillNames[preset.skill]
+                : '';
+            const blocker = buildPresetBlocker(preset, hero);
+            const hasBeast =
+              Number.isSafeInteger(preset?.beast) && preset.beast > 0;
+            const beastObj = beastById.get(preset?.beast);
+            const beastLabel = hasBeast
+              ? (typeof beastObj?.name === 'string' && beastObj.name) ||
+                (typeof beastObj?.kind === 'string' &&
+                  Object.hasOwn(beastNames, beastObj.kind) &&
+                  beastNames[beastObj.kind]) ||
+                t('灵兽 #{{id}}', { id: preset.beast })
+              : t('无灵兽');
             return (
               <div
                 key={idx}
@@ -359,7 +380,8 @@ const Gear = React.memo(function Gear({
                     )}
                     <span className='jn-muted'>
                       {t('灵兽：{{name}}', { name: beastLabel })}
-                      {patrolling && ` · ${t('wendao.beastPatrol.patrolling')}`}
+                      {blocker === 'patrol' &&
+                        ` · ${t('wendao.beastPatrol.patrolling')}`}
                     </span>
                   </div>
                 ) : (
@@ -393,7 +415,7 @@ const Gear = React.memo(function Gear({
                       <Button
                         size='small'
                         theme='solid'
-                        disabled={busy || !!patrolling}
+                        disabled={busy || !!blocker}
                         data-testid={`build-preset-apply-${idx}`}
                         onClick={() =>
                           act('apply_build_preset', { index: idx })
@@ -408,7 +430,7 @@ const Gear = React.memo(function Gear({
                       icon={<Save size={12} />}
                       disabled={busy}
                       data-testid={`build-preset-save-${idx}`}
-                      onClick={() => handleSavePreset(idx, preset?.name)}
+                      onClick={() => handleSavePreset(idx, name)}
                     >
                       {t('保存当前配置')}
                     </Button>

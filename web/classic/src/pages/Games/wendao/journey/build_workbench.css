@@ -1,8 +1,27 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .wb-toggle,
 .wb-panel button,
 .wb-panel select {
   min-width: 0;
-  min-height: 34px;
+  min-height: 44px;
   padding: 5px 8px;
   font: inherit;
   color: var(--wd-ink);
@@ -38,6 +57,8 @@
   transform: rotate(180deg);
 }
 .wb-panel {
+  --wb-up: #20583d;
+  --wb-down: #862819;
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -48,13 +69,21 @@
   color: var(--wd-ink);
   overflow-wrap: anywhere;
 }
+body[theme-mode='dark'] .wb-panel,
+html.dark .wb-panel {
+  --wb-up: #9ce9ba;
+  --wb-down: #ffb198;
+}
 .wb-panel p {
   margin: 0;
   color: var(--wd-ink-2);
 }
-.wb-panel :disabled {
+.wb-panel :is(button, select):disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: 1;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+  border-style: dashed;
 }
 .wb-toggle:focus-visible,
 .wb-panel :focus-visible {
@@ -84,7 +113,7 @@
   padding-inline: 2px;
 }
 .wb-modes button[aria-pressed='true'] {
-  color: var(--wd-jade);
+  color: var(--wb-up);
   border-color: currentColor;
   font-weight: 700;
   background: var(--wd-jade-soft);
@@ -141,11 +170,11 @@
   background: var(--wd-gold-soft);
 }
 .wb-panel .wb-up {
-  color: var(--wd-jade);
+  color: var(--wb-up);
   background: var(--wd-jade-soft);
 }
 .wb-panel .wb-down {
-  color: var(--wd-red);
+  color: var(--wb-down);
   background: var(--wd-red-soft);
 }
 .wb-panel table {
@@ -177,9 +206,8 @@
 }
 .wb-actions button {
   font-weight: 600;
-  min-height: 40px;
 }
-.wb-actions button:first-child {
+.wb-actions button:first-child:enabled {
   color: var(--wd-on-red);
   background: var(--wd-red-btn);
   border-color: transparent;

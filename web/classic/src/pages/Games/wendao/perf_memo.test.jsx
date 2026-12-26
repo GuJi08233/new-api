@@ -51,6 +51,9 @@ import * as collectionAdvisor from './journey/collection_advisor';
 import StatAdvisorPanel from './journey/StatAdvisorPanel';
 import StatSheet from './journey/StatSheet';
 import * as statAdvisor from './journey/stat_advisor';
+import BuildWorkbench from './journey/BuildWorkbench';
+import BuildAdvisorPanel from './journey/BuildAdvisorPanel';
+import * as journeyBuildAdvisor from './journey/build_advisor';
 import GearAdvisorPanel from './journey/GearAdvisorPanel';
 import * as gearAdvisor from './journey/gear_advisor';
 import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
@@ -4410,6 +4413,84 @@ test('授业顾问折叠不派生，表单心跳不重绘，师承、次数与�
     act(() => toggle.props.onClick());
     act(() => tree.update(page({})));
     expect(derive).toHaveBeenCalledTimes(6);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('配装顾问折叠零派生，展开后只响应配装、背包和方案快照', () => {
+  const clock = testClock();
+  const render = spyOn(BuildAdvisorPanel, 'type');
+  const derive = spyOn(journeyBuildAdvisor, 'deriveBuildAdvisor');
+  const first = { id: 1, slot: 'robe', element: 3, base: { stat: 'vigor', val: 20 } };
+  const second = { id: 2, slot: 'boots', element: 3, base: { stat: 'speed', val: 5 } };
+  const arms = {
+    weapons: ['sword'],
+    skills: ['quake'],
+    loadout: { weapons: ['sword'], skill: 'quake' },
+  };
+  function Parent({ snapshot }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <BuildWorkbench
+          hero={{
+            ...snapshot,
+            arms: { ...arms, loadout: { ...arms.loadout } },
+            equip_summary: { score: now },
+            exp: now,
+          }}
+          info={{ equip: { max_bag: 40 }, day: now }}
+        />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  const start = { gear_bag: [first], equip: {}, build_presets: [] };
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(start));
+    });
+    const byId = (id) => tree.root.findByProps({ 'data-testid': 'build-advisor-' + id });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    act(() => byId('toggle').props.onClick());
+    const report = byId('report').props;
+    render.mockClear();
+    for (let sec = 2; sec <= 4; sec++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([String(1700000000 + sec)]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(report);
+    }
+    const worn = { ...start, equip: { robe: 1 } };
+    act(() => tree.update(page(worn)));
+    expect(derive.mock.results.at(-1).value.current.modsScore).toBe(20);
+    const bag = { ...worn, gear_bag: [first, second] };
+    act(() => tree.update(page(bag)));
+    expect(derive.mock.results.at(-1).value.suggestions[0].id).toBe(2);
+    const saved = { ...bag, build_presets: [{ ...arms.loadout, name: 'Ember' }] };
+    act(() => tree.update(page(saved)));
+    expect(JSON.stringify(tree.toJSON())).toContain('Ember');
+    expect(render).toHaveBeenCalledTimes(3);
+    expect(derive).toHaveBeenCalledTimes(4);
+    act(() => byId('toggle').props.onClick());
+    act(() => tree.update(page(start)));
+    expect(derive).toHaveBeenCalledTimes(4);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

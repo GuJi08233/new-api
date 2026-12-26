@@ -37,10 +37,18 @@ import { getBeastNames, getSkillNames, getWeaponNames } from '../doufa/text';
 import {
   BUILD_SLOTS,
   PRESET_SLOTS,
+  SKILLS,
+  WEAPONS,
+  bounded,
+  buildBaseline,
+  buildPresetBlocker,
+  buildPresetName,
   diffBuildSnapshots,
-  evaluateBuild,
+  previewBuild,
   workbenchGearScore,
 } from './build_workbench';
+import BuildAdvisorPanel from './BuildAdvisorPanel';
+import { buildAdvisorView } from './build_advisor';
 import './build_workbench.css';
 
 function BuildSummary({
@@ -107,7 +115,7 @@ function BuildSummary({
 }
 
 export default function BuildWorkbench({
-  hero,
+  hero: snapshot,
   info,
   busy,
   act,
@@ -116,42 +124,41 @@ export default function BuildWorkbench({
   initialSelection,
 }) {
   const { t } = useTranslation();
+  const hero = snapshot ?? {};
   const [mode, setMode] = useState(initialSelection?.mode ?? 'free');
   const [draft, setDraft] = useState(initialSelection?.draft ?? null);
   const [saveTo, setSaveTo] = useState('');
   const [applying, setApplying] = useState(false);
   const [message, setMessage] = useState('');
-  const current = useMemo(() => evaluateBuild(hero, {}, info), [hero, info]);
+  const baseline = useMemo(() => buildBaseline(hero, info), [hero, info]);
+  const current = useMemo(() => previewBuild(baseline), [baseline]);
   const preset = PRESET_SLOTS.includes(mode) && hero.build_presets?.[mode];
   const candidate = preset
-    ? evaluateBuild(hero, { presetIndex: mode }, info)
+    ? previewBuild(baseline, { presetIndex: mode })
     : mode === 'free' && draft
-      ? evaluateBuild(hero, draft, info)
+      ? previewBuild(baseline, draft)
       : current;
   const diff = diffBuildSnapshots(current, candidate);
   const locked = busy || applying;
   const gearOptions = useMemo(() => {
     const options = Object.fromEntries(BUILD_SLOTS.map((slot) => [slot, []]));
-    for (const item of hero.gear_bag || []) {
+    for (const item of baseline.byId.values()) {
       options[item.slot]?.push(
         <option key={item.id} value={item.id}>
           {gearDisplayName(t, item)}
           {item.enhance ? ' +' + item.enhance : ''} ·{' '}
-          {workbenchGearScore(item, info?.equip)} #{item.id}
+          {workbenchGearScore(item, baseline.rules)} #{item.id}
         </option>,
       );
     }
     return options;
-  }, [hero.gear_bag, info?.equip, t]);
+  }, [baseline, t]);
   const slots = getEquipSlotText(t);
   const beastNames = getBeastNames(t);
   const beasts = new Map();
-  for (const beast of hero.beasts || []) {
-    if (!beast.hatch)
-      beasts.set(
-        beast.id,
-        (beast.name || beastNames[beast.kind] || beast.kind) + ' #' + beast.id,
-      );
+  for (const beast of baseline.beasts.values()) {
+    const name = typeof beast.name === 'string' && beast.name;
+    beasts.set(beast.id, (name || beastNames[beast.kind]) + ' #' + beast.id);
   }
   const weaponNames = getWeaponNames(t);
   const skillNames = getSkillNames(t);
@@ -159,7 +166,7 @@ export default function BuildWorkbench({
   const currentLabel = t('wendao.workbench.current');
   const freeLabel = t('wendao.workbench.free');
   const title = preset
-    ? preset.name || presetLabel(mode)
+    ? buildPresetName(preset.name) || presetLabel(mode)
     : mode === 'free'
       ? freeLabel
       : currentLabel;
@@ -195,11 +202,11 @@ export default function BuildWorkbench({
   const changeArms =
     current.skill !== candidate.skill ||
     current.weapons.join() !== candidate.weapons.join();
-  const canApply =
-    preset ||
-    (mode === 'free' &&
+  const canApply = preset
+    ? !buildPresetBlocker(preset, hero)
+    : mode === 'free' &&
       (!changeArms || onEquip) &&
-      (changedSlots.length || changeBeast || changeArms || saveTo !== ''));
+      (changedSlots.length || changeBeast || changeArms || saveTo !== '');
 
   // A preset is one atomic server action. Free edits use the existing locked
   // operations in order and only save after every preceding write succeeded.
@@ -230,7 +237,7 @@ export default function BuildWorkbench({
           if (
             !(await act('save_build_preset', {
               index,
-              name: hero.build_presets?.[index]?.name || '',
+              name: buildPresetName(hero.build_presets?.[index]?.name),
             }))
           )
             return;
@@ -247,6 +254,7 @@ export default function BuildWorkbench({
   return (
     <section className='wb-panel' aria-label={t('wendao.workbench.title')}>
       <p>{t('wendao.workbench.scope')}</p>
+      <BuildAdvisorPanel {...buildAdvisorView({ hero, info })} />
       <div className='wb-modes'>
         {['current', ...PRESET_SLOTS, 'free'].map((key) => (
           <button
@@ -313,11 +321,13 @@ export default function BuildWorkbench({
             disabled={locked}
             onChange={(event) => edit({ skill: event.target.value })}
           >
-            {hero.arms?.skills?.map((id) => (
-              <option key={id} value={id}>
-                {skillNames[id] || id}
-              </option>
-            ))}
+            {bounded(hero.arms?.skills, SKILLS.length)
+              .filter((id) => SKILLS.includes(id))
+              .map((id) => (
+                <option key={id} value={id}>
+                  {skillNames[id] || id}
+                </option>
+              ))}
           </select>
         </label>
         {[0, 1].map((index) => (
@@ -338,15 +348,17 @@ export default function BuildWorkbench({
               }}
             >
               {index === 1 && <option value=''>—</option>}
-              {hero.arms?.weapons?.map((id) => (
-                <option
-                  key={id}
-                  value={id}
-                  disabled={index === 1 && id === candidate.weapons[0]}
-                >
-                  {weaponNames[id] || id}
-                </option>
-              ))}
+              {bounded(hero.arms?.weapons, WEAPONS.length)
+                .filter((id) => WEAPONS.includes(id))
+                .map((id) => (
+                  <option
+                    key={id}
+                    value={id}
+                    disabled={index === 1 && id === candidate.weapons[0]}
+                  >
+                    {weaponNames[id] || id}
+                  </option>
+                ))}
             </select>
           </label>
         ))}
@@ -421,7 +433,7 @@ export default function BuildWorkbench({
                 {saved
                   ? t('wendao.workbench.overwrite', {
                       n: index + 1,
-                      name: saved.name || presetLabel(index),
+                      name: buildPresetName(saved.name) || presetLabel(index),
                     })
                   : t('wendao.workbench.saveSlot', { n: index + 1 })}
               </option>
