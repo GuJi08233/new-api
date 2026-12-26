@@ -43,7 +43,7 @@ import { Bar, CostChips, formatAmount, useSectText } from './parts';
 import { useHomeDisciples, useTeamPicker } from './Tournament';
 import AllianceBossPanel from './AllianceBossPanel';
 import AllianceAdvisorPanel from './AllianceAdvisorPanel';
-import { allianceAdvisorView } from './alliance_advisor';
+import { allianceAdvisorView, teamSize } from './alliance_advisor';
 import AllianceBanquetPanel from './AllianceBanquetPanel';
 import AllianceWishPanel from './AllianceWishPanel';
 import AllianceGiftPanel from './AllianceGiftPanel';
@@ -353,18 +353,25 @@ const AllianceHome = ({
   const [notice, setNotice] = useState(alliance.notice || '');
   const [gift, setGift] = useState({ stone: 0, herb: 0, ore: 0 });
   const home = useHomeDisciples(sect, now);
-  const [team, picker] = useTeamPicker(home, 3);
-  const selectedDisciples = home.filter((d) => team.includes(d.id));
+  const [team, picker] = useTeamPicker(home, teamSize);
+  // useTeamPicker returns fresh IDs on every render. Keep the selected
+  // snapshot stable through heartbeats, without changing the attack order.
+  const [firstId, secondId, thirdId] = team;
+  const selectedDisciples = useMemo(() => {
+    const ids = [firstId, secondId, thirdId];
+    return home.filter((d) => ids.includes(d.id));
+  }, [home, firstId, secondId, thirdId]);
   const advisorProps = useMemo(
     () =>
       allianceAdvisorView({
         view,
         sect,
+        disciples: home,
         heroEssence,
         utcDay,
         refreshRequired: Boolean(refreshVault),
       }),
-    [heroEssence, refreshVault, sect, utcDay, view],
+    [heroEssence, home, refreshVault, sect, utcDay, view],
   );
   const attacked = member.attack_day === view.day;
   const giftFunds = (gift.stone || 0) + (gift.herb || 0) + 3 * (gift.ore || 0);
@@ -542,6 +549,11 @@ const AllianceHome = ({
       <AllianceBossPanel
         boss={boss}
         array={view.array}
+        day={view.day}
+        week={view.week}
+        member={member}
+        memberCount={alliance.members}
+        candidates={home}
         selectedDisciples={selectedDisciples}
         lastAttack={lastAttack}
         resources={text.resources}

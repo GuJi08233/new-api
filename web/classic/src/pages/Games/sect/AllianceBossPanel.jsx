@@ -19,8 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import AllianceBossAdvisorPanel from './AllianceBossAdvisorPanel';
 import { formatAmount } from './format';
-import { previewBossBonus } from './alliance_advisor';
+import { allianceBossAdvisorView } from './alliance_boss_advisor';
+import {
+  allianceBossKind,
+  canPreviewBoss,
+  previewBossBonus,
+} from './alliance_advisor';
 
 export { previewBossBonus };
 
@@ -432,15 +438,35 @@ const rewardSummary = (item, resources, pillName, t) => {
 export default function AllianceBossPanel({
   boss,
   array = null,
-  selectedDisciples = [],
+  day,
+  week,
+  member,
+  memberCount,
+  candidates,
+  selectedDisciples,
   lastAttack = null,
   resources,
   breakPillName,
   t,
 }) {
   if (!boss) return null;
-  const meta = bossMechanicMeta(boss.kind, t);
-  const bonusPct = previewBossBonus(boss, selectedDisciples);
+  const advisor = allianceBossAdvisorView({
+    boss,
+    array,
+    day,
+    week,
+    member,
+    memberCount,
+    candidates,
+    selectedDisciples,
+  });
+  const attacks = boss.my_attacks ?? advisor.memberAttacks;
+  const kind = allianceBossKind(boss.kind, week);
+  const meta = bossMechanicMeta(kind, t);
+  const bonusPct = previewBossBonus(
+    kind === boss.kind ? boss : { ...boss, kind },
+    selectedDisciples,
+  );
   const contributors = boss.weekly_report?.contributors ?? boss.attackers;
   const stages = Array.isArray(boss.stages)
     ? boss.stages.filter((stage) => stage && typeof stage === 'object')
@@ -457,25 +483,27 @@ export default function AllianceBossPanel({
         <AllianceWeeklyReport report={boss.weekly_report} />
       )}
 
-      <div className='sc-boss-mechanic'>
-        <div className='sc-boss-mechanic-head'>
-          <strong>{meta.name}</strong>
-          <span className='sc-chip'>{meta.trait}</span>
-          {contributors > 0 && (
-            <span className='sc-muted'>
-              {t('本周已有 {{n}} 人出战', { n: contributors })}
-            </span>
+      {kind && (
+        <div className='sc-boss-mechanic'>
+          <div className='sc-boss-mechanic-head'>
+            <strong>{meta.name}</strong>
+            <span className='sc-chip'>{meta.trait}</span>
+            {contributors > 0 && (
+              <span className='sc-muted'>
+                {t('本周已有 {{n}} 人出战', { n: contributors })}
+              </span>
+            )}
+          </div>
+          <p className='sc-boss-mechanic-desc'>{meta.desc}</p>
+          {boss.hp > 0 && canPreviewBoss(kind, boss.other_attackers) && (
+            <p className='sc-boss-preview'>
+              {bonusPct > 0
+                ? t('当前阵容可触发机制增伤 +{{pct}}%', { pct: bonusPct })
+                : t('当前阵容未触发周机制加成（按常值结算）')}
+            </p>
           )}
         </div>
-        <p className='sc-boss-mechanic-desc'>{meta.desc}</p>
-        {boss.hp > 0 && (
-          <p className='sc-boss-preview'>
-            {bonusPct > 0
-              ? t('当前阵容可触发机制增伤 +{{pct}}%', { pct: bonusPct })
-              : t('当前阵容未触发周机制加成（按常值结算）')}
-          </p>
-        )}
-      </div>
+      )}
 
       {lastAttack && (
         <div className='sc-boss-feedback' role='status'>
@@ -555,7 +583,7 @@ export default function AllianceBossPanel({
           <div className='sc-boss-goal-head'>
             <strong>
               {t('个人周目标（本周已讨伐 {{n}} 次）', {
-                n: boss.my_attacks || 0,
+                n: Number.isSafeInteger(attacks) && attacks > 0 ? attacks : 0,
               })}
             </strong>
             <span className='sc-muted'>
@@ -581,6 +609,7 @@ export default function AllianceBossPanel({
           </div>
         </div>
       )}
+      <AllianceBossAdvisorPanel {...advisor} />
     </div>
   );
 }

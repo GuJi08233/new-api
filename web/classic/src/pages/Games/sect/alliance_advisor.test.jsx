@@ -345,6 +345,37 @@ test('旧快照按首领等级补齐击杀奖，有阶段快照时保留原值�
   expect(current.battle.stage).toMatchObject({ stone: 400, rep: 40, pills: 1 });
 });
 
+test('仙盟顾问精简快照按本周成员资格补档，缺少出击日期或灵潮先手数据不推荐立即讨伐', () => {
+  const partial = {
+    boss: { kind: 'iron_shell', level: 3, hp: 1000, max_hp: 1000 },
+    member: { week, week_attacks: 2, week_stage_mask: 1 },
+  };
+  const { battle, daily } = deriveAllianceAdvisor(snapshot(partial));
+  expect(battle).toMatchObject({
+    mine: 2,
+    personalGap: 1,
+    today: 0,
+    remaining: 0,
+    stage: { pct: 30, earned: true, stone: 360, rep: 36 },
+  });
+  expect(daily.actions.map((a) => a.id)).not.toContain('attack');
+  const tide = deriveAllianceAdvisor(
+    snapshot({
+      boss: { ...partial.boss, kind: 'spirit_tide', attackers: 4 },
+      array: { my_strokes: 4, strokes: 12 },
+      member: { ...partial.member, week: '2026-W52', attack_day: '' },
+    }),
+  );
+  expect(tide.battle).toMatchObject({
+    mine: 4,
+    personalGap: 1,
+    today: 1,
+    team: [],
+    stage: { earned: false },
+  });
+  expect(tide.daily.actions.map((a) => a.id)).not.toContain('attack');
+});
+
 test('玄甲优先实战战力，排除驻守、受伤、外派及重复弟子，基础伤害先四舍五入再整除', () => {
   const data = snapshot(
     { boss, array: { strokes: 9, my_strokes: 0 } },

@@ -1,0 +1,167 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-alliance-boss-advisor {
+  --aba-red: #912b1f;
+  --aba-gold: #705015;
+  --aba-paper: #fcf6e9;
+  --aba-inset: #f4ead6;
+  --aba-ink: #332820;
+  --aba-line: #caad74;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--aba-ink);
+  background: var(--aba-paper);
+  border: 1px solid var(--aba-line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+body[theme-mode='dark'] .sc-alliance-boss-advisor,
+html.dark .sc-alliance-boss-advisor {
+  --aba-red: #ff9983;
+  --aba-gold: #f4cc7d;
+  --aba-paper: #201c19;
+  --aba-inset: #30251e;
+  --aba-ink: #f3e8d4;
+  --aba-line: #86663e;
+}
+
+.sc-alliance-boss-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 46px;
+  width: 100%;
+  padding: 8px 12px;
+  color: var(--aba-red);
+  background: linear-gradient(110deg, var(--aba-inset), var(--aba-paper));
+  border: 0;
+  border-radius: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-alliance-boss-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-alliance-boss-advisor button:hover {
+  background: var(--aba-inset);
+}
+
+.sc-alliance-boss-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-alliance-boss-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-alliance-boss-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-alliance-boss-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-aba-body,
+.sc-aba-body article,
+.sc-aba-strike,
+.sc-aba-goals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+}
+
+.sc-aba-body {
+  padding: 10px 12px 12px;
+  gap: 9px;
+  line-height: 1.55;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-aba-status {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.sc-aba-strike {
+  padding: 9px 10px;
+  border-inline-start: 3px solid var(--aba-red);
+  background: var(--aba-inset);
+  border-radius: 3px 8px 8px 3px;
+}
+
+.sc-aba-strike strong {
+  font-size: 15px;
+}
+
+.sc-aba-strike strong,
+.sc-aba-body b,
+.sc-aba-body li::marker {
+  color: var(--aba-red);
+}
+
+.sc-aba-body ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  list-style: '◆  ';
+}
+
+.sc-aba-body p {
+  margin: 0;
+}
+
+.sc-aba-goals {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+}
+
+.sc-aba-body article {
+  align-content: start;
+  padding: 8px 10px;
+  border: 1px solid var(--aba-line);
+  border-radius: 8px;
+}
+
+.sc-aba-body article strong,
+.sc-aba-status strong {
+  color: var(--aba-gold);
+}

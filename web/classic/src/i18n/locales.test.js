@@ -11792,3 +11792,64 @@ test('R29-DW stat advisor keeps seven complete translations outside the protecte
     }
   }
 });
+
+test('仙盟镇魔顾问七语键、插值和字形完整，保留游戏区块', () => {
+  const prefix = 'games.wendao.allianceBossAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/sect/AllianceBossAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.allianceBossAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(35);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(
+          /[顾问阵击战灵气满编伤还达档领奖进选余额发换请获间]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[镇顾问阵击战灵气满编伤还达档领奖进选余额发换请获间数单时杀齐队补头该计级对机实础尽处这开后]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

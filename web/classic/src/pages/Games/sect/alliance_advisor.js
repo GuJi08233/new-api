@@ -22,7 +22,7 @@ import { ALLIANCE_VAULT_GOODS } from './alliance_vault_guide';
 const list = (value) => (Array.isArray(value) ? value : []);
 const valid = (value, min = 0, max = Number.MAX_SAFE_INTEGER) =>
   Number.isSafeInteger(value) && value >= min && value <= max;
-const count = (value) => (valid(value) ? value : 0);
+const count = (value) => (valid(value, 1) ? value : 0);
 const optional = (value, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) =>
   value === undefined || value === null
     ? fallback
@@ -53,6 +53,20 @@ function validDay(day) {
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day);
 }
 
+// The mural's my_strokes includes other alliances. The member row itself
+// can still belong to the previous week until the first action of this week.
+export function allianceBossParticipation(view, member = view?.member) {
+  const current = member?.week === view?.week;
+  return {
+    attackDay: member?.attack_day ?? member?.attackDay,
+    memberAttacks:
+      view?.array?.my_strokes ?? (current ? member?.week_attacks : undefined),
+    memberStageMask: current
+      ? (member?.week_stage_mask ?? member?.stage_mask)
+      : 0,
+  };
+}
+
 // Keep live time, picker arrays, callbacks and the page wrappers outside memo.
 export function allianceAdvisorView(input) {
   const view = input?.view ?? input;
@@ -81,17 +95,16 @@ export function allianceAdvisorView(input) {
     bountyWeek: view?.bounty_week,
     boss: view?.boss,
     array: view?.array,
-    attackDay: member?.attack_day ?? member?.attackDay,
+    ...allianceBossParticipation(view, member),
     pendingStone: member?.pending_stone ?? member?.pendingStone,
     pendingRep: member?.pending_rep ?? member?.pendingRep,
     pendingPills: member?.pending_pills ?? member?.pendingPills,
     contribution: member?.contribution,
-    memberStageMask: member?.week_stage_mask ?? member?.stage_mask,
     vault: input?.refreshRequired ? null : view?.vault,
     bought: view?.vault_bought,
     hasHero: view?.has_hero,
     heroEssence: input?.heroEssence ?? view?.hero_essence,
-    disciples: sect?.disciples,
+    disciples: input?.disciples ?? sect?.disciples,
     snapshotAt: sect?.now,
     pills: sect?.pills,
     rare: sect?.rare,
@@ -385,7 +398,7 @@ function dailyChecklist(view, battle) {
 }
 
 // tournament.go: TeamSize, hpPerPower. alliance.go: AllianceArrayTotal.
-const teamSize = 3;
+export const teamSize = 3;
 const hpPerPower = 8;
 const arrayTotal = 12;
 
@@ -432,32 +445,52 @@ function rotation(week) {
   return kinds[((offset % kinds.length) + kinds.length) % kinds.length];
 }
 
+export function allianceBossKind(kind, week) {
+  if (kind == null || kind === '') return rotation(week);
+  return kinds.includes(kind) ? kind : null;
+}
+
+export function canPreviewBoss(kind, otherAttackers) {
+  return Boolean(kind) && (kind !== 'spirit_tide' || valid(otherAttackers));
+}
+
 // tournament.go: teamFighters. DiscipleView has
 // already rounded combat_power after combining all sect and charm bonuses.
+export function allianceFighter(d, snapshotAt = 0) {
+  const power = d?.combat_power ?? d?.power;
+  if (
+    !valid(d?.id, 1) ||
+    (d.mission ?? 0) !== 0 ||
+    (d.outpost ?? 0) !== 0 ||
+    !valid(d.injured ?? 0, 0, count(snapshotAt)) ||
+    !valid(
+      power,
+      1,
+      Number.MAX_SAFE_INTEGER / (teamSize * hpPerPower * 1.1 * 140),
+    )
+  )
+    return null;
+  const name =
+    Array.isArray(d.name) &&
+    d.name.length === 3 &&
+    d.name.every(Number.isSafeInteger)
+      ? d.name.map((part) => part || 0)
+      : null;
+  const element = valid(d.element, 0, 4) ? d.element || 0 : null;
+  return { id: d.id, name, element, power };
+}
+
 function recommendedTeam(view, boss) {
   const available = [];
   const strongestByElement = new Map();
   const seen = new Set();
   for (const d of list(view.disciples).slice(0, 128)) {
-    const power = d?.combat_power ?? d?.power;
+    const candidate = allianceFighter(d, view.snapshotAt);
     const element = optional(d?.element, 0, 0, 4);
-    const injured = optional(d?.injured, 0, 0, count(view.snapshotAt));
-    if (
-      !valid(d?.id, 1) ||
-      seen.has(d.id) ||
-      (d.mission ?? 0) !== 0 ||
-      (d.outpost ?? 0) !== 0 ||
-      injured === null ||
-      element === null ||
-      !valid(
-        power,
-        1,
-        Number.MAX_SAFE_INTEGER / (teamSize * hpPerPower * 1.1 * 140),
-      )
-    )
-      continue;
+    if (!candidate || seen.has(d.id) || element === null) continue;
     seen.add(d.id);
-    const candidate = { id: d.id, name: d.name, element, power };
+    candidate.element = element;
+    const { power } = candidate;
     const previous = strongestByElement.get(element);
     if (
       !previous ||
@@ -494,113 +527,153 @@ function recommendedTeam(view, boss) {
 
 // AllianceAttackWithBoss rounds the random base first, then applies integer
 // division. A hit that crosses half HP does not itself receive blood fury.
-function strikeRange(boss, team, gap, roll) {
-  const hp = team.reduce((sum, d) => sum + d.power * hpPerPower, 0);
-  const base = Math.round((hp * roll) / 100);
-  const damage = (remaining) =>
-    Math.max(
-      1,
-      Math.floor(
-        (base * (100 + previewBossBonus({ ...boss, hp: remaining }, team))) /
-          100,
-      ),
-    );
-  const hit = damage(boss.hp);
+export function allianceStrike(teamHp, roll, bonus) {
+  const base = Math.round((teamHp * roll) / 100);
+  return {
+    base,
+    damage: Math.max(1, Math.floor((base * (100 + bonus)) / 100)),
+  };
+}
+
+export const allianceTeamHp = (team) =>
+  team.reduce((sum, d) => sum + d.power * hpPerPower, 0);
+
+export function allianceStrikeRange(boss, team, gap, roll, attempts = 0) {
+  const hp = allianceTeamHp(team);
+  const { damage: hit } = allianceStrike(
+    hp,
+    roll,
+    previewBossBonus(boss, team),
+  );
   let hits = Math.ceil(gap / hit);
+  let total = hit * attempts;
   if (boss.kind === 'blood_fury' && boss.hp * 2 >= boss.max_hp) {
     const untilFury = Math.floor((boss.hp - boss.max_hp / 2) / hit) + 1;
     const left = boss.hp - untilFury * hit;
     if (untilFury < hits) {
-      hits = untilFury + Math.ceil((gap - untilFury * hit) / damage(left));
+      const { damage: boosted } = allianceStrike(
+        hp,
+        roll,
+        previewBossBonus({ ...boss, hp: left }, team),
+      );
+      hits = untilFury + Math.ceil((gap - untilFury * hit) / boosted);
+      if (attempts > untilFury)
+        total = untilFury * hit + (attempts - untilFury) * boosted;
     }
   }
-  return { hit: Math.min(hit, boss.hp), hits };
+  return {
+    hit: Math.min(hit, boss.hp),
+    hits,
+    shortfall: Math.max(0, gap - total),
+  };
 }
 
-function battlePlan(view) {
+export function allianceBossProgress(view) {
   const data = view.boss;
   if (
     !valid(data?.max_hp, 1, Number.MAX_SAFE_INTEGER / 100) ||
     !valid(data.hp, 0, data.max_hp)
   )
     return null;
-  const kind = kinds.includes(data.kind) ? data.kind : rotation(view.week);
-  const boss = {
-    kind,
-    hp: data.hp,
-    max_hp: data.max_hp,
-    other_attackers: count(data.other_attackers),
-  };
+  const kind = allianceBossKind(data.kind, view.week);
+  const hp = data.hp || 0;
+  const maxHp = data.max_hp;
+  const attacks =
+    data.my_attacks ?? view.memberAttacks ?? view.array?.my_strokes;
+  const mine = count(attacks);
   const day = validDay(view.day) ? new Date(view.day + 'T00:00:00Z') : null;
-  const dated =
-    day &&
-    Number.isFinite(day.getTime()) &&
-    day.toISOString().startsWith(view.day);
-  const attackDay =
-    view.attackDay === undefined || view.attackDay === null
-      ? ''
-      : view.attackDay === ''
-        ? ''
-        : validDay(view.attackDay)
-          ? view.attackDay
-          : null;
-  const attacked = Boolean(dated && attackDay === view.day);
+  // A missing date is ambiguous once any attack has been made.
+  const attackDay = view.attackDay ?? (attacks === 0 ? '' : null);
+  const attacked = Boolean(day && attackDay === view.day);
   const today =
-    dated &&
-    boss.hp > 0 &&
-    attackDay !== null &&
-    (attackDay === '' || attackDay < view.day)
+    day &&
+    hp > 0 &&
+    (attackDay === '' || (validDay(attackDay) && attackDay < view.day))
       ? 1
       : 0;
   // One attack per game-center day. The fifth personal seal is not a cap.
   const remaining =
-    boss.hp && dated && (today || attacked)
-      ? ((7 - day.getUTCDay()) % 7) + today
-      : 0;
-  const mine = count(data.my_attacks);
+    hp && day && (today || attacked) ? ((7 - day.getUTCDay()) % 7) + today : 0;
+  const knownAttempts =
+    valid(attacks, 0, 7) || (attacks == null && attackDay === '');
   const personal = [1, 3, 5].find((target) => target > mine);
   const result = {
     kind,
-    hp: boss.hp,
-    maxHp: boss.max_hp,
+    hp,
+    maxHp,
     mine,
     today,
     remaining,
     attacked,
-    personalGap: personal ? personal - mine : 0,
-    strokes: Math.min(count(view.array?.strokes), arrayTotal),
-    total: arrayTotal,
-    team: [],
+    personalGap: knownAttempts ? (personal ? personal - mine : 0) : null,
   };
-  if (!boss.hp) return result;
+  if (!hp) return result;
   // AllianceStageReachedMask compares dealt*100 with pct*maxHp.
-  const dealt = boss.max_hp - boss.hp;
-  const pct = [30, 60, 100].find((p) => dealt * 100 < p * boss.max_hp);
-  const gap = Math.ceil((boss.max_hp * pct) / 100) - dealt;
+  const dealt = maxHp - hp;
+  const pct = [30, 60, 100].find((p) => dealt * 100 < p * maxHp);
+  const gap = Math.ceil((maxHp * pct) / 100) - dealt;
+  result.stage = { pct, gap, ...allianceStageReward(view, pct) };
+  return result;
+}
+
+// AllianceStageReward and AlliancePersonalReward both pay one renown per
+// ten stones. Preserve explicit snapshot amounts, including zero. Without
+// a level only the fixed pill count can be inferred.
+export function allianceBossReward(level, stonePerLevel, pills, saved) {
+  const stone = valid(level, 1, Number.MAX_SAFE_INTEGER / 400)
+    ? stonePerLevel * level
+    : 0;
+  return {
+    stone: count(saved?.stone ?? stone),
+    rep: count(saved?.rep ?? stone / 10),
+    pills: count(saved?.pills ?? pills),
+  };
+}
+
+export function allianceStageReward(view, pct) {
+  const data = view.boss;
   const stage = list(data.stages)
     .slice(0, 3)
     .find((s) => s?.damage_pct === pct);
   // Preserve the server's award snapshot. For older pages without stages
   // the fallback is AllianceStageReward, using boss level, not alliance level.
-  const level = valid(data.level, 1, Number.MAX_SAFE_INTEGER / 400)
-    ? data.level
-    : 1;
-  const stone = { 30: 120, 60: 200, 100: 400 }[pct] * level;
+  const stonePerLevel = { 30: 120, 60: 200, 100: 400 }[pct];
   const stageBit = { 30: 1, 60: 2, 100: 4 }[pct];
-  result.stage = {
-    pct,
-    gap,
+  return {
     earned:
       stage?.earned === true ||
-      (stage === undefined &&
-        valid(view.memberStageMask) &&
+      (stage?.earned == null &&
+        valid(view.memberStageMask, 0, 7) &&
         (view.memberStageMask & stageBit) !== 0),
-    stone: stage ? count(stage.stone) : stone,
-    rep: stage ? count(stage.rep) : stone / 10,
-    pills: stage ? count(stage.pills) : Number(level > 0 && pct === 100),
+    ...allianceBossReward(
+      data.level,
+      stonePerLevel,
+      Number(pct === 100),
+      stage,
+    ),
   };
-  const team = recommendedTeam(view, boss);
-  if (!team.length || !kind) {
+}
+
+function battlePlan(view) {
+  const progress = allianceBossProgress(view);
+  if (!progress) return null;
+  const result = {
+    ...progress,
+    strokes: Math.min(count(view.array?.strokes), arrayTotal),
+    total: arrayTotal,
+    team: [],
+  };
+  if (!result.hp) return result;
+  const {
+    kind,
+    stage: { gap },
+  } = result;
+  const data = view.boss;
+  const boss = { ...data, kind };
+  const team = canPreviewBoss(kind, data.other_attackers)
+    ? recommendedTeam(view, boss)
+    : [];
+  if (!team.length) {
     // Old reports may be partial. Only average the actual recorded hits.
     const hits = list(data.weekly_report?.entries)
       .slice(0, arrayTotal * 2)
@@ -611,8 +684,8 @@ function battlePlan(view) {
       result.averageHits = Math.ceil((gap * hits.length) / total);
     return result;
   }
-  const low = strikeRange(boss, team, gap, 90);
-  const high = strikeRange(boss, team, gap, 110);
+  const low = allianceStrikeRange(boss, team, gap, 90);
+  const high = allianceStrikeRange(boss, team, gap, 110);
   return {
     ...result,
     team,

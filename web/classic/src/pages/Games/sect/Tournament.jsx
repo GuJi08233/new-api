@@ -391,14 +391,11 @@ export function useTeamPicker(candidates, size, initial) {
 
 // 宗门里能出战的弟子(不在外历练、没受伤)，按战力从高到低。
 export function useHomeDisciples(sect, now) {
+  // 与大比报名共用出战资格，仅在名单或已有弟子的伤愈状态变化时刷新。
+  const { disciples, recoveredAt } = tournamentAdvisorView({ sect, now });
   return useMemo(
-    () =>
-      sect.disciples
-        .filter((d) => !d.mission && !d.outpost && d.injured <= now)
-        .sort(byCombatPower),
-    // 只在弟子名单变了时重新排序，倒计时每秒刷新不影响勾选。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sect.disciples],
+    () => tournamentCandidates(disciples, recoveredAt),
+    [disciples, recoveredAt],
   );
 }
 

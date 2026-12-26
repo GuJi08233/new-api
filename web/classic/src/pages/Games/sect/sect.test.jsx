@@ -4565,3 +4565,80 @@ test('功课跨日只重载一次道途契约，UTC 换日先撤下旧演武，�
     act(() => tree?.unmount());
   }
 });
+
+test('仙盟精简战况下镇魔顾问跟随选人，心跳保持快照，讨伐和领取仍发送原参数', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { gamePostOnce } = await import('../common/api');
+  const { value } = makeShell();
+  const sect = value.sectState.sect;
+  sect.disciples = [
+    ...sect.disciples,
+    { ...sect.disciples[0], id: 3, power: 300, injured: BASE_NOW + 2 },
+  ];
+  const view = {
+    day: '2026-12-28',
+    self: 1,
+    alliance: { id: 7, level: 1, leader_id: 2 },
+    member: { attack_day: '', pending_stone: 10 },
+    members: [],
+    names: {},
+    rules: { max_level: 5, bonus_per_level: 0.03 },
+    boss: { level: 1, kind: 'iron_shell', hp: 5000, max_hp: 5000 },
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
+  const post = mock(async () => view);
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const page = (now) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Alliance sect={sect} now={now} post={post} />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(BASE_NOW));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'alliance-boss-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const report = () =>
+      tree.root.findByProps({ 'data-testid': 'alliance-boss-advisor-report' });
+    const before = report().props;
+    act(() => tree.update(page(BASE_NOW + 1)));
+    expect(report().props).toBe(before);
+    const picker = tree.root.findByProps({ className: 'sc-picker' });
+    expect(picker.findAllByType('input')).toHaveLength(2);
+    act(() =>
+      picker
+        .findAllByType('input')[0]
+        .props.onChange({ target: { checked: false } }),
+    );
+    expect(report().props).not.toBe(before);
+    expect(textOf(report())).toContain('本阵单击 1,440–1,760');
+    act(() => tree.update(page(BASE_NOW + 2)));
+    expect(
+      picker.findAllByType('input').map((node) => node.props.checked),
+    ).toEqual([false, false, true]);
+    expect(textOf(report())).toContain('单击期望提高 2,400');
+    const recovered = report().props;
+    act(() => tree.update(page(BASE_NOW + 3)));
+    expect(report().props).toBe(recovered);
+    expect(post).not.toHaveBeenCalled();
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    const button = (label) =>
+      tree.root.findAllByType('button').find((node) => textOf(node) === label);
+    await act(async () => button('讨伐妖王').props.onClick());
+    await act(async () => button('领取').props.onClick());
+    expect(post.mock.calls).toEqual([
+      ['/api/game/wendao/sect/alliance/attack', { team: [2] }, gamePostOnce],
+      ['/api/game/wendao/sect/alliance/claim', {}, gamePostOnce],
+    ]);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

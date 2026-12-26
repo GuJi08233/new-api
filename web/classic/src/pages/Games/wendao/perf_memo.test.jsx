@@ -137,6 +137,9 @@ import SectDailyAdvisorPanel from '../sect/SectDailyAdvisorPanel';
 import * as dailyAdvisor from '../sect/sect_daily_advisor';
 import AllianceAdvisorPanel from '../sect/AllianceAdvisorPanel';
 import { allianceAdvisorView } from '../sect/alliance_advisor';
+import AllianceBossPanel from '../sect/AllianceBossPanel';
+import AllianceBossAdvisorPanel from '../sect/AllianceBossAdvisorPanel';
+import * as bossAdvisor from '../sect/alliance_boss_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
@@ -3934,6 +3937,107 @@ test('属性顾问折叠时零派生，展开后忽略心跳，属性、来源�
     act(() => tree?.unmount());
     render.mockRestore();
     derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('镇魔顾问折叠零派生，父级心跳零重绘，仅战况、出击资格和阵容变更刷新', () => {
+  const clock = testClock();
+  const render = spyOn(AllianceBossAdvisorPanel, 'type');
+  const derive = spyOn(bossAdvisor, 'deriveAllianceBossAdvisor');
+  const day = '2026-12-28';
+  const initial = {
+    day,
+    member: { attack_day: '' },
+    boss: {
+      kind: 'spirit_tide',
+      hp: 1000,
+      max_hp: 1000,
+      my_attacks: 0,
+      other_attackers: 0,
+    },
+    selectedDisciples: [{ id: 1, combat_power: 10, element: 0 }],
+  };
+  function Parent(props) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <AllianceBossPanel {...props} t={i18n.t.bind(i18n)} />
+      </>
+    );
+  }
+  const page = (props) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent {...props} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial));
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'alliance-boss-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    act(() =>
+      tree.update(
+        page({
+          ...initial,
+          member: { ...initial.member, contribution: 50 },
+        }),
+      ),
+    );
+    expect(tree.root.findByType('time').children).toEqual([
+      String(clock.getSnapshot()),
+    ]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    let props = initial;
+    for (const [change, expected] of [
+      [{ boss: { ...initial.boss, hp: 900 } }, { hpPct: 90 }],
+      [
+        { boss: { ...initial.boss, hp: 900, other_attackers: 2 } },
+        { hit: { bonus: 20, expected: 2007 / 21 } },
+      ],
+      [
+        { selectedDisciples: [{ id: 1, combat_power: 20, element: 0 }] },
+        { hit: { baseLow: 144 } },
+      ],
+      [{ member: { attack_day: day } }, { remaining: 6, today: 0 }],
+      [
+        {
+          boss: { ...initial.boss, hp: 900, my_attacks: 1, other_attackers: 2 },
+        },
+        { personal: { target: 3, gap: 2 } },
+      ],
+    ]) {
+      render.mockClear();
+      derive.mockClear();
+      props = { ...props, ...change };
+      act(() => tree.update(page(props)));
+      clock.tick();
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(derive.mock.results[0].value).toMatchObject(expected);
+    }
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(initial)));
+    expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });
