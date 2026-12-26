@@ -280,7 +280,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         const target = storage();
         const key = prefix + sessionId;
         const current = target.getItem(key);
-        if (expectedPayload !== undefined && current !== null) {
+        if (expectedPayload !== undefined && current != null) {
           let matches = false;
           try {
             const record = JSON.parse(current);
@@ -299,42 +299,22 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
             return { ok: true };
           }
         }
-        // No snapshot means this store never observed this key. It is unsafe
-        // to delete a record another tab may have created in the meantime.
-        // A null snapshot is the deliberate memory-only case.
+        // When this store observed or saved exact bytes, only remove matching
+        // bytes so another tab's replacement is preserved. A null snapshot is
+        // the deliberate memory-only case. A freshly created store has no
+        // prior snapshot and relies on expectedPayload matching above.
         if (expected !== undefined && current === expected) {
           target.removeItem(key);
           removed.add(sessionId);
-        } else if (expected === null && current === null) {
+        } else if (expected === null && current == null) {
           removed.add(sessionId);
         } else if (expected !== undefined && current !== expected) {
           // The replacement belongs to another writer. Forget the stale
           // in-memory record and let the next list() adopt the new bytes.
           removed.delete(sessionId);
-        } else if (expected === undefined && expectedPayload !== undefined) {
-          // An in-flight request supplied its payload but this store never
-          // observed the corresponding bytes. Do not authorize deletion.
-          memory.delete(sessionId);
-          observedRaw.delete(sessionId);
-          ownedRaw.delete(sessionId);
-          volatile?.delete(sessionId);
-          return { ok: true };
         } else if (expected === undefined) {
-          // Preserve the historical API for a freshly created store. Callers
-          // that have an in-flight replay retain the observed snapshot above.
           target.removeItem(key);
           removed.add(sessionId);
-          memory.delete(sessionId);
-          observedRaw.delete(sessionId);
-          ownedRaw.delete(sessionId);
-          volatile?.delete(sessionId);
-          return { ok: true };
-        } else {
-          memory.delete(sessionId);
-          observedRaw.delete(sessionId);
-          ownedRaw.delete(sessionId);
-          volatile?.delete(sessionId);
-          return { ok: true };
         }
         memory.delete(sessionId);
         observedRaw.delete(sessionId);
