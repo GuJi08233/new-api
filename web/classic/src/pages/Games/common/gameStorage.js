@@ -28,10 +28,11 @@ export const strictPuzzle = (game) =>
   game === 'tapa' ||
   game === 'hidato' ||
   game === 'norinori' ||
-  game === 'lits';
+  game === 'lits' ||
+  game === 'stitches';
 
 const boundedPuzzleKey =
-  /^(?:battleship|dominosa|fillomino|galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|shakashaka|shikaku|slant|starbattle|tapa|thermometers|yajilin):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|shakashaka|shikaku|slant|starbattle|tapa|thermometers|yajilin):/;
+  /^(?:battleship|dominosa|fillomino|galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|shakashaka|shikaku|slant|starbattle|stitches|tapa|thermometers|yajilin):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|shakashaka|shikaku|slant|starbattle|stitches|tapa|thermometers|yajilin):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -53,8 +54,8 @@ export function readGameStorage(
     if (
       raw !== null &&
       (key.startsWith('dominosa:v1:') ||
-        /^(?:galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|slant|tapa|thermometers|yajilin):v1:/.test(key) ||
-        /^game-replay:v1:\d+:(?:galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|tapa|thermometers|yajilin):/.test(key)) &&
+        /^(?:galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|slant|stitches|tapa|thermometers|yajilin):v1:/.test(key) ||
+        /^game-replay:v1:\d+:(?:galaxies|heyawake|hidato|kurodoko|lits|norinori|numberlink|stitches|tapa|thermometers|yajilin):/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
       throw new SyntaxError('Invalid puzzle record');

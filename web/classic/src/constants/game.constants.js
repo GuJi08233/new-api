@@ -237,6 +237,11 @@ export const getGameLevelNames = (t) => ({
     t('games.lits.medium'),
     t('games.lits.hard'),
   ],
+  stitches: [
+    t('games.stitches.easy'),
+    t('games.stitches.medium'),
+    t('games.stitches.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -359,6 +364,7 @@ export const GAME_ORDER = [
   'hidato',
   'norinori',
   'lits',
+  'stitches',
   'watersort',
   'onestroke',
   'triplematch',
@@ -478,6 +484,7 @@ export const GAME_SECTIONS = [
       'hidato',
       'norinori',
       'lits',
+      'stitches',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1008,6 +1015,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.lits.description'),
     score: 'level',
     scoreName: t('games.lits.score'),
+    isNew: true,
+  },
+  stitches: {
+    kind: 'skill',
+    name: t('games.stitches.name'),
+    description: t('games.stitches.description'),
+    score: 'level',
+    scoreName: t('games.stitches.score'),
     isNew: true,
   },
   watersort: {

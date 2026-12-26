@@ -1926,6 +1926,33 @@ export const LitsIcon = createGameIcon('LitsIcon', (id) => (
   </>
 ));
 
+// 缝线配对：三块拼布上的双孔绣线。
+export const StitchesIcon = createGameIcon('StitchesIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'silk'} x2='0' y2='1'>
+        <stop stopColor='#ffb85a' />
+        <stop offset='.45' stopColor='#f66836' />
+        <stop offset='1' stopColor='#ae332a' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#ffdfa4' />
+    <path d='M8 1h6v18h5v12H8a7 7 0 0 1-7-7V8a7 7 0 0 1 7-7Z' fill='#78beb3' />
+    <path d='M19 19h12v5a7 7 0 0 1-7 7h-5Z' fill='#e99793' />
+    <path d='M14 1v18h17M19 19v12' stroke='#433751' strokeWidth='1.5' />
+    <rect x='3.5' y='3.5' width='25' height='25' rx='5' stroke='#fff8de' strokeWidth='.9' strokeDasharray='1.8 1.4' />
+    <g fill='#422c37' stroke='#fff7d8' strokeWidth='.9'>
+      <circle cx='8' cy='11' r='2.65' />
+      <circle cx='20' cy='11' r='2.65' />
+      <circle cx='25' cy='15' r='2.2' />
+      <circle cx='25' cy='24' r='2.2' />
+    </g>
+    <path d='M8 11Q14 9 20 11M25 15q-1 4.5 0 9' stroke='#793929' strokeWidth='3.4' strokeLinecap='round' />
+    <path d='M8 10.8Q14 8.8 20 10.8M25 15q-1 4.5 0 9' stroke={`url(#${id}silk)`} strokeWidth='2.4' strokeLinecap='round' />
+    <rect x='1' y='1' width='30' height='30' rx='7' stroke='#433751' strokeWidth='1.5' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4814,6 +4841,7 @@ export const BESPOKE_GAME_ICONS = {
   hidato: HidatoIcon,
   norinori: NorinoriIcon,
   lits: LitsIcon,
+  stitches: StitchesIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
