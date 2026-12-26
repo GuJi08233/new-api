@@ -94,6 +94,13 @@ test.each([
   ],
   [
     'sect',
+    'SectGardenAdvisorPanel',
+    'sect_garden_advisor',
+    '.sc-garden-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'OfficersAdvisorPanel',
     'officers_advisor',
     '.sc-officers-advisor',
@@ -156,7 +163,7 @@ test.each([
           /\b(?:WendaoClockContext|useWendao\w*|Date\.now|gameGet|gamePost\w*|fetch|localStorage)\b/,
         );
       }
-      if (name === 'cave_advisor' || name === 'mission_advisor' || name === 'sect_alchemy_advisor') {
+      if (name === 'cave_advisor' || name === 'mission_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor') {
         expect(source, file).not.toMatch(
           /\b(?:WendaoClockContext|useWendaoDeadline|Date\.now)\b/,
         );
@@ -164,7 +171,7 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor', 'officers_advisor', 'sect_alchemy_advisor'].includes(name)) {
+        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor', 'officers_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
@@ -219,7 +226,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor') {
+    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor') {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -402,6 +409,10 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/DiscipleStudyCard.jsx',
     'sect/DiscipleAdvisorPanel.jsx',
     'sect/disciple_advisor.js',
+    'sect/SectAlchemyAdvisorPanel.jsx',
+    'sect/sect_alchemy_advisor.js',
+    'sect/SectGardenAdvisorPanel.jsx',
+    'sect/sect_garden_advisor.js',
     'sect/OfficersAdvisorPanel.jsx',
     'sect/officers_advisor.js',
     'sect/TournamentAdvisorPanel.jsx',
@@ -416,6 +427,8 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
     'sect/outpost_advisor.test.jsx',
+    'sect/sect_alchemy_advisor.test.jsx',
+    'sect/sect_garden_advisor.test.jsx',
     'sect/officers_advisor.test.jsx',
     'sect/tournament_advisor.test.jsx',
     'sect/alliance_advisor.test.jsx',
@@ -602,6 +615,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/meridian_codex.js',
     'sect/SectAlchemyAdvisorPanel.jsx',
     'sect/sect_alchemy_advisor.js',
+    'sect/SectGardenAdvisorPanel.jsx',
+    'sect/sect_garden_advisor.js',
     'sect/OfficersAdvisorPanel.jsx',
     'sect/officers_advisor.js',
     'sect/TournamentAdvisorPanel.jsx',

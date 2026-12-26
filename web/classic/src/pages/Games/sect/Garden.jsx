@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Button, Select, Tag } from '@douyinfe/semi-ui';
 import {
   ArrowLeft,
@@ -32,6 +38,8 @@ import { useTranslation } from 'react-i18next';
 import { gameGet, gamePostOnce } from '../common/api';
 import CropArt from '../wendao/art/CropArt';
 import { WendaoPanelContext, useWendao } from '../wendao/store';
+import SectGardenAdvisorPanel from './SectGardenAdvisorPanel';
+import { gardenBoard, sectGardenAdvisorView } from './sect_garden_advisor';
 import GardenAlmanacPanel from './GardenAlmanacPanel';
 import GardenWardCard from './GardenWardCard';
 import GardenBrewCard from './GardenBrewCard';
@@ -71,12 +79,24 @@ const CropYield = ({ crop }) => {
   return <CostChips cost={crop.yield} />;
 };
 
-const PlotCard = ({ plot, index, now, crops, sect, busy, act, visit }) => {
+const PlotCard = ({
+  plot,
+  index,
+  now,
+  crops,
+  field,
+  sect,
+  busy,
+  act,
+  visit,
+}) => {
   const { t } = useTranslation();
   const text = useSectText();
   const stage = plotStage(plot, now);
-  const name = plot.crop ? text.crops[plot.crop]?.name : t('空地');
-  const field = sect?.buildings.find((b) => b.key === 'field')?.level || 0;
+  const cropKey = Object.hasOwn(text.crops, plot.crop) ? plot.crop : undefined;
+  const name = plot.crop
+    ? (text.crops[cropKey]?.name ?? t('games.wendao.sectGardenAdvisor.unknown'))
+    : t('空地');
   const options = (crops || [])
     .filter((crop) => field >= crop.field)
     .map((crop) => ({
@@ -86,9 +106,9 @@ const PlotCard = ({ plot, index, now, crops, sect, busy, act, visit }) => {
     }));
   return (
     <div className={`sc-plot is-stage${stage}`}>
-      <CropArt crop={plot.crop} stage={stage} />
+      <CropArt crop={cropKey} stage={stage} />
       <strong className='sc-plot-name'>{name}</strong>
-      {stage > 0 && stage < 3 && (
+      {stage > 0 && stage < 3 && plot.ripe != null && (
         <>
           <Bar
             value={now - plot.planted}
@@ -394,7 +414,8 @@ const Neighbors = ({ now, busy, post, onEvents, onSync }) => {
 const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
   const { t } = useTranslation();
   const text = useSectText();
-  if (!sect.founded) {
+  const garden = useMemo(() => gardenBoard(sect?.garden), [sect?.garden]);
+  if (!sect?.founded) {
     return (
       <div className='sc-garden'>
         <p className='sc-muted sc-garden-tip'>
@@ -412,14 +433,15 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
       </div>
     );
   }
-  const garden = sect.garden;
-  const field = sect.buildings.find((b) => b.key === 'field')?.level || 0;
-  const ripe = garden.plots.filter((plot) => plot.crop && now >= plot.ripe);
-  const empty = garden.plots.filter((plot) => !plot.crop).length;
-  const gardenTimePct = sect.officer_bonus?.garden_time_pct || 0;
-  const gardenYieldPct =
-    (sect.officer_bonus?.garden_yield || 0) +
-    (sect.chronicle_bonus?.garden_yield || 0);
+  const view = sectGardenAdvisorView(sect);
+  const field =
+    Number.isSafeInteger(view.field?.level) && view.field.level > 0
+      ? view.field.level
+      : 0;
+  const ripe = garden.plots.filter((plot) => plot?.crop && now >= plot.ripe);
+  const empty = garden.plots.filter((plot) => plot && !plot.crop).length;
+  const gardenTimePct = view.timeCut;
+  const gardenYieldPct = view.steward + view.chronicle;
   return (
     <div className='sc-garden'>
       <h4 className='sc-heading'>
@@ -430,8 +452,8 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
         })}
         <span className='sc-muted'>
           {t('丰收几率 {{pct}}%，道友每浇灌一次 +{{more}}%', {
-            pct: garden.bumper,
-            more: garden.water_bumper,
+            pct: view.bumper,
+            more: view.waterBumper,
           })}
         </span>
         {(gardenTimePct > 0 || gardenYieldPct > 0) && (
@@ -457,22 +479,27 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
           {t('全部收获')}
         </Button>
       </h4>
+      <SectGardenAdvisorPanel {...view} />
       <GardenWardCard sect={sect} now={now} busy={busy} act={act} />
       <GardenBrewCard sect={sect} now={now} busy={busy} act={act} />
       <GardenAlmanacPanel sect={sect} busy={busy} act={act} />
       <div className='sc-plots'>
-        {garden.plots.map((plot, index) => (
-          <PlotCard
-            key={index}
-            plot={plot}
-            index={index}
-            now={now}
-            crops={garden.crops}
-            sect={sect}
-            busy={busy}
-            act={act}
-          />
-        ))}
+        {garden.plots.map(
+          (plot, index) =>
+            plot && (
+              <PlotCard
+                key={index}
+                plot={plot}
+                index={index}
+                now={now}
+                crops={garden.crops}
+                field={field}
+                sect={sect}
+                busy={busy}
+                act={act}
+              />
+            ),
+        )}
       </div>
       {garden.log.length > 0 && (
         <>

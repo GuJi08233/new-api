@@ -3751,3 +3751,79 @@ test('论剑大厅挂接演武，逐秒心跳不重绘，跨日丢弃旧写回�
     act(() => tree?.unmount());
   }
 });
+
+test('精简灵田快照保留原田号和操作，顾问不随成熟倒计时重算或代为播种', async () => {
+  const { value } = makeShell();
+  const action = mock();
+  const advisor = await import('./sect_garden_advisor');
+  const derive = spyOn(advisor, 'deriveSectGardenAdvisor');
+  const snapshot = {
+    founded: true,
+    now: BASE_NOW,
+    buildings: [null, { key: 'field', level: 3 }],
+    res: { stone: 25 },
+    garden: {
+      plots: [
+        null,
+        {},
+        { crop: 'qingcao', ripe: BASE_NOW + 1, waters: Infinity },
+        { crop: '__proto__', ripe: BASE_NOW + 2 },
+      ],
+      crops: [
+        null,
+        {
+          key: 'qingcao',
+          field: 1,
+          seconds: 3600,
+          seed: { stone: 10 },
+          yield: { herb: 72 },
+        },
+      ],
+    },
+  };
+  const page = (sect, now) =>
+    wrap(<Garden sect={sect} now={now} busy={false} act={action} />, value);
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(snapshot, BASE_NOW));
+    });
+    const button = (label) =>
+      tree.root.findAllByType('button').find((b) => textOf(b) === label);
+    expect(button('全部收获').props.disabled).toBe(true);
+    expect(derive).not.toHaveBeenCalled();
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'sect-garden-advisor-toggle' })
+        .props.onClick(),
+    );
+    act(() => tree.update(page({ ...snapshot }, BASE_NOW + 2)));
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(textOf(tree.root)).not.toMatch(
+      /NaN|Infinity|undefined|object Object/,
+    );
+    expect(action).not.toHaveBeenCalled();
+    expect(button('全部收获').props.disabled).toBe(false);
+    tree.root
+      .findByType('select')
+      .props.onChange({ target: { value: 'qingcao' } });
+    button('收获').props.onClick();
+    button('种满空地').props.onClick();
+    button('全部收获').props.onClick();
+    expect(action.mock.calls).toEqual([
+      ['plant', { index: 1, crop: 'qingcao' }],
+      ['harvest', { index: 2 }],
+      ['plant_all', { crop: 'qingcao' }],
+      ['harvest_all'],
+    ]);
+    act(() => tree.update(page({ founded: true, garden: null }, BASE_NOW)));
+    expect(button('全部收获').props.disabled).toBe(true);
+    act(() => tree.update(page({ founded: false }, BASE_NOW)));
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'sect-garden-advisor-panel' }),
+    ).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+  }
+});

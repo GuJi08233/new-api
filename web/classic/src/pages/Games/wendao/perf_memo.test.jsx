@@ -53,6 +53,8 @@ import { talismanView } from './world/talisman_codex';
 import AllianceMentorPanel from '../sect/AllianceMentorPanel';
 import AllianceVaultGuide from '../sect/AllianceVaultGuide';
 import DiscipleAdvisorPanel from '../sect/DiscipleAdvisorPanel';
+import SectGardenAdvisorPanel from '../sect/SectGardenAdvisorPanel';
+import { sectGardenAdvisorView } from '../sect/sect_garden_advisor';
 import GardenBrewCard from '../sect/GardenBrewCard';
 import GardenWardCard from '../sect/GardenWardCard';
 import SectEconomyPanel from '../sect/SectEconomyPanel';
@@ -2227,6 +2229,78 @@ test('丹房顾问展开时每秒心跳零重绘，库存变动后重算', () =>
     act(() => tree.update(page(169)));
     expect(render).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(tree.toJSON())).toContain('Up to 9 per batch');
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('灵田顾问展开后每秒心跳零重绘，仅在宗门同步后更新待收巡检', () => {
+  const clock = testClock(100);
+  const render = spyOn(SectGardenAdvisorPanel, 'type');
+  const plots = [{ crop: 'qingcao', ripe: 101 }, {}];
+  const crops = [
+    {
+      key: 'qingcao',
+      field: 1,
+      seconds: 3600,
+      seed: { stone: 10 },
+      yield: { herb: 60 },
+    },
+  ];
+  const buildings = [{ key: 'field', level: 1 }];
+  const res = { stone: 10 };
+  function Parent({ snapshotAt }) {
+    const time = useWendaoNow();
+    const view = sectGardenAdvisorView({
+      founded: true,
+      now: snapshotAt,
+      buildings,
+      res,
+      garden: { plots, crops, log: [] },
+      officer_bonus: { teaching_pct: time },
+    });
+    return (
+      <>
+        <time>{time}</time>
+        <SectGardenAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (snapshotAt) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshotAt={snapshotAt} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(100));
+    });
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'sect-garden-advisor-toggle' })
+        .props.onClick(),
+    );
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-garden-advisor-report',
+    });
+    const before = report.props;
+    expect(JSON.stringify(tree.toJSON())).toContain('Ready 0');
+    render.mockClear();
+    for (const second of [101, 102, 103]) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([String(second)]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).toHaveBeenCalledTimes(0);
+      expect(report.props).toBe(before);
+    }
+    act(() => tree.update(page(103)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('Ready 1');
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();

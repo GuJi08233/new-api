@@ -1,0 +1,168 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-garden-advisor {
+  margin-bottom: 8px;
+  --sc-garden-advisor-accent: #296353;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  flex: none;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper, #f5f0e5);
+  border: 1px solid var(--wd-line, #d4c8af);
+  border-radius: 12px;
+}
+
+:is(html.dark, body[theme-mode='dark']) .sc-garden-advisor {
+  --sc-garden-advisor-accent: var(--wd-jade, #73b58c);
+}
+
+.sc-garden-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-garden-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-garden-advisor button:hover {
+  background: var(--wd-paper-2, #eee7d7);
+}
+
+.sc-garden-advisor button:focus-visible {
+  outline: 2px solid var(--sc-accent, var(--sc-garden-advisor-accent));
+  outline-offset: -3px;
+}
+
+.sc-garden-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-garden-advisor button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-garden-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-ga-body,
+.sc-ga-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sc-ga-body {
+  padding: 0 12px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-ga-body :is(p, ol, ul, h4) {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.sc-ga-body p {
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-ga-body b {
+  color: var(--sc-garden-advisor-accent);
+}
+
+.sc-ga-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr));
+  gap: 6px;
+}
+
+.sc-ga-body :is(ol, ul):not(:empty) {
+  margin-top: 6px;
+}
+
+.sc-ga-line,
+.sc-ga-plots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.sc-ga-line {
+  justify-content: space-between;
+}
+
+.sc-ga-body li,
+.sc-ga-pick {
+  min-width: 0;
+  border-radius: 8px;
+  background: var(--wd-paper-2, #eee7d7);
+  padding: 8px 10px;
+}
+
+.sc-ga-pick,
+.sc-ga-grid li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sc-ga-pick {
+  border-inline-start: 3px solid var(--sc-garden-advisor-accent);
+}
+
+.sc-ga-pick strong {
+  font-size: 15px;
+}
+
+.sc-ga-plots li {
+  font-size: 12px;
+  padding: 3px 6px;
+}
+
+.sc-ga-plots .is-ripe {
+  box-shadow: inset 0 0 0 1px var(--wd-gold, #a37c43);
+}

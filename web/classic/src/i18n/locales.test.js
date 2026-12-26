@@ -325,7 +325,9 @@ test('the protected 63-key source range remains byte-for-byte unchanged', () => 
     expect(endKey, lang).toBeGreaterThan(start);
     const begin = source.lastIndexOf(0x0a, start) + 1;
     const end = source.indexOf(0x0a, endKey) + 1;
-    const digest = createHash('sha256').update(source.subarray(begin, end)).digest('hex');
+    const digest = createHash('sha256')
+      .update(source.subarray(begin, end))
+      .digest('hex');
     expect(digest, lang).toBe(PROTECTED_GAME_BLOCK_SHA256[lang]);
   }
 });
@@ -6375,7 +6377,9 @@ test('Tents covers all camping controls in seven locales', () => {
   const english = readLocale('en').data.translation;
   for (const lang of LOCALES) {
     const translation = readLocale(lang).data.translation;
-    const keys = Object.keys(translation).filter((key) => key.startsWith(prefix));
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
     expect(keys, lang).toEqual(expected);
     for (const key of keys) {
       const value = translation[key];
@@ -6395,7 +6399,9 @@ test('Tents covers all camping controls in seven locales', () => {
         expect(value, `${lang} · ${key}`).toMatch(/[ぁ-んァ-ン]/);
       }
       if (lang === 'zh-TW') {
-        expect(value, `${lang} · ${key}`).not.toMatch(/[灵连邻奖满储轻标开关载这过时请对总围边计]/u);
+        expect(value, `${lang} · ${key}`).not.toMatch(
+          /[灵连邻奖满储轻标开关载这过时请对总围边计]/u,
+        );
       }
     }
   }
@@ -6586,7 +6592,9 @@ test('Garden Brew has 63 localized strings with no source-language leakage', () 
   expect(expected).toHaveLength(63);
   for (const lang of LOCALES) {
     const { translation } = readLocale(lang).data;
-    const keys = Object.keys(translation).filter((key) => key.startsWith(prefix));
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
     expect(keys, lang).toEqual(expected);
     for (const key of keys) {
       const value = translation[key];
@@ -6825,14 +6833,18 @@ test('Akari has a complete localized control set in all seven locales', () => {
   const variables = { progress: ['lit', 'total'], cell: ['col', 'row'] };
   for (const lang of LOCALES) {
     const translation = readLocale(lang).data.translation;
-    const keys = Object.keys(translation).filter((key) => key.startsWith(prefix));
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
     expect(keys, lang).toEqual(expected);
     for (const key of keys) {
       const value = translation[key];
       const text = value.replace(INTERPOLATION_RE, '');
       expect(typeof value, lang + ' · ' + key).toBe('string');
       expect(text.trim().length, lang + ' · ' + key).toBeGreaterThan(0);
-      expect(interpolationMultiset(value), lang + ' · ' + key).toEqual(variables[key.slice(prefix.length)] ?? []);
+      expect(interpolationMultiset(value), lang + ' · ' + key).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
       if (lang !== 'zh-CN' && lang !== 'zh-TW' && lang !== 'ja')
         expect(text, lang + ' · ' + key).not.toMatch(/\p{Script=Han}/u);
       if (lang === 'ja') {
@@ -8534,7 +8546,9 @@ test('Kurodoko covers the board, controls and recovery in all seven locales', ()
     'pages/Games/kurodoko/Board.jsx',
   ]) {
     const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
-    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.kurodoko\.\w+)['"]/g))
+    for (const [, key] of code.matchAll(
+      /\bt\(\s*['"](games\.kurodoko\.\w+)['"]/g,
+    ))
       used.add(key);
   }
   const source = readLocale('zh-CN').data.translation;
@@ -8554,8 +8568,12 @@ test('Kurodoko covers the board, controls and recovery in all seven locales', ()
     const all = Object.keys(translation);
     const keys = all.filter((key) => key.startsWith(prefix));
     expect(keys, lang).toEqual(expected);
-    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
-    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
     for (const key of keys) {
       const label = lang + ' · ' + key;
       const value = translation[key];
@@ -8574,8 +8592,12 @@ test('Kurodoko covers the board, controls and recovery in all seven locales', ()
           /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
         );
         if (text.length > 4)
-          expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
-        expect(text, label).not.toMatch(/[视线盘标邻连键认奖领简难页过读销请师级]/u);
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        expect(text, label).not.toMatch(
+          /[视线盘标邻连键认奖领简难页过读销请师级]/u,
+        );
         expect(value, label).not.toBe(english[key]);
         expect(value, label).not.toBe(source[key]);
       } else if (lang === 'zh-TW') {
@@ -8652,7 +8674,9 @@ test('Yajilin translates the rulebook, controls, conflicts and receipts across a
     'pages/Games/yajilin/Board.jsx',
   ]) {
     const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
-    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.yajilin\.\w+)['"]/g))
+    for (const [, key] of code.matchAll(
+      /\bt\(\s*['"](games\.yajilin\.\w+)['"]/g,
+    ))
       used.add(key);
   }
   const cn = readLocale('zh-CN').data.translation;
@@ -8673,9 +8697,16 @@ test('Yajilin translates the rulebook, controls, conflicts and receipts across a
   for (const lang of LOCALES) {
     const { translation } = readLocale(lang).data;
     const all = Object.keys(translation);
-    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
-    expect(all.indexOf(expected[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
-    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(
+      all.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(expected);
+    expect(all.indexOf(expected[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
     for (const key of expected) {
       const label = lang + ' · ' + key;
       const value = translation[key];
@@ -8686,7 +8717,9 @@ test('Yajilin translates the rulebook, controls, conflicts and receipts across a
         variables[key.slice(prefix.length)] ?? [],
       );
       if (lang === 'ja') {
-        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
         expect(value, label).not.toBe(cn[key]);
         expect(text, label).not.toMatch(
           /[难盘线侧续选关连边页储涂邻奖额币规则这过认请题码键进简头复开闭环]/u,
@@ -9341,6 +9374,65 @@ test('Stitches translates the rulebook, controls, conflicts and receipts across 
       } else if (!['zh-CN', 'zh-TW', 'ja'].includes(lang)) {
         expect(text, label).not.toMatch(/\p{Script=Han}/u);
       }
+    }
+  }
+});
+
+test('R28-DB 宗门药圃顾问七语键与插值一致，日文和繁体单独检查字形', () => {
+  const prefix = 'games.wendao.sectGardenAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectGardenAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.sectGardenAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(41);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).toMatch(/\p{L}/u);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (!['zh-CN', 'zh-TW', 'ja'].includes(lang)) {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ\p{Script=Han}]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /[门药种规块长时仅开灵级顾问获丰锁暂无优换资阵纪缩传铁仓阶净够线轮产计备总额齐浇础个顺]/u,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[门药种规块长时仅开灵级顾问获丰锁暂无优换资阵纪缩传铁仓阶净够线轮产计备总额齐浇础个点顺余与后这达过节实满现还数费认库应议]/u,
+        );
+      }
+    }
+    if (lang === 'ja') {
+      const text = keys.map((key) => translation[key]).join('');
+      expect(text).toMatch(/\p{Script=Han}/u);
+      expect(text).toMatch(/[ぁ-んァ-ヶ]/u);
     }
   }
 });
