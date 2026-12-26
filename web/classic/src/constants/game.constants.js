@@ -297,6 +297,11 @@ export const getGameLevelNames = (t) => ({
     t('games.castlewall.medium'),
     t('games.castlewall.hard'),
   ],
+  aquapelago: [
+    t('games.aquapelago.easy'),
+    t('games.aquapelago.medium'),
+    t('games.aquapelago.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -431,6 +436,7 @@ export const GAME_ORDER = [
   'corral',
   'easyasabc',
   'castlewall',
+  'aquapelago',
   'watersort',
   'onestroke',
   'triplematch',
@@ -562,6 +568,7 @@ export const GAME_SECTIONS = [
       'corral',
       'easyasabc',
       'castlewall',
+      'aquapelago',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1188,6 +1195,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.castlewall.description'),
     score: 'level',
     scoreName: t('games.castlewall.score'),
+    isNew: true,
+  },
+  aquapelago: {
+    kind: 'skill',
+    name: t('games.aquapelago.name'),
+    description: t('games.aquapelago.description'),
+    score: 'level',
+    scoreName: t('games.aquapelago.score'),
     isNew: true,
   },
   watersort: {

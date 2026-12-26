@@ -2118,6 +2118,27 @@ export const CastleWallIcon = createGameIcon('CastleWallIcon', (id) => (
   </>
 ));
 
+export const AquapelagoIcon = createGameIcon('AquapelagoIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'lagoon'} x2='.25' y2='1'>
+        <stop stopColor='#91f5dd' />
+        <stop offset='1' stopColor='#0990a8' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={'url(#' + id + 'lagoon)'} stroke='#176778' />
+    <path d='M4 16q2 2 5 0m14 0q2 2 5 0M13 26q3 1.7 6 0' stroke='#e7fffb' strokeWidth='1.4' strokeLinecap='round' />
+    <path d='M7 24l9-9 9 9' stroke='#173549' strokeWidth='3' />
+    <g fill='#102f40' stroke='#203f51'>
+      <rect x='3.5' y='20.5' width='7' height='7' rx='2' />
+      <rect x='21.5' y='20.5' width='7' height='7' rx='2' />
+      <rect x='9.5' y='4' width='13' height='14' rx='3.5' />
+    </g>
+    <path d='M14 8.4c1.4-2.3 5.3-1.5 4.2 1-.4.9-1.3 1.4-2.7 1.4 4.8-.3 3.4 6-1.7 3' stroke='#ffdc78' strokeWidth='1.8' strokeLinecap='round' strokeLinejoin='round' />
+    <path d='M5 23v-.7h2m16 .7v-.7h2' stroke='#94ccca' strokeLinecap='round' />
+  </>
+));
+
 export const RippleIcon = createGameIcon('RippleIcon', (id) => (
   <>
     <defs>
@@ -5150,6 +5171,7 @@ export const BESPOKE_GAME_ICONS = {
   corral: CorralIcon,
   easyasabc: EasyAsABCIcon,
   castlewall: CastleWallIcon,
+  aquapelago: AquapelagoIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

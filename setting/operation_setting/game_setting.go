@@ -137,6 +137,7 @@ type GameSetting struct {
 	Corral       SkillRule `json:"corral"`
 	EasyAsABC    SkillRule `json:"easyasabc"`
 	CastleWall   SkillRule `json:"castlewall"`
+	Aquapelago   SkillRule `json:"aquapelago"`
 	Watersort   SkillRule `json:"watersort"`
 	Onestroke   SkillRule `json:"onestroke"`
 	TripleMatch SkillRule `json:"triplematch"`
@@ -416,6 +417,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"easyasabc":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"castlewall":   {Kind: GameKindSkill, MaxTierScore: 3},
+	"aquapelago":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"watersort":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"onestroke":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"triplematch": {Kind: GameKindSkill, MaxTierScore: 3},
@@ -880,6 +882,7 @@ func DefaultGameSetting() *GameSetting {
 		Corral:       dailyCoinRule(2, 180),
 		EasyAsABC:    dailyCoinRule(2, 180),
 		CastleWall:   dailyCoinRule(2, 180),
+		Aquapelago:   dailyCoinRule(2, 180),
 		Watersort:   dailyCoinRule(2, 180),
 		Onestroke:   dailyCoinRule(2, 150),
 		TripleMatch: dailyCoinRule(2, 180),
@@ -1104,6 +1107,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.EasyAsABC, true
 	case "castlewall":
 		return s.CastleWall, true
+	case "aquapelago":
+		return s.Aquapelago, true
 	case "watersort":
 		return s.Watersort, true
 	case "onestroke":

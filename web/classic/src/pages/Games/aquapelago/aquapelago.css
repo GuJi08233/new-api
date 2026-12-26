@@ -1,0 +1,557 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.aquapelago-page {
+  --ink: #103147;
+  --tide: #006c73;
+  --faded: #4c6572;
+  --line: #25657538;
+  --paper: #f8fbf4;
+  --red: #af312c;
+  --action: #006c73;
+  --button: #fffef8;
+  --selected: #d6f3ed;
+  --bar: #fffcf3eb;
+  --coin: #92571a;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #87d1c980, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #85d5de85, transparent 55%), #eff6ef;
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+:is(body[theme-mode='dark'], html.dark) .aquapelago-page {
+  --ink: #eaf7fa;
+  --tide: #85e6dc;
+  --faded: #bad2d9;
+  --line: #acdbe040;
+  --paper: #123142;
+  --red: #ffab9e;
+  --button: #1b4052;
+  --selected: #134d55;
+  --bar: #0b202eeb;
+  --coin: #ffda85;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse at 0 80%, #0b585980, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #1a4b6385, transparent 55%), #0a1d29;
+}
+.is-game-viewport .aquapelago-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.aquapelago-page *,
+.aquapelago-page *::before,
+.aquapelago-page *::after {
+  box-sizing: border-box;
+}
+.aquapelago-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.aquapelago-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.aquapelago-page button,
+.aquapelago-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--button);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.aquapelago-page svg {
+  flex-shrink: 0;
+}
+.aquapelago-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.aquapelago-page :is(button, a):focus-visible {
+  outline: 2px solid var(--tide);
+  outline-offset: 3px;
+}
+.aquapelago-page [role='alert'] {
+  color: var(--red);
+}
+.aquapelago-page > p,
+.aquapelago-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.aquapelago-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.aquapelago-bar a,
+.aquapelago-bar button,
+.aquapelago-page .aquapelago-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--tide);
+  padding: 6px;
+}
+.aquapelago-brand,
+.aquapelago-bar > span,
+.aquapelago-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.aquapelago-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.08em;
+}
+.aquapelago-bar > span,
+.aquapelago-side strong {
+  color: var(--coin);
+  font-variant-numeric: tabular-nums;
+}
+.aquapelago-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.aquapelago-content main {
+  min-width: 0;
+}
+.aquapelago-stage,
+.aquapelago-side section,
+.aquapelago-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #12455c12,
+    0 2px 2px #1136550d;
+}
+.aquapelago-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.aquapelago-stage > * {
+  max-width: 100%;
+}
+.aquapelago-intro {
+  padding-top: 2rem;
+  padding-bottom: 2.5rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.aquapelago-art {
+  width: calc(100% + 4rem);
+  max-width: none;
+  margin-top: -2rem;
+  pointer-events: none;
+}
+.aquapelago-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+}
+.aquapelago-intro > p {
+  max-width: 29rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.aquapelago-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.aquapelago-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.aquapelago-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.aquapelago-tools [aria-pressed='true'],
+.aquapelago-levels [aria-pressed='true'] {
+  color: var(--tide);
+  border-color: var(--tide);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--tide);
+}
+.aquapelago-actions,
+.aquapelago-toolbar,
+.aquapelago-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.aquapelago-actions p {
+  width: 100%;
+}
+.aquapelago-page .aquapelago-primary {
+  background: var(--action);
+  color: #fffef8;
+  border-color: var(--tide);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #13385126;
+}
+.aquapelago-actions .aquapelago-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.aquapelago-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.aquapelago-side section,
+.aquapelago-pending {
+  padding: 1.15rem 1.2rem;
+}
+.aquapelago-pending {
+  margin-bottom: 1rem;
+}
+.aquapelago-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.aquapelago-side svg {
+  color: var(--tide);
+}
+.aquapelago-side p + p {
+  margin-top: 0.5rem;
+}
+.aquapelago-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.aquapelago-tip {
+  margin-top: 0.9rem;
+  background: #8cdad430;
+  border-left: 2px solid #39999b;
+  padding: 0 0.65rem;
+}
+.aquapelago-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.aquapelago-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.aquapelago-round-head,
+.aquapelago-nav {
+  display: flex;
+  width: min(100%, 540px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.aquapelago-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.aquapelago-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.aquapelago-round-head span,
+.aquapelago-nav {
+  color: var(--tide);
+  font-variant-numeric: tabular-nums;
+}
+.aquapelago-tools {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.aquapelago-tools button {
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.aquapelago-message {
+  color: var(--tide);
+}
+.aquapelago-overview {
+  width: 64px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.aquapelago-nav button {
+  padding: 0;
+}
+.aquapelago-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.aquapelago-board {
+  contain: layout style;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 64px));
+  margin: 0 auto;
+  background: #fffefa;
+  border-radius: 4px;
+  outline: 1px solid #246678;
+  box-shadow:
+    0 0 0 5px var(--paper),
+    0 0 0 6px #1a546c68,
+    0 8px 18px #153f5326;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.aquapelago-page .aquapelago-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.5px #597a888f;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--display);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.aquapelago-page .aquapelago-cell[data-value='1'] {
+  background-color: #a5e9e2;
+}
+.aquapelago-wave {
+  width: 49%;
+  fill: none;
+  stroke: #11747e;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.aquapelago-cell b {
+  position: relative;
+  color: #ffdc80;
+  text-shadow: 0 2px 2px #031929;
+  font:
+    750 1em/1 ui-rounded,
+    system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+.aquapelago-cell i {
+  pointer-events: none;
+  position: absolute;
+  inset: 6%;
+  border-radius: 19% 15% 22% 16%;
+  background:
+    linear-gradient(145deg, #ffffff17 0 25%, transparent 26%),
+    linear-gradient(32deg, #092438 0 35%, #194054 36% 76%, #235268 77%);
+  box-shadow:
+    inset 0 2px 0 #699395,
+    inset 0 -3px 0 #061522,
+    0 1px 2px #03151b26;
+}
+.aquapelago-cell[data-clue] i {
+  background: linear-gradient(150deg, #21455b, #071929 75%);
+  box-shadow:
+    inset 0 0 0 2px #071929,
+    inset 0 0 0 3px #c8a566;
+}
+.aquapelago-board .aquapelago-bridges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.aquapelago-page .aquapelago-cell[aria-invalid='true'] {
+  background-color: #ffe0d3;
+  box-shadow: inset 0 0 0 1.5px #d45643;
+}
+.aquapelago-cell[aria-invalid='true'] .aquapelago-wave {
+  stroke: #af312c;
+}
+.aquapelago-cell[aria-invalid='true'] i {
+  background: linear-gradient(145deg, #ab3732, #631d2b);
+  box-shadow: inset 0 0 0 2px #dc5642;
+}
+.aquapelago-cell[data-chain]::after {
+  content: '!';
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: #af312c;
+  color: white;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font: 700 14px/16px sans-serif;
+}
+.aquapelago-cell[data-chain='over']::after {
+  content: '+';
+}
+.aquapelago-cell[data-chain='under']::after {
+  content: '−';
+}
+.aquapelago-page .aquapelago-cell:focus-visible {
+  outline-offset: -2px;
+  outline: 3px solid #d98218;
+  z-index: 1;
+}
+.aquapelago-page .aquapelago-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.aquapelago-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.aquapelago-play {
+  gap: 0.8rem;
+}
+.aquapelago-play .aquapelago-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .aquapelago-page button:enabled:hover,
+  .aquapelago-bar a:hover {
+    border-color: #237688;
+  }
+  .aquapelago-page .aquapelago-primary:enabled:hover {
+    background: #104758;
+  }
+  .aquapelago-page
+    .aquapelago-cell[data-value='0'][aria-disabled='false'][aria-invalid='false']:hover {
+    background-color: #c7e7e7;
+  }
+}
+@media (max-width: 815px) {
+  .aquapelago-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .aquapelago-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .aquapelago-intro {
+    padding: 1.8rem 14px;
+  }
+  .aquapelago-art {
+    width: calc(100% + 2rem);
+    margin-top: -1.8rem;
+  }
+  .aquapelago-side {
+    margin-top: 1rem;
+  }
+  .aquapelago-toolbar {
+    gap: 0.4rem;
+  }
+  .aquapelago-toolbar button {
+    padding: 6px 9px;
+  }
+  .aquapelago-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .aquapelago-brand {
+    display: none;
+  }
+  .aquapelago-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .aquapelago-bar > span {
+    margin-left: auto;
+  }
+  .aquapelago-levels {
+    gap: 0.35rem;
+  }
+  .aquapelago-levels strong {
+    font-size: 1.1rem;
+  }
+  .aquapelago-art {
+    width: calc(100% + 2rem);
+  }
+  .aquapelago-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .aquapelago-tools button {
+    flex-direction: column;
+    padding: 5px 2px;
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .aquapelago-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aquapelago-page button,
+  .aquapelago-bar a {
+    transition: none;
+  }
+}
