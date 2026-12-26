@@ -8525,3 +8525,62 @@ test('Yajilin translates the rulebook, controls, conflicts and receipts across a
     }
   }
 });
+
+test('灵树接枝七语键、插值、文字体系与受保护游戏区块', () => {
+  const prefix = 'games.wendao.spiritGraft.';
+  const card = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/SpiritGraftCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      card.matchAll(/\bt\(\s*['"](games\.wendao\.spiritGraft\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(29);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (key === prefix + 'grades') expect(text, label).toContain('2');
+      if (key === prefix + 'rules') expect(text, label).toContain('90');
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[灵树脉导转顺费轻时润连弯极绽销达请库满腾间暂确战报实气计叶]/u,
+        );
+        if (!['daily', 'cap'].includes(key.slice(prefix.length))) {
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[灵树脉导转顺费轻点时让过润顶网弯极绽销达请库满腾间暂确战报实气计数叶内尽结寻]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -265,6 +265,8 @@ func init() {
 			group.POST("/arena-drill/settle", middleware.GameActionRateLimit("wendao-arena-drill-settle"), actArenaDrill(true))
 			group.GET("/vein-breath", middleware.GamePollRateLimit("wendao-vein-breath-view"), getVeinBreath)
 			group.POST("/vein-breath/settle", middleware.GameActionRateLimit("wendao-vein-breath"), settleVeinBreath)
+			group.GET("/spirit-graft", middleware.GamePollRateLimit("wendao-spirit-graft-view"), getSpiritGraft)
+			group.POST("/spirit-graft/settle", middleware.GameActionRateLimit("wendao-spirit-graft"), settleSpiritGraft)
 			group.GET("/relic-dig", middleware.GamePollRateLimit("wendao-relic-dig-view"), getRelicDig)
 			group.POST("/relic-dig/probe", middleware.GameActionRateLimit("wendao-relic-dig"), actRelicDig("cell"))
 			group.POST("/relic-dig/settle", middleware.GameActionRateLimit("wendao-relic-dig"), actRelicDig("target"))

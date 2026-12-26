@@ -487,6 +487,7 @@ const SpiritBasinCard = ({ basin, now: nowProp, busy, act }) => {
 };
 
 const CaveHeader = React.memo(function CaveHeader({
+  graft,
   hero,
   info,
   res,
@@ -532,6 +533,8 @@ const CaveHeader = React.memo(function CaveHeader({
       )}
       {hero.spirit_tree && (
         <SpiritTree
+          graft={graft}
+          inBattle={Boolean(hero.battle)}
           tree={hero.spirit_tree}
           now={nowProp}
           fallbackNow={hero.now}
@@ -561,6 +564,7 @@ const CaveHeader = React.memo(function CaveHeader({
 // 洞府：宗主本人修行的地方。顶上一幅洞府图与灵脉聚宝盆，开辟了的屋子点亮；下面分屋子、丹室、器室、灵兽、经脉五栏切换。focus 是从顶上的
 // 待办或落败复盘点过来时要打开的那一块。
 const Cave = ({
+  graft,
   info,
   hero,
   res,
@@ -615,6 +619,7 @@ const Cave = ({
   return (
     <div className='cv-cave'>
       <CaveHeader
+        graft={graft}
         hero={hero}
         info={info}
         res={res}

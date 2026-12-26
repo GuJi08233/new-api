@@ -81,6 +81,9 @@ type Save struct {
 	// 周天引气的永久道印和最近一次结算凭证。23 版旧档不需要迁移。
 	VeinBreath        *VeinBreathState `json:"vein_breath,omitempty"`
 	VeinBreathArchive []Receipt        `json:"vein_breath_archive,omitempty"`
+	// 灵树接枝仅在首次成功接通后写入。
+	SpiritGraft        *SpiritGraftState `json:"spirit_graft,omitempty"`
+	SpiritGraftArchive []Receipt         `json:"spirit_graft_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
@@ -161,10 +164,11 @@ func ParseSave(data string) (*Save, error) {
 				strings.Contains(fieldErr.Field, "arena_drill") ||
 				strings.Contains(fieldErr.Field, "relic_dig") ||
 				strings.Contains(fieldErr.Field, "vein_breath") ||
-				(strings.Contains(fieldErr.Field, "receipts.") && strings.Contains(data, "vein_breath")) ||
+				(strings.Contains(fieldErr.Field, "receipts.") && (strings.Contains(data, "vein_breath") || strings.Contains(data, "spirit_graft"))) ||
 				strings.Contains(fieldErr.Field, "star_observatory") ||
 				strings.Contains(fieldErr.Field, "talisman_seal") ||
 				strings.Contains(fieldErr.Field, "meridian_flow") ||
+				strings.Contains(fieldErr.Field, "spirit_graft") ||
 				(strings.HasPrefix(fieldErr.Field, "receipts.") && strings.Contains(data, "meridian_flow")) ||
 				strings.Contains(fieldErr.Field, "market_appraise") ||
 				strings.Contains(fieldErr.Field, "pill_refine")) {
@@ -181,6 +185,9 @@ func ParseSave(data string) (*Save, error) {
 	}
 	if (save.MeridianFlow != nil || save.MeridianFlowArchive != nil || strings.Contains(data, "meridian_flow")) &&
 		!save.validMeridianFlowEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.SpiritGraft != nil || save.SpiritGraftArchive != nil || strings.Contains(data, "spirit_graft")) && !save.validSpiritGraftEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

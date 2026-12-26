@@ -22,6 +22,7 @@ import { Droplets, Sparkles, Wind, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWendaoNow } from '../context';
 import { getEquipQualityText, getEquipSlotText } from './text';
+import SpiritGraftCard from './SpiritGraftCard';
 import './spirit_tree.css';
 
 const rareNames = { zhuguo: '朱果', lingzhi: '九叶灵芝', lotus: '七彩莲' };
@@ -195,13 +196,23 @@ const TreeRules = memo(function TreeRules({
   );
 });
 
-const SpiritTree = ({ tree, now: nowProp, fallbackNow, busy, act }) => {
+const SpiritTree = ({
+  tree,
+  now: nowProp,
+  fallbackNow,
+  busy,
+  act,
+  graft,
+  inBattle,
+}) => {
   const { t } = useTranslation();
   const inFlight = useRef(false);
   const [harvest, setHarvest] = useState({ seq: 0, drops: [] });
   const now = useWendaoNow((time) => {
     if (nowProp != null) return nowProp;
     if (!tree?.next_charge_at || tree.charges >= tree.max_charges) {
+      // 满露时只订阅校时后的 UTC 日界，避免靠设备时钟换盘或每秒重绘。
+      if (graft && time > 0) return Math.floor(time / 86400) * 86400;
       return fallbackNow ?? 0;
     }
     return time;
@@ -317,6 +328,19 @@ const SpiritTree = ({ tree, now: nowProp, fallbackNow, busy, act }) => {
       <div aria-live='polite' aria-atomic='true'>
         {harvest.seq > 0 && <Harvest key={harvest.seq} drops={harvest.drops} />}
       </div>
+      {graft && (
+        <SpiritGraftCard
+          get={graft.get}
+          post={graft.post}
+          onRefresh={graft.onRefresh}
+          busy={Boolean(busy || inBattle)}
+          utcDay={
+            now > 0 && now < 253402300800
+              ? new Date(now * 1000).toISOString().slice(0, 10)
+              : ''
+          }
+        />
+      )}
     </section>
   );
 };

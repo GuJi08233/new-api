@@ -75,6 +75,8 @@ import ForgeTemperCard from './cave/ForgeTemperCard';
 import PillRefineCard from './cave/PillRefineCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
 import TalismanSealCard from './world/TalismanSealCard';
+import SpiritTree from './cave/SpiritTree';
+import SpiritGraftCard from './cave/SpiritGraftCard';
 import VeinBreathCard from './world/VeinBreathCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
@@ -1677,4 +1679,95 @@ test('周天贯脉折叠和行气时均不随一秒心跳重绘', async () => {
     act(() => tree?.unmount());
   }
   expect(listeners.size).toBe(0);
+});
+
+test('灵树倒计时每秒更新，接枝棋盘不重绘、不重读、不丢手顺', async () => {
+  const clock = testClock();
+  const render = spyOn(SpiritGraftCard, 'type');
+  const spiritTree = {
+    charges: 1,
+    max_charges: 12,
+    recharge_seconds: 1800,
+    next_charge_at: 1700000060,
+    level: 2,
+    max_level: 10,
+    exp: 1,
+    exp_need: 35,
+    pity: 1,
+    pity_limit: 10,
+    today: 1,
+    pool: {
+      common_pct: 69,
+      spirit_pct: 24,
+      gold_pct: 7,
+      yield_pct: 100,
+      rare: [],
+    },
+  };
+  let reads = 0;
+  const graft = {
+    async get() {
+      reads++;
+      return {
+        data: {
+          day: new Date(clock.getSnapshot() * 1000).toISOString().slice(0, 10),
+          initial: [11, 11, 13, 7, 12, 10, 1, 10, 8],
+          par: 4,
+          done: false,
+          solves: 0,
+          milestones: [3, 10, 25].map((at) => ({ at, lit: false })),
+        },
+      };
+    },
+    post: noOp,
+    onRefresh: noOp,
+  };
+  const scene = (tree) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <SpiritTree
+          tree={tree}
+          act={noOp}
+          graft={graft}
+          fallbackNow={1700000000}
+        />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(scene(spiritTree));
+    });
+    expect(clock.listeners.size).toBe(1);
+    const grid = tree.root.findByProps({ className: 'wd-graft-grid' });
+    act(() => grid.findAllByType('button')[7].props.onClick());
+    const cells = grid.findAllByType('button').map((b) => b.props);
+    expect(cells[7]['data-fed']).toBe(true);
+    expect(JSON.stringify(tree.toJSON())).toContain('1:00');
+    render.mockClear();
+    clock.tick(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('0:59');
+    expect(render).not.toHaveBeenCalled();
+    grid
+      .findAllByType('button')
+      .forEach((b, i) => expect(b.props).toBe(cells[i]));
+    expect(reads).toBe(1);
+    // 满露时没有倒计时，仍要按服务端校时的 UTC 午夜换盘。
+    act(() =>
+      tree.update(scene({ ...spiritTree, charges: 12, next_charge_at: 0 })),
+    );
+    clock.tick(1);
+    expect(render).not.toHaveBeenCalled();
+    await act(async () => {
+      clock.tick(86400 - (clock.getSnapshot() % 86400));
+    });
+    expect(reads).toBe(2);
+    expect(render).toHaveBeenCalled();
+    expect(JSON.stringify(tree.toJSON())).toContain('Moves 0/24');
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
 });

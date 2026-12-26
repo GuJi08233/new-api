@@ -31,8 +31,10 @@ import {
   IllustrationConstructionDark,
 } from '@douyinfe/semi-illustrations';
 import { useTranslation } from 'react-i18next';
+import { API as gameClient } from '../../../helpers';
 import { RuleList, SideBox, StageMessage } from '../common/SideBox';
 import {
+  gameGet,
   gamePost,
   gamePostOnce,
   requestReceiptFor,
@@ -110,6 +112,21 @@ export const CaveStage = () => {
   const fortuneReceipt = useRef(null);
   const tuningReceipt = useRef(null);
   const fortuneUsed = heroState.hero?.fortune_tree?.used;
+  const graft = useMemo(
+    () => ({
+      get: gameGet,
+      // 共享 gamePost 不转发取消信号，跨日和卸载时应同时中止读写。
+      async post(url, body, config) {
+        const { data } = await gameClient.post(url, body, {
+          ...config,
+          skipErrorHandler: true,
+        });
+        return data.success ? { data: data.data } : { error: data.message };
+      },
+      onRefresh: syncTravelHero,
+    }),
+    [syncTravelHero],
+  );
 
   useLayoutEffect(() => {
     latestHero.current = heroState.hero;
@@ -387,6 +404,7 @@ export const CaveStage = () => {
         )}
         <WendaoSuspense>
           <Cave
+            graft={graft}
             info={info}
             hero={heroState.hero}
             res={heroState.res}
