@@ -8640,3 +8640,62 @@ test('Map Advisor uses the same localized labels and variables after the protect
     }
   }
 });
+
+test('R27-CW 执事顾问七语键、插值和日文与繁体字形完整，位于受保护区块之后', () => {
+  const prefix = 'games.wendao.officersAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/OfficersAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.officersAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(25);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ\p{Script=Han}]/u);
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).not.toMatch(
+          /[长顾问锁级时开门纳议换补荐暂资评质炼灵节缩铁历练论剑战录伤职仅总优齐调动筑领护传执额]/,
+        );
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[长顾问锁级时开门纳议换补荐暂资评质炼灵节缩铁历练论剑战录伤职仅总优齐调动筑领护传执额净设后无满选过与会达]/,
+        );
+      }
+    }
+    if (lang === 'ja') {
+      const text = keys.map((key) => translation[key]).join('');
+      expect(text).toMatch(/\p{Script=Han}/u);
+      expect(text).toMatch(/[ぁ-んァ-ヶ]/u);
+    }
+  }
+});

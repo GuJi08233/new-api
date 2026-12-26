@@ -79,6 +79,13 @@ test.each([
   ],
   [
     'sect',
+    'OfficersAdvisorPanel',
+    'officers_advisor',
+    '.sc-officers-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'MissionAdvisorPanel',
     'mission_advisor',
     '.sc-mission-advisor',
@@ -130,7 +137,7 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor'].includes(name)) {
+        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor', 'officers_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
@@ -174,7 +181,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (name === 'tournament_advisor') {
+    if (name === 'tournament_advisor' || name === 'officers_advisor') {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -326,6 +333,8 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'sect/DiscipleStudyCard.jsx',
     'sect/DiscipleAdvisorPanel.jsx',
     'sect/disciple_advisor.js',
+    'sect/OfficersAdvisorPanel.jsx',
+    'sect/officers_advisor.js',
     'sect/TournamentAdvisorPanel.jsx',
     'sect/tournament_advisor.js',
     'sect/MissionAdvisorPanel.jsx',
@@ -335,6 +344,7 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'sect/OutpostAdvisorPanel.jsx',
     'sect/outpost_advisor.js',
     'sect/outpost_advisor.test.jsx',
+    'sect/officers_advisor.test.jsx',
     'sect/tournament_advisor.test.jsx',
     'sect/alliance_advisor.test.jsx',
     'sect/mission_advisor.test.jsx',
@@ -515,6 +525,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
+    'sect/OfficersAdvisorPanel.jsx',
+    'sect/officers_advisor.js',
     'sect/TournamentAdvisorPanel.jsx',
     'sect/tournament_advisor.js',
     'sect/MissionAdvisorPanel.jsx',

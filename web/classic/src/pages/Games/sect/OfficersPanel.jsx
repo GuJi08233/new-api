@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Button, Select } from '@douyinfe/semi-ui';
 import {
   Award,
@@ -30,6 +30,15 @@ import {
 import { useTranslation } from 'react-i18next';
 import { OFFICER_POSTS } from './text';
 import { realmLabel, useSectText } from './parts';
+import OfficersAdvisorPanel from './OfficersAdvisorPanel';
+import {
+  hasOfficerRealm,
+  officerAtHome,
+  officerNameIndices,
+  officerRoster,
+  officersAdvisorView,
+  snapshotOfficerBonus,
+} from './officers_advisor';
 
 const POST_ICONS = {
   teaching: BookOpen,
@@ -38,8 +47,9 @@ const POST_ICONS = {
   guardian: Shield,
 };
 
-function bonusReadout(slot, t) {
-  switch (slot.post) {
+function bonusReadout(view, t) {
+  const slot = snapshotOfficerBonus(view.post, view);
+  switch (view.post) {
     case 'teaching':
       return slot.teaching_pct
         ? t('全宗修炼 +{{pct}}%', { pct: slot.teaching_pct })
@@ -47,22 +57,22 @@ function bonusReadout(slot, t) {
     case 'alchemy':
       return slot.alchemy_score || slot.alchemy_disc
         ? t('丹室品质 +{{score}} · 丹房折扣 -{{disc}}%', {
-            score: slot.alchemy_score || 0,
-            disc: slot.alchemy_disc || 0,
+            score: slot.alchemy_score ?? '—',
+            disc: slot.alchemy_disc ?? '—',
           })
         : '';
     case 'garden':
       return slot.garden_time_pct || slot.garden_yield
         ? t('生长 -{{time}}% · 收成 +{{yield}}%', {
-            time: slot.garden_time_pct || 0,
-            yield: slot.garden_yield || 0,
+            time: slot.garden_time_pct ?? '—',
+            yield: slot.garden_yield ?? '—',
           })
         : '';
     case 'guardian':
       return slot.mission_pct || slot.combat_pct
         ? t('历练 +{{mission}}% · 斗法战力 +{{combat}}%', {
-            mission: slot.mission_pct || 0,
-            combat: slot.combat_pct || 0,
+            mission: slot.mission_pct ?? '—',
+            combat: slot.combat_pct ?? '—',
           })
         : '';
     default:
@@ -74,24 +84,27 @@ function bonusReadout(slot, t) {
 const OfficersPanel = ({ sect, now, busy, act }) => {
   const { t } = useTranslation();
   const text = useSectText();
-  const disciples = sect?.disciples || [];
-  const rawSlots = sect?.officers || [];
-  const slotByPost = new Map(rawSlots.map((slot) => [slot.post, slot]));
-  const slots = OFFICER_POSTS.map(
-    (post) => slotByPost.get(post) || { post, disciple_id: 0, active: false },
+  const view = officersAdvisorView(sect);
+  const { disciples, officers, expeditionTeam, snapshotAt } = view;
+  const { roster, slots, occupied, away } = useMemo(
+    () => officerRoster({ disciples, officers, expeditionTeam, snapshotAt }),
+    [disciples, officers, expeditionTeam, snapshotAt],
   );
-
-  const occupiedIds = new Set(
-    slots.map((slot) => slot.disciple_id).filter(Boolean),
-  );
-  const eligible = disciples.filter(
-    (d) =>
-      d.realm >= 1 &&
-      !d.mission &&
-      !d.outpost &&
-      d.injured <= now &&
-      !occupiedIds.has(d.id),
-  );
+  // Keep appointment controls independent of the advisor's scoring inputs.
+  const options = [];
+  for (const d of roster.values()) {
+    if (
+      !hasOfficerRealm(d) ||
+      occupied.has(d.id) ||
+      !officerAtHome(d, now ?? snapshotAt, away)
+    )
+      continue;
+    const name = text.name(officerNameIndices(d.name)) || `#${d.id}`;
+    options.push({
+      value: d.id,
+      label: `${name} · ${text.realms[d.realm] ?? '—'}`,
+    });
+  }
   const activeCount = slots.filter((slot) => slot.active).length;
 
   return (
@@ -106,13 +119,12 @@ const OfficersPanel = ({ sect, now, busy, act }) => {
           })}
         </span>
       </h4>
+      <OfficersAdvisorPanel {...view} />
       <div className='sc-officers-grid'>
         {slots.map((slot) => {
           const Icon = POST_ICONS[slot.post] || Award;
           const meta = text.officers?.[slot.post];
-          const holder = slot.disciple_id
-            ? disciples.find((d) => d.id === slot.disciple_id)
-            : null;
+          const holder = roster.get(slot.disciple_id);
           const readout = bonusReadout(slot, t);
           const stateCls = slot.active
             ? 'is-active'
@@ -138,12 +150,21 @@ const OfficersPanel = ({ sect, now, busy, act }) => {
                       : t('空缺')}
                 </span>
               </div>
-              {holder ? (
+              {slot.disciple_id ? (
                 <>
                   <div className='sc-officer-holder'>
-                    <strong>{text.name(holder.name)}</strong>
+                    <strong>
+                      {text.name(officerNameIndices(holder?.name)) ||
+                        `#${slot.disciple_id}`}
+                    </strong>
                     <span className='sc-muted'>
-                      {realmLabel(text, t, holder.realm, holder.layer)}
+                      {Number.isSafeInteger(holder?.realm) &&
+                        text.realms[holder.realm] &&
+                        (Number.isSafeInteger(holder.layer) &&
+                        holder.layer >= 1 &&
+                        holder.layer <= 9
+                          ? realmLabel(text, t, holder.realm, holder.layer)
+                          : text.realms[holder.realm])}
                     </span>
                   </div>
                   {readout && (
@@ -155,48 +176,44 @@ const OfficersPanel = ({ sect, now, busy, act }) => {
                         : readout}
                     </p>
                   )}
-                  <div className='sc-officer-foot'>
-                    <Button
-                      size='small'
-                      type='tertiary'
-                      theme='borderless'
-                      icon={<UserMinus size={13} />}
-                      disabled={busy}
-                      onClick={() => act('vacate_officer', { post: slot.post })}
-                    >
-                      {t('卸任')}
-                    </Button>
-                  </div>
                 </>
               ) : (
-                <>
-                  <p className='sc-muted sc-officer-desc'>{meta?.desc}</p>
-                  <div className='sc-officer-foot'>
-                    {eligible.length > 0 ? (
-                      <Select
-                        size='small'
-                        className='sc-full-select'
-                        aria-label={t('任命{{post}}', { post: meta?.name })}
-                        placeholder={t('任命执事…')}
-                        value={undefined}
-                        disabled={busy}
-                        onChange={(disciple) =>
-                          act('appoint_officer', {
-                            post: slot.post,
-                            disciple: Number(disciple),
-                          })
-                        }
-                        optionList={eligible.map((d) => ({
-                          value: d.id,
-                          label: `${text.name(d.name)} · ${text.realms[d.realm]}`,
-                        }))}
-                      />
-                    ) : (
-                      <span className='sc-muted'>{t('暂无可任筑基弟子')}</span>
-                    )}
-                  </div>
-                </>
+                <p className='sc-muted sc-officer-desc'>{meta?.desc}</p>
               )}
+              <div className='sc-officer-foot'>
+                {!!slot.disciple_id && (
+                  <Button
+                    size='small'
+                    type='tertiary'
+                    theme='borderless'
+                    icon={<UserMinus size={13} />}
+                    disabled={busy}
+                    onClick={() => act('vacate_officer', { post: slot.post })}
+                  >
+                    {t('卸任')}
+                  </Button>
+                )}
+                {!holder && options.length > 0 && (
+                  <Select
+                    size='small'
+                    className='sc-full-select'
+                    aria-label={t('任命{{post}}', { post: meta?.name })}
+                    placeholder={t('任命执事…')}
+                    value={undefined}
+                    disabled={busy}
+                    onChange={(disciple) =>
+                      act('appoint_officer', {
+                        post: slot.post,
+                        disciple: Number(disciple),
+                      })
+                    }
+                    optionList={options}
+                  />
+                )}
+                {!slot.disciple_id && !options.length && (
+                  <span className='sc-muted'>{t('暂无可任筑基弟子')}</span>
+                )}
+              </div>
             </div>
           );
         })}

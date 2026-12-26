@@ -2770,9 +2770,19 @@
 
 .sc-officer-foot {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   align-items: center;
   justify-content: flex-end;
   margin-top: auto;
+}
+
+@container wendao-phone (max-width: 767px) {
+  .sc-officer-foot :is(button, .sc-full-select) {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+  }
 }
 
 .sc-officer-badge {

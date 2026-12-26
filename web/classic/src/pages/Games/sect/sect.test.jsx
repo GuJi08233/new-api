@@ -2145,6 +2145,80 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('精简快照仍能任免，顾问展开与父级心跳不影响原有按钮', async () => {
+    const { default: OfficersPanel } = await import('./OfficersPanel');
+    const { Select } = await import('@douyinfe/semi-ui');
+    const advisor = await import('./officers_advisor');
+    const derive = spyOn(advisor, 'deriveOfficersAdvisor');
+    const action = mock();
+    const sect = {
+      officers: [
+        null,
+        { post: 'teaching', disciple_id: 1, active: true, teaching_pct: 19 },
+        { post: 'teaching' },
+        { post: 'garden', disciple_id: 42, suspended: true },
+      ],
+      disciples: [
+        null,
+        { id: 1, name: {}, realm: 2 },
+        { id: 2, realm: 1 },
+        { id: 2, realm: 2 },
+        { id: 3, realm: 1, injured: BASE_NOW + 1 },
+        { id: 4, realm: 2, mission: NaN },
+        { id: 5, realm: 2, outpost: 1 },
+        { id: 6, realm: 2, injured: Infinity },
+      ],
+    };
+    const page = (now, busy = false) =>
+      wrap(
+        <OfficersPanel sect={sect} now={now} busy={busy} act={action} />,
+        {},
+      );
+    let tree;
+    try {
+      act(() => {
+        tree = create(page(BASE_NOW));
+      });
+      const card = (post) =>
+        tree.root.findByProps({ 'data-testid': `sect-officer-${post}` });
+      const select = card('alchemy').findByType(Select);
+      const vacate = card('teaching').findByType('button');
+      expect(textOf(card('teaching'))).toContain('全宗修炼 +19%');
+      expect(textOf(card('garden'))).toContain('#42');
+      expect(textOf(tree.root)).not.toMatch(
+        /NaN|undefined|Infinity|object Object/,
+      );
+      expect(select.props.optionList).toEqual([
+        { value: 2, label: '#2 · 筑基' },
+      ]);
+      expect(derive).toHaveBeenCalledTimes(0);
+      const toggle = tree.root.findByProps({
+        'data-testid': 'officers-advisor-toggle',
+      });
+      act(() => toggle.props.onClick());
+      act(() => tree.update(page(BASE_NOW + 1)));
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(select.props.optionList.map((o) => o.value)).toEqual([2, 3]);
+      expect(action).not.toHaveBeenCalled();
+      act(() => {
+        select.props.onChange('2');
+        vacate.props.onClick();
+        card('garden').findByType('button').props.onClick();
+      });
+      expect(action.mock.calls).toEqual([
+        ['appoint_officer', { post: 'alchemy', disciple: 2 }],
+        ['vacate_officer', { post: 'teaching' }],
+        ['vacate_officer', { post: 'garden' }],
+      ]);
+      act(() => tree.update(page(BASE_NOW + 1, true)));
+      expect(select.props.disabled).toBe(true);
+      expect(vacate.props.disabled).toBe(true);
+    } finally {
+      derive.mockRestore();
+      act(() => tree?.unmount());
+    }
+  });
+
   test('执事堂四席支持任命/卸任并展示增益，弟子奇遇支持抉择与山门纪事碑刻录', async () => {
     const { value } = makeShell();
     const actMock = mock(() => Promise.resolve(true));

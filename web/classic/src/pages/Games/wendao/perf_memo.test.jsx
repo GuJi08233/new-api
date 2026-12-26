@@ -84,6 +84,8 @@ import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
 import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
+import OfficersAdvisorPanel from '../sect/OfficersAdvisorPanel';
+import { officersAdvisorView } from '../sect/officers_advisor';
 import TournamentAdvisorPanel from '../sect/TournamentAdvisorPanel';
 import { tournamentAdvisorView } from '../sect/tournament_advisor';
 import MissionAdvisorPanel from '../sect/MissionAdvisorPanel';
@@ -1118,6 +1120,76 @@ test('灵符连印折叠和试演时均不随一秒心跳重绘', async () => {
     act(() => tree?.unmount());
   }
   expect(listeners.size).toBe(0);
+});
+
+test('执事顾问仅按宗门快照更新，展开时父级每秒心跳零重绘', () => {
+  const clock = testClock(100);
+  const disciples = [{ id: 1, realm: 2, talent: 3, injured: 101 }];
+  const officers = [{ post: 'teaching', disciple_id: 1, suspended: true }];
+  function Parent({ snapshot }) {
+    const time = useWendaoNow();
+    const view = officersAdvisorView({
+      ...snapshot,
+      res: { stone: time },
+      buildings: [{ key: 'hall', level: 2 }],
+      expedition: { busy: [1] },
+    });
+    return (
+      <>
+        <time>{time}</time>
+        <OfficersAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  const translate = spyOn(i18n, 't');
+  try {
+    act(() => {
+      tree = create(page({ now: 100, disciples, officers }));
+    });
+    const panel = tree.root.findByProps({
+      'data-testid': 'officers-advisor-panel',
+    });
+    act(() => panel.findByType('button').props.onClick());
+    const body = panel.findByProps({
+      'data-testid': 'officers-advisor-report',
+    });
+    const before = panel.props;
+    const details = body.props;
+    expect(JSON.stringify(tree.toJSON())).toContain('Bonus paused');
+    translate.mockClear();
+    for (const second of [101, 102, 103]) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([String(second)]);
+      expect(clock.listeners.size).toBe(1);
+      expect(panel.props).toBe(before);
+      expect(body.props).toBe(details);
+    }
+    expect(translate).toHaveBeenCalledTimes(0);
+    act(() =>
+      tree.update(
+        page({
+          now: 103,
+          disciples,
+          officers: [{ post: 'teaching', disciple_id: 1, active: true }],
+        }),
+      ),
+    );
+    expect(body.props).not.toBe(details);
+    expect(JSON.stringify(tree.toJSON())).toContain('19%');
+    expect(translate).toHaveBeenCalled();
+  } finally {
+    translate.mockRestore();
+    act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('大比顾问展开时父级逐秒心跳零重绘，伤愈及对手意图变化才更新', () => {
