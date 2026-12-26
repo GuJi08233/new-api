@@ -247,6 +247,11 @@ export const getGameLevelNames = (t) => ({
     t('games.stitches.medium'),
     t('games.stitches.hard'),
   ],
+  countryroad: [
+    t('games.countryroad.easy'),
+    t('games.countryroad.medium'),
+    t('games.countryroad.hard'),
+  ],
   kakurasu: [
     t('games.kakurasu.easy'),
     t('games.kakurasu.medium'),
@@ -401,6 +406,7 @@ export const GAME_ORDER = [
   'norinori',
   'lits',
   'stitches',
+  'countryroad',
   'kakurasu',
   'kropki',
   'creek',
@@ -528,6 +534,7 @@ export const GAME_SECTIONS = [
       'norinori',
       'lits',
       'stitches',
+      'countryroad',
       'kakurasu',
       'kropki',
       'creek',
@@ -1080,6 +1087,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.stitches.description'),
     score: 'level',
     scoreName: t('games.stitches.score'),
+    isNew: true,
+  },
+  countryroad: {
+    kind: 'skill',
+    name: t('games.countryroad.name'),
+    description: t('games.countryroad.description'),
+    score: 'level',
+    scoreName: t('games.countryroad.score'),
     isNew: true,
   },
   kakurasu: {

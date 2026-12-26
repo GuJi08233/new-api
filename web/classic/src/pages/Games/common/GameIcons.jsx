@@ -1953,6 +1953,38 @@ export const StitchesIcon = createGameIcon('StitchesIcon', (id) => (
   </>
 ));
 
+// 乡间小路，麦田与村舍间的弯道。
+export const CountryRoadIcon = createGameIcon('CountryRoadIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'meadow'} x2='0' y2='1'>
+        <stop stopColor='#a3daeb' />
+        <stop offset='.52' stopColor='#fff1b2' />
+        <stop offset='.53' stopColor='#b9cf65' />
+        <stop offset='1' stopColor='#468457' />
+      </linearGradient>
+      <clipPath id={id + 'field'}>
+        <rect x='1' y='1' width='30' height='30' rx='7' />
+      </clipPath>
+    </defs>
+    <g clipPath={`url(#${id}field)`}>
+      <path d='M0 0h32v32H0z' fill={`url(#${id}meadow)`} />
+      <circle cx='22.5' cy='8.5' r='4.1' fill='#ffbd44' stroke='#fffadc' />
+      <path d='M-1 13Q9 9 22 18L-1 24Z' fill='#609b73' />
+      <path d='M-1 22Q20 11 33 14V28Z' fill='#afca5c' />
+      <path d='M6 16V9h8v7' fill='#fff5d7' />
+      <path d='M4 10l6-5 6 5z' fill='#d95230' stroke='#a63926' strokeLinejoin='round' />
+      <path d='M9 16v-4h2v4' fill='#855236' />
+      <path d='M0 28Q16 18 32 18V32H0Z' fill='#edb84f' />
+      <path d='M0 21Q16 22 32 31v1H0Z' fill='#4e955c' />
+      <path d='M9 16C26 19 10 19 8 22S19 27 20 33h10C25 24 9 25 12 22S29 17 11 16Z' fill='#fff2c7' />
+      <path d='M25 19v4' stroke='#733e23' strokeWidth='1.6' />
+      <ellipse cx='25' cy='16' rx='2.6' ry='5.2' fill='#23644f' />
+    </g>
+    <rect x='1' y='1' width='30' height='30' rx='7' stroke='#245447' strokeWidth='1.5' />
+  </>
+));
+
 export const KakurasuIcon = createGameIcon('KakurasuIcon', (id) => (
   <>
     <defs>
@@ -5035,6 +5067,7 @@ export const BESPOKE_GAME_ICONS = {
   norinori: NorinoriIcon,
   lits: LitsIcon,
   stitches: StitchesIcon,
+  countryroad: CountryRoadIcon,
   kakurasu: KakurasuIcon,
   kropki: KropkiIcon,
   creek: CreekIcon,

@@ -1,0 +1,431 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.countryroad-page {
+  --ink: #203e30;
+  --muted: #506758;
+  --line: #c6d2b4;
+  --teal: #176148;
+  --red: #ae282d;
+  --paper: #fffdf4;
+  min-width: 0;
+  min-height: 100%;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 65% 5%, #fff6d4, transparent 50%),
+    linear-gradient(140deg, #eaf4e2, #f5efd8 66%, #cce4cb);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  color-scheme: light;
+}
+.is-game-viewport .countryroad-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.countryroad-page *,
+.countryroad-page *::before,
+.countryroad-page *::after {
+  box-sizing: border-box;
+}
+.countryroad-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.countryroad-page p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.72;
+}
+.countryroad-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  scroll-margin-block: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.countryroad-page button {
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: #fffcf6;
+  padding: 8px 14px;
+  border-radius: 12px;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    box-shadow 0.14s;
+  cursor: pointer;
+}
+.countryroad-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.countryroad-page button[aria-pressed='true'] {
+  background: #d7ece3;
+  color: #0c554a;
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+.countryroad-page :is(a, button):focus-visible {
+  outline: 3px solid #ae4527;
+  outline-offset: 2px;
+}
+.countryroad-page button.countryroad-primary {
+  min-width: min(100%, 200px);
+  min-height: 50px;
+  background: var(--teal);
+  color: #fffbec;
+  font-size: 16px;
+  border: 1px solid #144a42;
+  box-shadow: 0 3px #0c473d;
+}
+.countryroad-page svg {
+  flex-shrink: 0;
+}
+.countryroad-page [role='alert'] {
+  color: var(--red);
+}
+.countryroad-page > p,
+.countryroad-content main > p {
+  padding: 12px;
+  text-align: center;
+}
+.countryroad-bar,
+.countryroad-content {
+  max-width: 1100px;
+  margin: auto;
+  padding: 0 20px;
+}
+.countryroad-bar,
+.countryroad-brand,
+.countryroad-bar span,
+.countryroad-page :is(h2, h3),
+.countryroad-tools,
+.countryroad-actions,
+.countryroad-round,
+.countryroad-status,
+.countryroad-best,
+.countryroad-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.countryroad-bar {
+  min-height: 68px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.countryroad-brand {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 750;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+.countryroad-bar span {
+  margin-left: auto;
+  color: #894021;
+  font-weight: 700;
+}
+.countryroad-bar button {
+  border-radius: 50%;
+  padding: 0;
+}
+.countryroad-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 10px 32px;
+}
+.countryroad-content :is(main, aside) {
+  min-width: 0;
+}
+.countryroad-side {
+  display: grid;
+  gap: 14px;
+}
+.countryroad-side section,
+.countryroad-stage,
+.countryroad-pending {
+  border-radius: 20px;
+  border: 1px solid #c1cfad;
+  box-shadow:
+    0 3px #c7ac9344,
+    0 12px 22px #7349260a;
+  background: var(--paper);
+}
+.countryroad-side section,
+.countryroad-pending {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+}
+.countryroad-side h2,
+.countryroad-side strong {
+  color: var(--teal);
+  font-size: 17px;
+}
+.countryroad-side h3,
+.countryroad-best {
+  font-size: 14px;
+}
+.countryroad-best {
+  justify-content: space-between;
+}
+.countryroad-tip {
+  border-left: 3px solid #c76334;
+  padding: 10px 12px;
+  background: #faebd9;
+  border-radius: 0 10px 10px 0;
+}
+.countryroad-tip h3 {
+  margin-bottom: 4px;
+  color: #963c24;
+}
+.countryroad-stage {
+  padding: clamp(14px, 2vw, 26px);
+  text-align: center;
+}
+.countryroad-intro {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: clamp(38px, 6vh, 66px);
+  gap: 15px;
+  background: linear-gradient(#fff9dd, var(--paper) 58%);
+}
+.countryroad-intro-art {
+  width: calc(100% + 56px);
+  margin: 0 -28px 10px;
+}
+.countryroad-intro-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.countryroad-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  letter-spacing: 0.04em;
+  font-size: clamp(29px, 4vw, 44px);
+  line-height: 1.25;
+}
+.countryroad-intro > p {
+  max-width: 27em;
+  font-size: 16px;
+}
+.countryroad-levels {
+  display: grid;
+  width: min(100%, 430px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.countryroad-levels button {
+  padding: 12px 4px;
+  flex-direction: column;
+  gap: 2px;
+}
+.countryroad-levels strong {
+  font:
+    700 23px Georgia,
+    serif;
+}
+.countryroad-actions,
+.countryroad-tools,
+.countryroad-win h2,
+.countryroad-modes {
+  justify-content: center;
+}
+.countryroad-actions p {
+  width: 100%;
+}
+.countryroad-round,
+.countryroad-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.countryroad-round strong {
+  color: var(--teal);
+}
+.countryroad-round button {
+  background: transparent;
+  border-color: transparent;
+  padding: 0 6px;
+}
+.countryroad-status {
+  margin: 4px auto 10px;
+  color: var(--muted);
+}
+.countryroad-status span:last-child {
+  font-weight: 700;
+}
+.countryroad-status[data-state='bad'] {
+  color: var(--red);
+}
+.countryroad-status[data-state='good'],
+.countryroad-win {
+  color: var(--teal);
+}
+.countryroad-win h2 {
+  font-size: 21px;
+}
+
+.countryroad-tools {
+  margin: 8px auto 12px;
+}
+.countryroad-modes {
+  margin-bottom: 10px;
+}
+.countryroad-map {
+  container-type: inline-size;
+}
+.countryroad-pan {
+  display: none;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+@container (max-width:447px) {
+  .countryroad-pan[data-size='10'] {
+    display: flex;
+  }
+}
+@container (max-width:359px) {
+  .countryroad-pan[data-size='8'] {
+    display: flex;
+  }
+}
+@container (max-width:271px) {
+  .countryroad-pan[data-size='6'] {
+    display: flex;
+  }
+}
+.countryroad-scroll {
+  max-width: min(100%, 538px);
+  margin: auto;
+  padding: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-color: var(--teal) #e6e8d0;
+}
+.countryroad-board {
+  contain: layout style;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  outline: 3px solid #39583f;
+  background: #ebf1ce;
+  border-radius: 2px;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+.countryroad-board[aria-disabled='true'] {
+  cursor: default;
+  touch-action: auto;
+}
+.countryroad-board:not(:focus-visible) .countryroad-cursor {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .countryroad-page button:enabled:hover,
+  .countryroad-page a:hover {
+    border-color: var(--teal);
+    color: var(--teal);
+  }
+  .countryroad-page button.countryroad-primary:enabled:hover {
+    background: #0c4e46;
+    color: #fff;
+  }
+}
+@media (max-width: 980px) {
+  .countryroad-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .countryroad-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .countryroad-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .countryroad-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .countryroad-brand {
+    display: none;
+  }
+  .countryroad-bar,
+  .countryroad-content {
+    padding-inline: 8px;
+  }
+  .countryroad-bar {
+    min-height: 56px;
+  }
+  .countryroad-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .countryroad-stage {
+    padding: 10px 12px 18px;
+  }
+  .countryroad-intro {
+    padding-block: 0 38px;
+    gap: 12px;
+  }
+  .countryroad-modes button {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .countryroad-tools,
+  .countryroad-levels,
+  .countryroad-modes {
+    gap: 6px;
+  }
+  .countryroad-tools button {
+    font-size: 13px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .countryroad-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .countryroad-page button {
+    transition: none;
+  }
+}
