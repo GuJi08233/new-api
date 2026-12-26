@@ -324,7 +324,9 @@ const JourneyPage = () => {
       return;
     }
     if (focused.node) {
-      const validNode = info.nodes?.some((node) => node.id === focused.node);
+      const validNode =
+        Array.isArray(info.nodes) &&
+        info.nodes.some((node) => node?.id === focused.node);
       setSubSheet(null);
       setPracticeOpen(false);
       if (validNode) {
@@ -771,7 +773,9 @@ const JourneyPage = () => {
         return;
       }
       if (target.kind === 'node' && target.node) {
-        const validNode = info?.nodes?.some((n) => n.id === target.node);
+        const validNode =
+          Array.isArray(info?.nodes) &&
+          info.nodes.some((n) => n?.id === target.node);
         if (validNode) {
           setSubSheet(null);
           setSelected(target.node);
@@ -788,7 +792,8 @@ const JourneyPage = () => {
     !ended &&
     (hero.stats?.wins || 0) === 0 &&
     (hero.nodes?.c1_oath?.clears || 0) > 0 &&
-    hero.open?.includes('c1_backhill') &&
+    Array.isArray(hero.open) &&
+    hero.open.includes('c1_backhill') &&
     !(hero.nodes?.c1_backhill?.clears > 0),
   );
 
@@ -810,8 +815,10 @@ const JourneyPage = () => {
   );
   const tribulationReady = useWendaoNow((now) =>
     Boolean(
-      hero?.tribulation?.trials.some(
-        (trial, i) => i < hero.realm && !trial.seal && !(trial.ready_at > now),
+      Array.isArray(hero?.tribulation?.trials) &&
+      hero.tribulation.trials.some(
+        (trial, i) =>
+          trial && i < hero.realm && !trial.seal && !(trial.ready_at > now),
       ),
     ),
   );
@@ -836,12 +843,12 @@ const JourneyPage = () => {
       {hero && (
         <SideBox
           label={t('历练战绩')}
-          value={hero.stats.wins}
+          value={hero.stats?.wins ?? 0}
           note={[
             t('胜 {{wins}} · 负 {{losses}} · 突破 {{breaks}} 次', {
-              wins: hero.stats.wins,
-              losses: hero.stats.losses,
-              breaks: hero.stats.breakthroughs,
+              wins: hero.stats?.wins ?? 0,
+              losses: hero.stats?.losses ?? 0,
+              breaks: hero.stats?.breakthroughs ?? 0,
             }),
             hero.steps_open &&
               info?.steps &&
@@ -981,6 +988,9 @@ const JourneyPage = () => {
             <MapPanel
               info={info}
               hero={hero}
+              res={heroState.res}
+              pills={heroState.pills}
+              dueling={Boolean(worldState?.duelBook?.active)}
               busy={busy}
               selected={selected}
               nodeSheetOpen={nodeSheetOpen && !hasImmersive}

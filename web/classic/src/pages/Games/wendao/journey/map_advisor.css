@@ -1,0 +1,185 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-map-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background:
+    linear-gradient(120deg, var(--wd-jade-soft), transparent 55%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.jn-map-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 700 16px/1.4 var(--wd-serif);
+}
+
+.jn-map-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-map-advisor button:focus-visible {
+  outline: 2px solid var(--wd-jade);
+  outline-offset: -3px;
+}
+
+.jn-map-advisor button svg {
+  flex: none;
+  color: var(--wd-jade);
+}
+
+.jn-map-advisor button svg:last-child {
+  transition: transform 150ms ease;
+}
+
+.jn-map-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-map-advisor p,
+.jn-ma-report h4,
+.jn-ma-report ul {
+  margin: 0;
+  padding: 0;
+}
+
+.jn-map-advisor button + div {
+  padding: 0 12px 12px;
+}
+
+.jn-ma-report > div {
+  border-top: 1px solid var(--wd-line-2);
+  padding: 8px 0;
+}
+
+.jn-ma-report h4,
+.jn-ma-report caption {
+  margin: 0 0 4px;
+  color: var(--wd-ink);
+  font: 700 15px/1.45 var(--wd-serif);
+  text-align: start;
+}
+
+.jn-ma-report :is(table, h4):not(:first-child) {
+  margin-top: 10px;
+}
+
+.jn-ma-report b {
+  color: var(--wd-ink);
+  color: color-mix(in srgb, var(--wd-jade) 65%, var(--wd-ink));
+}
+
+.jn-ma-report .jn-ma-alert {
+  color: var(--wd-ink);
+  color: color-mix(in srgb, var(--wd-red) 75%, var(--wd-ink));
+}
+
+.jn-ma-report small,
+.jn-ma-report .jn-ma-note {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.jn-ma-report table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.jn-ma-report :is(td, th) {
+  padding: 5px 4px;
+  border-bottom: 1px solid var(--wd-line-2);
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jn-ma-report thead {
+  background: var(--wd-jade-soft);
+}
+
+.jn-ma-report :is(td b, small) {
+  display: block;
+}
+
+.jn-ma-report ul {
+  list-style: none;
+}
+
+.jn-ma-report li {
+  padding: 3px 0;
+}
+
+.jn-ma-chapters li {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.jn-ma-chapters progress {
+  min-width: 0;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--wd-jade);
+}
+
+.jn-ma-milestones li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.jn-ma-milestones li > * {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-map-advisor button svg:last-child {
+    transition: none;
+  }
+}

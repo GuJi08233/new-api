@@ -8584,3 +8584,59 @@ test('灵树接枝七语键、插值、文字体系与受保护游戏区块', ()
     }
   }
 });
+
+test('Map Advisor uses the same localized labels and variables after the protected block in all seven languages', () => {
+  const prefix = 'games.wendao.mapAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/journey/MapAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = [
+    ...source.matchAll(/\bt\(\s*['"](games\.wendao\.mapAdvisor\.\w+)['"]/g),
+  ].map((match) => match[1]);
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(35);
+  expect(new Set(used)).toEqual(new Set(expected));
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).toMatch(/\p{L}/u);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(
+          /[历练顾层为还圆满缘战获择仅开过关个阵级结灵药进节领击试奖盘复动线库选优暂经处资验门间炼无强敌转]/u,
+        );
+        if (cn[key].includes('。'))
+          expect(text, label).toMatch(
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[历练顾层为还圆满机缘战获择仅开过关个阵级结灵药进节领体击试余数奖盘复动线库选优随来时暂达经处资头验应门间炼无从现标后与条够础强敌会转换]/u,
+        );
+      } else if (!['zh-CN', 'zh-TW', 'ja'].includes(lang)) {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

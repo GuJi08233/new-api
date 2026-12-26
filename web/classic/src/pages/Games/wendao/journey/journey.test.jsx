@@ -1065,6 +1065,187 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     }
   });
 
+  test('精简快照下展开顾问不影响换章、推进、再战和突破入口', async () => {
+    const store = makeStore({
+      hero: {
+        realm: 1,
+        layer: 9,
+        exp: 1040,
+        bottleneck: true,
+        keys: { core_fire: 1 },
+        break_key: 'core_fire',
+        nodes: { c1_backhill: { clears: 1 } },
+        open: ['c1_backhill', 'c2_arrive'],
+      },
+    });
+    store.info.journey = {
+      nodes: [
+        { id: 'c1_backhill', chapter: 0, kind: 'combat' },
+        { id: 'c2_arrive', chapter: 1, kind: 'story' },
+      ],
+    };
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    act(() => byId('map-advisor-toggle').props.onClick());
+    expect(
+      byId('journey-action-hero').findByProps({
+        className: 'jn-dock-badge is-urgent',
+      }).children,
+    ).toEqual(['可突破']);
+    act(() => byId('journey-action-hero').props.onClick());
+    expect(store.openSheet).toHaveBeenCalledWith('hero');
+    const chapters = rendered.root.findAllByProps({ role: 'tab' });
+    expect(chapters[1].props['aria-selected']).toBe(true);
+    expect(
+      rendered.root.findByProps({ 'data-node-id': 'c2_arrive' }).props
+        .className,
+    ).toContain('is-open');
+    expect(byId('journey-frontier-btn').props.className).toContain('is-story');
+    act(() => chapters[0].props.onClick());
+    expect(byId('journey-frontier-btn').props.className).toContain('is-repeat');
+    act(() => byId('journey-frontier-btn').props.onClick());
+    const detail = rendered.root.findByProps({
+      'data-sheet-id': 'journey-node',
+    });
+    const repeat = detail
+      .findAllByType('button')
+      .find((button) => button.children.includes('再战'));
+    expect(repeat.props.disabled).toBeFalsy();
+    expect(byId('map-advisor-toggle').props['aria-expanded']).toBe(true);
+  });
+
+  test('实际历练页心跳和父组件更新不重绘顾问，跨过采集冷却才重算', async () => {
+    const advisor = await import('./map_advisor');
+    const derive = spyOn(advisor, 'deriveMapAdvisor');
+    let now = 1700000000;
+    const listeners = new Set();
+    const clock = {
+      getSnapshot: () => now,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const store = makeStore({
+      hero: makeHero({
+        ready: { c1_herbs: now + 3 },
+        nodes: { c1_herbs: { clears: 1 } },
+        open: ['c1_herbs'],
+        qi_ready: now + 2,
+      }),
+    });
+    store.info.journey.nodes.push({
+      id: 'c1_herbs',
+      chapter: 0,
+      kind: 'gather',
+      requires: [],
+      repeat: { herb: 60 },
+    });
+    const page = () => (
+      <WendaoClockContext.Provider value={clock}>
+        {wrap({ ...store, now }, <Journey />)}
+      </WendaoClockContext.Provider>
+    );
+    const tick = () =>
+      act(() => {
+        now++;
+        for (const listener of listeners) listener();
+      });
+    const byId = (part) =>
+      rendered.root.findByProps({ 'data-testid': 'map-advisor-' + part });
+    try {
+      await act(async () => {
+        rendered = create(page());
+      });
+      expect(derive).toHaveBeenCalledTimes(0);
+      act(() => byId('toggle').props.onClick());
+      const first = byId('panel').props;
+      expect(byId('report').findAllByType('table')).toHaveLength(0);
+      tick();
+      act(() => rendered.update(page()));
+      tick();
+      expect(byId('panel').props).toBe(first);
+      expect(derive).toHaveBeenCalledTimes(1);
+      tick();
+      expect(
+        byId('report').findByType('table').findByType('b').children.join(''),
+      ).toBe('+60');
+      expect(derive).toHaveBeenCalledTimes(2);
+      act(() => byId('toggle').props.onClick());
+      tick();
+      expect(derive).toHaveBeenCalledTimes(2);
+    } finally {
+      derive.mockRestore();
+    }
+  });
+
+  test('显式秒钟只在采集解锁时刷新顾问，重复资源耗尽后仍可采集半额修为', async () => {
+    const { default: MapPanel } = await import('./MapPanel');
+    const store = makeStore();
+    const hero = {
+      realm: 0,
+      layer: 1,
+      exp: 0,
+      nodes: { c1_herbs: { clears: 1 } },
+      open: ['c1_herbs'],
+      ready: { c1_herbs: 12 },
+      repeats_left: 0,
+    };
+    const info = {
+      nodes: [
+        {
+          id: 'c1_herbs',
+          chapter: 0,
+          kind: 'gather',
+          exp: 15,
+          repeat: { herb: 60 },
+        },
+      ],
+    };
+    const visit = mock(() => {});
+    const page = (now) =>
+      wrap(
+        store,
+        <MapPanel
+          info={info}
+          hero={hero}
+          now={now}
+          nodeSheetOpen
+          onVisit={visit}
+        />,
+      );
+    act(() => {
+      rendered = create(page(10));
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    act(() => byId('map-advisor-toggle').props.onClick());
+    const panel = byId('map-advisor-panel').props;
+    act(() => rendered.update(page(11)));
+    expect(byId('map-advisor-panel').props).toBe(panel);
+    expect(byId('map-advisor-report').findAllByType('table')).toHaveLength(0);
+    act(() => rendered.update(page(12)));
+    expect(
+      byId('map-advisor-report')
+        .findByType('table')
+        .findByType('b')
+        .children.join(''),
+    ).toBe('+7.5');
+    const detail = rendered.root.findByProps({
+      'data-sheet-id': 'journey-node',
+    });
+    expect(detail.findAllByProps({ className: 'sc-cost' })).toHaveLength(0);
+    expect(detail.findByProps({ className: 'jn-reward' }).children).toContain(
+      '修为 +7.5',
+    );
+    const gather = detail
+      .findAllByType('button')
+      .find((button) => button.children.includes('采集'));
+    act(() => gather.props.onClick());
+    expect(visit).toHaveBeenCalledWith('c1_herbs');
+  });
+
   test('消费统一 Store 展示可平移地图与 7 项操作栏，点节点在 PhoneSheet 打开详情，无旧洞府页签', async () => {
     const store = makeStore();
     await act(async () => {

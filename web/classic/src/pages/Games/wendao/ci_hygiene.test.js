@@ -101,6 +101,7 @@ test.each([
     '.jn-trials-advisor',
     'button',
   ],
+  ['journey', 'MapAdvisorPanel', 'map_advisor', '.jn-map-advisor', 'button'],
   [
     'journey',
     'StepsAdvisorPanel',
@@ -129,7 +130,7 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor'].includes(name)) {
+        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
@@ -145,7 +146,7 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (name === 'rift_codex' || name === 'trials_advisor' || name === 'mission_advisor')
+    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (
@@ -155,6 +156,7 @@ test.each([
       name === 'rift_codex' ||
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
+      name === 'map_advisor' ||
       name === 'steps_advisor'
     ) {
       expect(unguardedAnimations(css)).toEqual([]);
@@ -255,6 +257,9 @@ test('Round 9–26 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/TrialsAdvisorPanel.jsx',
     'wendao/journey/trials_advisor.js',
     'wendao/journey/trials_advisor.test.jsx',
+    'wendao/journey/MapAdvisorPanel.jsx',
+    'wendao/journey/map_advisor.js',
+    'wendao/journey/map_advisor.test.jsx',
     'wendao/journey/TowerClimbAdvisor.jsx',
     'wendao/journey/tower_advisor.js',
     'wendao/journey/tower_advisor.test.jsx',
@@ -520,6 +525,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/outpost_advisor.js',
     'wendao/journey/TrialsAdvisorPanel.jsx',
     'wendao/journey/trials_advisor.js',
+    'wendao/journey/MapAdvisorPanel.jsx',
+    'wendao/journey/map_advisor.js',
     'wendao/CodexHubModal.jsx',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',

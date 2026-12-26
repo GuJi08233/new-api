@@ -35,6 +35,8 @@ import BeastSynergyGuide from './doufa/BeastSynergyGuide';
 import SparBountyCard from './doufa/SparBountyCard';
 import TowerIntelPanel from './journey/TowerIntelPanel';
 import TowerClimbAdvisor from './journey/TowerClimbAdvisor';
+import MapAdvisorPanel from './journey/MapAdvisorPanel';
+import { mapAdvisorView } from './journey/map_advisor';
 import TrialsAdvisorPanel from './journey/TrialsAdvisorPanel';
 import { trialsAdvisorView } from './journey/trials_advisor';
 import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
@@ -1768,6 +1770,96 @@ test('灵树倒计时每秒更新，接枝棋盘不重绘、不重读、不丢�
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('历练顾问展开后心跳零重绘，进度、库存和采集解锁仍更新', () => {
+  const clock = testClock();
+  let reads = 0;
+  const nodes = [
+    {
+      id: 'c1_herbs',
+      chapter: 0,
+      kind: 'gather',
+      requires: [],
+      get first() {
+        reads++;
+        return { herb: 60 };
+      },
+      repeat: { herb: 60 },
+    },
+  ];
+  const open = ['c1_herbs'];
+  const ready = { c1_herbs: clock.getSnapshot() + 3 };
+  const initial = {};
+  const cleared = { c1_herbs: { clears: 1 } };
+  function Parent({ records, pills, deadline }) {
+    const now = useWendaoNow();
+    const view = mapAdvisorView({
+      info: { nodes, balance: now, break_keys: ['foundation_dew'] },
+      hero: {
+        now,
+        realm: 0,
+        layer: 1,
+        exp: 0,
+        need: 100,
+        open,
+        ready: records === cleared ? ready : null,
+        nodes: records,
+        repeats_left: 1,
+        break_chance: [80, 95],
+      },
+      pills: { break: pills },
+      res: { herb: 3 },
+      readyThrough: deadline,
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <MapAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (records, pills, deadline = 0) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent records={records} pills={pills} deadline={deadline} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial, 0));
+    });
+    const byId = (part) =>
+      tree.root.findByProps({ 'data-testid': 'map-advisor-' + part });
+    act(() => byId('toggle').props.onClick());
+    const panel = byId('panel').props;
+    const report = byId('report').props;
+    const before = reads;
+    expect(before).toBeGreaterThan(0);
+    expect(clock.listeners.size).toBe(1);
+    clock.tick(1);
+    expect(tree.root.findByType('time').children).toEqual([
+      String(clock.getSnapshot()),
+    ]);
+    expect(byId('panel').props).toBe(panel);
+    expect(byId('report').props).toBe(report);
+    expect(reads).toBe(before);
+    act(() => tree.update(page(initial, 2)));
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.mapAdvisor.pill', { n: 2 }),
+    );
+    act(() => tree.update(page(cleared, 2)));
+    expect(byId('report').findAllByType('table')).toHaveLength(0);
+    act(() => tree.update(page(cleared, 2, ready.c1_herbs)));
+    expect(
+      byId('report').findByType('table').findByType('b').children.join(''),
+    ).toBe('+60');
+  } finally {
+    act(() => tree?.unmount());
   }
   expect(clock.listeners.size).toBe(0);
 });

@@ -54,6 +54,8 @@ import PhoneSheet from '../Sheet';
 import { useWendaoNow, useWendaoDeadline } from '../context';
 import EnemyArt from '../art/EnemyArt';
 import ChapterScene from '../art/Scene';
+import MapAdvisorPanel from './MapAdvisorPanel';
+import { mapAdvisorView } from './map_advisor';
 import TeamPicker, { readyTeam } from './TeamPicker';
 import { QinglanMotif } from './QinglanArt';
 import {
@@ -92,9 +94,11 @@ const DRAG_THRESHOLD_PX = 6;
 
 // 节点在地图上的状态：走过、能去、采集冷却中、还没解锁。
 function nodeState(node, hero, now) {
+  if (!node) return 'locked';
   const record = hero.nodes[node.id];
   const open = hero.open.includes(node.id);
-  if (hero.ready[node.id] && hero.ready[node.id] > now) return 'cooling';
+  if (Number.isSafeInteger(hero.ready?.[node.id]) && hero.ready[node.id] > now)
+    return 'cooling';
   if (open) return record?.clears ? 'repeat' : 'open';
   if (record?.clears) return 'done';
   return 'locked';
@@ -104,7 +108,10 @@ function nodeState(node, hero, now) {
 // 支线节点小一号、描双圈，只连本支线里的线，从主线进支线的那一条不画(前置写在详情里)，免得一条线横穿整张图。
 const MapPanel = ({
   info,
-  hero,
+  hero: snapshot,
+  res,
+  pills,
+  dueling,
   now: nowProp,
   busy,
   selected,
@@ -119,12 +126,40 @@ const MapPanel = ({
   onStory,
 }) => {
   const { t } = useTranslation();
+  // 精简快照可能缺少通关表或开放列表。已有的 open（包括空数组）始终优先。
+  const hero = useMemo(() => {
+    if (snapshot?.nodes && Array.isArray(snapshot.open)) return snapshot;
+    const nodes = snapshot?.nodes ?? {};
+    const open = Array.isArray(snapshot?.open)
+      ? snapshot.open
+      : (Array.isArray(info?.nodes) ? info.nodes : [])
+          .filter(
+            (node) =>
+              node?.chapter <= snapshot?.realm &&
+              !(node.kind === 'story' && nodes[node.id]?.clears > 0) &&
+              Array.isArray(node.requires) &&
+              node.requires.every((id) => nodes[id]?.clears > 0),
+          )
+          .map((node) => node.id);
+    return { ...snapshot, nodes, open };
+  }, [snapshot, info?.nodes]);
   // 地图只在采集节点解锁时改变；精确到秒的剩余时间由抽屉里的文字单独订阅。
   const deadlines = useMemo(
-    () => Object.values(hero.ready || {}),
+    () => Object.values(hero.ready || {}).filter(Number.isSafeInteger),
     [hero.ready],
   );
-  const now = useWendaoDeadline(deadlines, nowProp);
+  // Explicit clocks used by older hosts also advance once a second. Only
+  // pass the latest elapsed gather deadline across the memo boundary.
+  const readyThrough = useWendaoDeadline(
+    deadlines,
+    nowProp == null
+      ? undefined
+      : deadlines.reduce(
+          (last, at) => (at <= nowProp && at > last ? at : last),
+          0,
+        ),
+  );
+  const now = nowProp ?? readyThrough;
   const { chapters, texts, kinds, qlMeta, gxMeta, regionalMetas } = useMemo(
     () => ({
       chapters: getChapterText(t),
@@ -144,7 +179,14 @@ const MapPanel = ({
     regionalNodesBySide,
     availableRegionalSides,
   } = useMemo(() => {
-    const nodes = info.nodes || [];
+    const nodes = [];
+    for (const node of Array.isArray(info?.nodes) ? info.nodes : []) {
+      if (typeof node?.id !== 'string' || !Object.hasOwn(texts, node.id))
+        continue;
+      nodes.push(
+        Array.isArray(node.requires) ? node : { ...node, requires: [] },
+      );
+    }
     const byId = Object.fromEntries(nodes.map((node) => [node.id, node]));
     const qlNodes = nodes.filter((node) => node.side === QINGLAN_LAMP_SIDE);
     const gxNodes = nodes.filter((node) => node.side === GUIXU_SEA_SIDE);
@@ -165,7 +207,7 @@ const MapPanel = ({
       regionalNodesBySide,
       availableRegionalSides,
     };
-  }, [info.nodes]);
+  }, [info?.nodes, texts]);
   const hasQinglanLamp = qlNodes.length > 0;
   const hasGuixuSea = gxNodes.length > 0;
   const hasSubmapSide = (side) => {
@@ -179,7 +221,13 @@ const MapPanel = ({
     return regionalMetas[side]?.chapter ?? 0;
   };
   const guixuUnlocked = (hero.nodes?.c5_epilogue?.clears || 0) > 0;
-  const reached = Math.min(hero.realm, info.chapters - 1);
+  const reached = Math.min(
+    Number.isSafeInteger(hero.realm) && hero.realm >= 0 ? hero.realm : 0,
+    Number.isSafeInteger(info?.chapters) && info.chapters > 0
+      ? info.chapters - 1
+      : chapters.length - 1,
+    chapters.length - 1,
+  );
   const selectedNode = selected ? byId[selected] : null;
   const selectedChapter = selectedNode?.chapter;
   const focusedChapter =
@@ -508,7 +556,7 @@ const MapPanel = ({
   const CurrentIcon = current
     ? currentState === 'locked'
       ? Lock
-      : KIND_ICONS[current.kind]
+      : (KIND_ICONS[current.kind] ?? Compass)
     : Compass;
 
   return (
@@ -1080,7 +1128,8 @@ const MapPanel = ({
 
             {gxNodes.map((node) => {
               const st = nodeState(node, hero, now);
-              const Icon = st === 'locked' ? Lock : KIND_ICONS[node.kind];
+              const Icon =
+                st === 'locked' ? Lock : (KIND_ICONS[node.kind] ?? Compass);
               const own = texts[node.id];
               return (
                 <button
@@ -1205,7 +1254,9 @@ const MapPanel = ({
                 {shown.map((node) => {
                   const state = nodeState(node, hero, now);
                   const Icon =
-                    state === 'locked' ? Lock : KIND_ICONS[node.kind];
+                    state === 'locked'
+                      ? Lock
+                      : (KIND_ICONS[node.kind] ?? Compass);
                   const pos = texts[node.id];
                   return (
                     <button
@@ -1277,6 +1328,17 @@ const MapPanel = ({
         </>
       )}
 
+      <MapAdvisorPanel
+        {...mapAdvisorView({
+          info,
+          hero: snapshot,
+          res,
+          pills,
+          dueling,
+          readyThrough,
+        })}
+        texts={texts}
+      />
       {current && (
         <NodeDetailSheet
           key={current.id}
@@ -1292,6 +1354,8 @@ const MapPanel = ({
             onSelect(targetId);
           }}
           info={info}
+          byId={byId}
+          texts={texts}
           node={current}
           hero={hero}
           now={nowProp}
@@ -1323,6 +1387,8 @@ const NodeDetailSheet = ({
   onStory,
   onJumpNode,
   info,
+  byId,
+  texts,
   node,
   hero,
   now,
@@ -1333,9 +1399,11 @@ const NodeDetailSheet = ({
 }) => {
   const { t } = useTranslation();
   const [team, setTeam] = useState([]);
+  const companions = Array.isArray(hero.companions)
+    ? hero.companions.filter(Boolean)
+    : [];
   const text = useDungeonText();
   const sectText = useSectText();
-  const texts = getNodeText(t);
   const kinds = getNodeKindNames(t);
   const keys = getKeyText(t);
   const chapters = getChapterText(t);
@@ -1379,7 +1447,7 @@ const NodeDetailSheet = ({
   const picked = own.options?.[hero.nodes[node.id]?.pick];
   const lines = storyLines(node.id, own, hero.nodes, hero);
   const fights = ['combat', 'elite', 'boss'].includes(node.kind);
-  const Icon = KIND_ICONS[node.kind];
+  const Icon = KIND_ICONS[node.kind] ?? Compass;
 
   const isQlCave = node.id === 'ql_cave';
   const qlPavilionDone = (hero.nodes.ql_pavilion?.clears || 0) > 0;
@@ -1388,7 +1456,6 @@ const NodeDetailSheet = ({
   const qlWellCleared = (hero.nodes.ql_well?.clears || 0) > 0;
   const qlReturnCleared = (hero.nodes.ql_return?.clears || 0) > 0;
   const qlWellPick = hero.nodes.ql_well?.pick || '';
-  const byId = Object.fromEntries((info.nodes || []).map((n) => [n.id, n]));
 
   let lock = '';
   let missingMainReq = null;
@@ -1429,11 +1496,17 @@ const NodeDetailSheet = ({
     }
   }
 
-  const reward = first ? node.first : node.repeat;
+  const repeatsLeft = hero.repeats_left;
+  const reward =
+    (first ? node.first : repeatsLeft === 0 ? null : node.repeat) ?? {};
+  // Hero.clear adds the exact half point even when the event rounds it.
+  const cultivation = Number.isSafeInteger(node.exp)
+    ? node.exp / (first ? 1 : 2)
+    : 0;
   // 什么都不给的剧情节点(比如只做抉择的)不摆空的奖励行。
   const rewarded =
     fights ||
-    node.exp > 0 ||
+    cultivation > 0 ||
     Object.values(reward).some((n) => n > 0) ||
     (first &&
       (node.relic ||
@@ -1442,7 +1515,6 @@ const NodeDetailSheet = ({
         regionalEssenceBonus > 0 ||
         firstEssence > 0 ||
         firstGearGuarantee));
-  const repeatsLeft = hero.repeats_left;
 
   const openWellReview = (targetId) => {
     const targetText = texts[targetId];
@@ -1675,8 +1747,7 @@ const NodeDetailSheet = ({
           type={node.kind === 'boss' ? 'danger' : 'primary'}
           disabled={busy || !!hero.travel || !!hero.meditation}
           onClick={() => {
-            const fight = () =>
-              onFight(node.id, readyTeam(team, hero.companions));
+            const fight = () => onFight(node.id, readyTeam(team, companions));
             onClose?.();
             if (first && own.intro) {
               onStory({
@@ -1829,20 +1900,23 @@ const NodeDetailSheet = ({
         )}
         {fights && (
           <div className='jn-enemies'>
-            {node.enemies.map((id, index) => (
-              <span key={index} className='jn-enemy'>
-                <span className='jn-enemy-art'>
-                  <EnemyArt id={id} />
+            {Array.isArray(node.enemies) &&
+              node.enemies.map((id, index) => (
+                <span key={index} className='jn-enemy'>
+                  <span className='jn-enemy-art'>
+                    <EnemyArt id={id} />
+                  </span>
+                  {enemyNames[id]}
                 </span>
-                {enemyNames[id]}
+              ))}
+            {node.scale?.length >= 2 && (
+              <span className='jn-muted na-tabular-nums'>
+                {t('生命 ×{{hp}}% · 伤害 ×{{dmg}}%', {
+                  hp: node.scale[0],
+                  dmg: node.scale[1],
+                })}
               </span>
-            ))}
-            <span className='jn-muted na-tabular-nums'>
-              {t('生命 ×{{hp}}% · 伤害 ×{{dmg}}%', {
-                hp: node.scale[0],
-                dmg: node.scale[1],
-              })}
-            </span>
+            )}
           </div>
         )}
         {(first || node.kind !== 'story') && rewarded && (
@@ -1850,11 +1924,11 @@ const NodeDetailSheet = ({
             <span className='jn-reward-label'>
               {first ? t('首次奖励') : t('再次奖励')}
             </span>
-            {node.exp > 0 && (
+            {cultivation > 0 && (
               <span className='jn-reward'>
                 <Sparkles size={13} aria-hidden />
                 {t('修为 +{{n}}', {
-                  n: formatAmount(first ? node.exp : Math.round(node.exp / 2)),
+                  n: cultivation.toLocaleString(),
                 })}
               </span>
             )}
@@ -1880,7 +1954,8 @@ const NodeDetailSheet = ({
             )}
             {first && node.relic && <RelicChip id={node.relic} />}
             {first &&
-              (node.potions || []).map((id, index) => (
+              Array.isArray(node.potions) &&
+              node.potions.map((id, index) => (
                 <span key={index} className='jn-reward'>
                   <FlaskConical size={13} aria-hidden />
                   {text.potions[id]?.name}
@@ -1896,19 +1971,21 @@ const NodeDetailSheet = ({
         )}
         {fights && (state === 'open' || state === 'repeat') && (
           <TeamPicker
-            companions={hero.companions}
-            max={info.companion_max}
+            companions={companions}
+            max={info.companion_max ?? 2}
             team={team}
             onChange={setTeam}
           />
         )}
-        {!first && node.kind !== 'story' && (
-          <p className='jn-muted'>
-            {repeatsLeft > 0
-              ? t('今天还有 {{n}} 次重复通过有资源', { n: repeatsLeft })
-              : t('今天重复通过的资源已经领完，修为照拿')}
-          </p>
-        )}
+        {!first &&
+          node.kind !== 'story' &&
+          Number.isSafeInteger(repeatsLeft) && (
+            <p className='jn-muted'>
+              {repeatsLeft > 0
+                ? t('今天还有 {{n}} 次重复通过有资源', { n: repeatsLeft })
+                : t('今天重复通过的资源已经领完，修为照拿')}
+            </p>
+          )}
       </div>
     </PhoneSheet>
   );
