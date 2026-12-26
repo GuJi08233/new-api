@@ -119,6 +119,7 @@ For commercial licensing, please contact support@quantumnous.com
   margin-left: auto;
   flex: none;
   width: 44px;
+  min-height: 44px;
   background: #163934ad;
   border: 1px solid #f4da9e80;
   color: inherit;
@@ -147,6 +148,7 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .sc-banquet-action {
+  min-height: 44px;
   padding: 10px 18px;
   background: var(--wd-red-btn, #b23a2a);
   color: var(--wd-on-red, #fdfaf3);
