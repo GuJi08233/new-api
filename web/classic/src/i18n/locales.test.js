@@ -9496,3 +9496,58 @@ test('R28-DC 论剑顾问七语键和插值齐全，日文与繁体字形无简�
     }
   }
 });
+
+test('心灯破障七语键与插值一致，日文保留汉字假名，繁中无简体残留', () => {
+  const prefix = 'games.wendao.heartLamp.';
+  const card = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/world/HeartLampCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      card.matchAll(/\bt\(\s*['"](games\.wendao\.heartLamp\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(32);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (!lang.startsWith('zh-') && lang !== 'ja')
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[灵阵宫净邻键标记优销镜结战报驱实间满奖续暂请确关显过]/u,
+        );
+        if (['title', 'rules', 'grades', 'probe', 'settle'].includes(key.slice(prefix.length))) {
+          expect(text, label).toMatch(/\p{Script=Hiragana}/u);
+        }
+      }
+      if (lang === 'zh-TW')
+        expect(text, label).not.toMatch(
+          /[灯阵宫净盏点邻换关键标记优数销镜结战报见台涤驱灵为计实间满奖续暂请确显过达发储开]/u,
+        );
+    }
+  }
+});

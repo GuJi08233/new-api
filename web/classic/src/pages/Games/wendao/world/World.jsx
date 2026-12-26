@@ -79,6 +79,7 @@ import LeylineGatherCard from './LeylineGatherCard';
 import StarObservatoryCard from './StarObservatoryCard';
 import SteleCipherCard from './SteleCipherCard';
 import MeditationPanel from './MeditationPanel';
+import HeartLampCard from './HeartLampCard';
 import VeinBreathCard from './VeinBreathCard';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
@@ -96,7 +97,7 @@ const API = '/api/game/wendao/duel';
 const WORLD_VIEWS = new Set(['bounties', 'travel', 'meditation', 'arms']);
 
 // 共享 gamePost 不转发 AbortSignal。抽屉关闭后中止等待，重新打开时以当日 GET 为准。
-async function settleVeinBreath(url, body, config) {
+async function postMeditationPuzzle(url, body, config) {
   const { data } = await gameClient.post(url, body, {
     ...config,
     skipErrorHandler: true,
@@ -1259,11 +1260,18 @@ const WorldPage = () => {
               idleAction('meditation', { action: 'leave', token })
             }
           />
+          <HeartLampCard
+            utcDay={utcDay}
+            busy={Boolean(busy || book.active || hero.battle)}
+            get={gameGet}
+            post={postMeditationPuzzle}
+            onRefresh={syncTravelHero}
+          />
           <VeinBreathCard
             utcDay={utcDay}
             busy={Boolean(busy || book.active || hero.battle)}
             get={gameGet}
-            post={settleVeinBreath}
+            post={postMeditationPuzzle}
             onRefresh={syncTravelHero}
           />
           {error && <div className='df-error'>{error}</div>}

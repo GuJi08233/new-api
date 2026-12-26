@@ -1,0 +1,275 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-lamp {
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-top: 14px;
+  padding: 4px 12px;
+  border: 1px solid #b3945a;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 8% 2%, #ffdf9352, transparent 52%),
+    repeating-linear-gradient(115deg, #99693305 0 1px, transparent 1px 6px),
+    var(--wd-paper, #fff9ed);
+  color: var(--wd-ink, #30281e);
+  font: 13px/1.55 var(--wd-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-lamp :is(h3, p) {
+  margin: 0;
+}
+
+.wd-lamp button {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  border: 1px solid #ae9058;
+  border-radius: 10px;
+  background: var(--wd-paper, #fff9ed);
+  color: inherit;
+  padding: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wd-lamp button:focus-visible {
+  outline: 3px solid var(--wd-red, #c14620);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.wd-lamp button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+
+.wd-lamp .wd-lamp-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 0;
+  background: transparent;
+  text-align: left;
+  font: 700 17px/1.45 var(--wd-serif, serif);
+  border: 0;
+}
+
+.wd-lamp-toggle small {
+  max-width: 32cqi;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #b9944024;
+  font-size: 12px;
+  text-align: center;
+}
+
+.wd-lamp-toggle > span:last-child {
+  font: 20px/1 sans-serif;
+}
+
+.wd-lamp [aria-busy] {
+  padding: 5px 0 10px;
+}
+
+.wd-lamp-body,
+.wd-lamp-play {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+}
+
+.wd-lamp-body {
+  margin-block: 12px;
+  gap: 14px;
+}
+
+.wd-lamp-grid {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 6px;
+  width: min(100%, 318px);
+  justify-self: center;
+  padding: 10px;
+  border-radius: 17px;
+  background: radial-gradient(circle, #73532e, #372b21);
+  box-shadow:
+    inset 0 0 0 2px #694927,
+    inset 0 0 0 4px #cda667,
+    inset 0 0 0 5px #372b21,
+    0 4px 9px #34211129;
+}
+
+.wd-lamp-grid button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 2px 5px;
+  color: #e0dccf;
+  background: radial-gradient(circle, #3e4d54, #18242e);
+  border-color: #8e8170;
+  font-size: clamp(11px, 4cqi, 13px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.wd-lamp-grid button:disabled {
+  opacity: 1;
+}
+
+.wd-lamp-grid button[aria-pressed='true'] {
+  background: radial-gradient(
+    ellipse at 50% 42%,
+    #fffecc,
+    #ffc959 75%,
+    #d69441
+  );
+  color: #603113;
+  border-color: #fff4be;
+  box-shadow: 0 0 6px #ffc53287;
+}
+
+.wd-lamp-grid svg {
+  width: min(76%, 58px);
+  display: block;
+}
+
+.wd-lamp-number,
+.wd-lamp-star {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.wd-lamp-grid button[data-hint='true'] {
+  box-shadow:
+    inset 0 0 0 3px #068578,
+    inset 0 0 0 4px #eaffeb;
+}
+
+.wd-lamp-star {
+  left: auto;
+  right: 3px;
+  top: 3px;
+  padding: 2px;
+  font-size: 15px;
+  border-radius: 50%;
+  background: #005e55;
+  color: #fff7c1;
+}
+
+.wd-lamp-play strong {
+  font: 700 17px/1.45 var(--wd-serif, serif);
+}
+
+.wd-lamp-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wd-lamp .wd-lamp-probe,
+.wd-lamp-marks [data-lit='true'] {
+  background: #e4f2e9;
+  border-color: #4f8374;
+  color: #125846;
+  font-weight: 700;
+}
+
+.wd-lamp .wd-lamp-settle {
+  background: linear-gradient(105deg, #7a351e, #993d1c);
+  border-color: #70301d;
+  color: #fff5d6;
+  font-weight: 700;
+}
+
+.wd-lamp-play [role='status']:empty {
+  display: none;
+}
+
+.wd-lamp-hints,
+.wd-lamp-sequence {
+  font-weight: 600;
+}
+
+.wd-lamp-report {
+  border: 1px solid #a37940;
+  background: #b886351a;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.wd-lamp-marks {
+  border-top: 1px solid #a379405e;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wd-lamp-marks [data-lit] {
+  border: 1px solid #a37940;
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+
+@container (min-width: 520px) {
+  .wd-lamp-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@keyframes wd-lamp-turn {
+  45% {
+    transform: scale(1.09) translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wd-lamp-grid button[data-cross='true'] svg {
+    animation: wd-lamp-turn 260ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-lamp button,
+  .wd-lamp svg {
+    animation: none;
+    transition: none;
+  }
+}

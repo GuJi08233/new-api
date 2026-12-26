@@ -84,6 +84,9 @@ type Save struct {
 	// 灵树接枝仅在首次成功接通后写入。
 	SpiritGraft        *SpiritGraftState `json:"spirit_graft,omitempty"`
 	SpiritGraftArchive []Receipt         `json:"spirit_graft_archive,omitempty"`
+	// 心灯只保存已签名的永久进度，照影和破障收据共用次日归档。
+	HeartLamp        *HeartLampState `json:"heart_lamp,omitempty"`
+	HeartLampArchive []Receipt       `json:"heart_lamp_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
@@ -169,6 +172,8 @@ func ParseSave(data string) (*Save, error) {
 				strings.Contains(fieldErr.Field, "talisman_seal") ||
 				strings.Contains(fieldErr.Field, "meridian_flow") ||
 				strings.Contains(fieldErr.Field, "spirit_graft") ||
+				strings.Contains(fieldErr.Field, "heart_lamp") ||
+				(strings.Contains(fieldErr.Field, "receipts.") && strings.Contains(data, "heart_lamp")) ||
 				(strings.HasPrefix(fieldErr.Field, "receipts.") && strings.Contains(data, "meridian_flow")) ||
 				strings.Contains(fieldErr.Field, "market_appraise") ||
 				strings.Contains(fieldErr.Field, "pill_refine")) {
@@ -188,6 +193,9 @@ func ParseSave(data string) (*Save, error) {
 		return nil, ErrStaleState
 	}
 	if (save.SpiritGraft != nil || save.SpiritGraftArchive != nil || strings.Contains(data, "spirit_graft")) && !save.validSpiritGraftEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.HeartLamp != nil || save.HeartLampArchive != nil || strings.Contains(data, "heart_lamp")) && !save.validHeartLampEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

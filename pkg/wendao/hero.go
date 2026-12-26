@@ -1900,6 +1900,7 @@ type HeroView struct {
 	Alchemy int `json:"alchemy"`
 	// Companions 是宗门里的弟子，Ready 表示现在能随行(在宗门里、没受伤)。
 	Companions     []CompanionView     `json:"companions"`
+	HeartLamp      *HeartLampMarks     `json:"heart_lamp,omitempty"`
 	HeartMirror    *HeartMirrorView    `json:"heart_mirror,omitempty"`
 	ArrayTuning    *ArrayTuningView    `json:"array_tuning,omitempty"`
 	LeylineGather  *LeylineGatherView  `json:"leyline_gather,omitempty"`

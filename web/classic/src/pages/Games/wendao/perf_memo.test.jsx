@@ -85,6 +85,7 @@ import StarObservatoryCard from './world/StarObservatoryCard';
 import TalismanSealCard from './world/TalismanSealCard';
 import SpiritTree from './cave/SpiritTree';
 import SpiritGraftCard from './cave/SpiritGraftCard';
+import HeartLampCard from './world/HeartLampCard';
 import VeinBreathCard from './world/VeinBreathCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
@@ -2385,6 +2386,82 @@ test('灵田顾问展开后每秒心跳零重绘，仅在宗门同步后更新�
     act(() => tree.update(page(103)));
     expect(render).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(tree.toJSON())).toContain('Ready 1');
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('心灯破障折叠和展开推演时，父级每秒心跳零重绘、零重读', async () => {
+  const clock = testClock();
+  const render = spyOn(HeartLampCard, 'type');
+  let reads = 0;
+  const get = async () => {
+    reads++;
+    return {
+      data: {
+        day: '2023-11-14',
+        initial_mask: 238,
+        par: 3,
+        done: false,
+        probes_used: 0,
+        solves: 0,
+        milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+      },
+    };
+  };
+  function Host() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <HeartLampCard
+          utcDay={new Date(now * 1000).toISOString().slice(0, 10)}
+          get={get}
+          post={noOp}
+          onRefresh={noOp}
+          busy={false}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Host />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    render.mockClear();
+    clock.tick(1);
+    expect(tree.root.findByType('time').children).toEqual(['1700000001']);
+    expect(render).not.toHaveBeenCalled();
+    expect(reads).toBe(0);
+    expect(tree.root.findAllByProps({ className: 'wd-lamp-grid' })).toHaveLength(
+      0,
+    );
+    await act(async () => {
+      tree.root.findByProps({ className: 'wd-lamp-toggle' }).props.onClick();
+    });
+    expect(clock.listeners.size).toBe(1);
+    const grid = tree.root.findByProps({ className: 'wd-lamp-grid' });
+    act(() => grid.findAllByType('button')[4].props.onClick());
+    const buttons = grid.findAllByType('button').map((button) => button.props);
+    expect(buttons).toHaveLength(9);
+    render.mockClear();
+    clock.tick(1);
+    expect(tree.root.findByType('time').children).toEqual(['1700000002']);
+    expect(render).not.toHaveBeenCalled();
+    grid.findAllByType('button').forEach((button, i) => {
+      expect(button.props).toBe(buttons[i]);
+    });
+    expect(reads).toBe(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('Moves 1 / 15');
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();

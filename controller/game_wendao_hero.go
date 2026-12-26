@@ -112,6 +112,11 @@ func heroView(save *wendao.Save, now int64, day string, userID int) gin.H {
 		if save.ActivityClockAhead(now) {
 			hv.BeastHunt = nil
 		}
+		if save.HeartLamp != nil {
+			if lamp := save.HeartLampViewForDay(userID, now, day); lamp != nil {
+				hv.HeartLamp = &lamp.HeartLampMarks
+			}
+		}
 		hv.HeartMirror = save.Hero.HeartMirrorView(userID, now)
 		hv.ArrayTuning = save.Hero.ArrayTuningView(save.Sect, userID, now)
 		hv.LeylineGather = save.LeylineGatherView(userID, now)

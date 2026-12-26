@@ -69,6 +69,9 @@ type Receipt struct {
 	SpiritGraft           *SpiritGraftReport    `json:"spirit_graft,omitempty"`
 	SpiritGraftEvents     []Ev                  `json:"spirit_graft_events,omitempty"`
 	SpiritGraftMAC        string                `json:"spirit_graft_mac,omitempty"`
+	HeartLamp             *HeartLampReport      `json:"heart_lamp,omitempty"`
+	HeartLampEvents       []Ev                  `json:"heart_lamp_events,omitempty"`
+	HeartLampMAC          string                `json:"heart_lamp_mac,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
@@ -149,6 +152,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.MeridianFlowArchive = append(s.MeridianFlowArchive, *r)
 	case r.SpiritGraft != nil:
 		s.SpiritGraftArchive = append(s.SpiritGraftArchive, *r)
+	case r.HeartLamp != nil:
+		s.HeartLampArchive = append(s.HeartLampArchive, *r)
 	case r.TalismanSeal != nil:
 		s.TalismanSealArchive = append(s.TalismanSealArchive, *r)
 	case r.StarObservatory != nil:
@@ -169,7 +174,8 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 	return []*[]Receipt{
 		&s.ArenaDrillArchive, &s.RelicDigArchive, &s.TalismanSealArchive, &s.PillRefineArchive,
 		&s.VeinBreathArchive, &s.SteleCipherArchive, &s.RealmCompassArchive, &s.GardenBrewArchive,
-		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive, &s.SpiritGraftArchive,
+		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive,
+		&s.SpiritGraftArchive, &s.HeartLampArchive,
 	}
 }
 

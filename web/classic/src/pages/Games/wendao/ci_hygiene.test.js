@@ -303,6 +303,8 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/SteleCipherCard.jsx',
     'wendao/world/World.jsx',
     'wendao/world/MeditationPanel.jsx',
+    'wendao/world/HeartLampCard.jsx',
+    'wendao/world/heart_lamp.test.jsx',
     'wendao/world/VeinBreathCard.jsx',
     'wendao/world/vein_breath.test.jsx',
     'wendao/world/StarObservatoryCard.jsx',
@@ -494,6 +496,7 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 test.each([
   ['wendao/world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
   ['wendao/world', 'TalismanSealCard', 'talisman_seal', '.wd-seal'],
+  ['wendao/world', 'HeartLampCard', 'heart_lamp', '.wd-lamp'],
   ['wendao/world', 'VeinBreathCard', 'vein_breath', '.wd-breath'],
   ['wendao/cave', 'MeridianFlowCard', 'meridian_flow', '.wd-flow'],
   ['wendao/cave', 'SpiritGraftCard', 'spirit_graft', '.wd-graft'],
@@ -507,7 +510,13 @@ test.each([
   (dir, component, name, selector) => {
     const folder = join(games, dir);
     const files = [`${component}.jsx`, `${name}.test.jsx`];
-    const strict = ['relic_dig', 'vein_breath', 'meridian_flow', 'spirit_graft'].includes(name);
+    const strict = [
+      'relic_dig',
+      'vein_breath',
+      'meridian_flow',
+      'spirit_graft',
+      'heart_lamp',
+    ].includes(name);
     if (strict) files.push(name + '.css');
     for (const file of files) {
       const code = readFileSync(join(folder, file), 'utf8');
@@ -525,11 +534,8 @@ test.each([
       }
       if (
         name === 'star_observatory' ||
-        name === 'relic_dig' ||
         name === 'talisman_seal' ||
-        name === 'vein_breath' ||
-        name === 'meridian_flow' ||
-        name === 'spirit_graft'
+        strict
       ) {
         const header =
           readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
@@ -551,7 +557,7 @@ test.each([
       }
     }
     const css = parse(readFileSync(join(folder, `${name}.css`), 'utf8'));
-    if (['talisman_seal', 'vein_breath', 'meridian_flow', 'spirit_graft'].includes(name)) {
+    if (name === 'talisman_seal' || strict) {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
     }
