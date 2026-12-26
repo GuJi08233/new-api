@@ -1,0 +1,610 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.balanceloop-page {
+  --gold: #8b551d;
+  --jade: #16665a;
+  --ink: #1c2446;
+  --haze: #505873;
+  --border: #36467330;
+  --rose: #aa2c42;
+  --panel: linear-gradient(145deg, #fffef9, #f8f8ff);
+  --accent: #43759116;
+  --paper: #eef0fa;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #d5a46620, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #848bdd22, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .balanceloop-page {
+  --gold: #ffda90;
+  --jade: #8befcc;
+  --ink: #fffaeb;
+  --haze: #c2cbe8;
+  --border: #a7b8ff38;
+  --rose: #ff9586;
+  --panel: linear-gradient(140deg, #232c4d, #151b34);
+  --paper: #0a0e20;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .balanceloop-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.balanceloop-page *,
+.balanceloop-page *::before,
+.balanceloop-page *::after {
+  box-sizing: border-box;
+}
+.balanceloop-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.balanceloop-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.balanceloop-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  color: inherit;
+}
+.balanceloop-page button {
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.balanceloop-page button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.balanceloop-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.balanceloop-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.balanceloop-page button.balanceloop-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #f1bd71, #ffe2a0 54%, #e9bd75);
+  color: #251d28;
+  border-color: #ffdf9c;
+  box-shadow: 0 5px 20px #ffbe4e20;
+  font-weight: 750;
+  font-size: 16px;
+}
+.balanceloop-page svg {
+  flex-shrink: 0;
+}
+.balanceloop-page [role='alert'] {
+  color: var(--rose);
+}
+.balanceloop-page > p,
+.balanceloop-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.balanceloop-bar,
+.balanceloop-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.balanceloop-bar,
+.balanceloop-brand,
+.balanceloop-bar span,
+.balanceloop-page h2,
+.balanceloop-tools,
+.balanceloop-actions,
+.balanceloop-nav > div,
+.balanceloop-round,
+.balanceloop-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.balanceloop-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.balanceloop-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.balanceloop-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.balanceloop-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.balanceloop-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.balanceloop-side {
+  display: grid;
+  gap: 14px;
+}
+.balanceloop-content :is(main, aside) {
+  min-width: 0;
+}
+.balanceloop-stage,
+.balanceloop-side section,
+.balanceloop-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.balanceloop-side section,
+.balanceloop-pending {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+}
+.balanceloop-side h2,
+.balanceloop-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.balanceloop-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.balanceloop-best b {
+  color: var(--jade);
+}
+.balanceloop-side h3 {
+  font-size: 15px;
+}
+.balanceloop-rule {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.balanceloop-rule svg {
+  stroke: var(--gold);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.balanceloop-rule circle {
+  stroke-width: 1;
+}
+.balanceloop-rule text,
+.balanceloop-digit {
+  stroke: none;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font:
+    750 18px/1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.balanceloop-rule text {
+  font-size: 14px;
+}
+.balanceloop-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.balanceloop-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.balanceloop-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #808cd91c, transparent 67%), var(--panel);
+}
+.balanceloop-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #dbaa6826, transparent 43%),
+    radial-gradient(circle, #8896cb30 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.balanceloop-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border: 1px solid #efd1955c;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #ffd69321,
+    0 0 60px #e1b36335;
+  margin: 10px auto;
+}
+.balanceloop-intro-art::before,
+.balanceloop-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.balanceloop-intro-art::before {
+  top: 0;
+}
+.balanceloop-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.balanceloop-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.balanceloop-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.balanceloop-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.balanceloop-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.balanceloop-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.balanceloop-actions,
+.balanceloop-tools,
+.balanceloop-nav > div,
+.balanceloop-win h2 {
+  justify-content: center;
+}
+.balanceloop-actions p {
+  width: 100%;
+}
+.balanceloop-round,
+.balanceloop-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.balanceloop-round strong {
+  color: var(--gold);
+}
+.balanceloop-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.balanceloop-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+.balanceloop-status span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.balanceloop-status[data-state='good'],
+.balanceloop-win {
+  color: var(--jade);
+}
+.balanceloop-status[data-state='bad'] {
+  color: var(--rose);
+}
+.balanceloop-win {
+  margin-bottom: 18px;
+}
+.balanceloop-win h2 {
+  font-size: 21px;
+}
+.balanceloop-nav {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--haze);
+}
+.balanceloop-nav button {
+  padding: 0;
+}
+.balanceloop-frame {
+  min-width: 0;
+}
+.balanceloop-board {
+  contain: layout style;
+  position: relative;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 18px;
+  --jade: #84efbc;
+  --gold: #ffcd72;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(ellipse at 55% 48%, #51488a55, transparent 76%),
+    linear-gradient(140deg, #242d56, #0d1129 85%);
+  box-shadow:
+    0 0 0 1px #d1b87c88,
+    0 0 0 5px #141832,
+    0 0 0 6px #e8bf8044,
+    inset 0 0 32px #04061988;
+}
+.balanceloop-board > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.balanceloop-board button.balanceloop-edge {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  position: absolute;
+  border: none;
+  border-radius: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  touch-action: none;
+  background: transparent;
+}
+.balanceloop-board button.balanceloop-edge:focus-visible {
+  outline-offset: -2px;
+  background: #ffce7226;
+}
+.balanceloop-guide,
+.balanceloop-rails,
+.balanceloop-cross {
+  fill: none;
+  stroke-linecap: round;
+}
+.balanceloop-guide {
+  stroke: #c2ccf667;
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.balanceloop-halo,
+.balanceloop-glint,
+.balanceloop-error-line {
+  stroke-linecap: round;
+  fill: none;
+}
+.balanceloop-halo {
+  stroke: #ffbc512a;
+  stroke-width: 12;
+}
+.balanceloop-rails {
+  stroke: #e99d48;
+  stroke-width: 7;
+}
+.balanceloop-glint {
+  stroke: #ffedb5;
+  stroke-width: 3.5;
+}
+.balanceloop-error-line {
+  stroke: #ff625c;
+  stroke-width: 7;
+}
+.balanceloop-cross {
+  stroke: #ff8a86;
+  stroke-width: 3.5;
+}
+.balanceloop-measure text {
+  font:
+    700 11px system-ui,
+    sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: #121a34;
+}
+.balanceloop-brush {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.balanceloop-brush span {
+  color: var(--gold);
+  font-size: 20px;
+  line-height: 1;
+}
+.balanceloop-brush button:last-child span {
+  color: var(--rose);
+}
+.balanceloop-bad,
+.balanceloop-good {
+  stroke-width: 3;
+  stroke: currentColor;
+  fill: none;
+}
+.balanceloop-bad {
+  color: #ff715f;
+}
+.balanceloop-good {
+  color: var(--jade);
+}
+.balanceloop-tools {
+  margin: 9px auto 10px;
+}
+.balanceloop-stage > .balanceloop-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .balanceloop-page button:enabled:hover,
+  .balanceloop-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .balanceloop-page button.balanceloop-primary:enabled:hover {
+    box-shadow: 0 0 22px #e5b46460;
+    color: #181626;
+    border-color: #ffdf9c;
+  }
+  .balanceloop-board button.balanceloop-edge:enabled:hover {
+    background: #ade6ff1c;
+  }
+}
+@media (max-width: 980px) {
+  .balanceloop-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .balanceloop-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .balanceloop-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .balanceloop-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .balanceloop-brand {
+    display: none;
+  }
+  .balanceloop-content,
+  .balanceloop-bar {
+    padding-inline: 10px;
+  }
+  .balanceloop-bar {
+    min-height: 56px;
+  }
+  .balanceloop-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .balanceloop-stage {
+    padding: 10px 12px 16px;
+  }
+  .balanceloop-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .balanceloop-tools,
+  .balanceloop-nav > div,
+  .balanceloop-levels {
+    gap: 6px;
+  }
+  .balanceloop-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .balanceloop-levels strong {
+    font-size: 19px;
+  }
+  .balanceloop-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .balanceloop-page button {
+    transition: none;
+  }
+}

@@ -2261,6 +2261,38 @@ export const ShingokiIcon = createGameIcon('ShingokiIcon', (id) => (
   </>
 ));
 
+// 平衡环路：金线天秤与一黑一白两颗星珠。
+export const BalanceLoopIcon = createGameIcon('BalanceLoopIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sky'} x2='.8' y2='1'>
+        <stop stopColor='#3a477c' />
+        <stop offset='1' stopColor='#10152d' />
+      </linearGradient>
+      <radialGradient id={id + 'moon'} cx='.3' cy='.2' r='.8'>
+        <stop stopColor='#fff' />
+        <stop offset='.6' stopColor='#fffaef' />
+        <stop offset='1' stopColor='#b4c4e5' />
+      </radialGradient>
+      <radialGradient id={id + 'onyx'} cx='.28' cy='.17' r='.7'>
+        <stop stopColor='#8695c0' />
+        <stop offset='.55' stopColor='#222740' />
+        <stop offset='1' stopColor='#040615' />
+      </radialGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}sky)`} />
+    <g stroke='#efbb69' strokeLinejoin='round' strokeLinecap='round'>
+      <path d='M8 10H24V21H8ZM16 8V25M11 26H21' strokeWidth='1.7' />
+      <path d='M3.5 19Q8 24.5 12.5 19M19.5 19Q24 24.5 28.5 19' fill='#efbb69' />
+      <circle cx='8' cy='16' r='4.3' fill={`url(#${id}moon)`} stroke='#ffedb8' />
+      <circle cx='24' cy='16' r='4.3' fill={`url(#${id}onyx)`} stroke='#ffedb8' />
+    </g>
+    <path d='M16 3Q16.7 7.3 21 8Q16.7 8.7 16 13Q15.3 8.7 11 8Q15.3 7.3 16 3' fill='#fff4c4' />
+    <path d='M6.7 15H9.3M6.7 16.9H9.3' stroke='#141832' strokeWidth='.85' />
+    <path d='M22.6 15H25.4M22.6 16.9H25.4M25 14L23 18' stroke='#fffbe8' strokeWidth='.85' />
+  </>
+));
+
 export const NurimisakiIcon = createGameIcon('NurimisakiIcon', (id) => (
   <>
     <defs>
@@ -5383,6 +5415,7 @@ export const BESPOKE_GAME_ICONS = {
   ripple: RippleIcon,
   suguru: SuguruIcon,
   shingoki: ShingokiIcon,
+  balanceloop: BalanceLoopIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,
   easyasabc: EasyAsABCIcon,
