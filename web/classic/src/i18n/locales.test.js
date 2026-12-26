@@ -9084,3 +9084,76 @@ test('R27-CY arms advice uses all seven locales outside the protected block', ()
     }
   }
 });
+
+test('Hidato appends the same 63 localized controls and placeholders in all seven locales', () => {
+  const prefix = 'games.hidato.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/hidato/index.jsx',
+    'pages/Games/hidato/HidatoGame.jsx',
+  ]) {
+    const source = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of source.matchAll(
+      /\bt\(\s*['"](games\.hidato\.\w+)['"]/g,
+    )) {
+      used.add(key);
+    }
+  }
+  expect(used.size).toBe(63);
+  const cn = readLocale('zh-CN').data.translation;
+  const keys = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(new Set(keys)).toEqual(used);
+  const variables = {
+    board: ['size', 'size'],
+    cell: ['col', 'row', 'value'],
+    clue: ['value'],
+    next: ['value'],
+    recover: ['id'],
+  };
+  // Short Japanese UI labels can be entirely kanji, including 数 and 盤.
+  const kanjiLabels = {
+    easy: '初級',
+    medium: '中級',
+    hard: '上級',
+    score: '難易度',
+    controls: '操作方法',
+    submitting: '送信中…',
+  };
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    const all = Object.keys(translation);
+    const first = all.indexOf(keys[0]);
+    expect(first, lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(all.filter((key) => key.startsWith(prefix)), lang).toEqual(keys);
+    expect(all.slice(first, first + keys.length), lang).toEqual(keys);
+    for (const key of keys) {
+      const suffix = key.slice(prefix.length);
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(variables[suffix] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        if (kanjiLabels[suffix]) {
+          expect(text, label).toBe(kanjiLabels[suffix]);
+        } else {
+          expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        }
+        expect(text, label).not.toMatch(/[连级难选戏币额开关盘键领奖进师确续录单请读复变页断试锁]/u);
+        if (['description', 'rule', 'chain', 'keyboard'].includes(suffix))
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[数连邻横门进阶师难选择游戏币余额开关启请继续将确吗盘过标签页检线个复设奖领级红纹积试叠块满冲击无编辑变阅读对发销览点动仅该简单录体键总须两组锁闭从后并断与还档结机载认计时显换]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      }
+    }
+  }
+});

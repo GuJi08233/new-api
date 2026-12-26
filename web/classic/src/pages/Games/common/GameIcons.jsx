@@ -1869,6 +1869,23 @@ export const TapaIcon = createGameIcon('TapaIcon', (id) => (
   </>
 ));
 
+export const HidatoIcon = createGameIcon('HidatoIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={`${id}jade`} x1='4' y1='4' x2='28' y2='28'>
+        <stop stopColor='#b8fff0' />
+        <stop offset='1' stopColor='#159b8e' />
+      </linearGradient>
+    </defs>
+    <rect x='2' y='2' width='28' height='28' rx='8' fill='#07363b' stroke='#91f3df' strokeOpacity='.55' />
+    <path d='M7 23c2-8 4-13 8-13 4 0 4 7 8 7 2 0 3-2 3-5' fill='none' stroke={`url(#${id}jade)`} strokeWidth='2.4' strokeLinecap='round' />
+    <circle cx='7' cy='23' r='2.4' fill='#f5d875' />
+    <circle cx='23' cy='12' r='2.4' fill='#f5d875' />
+    <circle cx='12' cy='15' r='1.5' fill='#d8fff4' />
+    <circle cx='17' cy='20' r='1.5' fill='#d8fff4' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4754,6 +4771,7 @@ export const BESPOKE_GAME_ICONS = {
   thermometers: ThermometersIcon,
   numberlink: NumberlinkIcon,
   tapa: TapaIcon,
+  hidato: HidatoIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

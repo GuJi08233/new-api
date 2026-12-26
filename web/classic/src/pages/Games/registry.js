@@ -77,6 +77,7 @@ export const GAME_PAGES = {
   thermometers: lazy(() => import('./thermometers')),
   numberlink: lazy(() => import('./numberlink')),
   tapa: lazy(() => import('./tapa')),
+  hidato: lazy(() => import('./hidato')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

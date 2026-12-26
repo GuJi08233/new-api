@@ -222,6 +222,11 @@ export const getGameLevelNames = (t) => ({
     t('games.tapa.medium'),
     t('games.tapa.hard'),
   ],
+  hidato: [
+    t('games.hidato.easy'),
+    t('games.hidato.medium'),
+    t('games.hidato.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -341,6 +346,7 @@ export const GAME_ORDER = [
   'thermometers',
   'numberlink',
   'tapa',
+  'hidato',
   'watersort',
   'onestroke',
   'triplematch',
@@ -457,6 +463,7 @@ export const GAME_SECTIONS = [
       'thermometers',
       'numberlink',
       'tapa',
+      'hidato',
       'watersort',
       'onestroke',
       'triplematch',
@@ -963,6 +970,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.tapa.description'),
     score: 'level',
     scoreName: t('难度'),
+    isNew: true,
+  },
+  hidato: {
+    kind: 'skill',
+    name: t('games.hidato.name'),
+    description: t('games.hidato.description'),
+    score: 'level',
+    scoreName: t('games.hidato.score'),
     isNew: true,
   },
   watersort: {

@@ -1,0 +1,476 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.hidato-page {
+  --hidato-ink: #d8f7f1;
+  --hidato-muted: #94c6c1;
+  --hidato-teal: #59e0cc;
+  min-height: 100%;
+  min-width: 0;
+  color-scheme: dark;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  width: 100%;
+  color: var(--hidato-ink);
+  background: radial-gradient(circle at 50% 0, #145456, #061b26 62%, #04151c);
+  contain: layout style;
+  font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+}
+.is-game-viewport .hidato-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hidato-page *,
+.hidato-page *::before,
+.hidato-page *::after {
+  box-sizing: border-box;
+}
+.hidato-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.hidato-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+.hidato-page button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+.hidato-page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+.hidato-page button:focus-visible,
+.hidato-page a:focus-visible {
+  outline: 2px solid var(--hidato-teal);
+  outline-offset: 3px;
+}
+.hidato-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  min-height: 52px;
+  padding: 0.35rem max(6px, 2vw);
+  border-bottom: 1px solid #59e0cc44;
+  background: #04151cdd;
+}
+.hidato-bar a,
+.hidato-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--hidato-ink);
+  text-decoration: none;
+}
+.hidato-brand {
+  margin: 0 auto;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.hidato-bar button {
+  display: grid;
+  place-items: center;
+  border: 1px solid #70bcb455;
+  border-radius: 10px;
+  background: #0e3d42;
+}
+.hidato-bar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #f4df8b;
+}
+.hidato-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 1rem;
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.hidato-content main {
+  min-width: 0;
+}
+.hidato-stage,
+.hidato-side section,
+.hidato-pending {
+  border: 1px solid #59e0cc44;
+  border-radius: 16px;
+  background: #06252dcc;
+  box-shadow: 0 14px 40px #0005;
+}
+.hidato-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 600px;
+  padding: clamp(1rem, 3vw, 2.2rem);
+}
+.hidato-intro {
+  justify-content: center;
+  text-align: center;
+}
+.hidato-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 52%;
+  color: #67e4d033;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+.hidato-intro > svg:not(.hidato-art) {
+  color: var(--hidato-teal);
+  z-index: 1;
+}
+.hidato-intro h1,
+.hidato-intro > p,
+.hidato-levels,
+.hidato-actions {
+  z-index: 1;
+}
+.hidato-intro h1 {
+  font-size: clamp(1.7rem, 5vw, 2.7rem);
+  letter-spacing: 0.08em;
+}
+.hidato-intro > p {
+  max-width: 34rem;
+  color: var(--hidato-muted);
+}
+.hidato-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  width: min(100%, 420px);
+}
+.hidato-levels button,
+.hidato-toolbar button,
+.hidato-actions button,
+.hidato-pad button,
+.hidato-tools button,
+.hidato-pending button,
+.hidato-leave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 1px solid #70bcb455;
+  border-radius: 10px;
+  background: #0e3d42;
+  padding: 0.4rem 0.75rem;
+}
+.hidato-levels button {
+  flex-direction: column;
+  padding: 0.45rem;
+  color: var(--hidato-muted);
+}
+.hidato-levels button[aria-pressed='true'] {
+  color: #032329;
+  border-color: var(--hidato-teal);
+  background: var(--hidato-teal);
+}
+.hidato-levels strong {
+  font-size: 1.1rem;
+}
+.hidato-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.hidato-actions p {
+  width: 100%;
+  color: #f3b7a5;
+}
+.hidato-primary {
+  border-color: #59dfcc !important;
+  background: #167d78 !important;
+  color: #f1fffa !important;
+}
+.hidato-round-head {
+  display: flex;
+  justify-content: space-between;
+  width: min(100%, 500px);
+  color: var(--hidato-muted);
+}
+.hidato-round-head b {
+  color: var(--hidato-ink);
+}
+.hidato-board-wrap {
+  position: relative;
+  width: min(100%, 500px);
+  aspect-ratio: 1;
+}
+.hidato-board {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--hidato-size), minmax(44px, 1fr));
+  grid-template-rows: repeat(var(--hidato-size), minmax(44px, 1fr));
+  width: 100%;
+  height: 100%;
+  gap: 4px;
+  contain: layout style;
+}
+.hidato-board .hidato-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #62cfc077;
+  border-radius: 10px;
+  background: #0b3c42aa;
+  font-size: clamp(1rem, 4vw, 1.45rem);
+  font-weight: 700;
+}
+.hidato-cell[data-nearby='true'] {
+  border-color: var(--hidato-teal);
+  background: #156357aa;
+}
+.hidato-cell[data-fixed='true'] {
+  border: 2px solid #e4c969;
+  color: #fff2ad;
+  background: #315d52;
+  box-shadow: inset 0 0 0 2px #e4c96933;
+}
+.hidato-page .hidato-cell:disabled {
+  opacity: 1;
+}
+.hidato-page .hidato-cell:focus-visible,
+.hidato-cell[data-selected='true'] {
+  outline: 2px solid var(--hidato-teal);
+  outline-offset: -4px;
+}
+.hidato-cell[data-invalid='true'] {
+  color: #ffb8aa;
+  background: #742f3a;
+  box-shadow: inset 0 0 0 2px #ff817588;
+}
+.hidato-lines {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.hidato-lines line {
+  stroke: #6de1cb;
+  stroke-width: 0.13;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.hidato-round-head,
+.hidato-status {
+  padding-inline: 0.6rem;
+}
+.hidato-status {
+  color: var(--hidato-teal);
+  text-align: center;
+}
+.hidato-status span {
+  color: var(--hidato-muted);
+}
+.hidato-pending {
+  margin: 0 auto 0.75rem;
+  width: min(100%, 560px);
+  padding: 0.7rem 1rem;
+  text-align: center;
+  color: #bff7e8;
+}
+.hidato-pad {
+  display: flex;
+  gap: 4px;
+  width: min(100%, 500px);
+}
+.hidato-pad > button {
+  padding: 0;
+  width: 44px;
+}
+.hidato-number-pad {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 4px;
+}
+.hidato-number-pad button {
+  padding: 0;
+  font-weight: 600;
+}
+.hidato-number-pad button[data-used='true'] {
+  background: #062a31;
+  color: #8dbab6;
+}
+.hidato-tools button[aria-pressed='true'] {
+  background: var(--hidato-teal);
+  color: #072b31;
+}
+.hidato-tools,
+.hidato-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+}
+.hidato-hint,
+.hidato-message {
+  color: var(--hidato-muted);
+  text-align: center;
+}
+.hidato-message {
+  color: #bff7e8;
+}
+.hidato-leave {
+  padding: 0.35rem 1rem;
+}
+.hidato-side {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.hidato-side section {
+  padding: 1rem;
+  color: var(--hidato-muted);
+}
+.hidato-side h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--hidato-ink);
+  font-size: 1rem;
+}
+.hidato-side p + p {
+  margin-top: 0.55rem;
+}
+
+.hidato-side h3 {
+  font-size: 0.95rem;
+  color: var(--hidato-ink);
+  margin-top: 1rem;
+}
+.hidato-side h2 {
+  margin-bottom: 0.7rem;
+}
+.hidato-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 1rem;
+}
+.hidato-best b {
+  color: var(--hidato-teal);
+}
+.hidato-actions button,
+.hidato-toolbar .hidato-primary {
+  padding-inline: 1.3rem;
+}
+.hidato-stage > :not(.hidato-art),
+.hidato-bar > * {
+  max-width: 100%;
+}
+.hidato-pending button {
+  margin-top: 0.5rem;
+}
+@media (max-width: 760px) {
+  .hidato-content {
+    display: block;
+    padding: 0.5rem;
+  }
+  .hidato-side {
+    margin-top: 1rem;
+  }
+  .hidato-stage {
+    min-height: 0;
+  }
+  .hidato-play {
+    padding: 0.85rem 0;
+  }
+  .hidato-bar {
+    gap: 0.4rem;
+    font-size: 0.85rem;
+  }
+  .hidato-bar > span {
+    margin-left: auto;
+  }
+  .hidato-intro {
+    padding: 1.6rem 0.65rem;
+  }
+  .hidato-intro h1 {
+    letter-spacing: 0.025em;
+  }
+  .hidato-levels {
+    gap: 0.25rem;
+    font-size: 0.86rem;
+  }
+  .hidato-hint,
+  .hidato-message,
+  .hidato-play > p {
+    padding-inline: 0.55rem;
+  }
+}
+@media (max-width: 355px) {
+  .hidato-content {
+    padding: 6px 2px;
+  }
+  .hidato-board,
+  .hidato-number-pad,
+  .hidato-pad {
+    gap: 1px;
+  }
+  .hidato-board .hidato-cell {
+    border-radius: 7px;
+  }
+  .hidato-tools,
+  .hidato-toolbar {
+    gap: 0.25rem;
+  }
+  .hidato-tools button,
+  .hidato-toolbar button {
+    padding: 0.3rem 0.45rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hidato-page *,
+  .hidato-page *::before,
+  .hidato-page *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .hidato-page button {
+    transition: none;
+  }
+}
