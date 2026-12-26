@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -125,12 +126,8 @@ func gameInfoHandler(def *gameDefinition) gin.HandlerFunc {
 			account, err = model.GetGameCoinAccount(ctx.UserId)
 		}
 		if err != nil {
-			if def.Key == gameTracks {
-				common.SysError("failed to load tracks info: " + err.Error())
-				common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
-				return
-			}
-			common.ApiError(c, err)
+			common.SysError(fmt.Sprintf("failed to load %s info for user %d: %v", def.Key, ctx.UserId, err))
+			common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
 			return
 		}
 		ctx.addGameCalendar(info)

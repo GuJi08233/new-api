@@ -2326,6 +2326,29 @@ export const CompassIcon = createGameIcon('CompassIcon', (id) => (
   </>
 ));
 
+export const UndeadIcon = createGameIcon('UndeadIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'night'} x2='.35' y2='1'>
+        <stop stopColor='#555597' />
+        <stop offset='1' stopColor='#101936' />
+      </linearGradient>
+      <linearGradient id={id + 'glass'} x2='1' y2='.2'>
+        <stop stopColor='#8ea9e5' />
+        <stop offset='.55' stopColor='#ffffff' />
+        <stop offset='1' stopColor='#8bd9ff' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={'url(#' + id + 'night)'} stroke='#a9bef5' />
+    <path d='M6 27V13Q6 7 16 3Q26 7 26 13V27Z' stroke='#bacdf8' strokeOpacity='.6' />
+    <path d='M4 17H16' stroke='#ffc75e' strokeWidth='2.4' />
+    <path d='M16 17V5' stroke='#83e5ff' strokeWidth='2.4' />
+    <path d='M8 24 23 9l2 2L10 26H7Z' fill={'url(#' + id + 'glass)'} />
+    <path d='m16 12 1.3 3.7L21 17l-3.7 1.3L16 22l-1.3-3.7L11 17l3.7-1.3Z' fill='#fff7cf' />
+    <circle cx='4' cy='17' r='2' fill='#ffe598' />
+  </>
+));
+
 export const CorralIcon = createGameIcon('CorralIcon', (id) => (
   <>
     <defs>
@@ -5321,6 +5344,7 @@ export const BESPOKE_GAME_ICONS = {
   tetrominous: TetrominousIcon,
   kurotto: KurottoIcon,
   compass: CompassIcon,
+  undead: UndeadIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

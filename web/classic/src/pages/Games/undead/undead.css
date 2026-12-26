@@ -1,0 +1,646 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.undead-page {
+  --ink: #1f2441;
+  --accent: #504590;
+  --faded: #555d78;
+  --line: #464d7d33;
+  --paper: #fcfcff;
+  --red: #b52e52;
+  --gold: #895006;
+  --bar: #f7f8ffdb;
+  --control: #f3f3fd;
+  --selected: #e8e6fc;
+  --book: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at top right, #d8d0fa, transparent 60%),
+    linear-gradient(150deg, #e4eaf6, #f6f3fb);
+  color-scheme: light;
+  min-height: 100%;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+html.dark .undead-page {
+  --ink: #f1f4ff;
+  --accent: #c4c1ff;
+  --faded: #b8c1e1;
+  --line: #bac6fd33;
+  --paper: #19203b;
+  --red: #ff99b0;
+  --gold: #ffd48a;
+  --bar: #141a32df;
+  --control: #232b4c;
+  --selected: #393464;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse at top right, #292551, transparent 65%), #0d1227;
+}
+.is-game-viewport .undead-page {
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.undead-page *,
+.undead-page *::before,
+.undead-page *::after {
+  box-sizing: border-box;
+}
+.undead-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.undead-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.undead-page button,
+.undead-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--control);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.undead-page svg {
+  flex-shrink: 0;
+}
+.undead-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.undead-page :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.undead-page [role='alert'] {
+  color: var(--red);
+}
+.undead-page > p,
+.undead-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.undead-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.undead-bar a,
+.undead-bar button,
+.undead-page .undead-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 6px;
+}
+.undead-brand,
+.undead-bar > span,
+.undead-side :is(h2, h3),
+.undead-sight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.undead-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--book);
+  letter-spacing: 0.08em;
+}
+.undead-bar > span,
+.undead-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.undead-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px;
+  align-items: start;
+  width: min(1040px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.undead-content main {
+  min-width: 0;
+}
+.undead-stage,
+.undead-side section,
+.undead-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #29265410,
+    0 2px 2px #29265407;
+}
+.undead-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.undead-stage > * {
+  max-width: 100%;
+}
+.undead-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--book);
+  letter-spacing: 0.045em;
+}
+.undead-intro > p {
+  max-width: 29rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.undead-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.undead-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.undead-levels strong {
+  font: bold 1.3rem/1.5 var(--book);
+  color: var(--ink);
+}
+.undead-levels [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.undead-actions,
+.undead-toolbar,
+.undead-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.undead-actions p {
+  width: 100%;
+}
+.undead-page .undead-primary {
+  background: #54439d;
+  color: #fffef8;
+  border-color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #34305236;
+}
+.undead-actions .undead-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.undead-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.undead-side section,
+.undead-pending {
+  padding: 1.15rem 1.2rem;
+}
+.undead-pending {
+  margin-bottom: 1rem;
+}
+.undead-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--book);
+}
+.undead-side svg {
+  color: var(--accent);
+}
+.undead-side p + p {
+  margin-top: 0.5rem;
+}
+.undead-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.undead-tip {
+  margin-top: 0.9rem;
+  background: var(--control);
+  border-left: 2px solid #9892cf;
+  padding: 0 0.65rem;
+}
+.undead-side strong {
+  font: bold 1.6rem/1.5 var(--book);
+}
+.undead-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.undead-intro {
+  padding-top: 0;
+}
+.undead-intro .undead-art {
+  width: calc(100% + 2 * clamp(1rem, 2.5vw, 2rem));
+  max-width: none;
+  border-radius: 15px 15px 0 0;
+  margin-bottom: 0.5rem;
+}
+.undead-intro h1 {
+  color: var(--accent);
+}
+.undead-round-head,
+.undead-sight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: min(100%, 510px);
+  gap: 0.4rem 1rem;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.undead-round-head b {
+  font: bold 1.08rem var(--book);
+}
+.undead-round-head span,
+.undead-hint {
+  font-size: 0.9rem;
+  color: var(--faded);
+}
+.undead-play {
+  gap: 0.8rem;
+  padding: 1rem;
+}
+.undead-tools {
+  width: min(100%, 510px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr);
+  gap: 6px;
+}
+.undead-tools button {
+  position: relative;
+  flex-direction: column;
+  font-size: 0.87rem;
+  padding: 6px 2px 9px;
+  gap: 1px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.undead-page [data-kind='1'] {
+  --gem: #89d9ff;
+  --tone: #467fac;
+}
+.undead-page [data-kind='2'] {
+  --gem: #ff93aa;
+  --tone: #b33962;
+}
+.undead-page [data-kind='3'] {
+  --gem: #75e8be;
+  --tone: #208464;
+}
+.undead-page [data-kind='0'] {
+  --gem: #dfd8ff;
+}
+.undead-tools button[aria-pressed='true'] {
+  background: #242c4d;
+  color: #fff;
+  border-color: #384469;
+  box-shadow: inset 0 0 0 2px var(--gem);
+}
+.undead-tools button[data-over] {
+  background: #942b48;
+  color: white;
+}
+.undead-meter {
+  position: absolute;
+  bottom: 5px;
+  left: 12%;
+  right: 12%;
+  height: 3px;
+  background: #8693b94f;
+  border-radius: 2px;
+}
+.undead-meter i {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  border-radius: inherit;
+}
+.undead-tools button[aria-pressed='true'] i,
+.undead-tools button[data-over] i {
+  background: var(--gem);
+}
+.undead-badge {
+  color: var(--gem);
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 1px 1px #080e25a6);
+}
+.undead-badge text {
+  font:
+    bold 19px Georgia,
+    serif;
+}
+.undead-frame {
+  width: min(100%, 510px);
+  container-type: inline-size;
+}
+.undead-board {
+  --tile: min(66px, 100cqw / (var(--n) + 2));
+  display: grid;
+  grid-template-columns: repeat(calc(var(--n) + 2), var(--tile));
+  grid-template-rows: repeat(calc(var(--n) + 2), var(--tile));
+  width: fit-content;
+  margin: auto;
+  contain: layout style;
+  isolation: isolate;
+  background: linear-gradient(150deg, #293555, #131935 69%, #303158);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 1px #bacffa80,
+    inset 0 0 0 5px #11172c,
+    inset 0 0 0 6px #8597c669,
+    0 7px 16px #10163426;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.undead-rooms {
+  position: relative;
+  display: grid;
+  grid-area: 2 / 2 / span var(--n) / span var(--n);
+  grid-template-columns: repeat(var(--n), 1fr);
+  grid-template-rows: repeat(var(--n), 1fr);
+  touch-action: none;
+  outline: 2px solid #c4d5f0;
+  box-shadow: 0 0 0 5px #53699c;
+  background: #6a7ea7;
+}
+.undead-page .undead-cell {
+  padding: 0;
+  border: 1px solid #7289b2;
+  border-radius: 3px;
+  background: radial-gradient(ellipse, #425478, #253257);
+  box-shadow: inset 0 0 0 2px #1f2a49;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.undead-page .undead-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.undead-page .undead-cell:focus-visible {
+  outline: 3px solid #ffdb82;
+  outline-offset: -4px;
+}
+.undead-cell[data-value='0']::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border: 1px solid #a8c1e66e;
+}
+.undead-cell .undead-badge {
+  width: 73%;
+  height: 73%;
+  z-index: 2;
+  pointer-events: none;
+}
+.undead-glass {
+  width: 92%;
+  height: 92%;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #060d24);
+}
+.undead-cell[data-value='-2'] .undead-glass {
+  transform: scaleX(-1);
+}
+.undead-page .undead-clue,
+.undead-board .undead-rim {
+  grid-column: var(--x);
+  grid-row: var(--y);
+  padding: 0;
+  font:
+    bold 1.2rem Georgia,
+    serif;
+  color: #e6e9ff;
+  border: none;
+  background: transparent;
+  gap: 3px;
+}
+.undead-board .undead-rim {
+  display: none;
+}
+.undead-board [data-status='met'] {
+  color: #75fac2;
+}
+.undead-board [data-status='over'] {
+  color: #ff96a9;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.undead-board [data-active],
+.undead-board .undead-clue:focus-visible {
+  background: radial-gradient(ellipse, #ffdb8d4f, transparent 73%);
+  text-shadow: 0 0 8px currentColor;
+  outline: 2px solid #ffdc8e;
+  outline-offset: -6px;
+  border-radius: 12px;
+}
+.undead-beam {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.undead-direct {
+  color: #ffcf65;
+}
+.undead-reflected {
+  color: #9ce7ff;
+}
+.undead-beam :is(polyline, circle) {
+  stroke: currentColor;
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+.undead-beam circle {
+  stroke-width: 2px;
+}
+.undead-sight {
+  background: #202947;
+  color: #e2efff;
+  font-size: 0.87rem;
+  padding: 8px 10px;
+  justify-content: center;
+  border-radius: 10px;
+}
+.undead-sight span::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  vertical-align: middle;
+  margin-right: 5px;
+  background: currentColor;
+}
+.undead-message b {
+  font: bold 1.3rem var(--book);
+  color: var(--accent);
+}
+/* Keep the full optical path on small screens. The side labels activate
+   corresponding full-size buttons in the two arrow rows beneath the maze. */
+@container (width < 352px) {
+  .undead-board[data-size='6'] {
+    --tile: 44px;
+    grid-template-columns: 1fr repeat(6, 44px) 1fr;
+    grid-template-rows: repeat(10, 44px);
+    width: 100%;
+  }
+  .undead-board[data-size='6'] .undead-rim {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .undead-board[data-size='6'] .undead-rim[data-active] {
+    outline-offset: -2px;
+  }
+  .undead-board[data-size='6']
+    .undead-clue:is([data-side='left'], [data-side='right']) {
+    grid-column: var(--index);
+    grid-row: 9;
+    font-size: 1rem;
+    border-top: 1px solid #fff2;
+  }
+  .undead-board[data-size='6'] .undead-clue[data-side='right'] {
+    grid-row: 10;
+  }
+  .undead-clue[data-side='left']::before {
+    content: '→';
+  }
+  .undead-clue[data-side='right']::after {
+    content: '←';
+  }
+}
+@media (hover: hover) {
+  .undead-page button:enabled:hover,
+  .undead-bar a:hover {
+    border-color: var(--accent);
+  }
+  .undead-page .undead-cell[aria-disabled='false']:hover {
+    filter: brightness(1.2);
+  }
+}
+@media (max-width: 815px) {
+  .undead-content {
+    display: block;
+    padding: 10px 4px;
+  }
+  .undead-side {
+    margin-top: 1rem;
+  }
+  .undead-stage {
+    gap: 0.75rem;
+  }
+  .undead-intro {
+    padding: 0 12px 1.25rem;
+  }
+  .undead-intro .undead-art {
+    width: calc(100% + 24px);
+  }
+  .undead-play {
+    padding: 12px 0;
+  }
+  .undead-play > :not(.undead-frame) {
+    max-width: calc(100% - 12px);
+  }
+  .undead-toolbar {
+    gap: 5px;
+  }
+  .undead-toolbar button {
+    padding: 6px 8px;
+    gap: 3px;
+    font-size: 0.87rem;
+  }
+}
+@media (max-width: 520px) {
+  .undead-brand {
+    display: none;
+  }
+  .undead-bar {
+    padding: 4px 8px;
+    font-size: 0.9rem;
+    gap: 5px;
+  }
+  .undead-bar > span {
+    margin-left: auto;
+  }
+  .undead-tools {
+    gap: 3px;
+  }
+  .undead-tools button {
+    font-size: 0.78rem;
+  }
+  .undead-levels {
+    gap: 0.35rem;
+  }
+  .undead-levels strong {
+    font-size: 1.1rem;
+  }
+  .undead-round-head b {
+    font-size: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .undead-page button,
+  .undead-bar a {
+    transition: none;
+  }
+}

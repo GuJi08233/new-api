@@ -56,6 +56,43 @@ export function setStatusData(data) {
   }
 }
 
+export const USER_DATA_EVENT = 'user-data-change';
+
 export function setUserData(data) {
   localStorage.setItem('user', JSON.stringify(data));
+  // Browsers only send the storage event to other documents.
+  globalThis.window?.dispatchEvent?.(new Event(USER_DATA_EVENT));
+}
+
+// Only an own data property can identify an account. Context objects may
+// expose accessors or revoked proxies instead of JSON data.
+export function accountId(user) {
+  try {
+    if (!user || typeof user !== 'object' || Array.isArray(user)) return null;
+    const id = Object.getOwnPropertyDescriptor(user, 'id')?.value;
+    return Number.isSafeInteger(id) && id > 0 && user.id === id ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+// A damaged login must not crash the layout before a game can mount.
+// Never remove a replacement written by another tab during recovery.
+export function readStoredUser(storage) {
+  let raw;
+  try {
+    storage ??= globalThis.localStorage;
+    raw = storage.getItem('user');
+    if (typeof raw !== 'string') return null;
+    const user = JSON.parse(raw);
+    if (accountId(user) !== null) return user;
+  } catch (error) {
+    if (raw === undefined || !(error instanceof SyntaxError)) return null;
+  }
+  try {
+    if (storage.getItem('user') === raw) storage.removeItem('user');
+  } catch {
+    // Storage can be read-only in private browsing.
+  }
+  return null;
 }

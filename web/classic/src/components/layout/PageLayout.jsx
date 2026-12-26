@@ -31,6 +31,7 @@ import {
   API,
   getLogo,
   getSystemName,
+  readStoredUser,
   showError,
   setStatusData,
 } from '../../helpers';
@@ -84,11 +85,8 @@ const PageLayout = () => {
   }, [isMobile, drawerOpen, collapsed, setCollapsed]);
 
   const loadUser = () => {
-    let user = localStorage.getItem('user');
-    if (user) {
-      let data = JSON.parse(user);
-      userDispatch({ type: 'login', payload: data });
-    }
+    const user = readStoredUser();
+    if (user) userDispatch({ type: 'login', payload: user });
   };
 
   const loadStatus = async () => {

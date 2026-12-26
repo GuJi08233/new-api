@@ -94,6 +94,7 @@ export const GAME_PAGES = {
   corral: lazy(() => import('./corral')),
   easyasabc: lazy(() => import('./easyasabc')),
   castlewall: lazy(() => import('./castlewall')),
+  undead: lazy(() => import('./undead')),
   aquapelago: lazy(() => import('./aquapelago')),
   tetrominous: lazy(() => import('./tetrominous')),
   kurotto: lazy(() => import('./kurotto')),

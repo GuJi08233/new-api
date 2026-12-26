@@ -28,6 +28,7 @@ import {
 import { TABLE_COMPACT_MODES_KEY } from '../constants';
 import { MOBILE_BREAKPOINT } from '../hooks/common/useIsMobile';
 import { sanitizeRichHTML } from './sanitize';
+import { readStoredUser } from './data';
 
 const HTMLToastContent = ({ htmlContent }) => {
   return (
@@ -35,23 +36,6 @@ const HTMLToastContent = ({ htmlContent }) => {
   );
 };
 export default HTMLToastContent;
-
-// 读取并解析 localStorage 中的 user。
-// 内容损坏时必须自愈：该函数在 helpers/api.js 的模块顶层被调用，
-// 一旦抛错整个模块初始化失败，页面直接白屏且用户没有任何恢复入口。
-function readStoredUser() {
-  const raw = localStorage.getItem('user');
-  if (!raw) return null;
-
-  try {
-    const user = JSON.parse(raw);
-    return user && typeof user === 'object' ? user : null;
-  } catch (e) {
-    console.error('[localStorage] corrupted user entry, clearing:', e);
-    localStorage.removeItem('user');
-    return null;
-  }
-}
 
 export function isAdmin() {
   const user = readStoredUser();

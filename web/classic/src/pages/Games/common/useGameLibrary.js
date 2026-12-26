@@ -20,7 +20,11 @@ For commercial licensing, please contact support@quantumnous.com
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { UserContext } from '../../../context/User';
 import { GAME_ORDER } from '../../../constants/game.constants';
-import { readGameStorage, writeGameStorage } from './gameStorage';
+import {
+  gameContextUserId,
+  readGameStorage,
+  writeGameStorage,
+} from './gameStorage';
 import { recordFavoritesCount } from './gameAchievements';
 
 const knownGames = new Set(GAME_ORDER);
@@ -42,8 +46,7 @@ function readLibrary(key) {
 
 // 只保存游戏标识，不保存账户或对局内容；浏览器拒绝存储时本次访问照常使用收藏。
 export function useGameLibrary() {
-  const [userState] = useContext(UserContext);
-  const userId = userState?.user?.id;
+  const userId = gameContextUserId(useContext(UserContext));
   const key = `game-library:v1:${userId || 0}`;
   const [library, setLibrary] = useState(() => readLibrary(key));
   useEffect(() => {

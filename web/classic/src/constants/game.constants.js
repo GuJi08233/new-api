@@ -332,6 +332,11 @@ export const getGameLevelNames = (t) => ({
     t('games.compass.medium'),
     t('games.compass.hard'),
   ],
+  undead: [
+    t('games.undead.easy'),
+    t('games.undead.medium'),
+    t('games.undead.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -473,6 +478,7 @@ export const GAME_ORDER = [
   'tetrominous',
   'kurotto',
   'compass',
+  'undead',
   'watersort',
   'onestroke',
   'triplematch',
@@ -611,6 +617,7 @@ export const GAME_SECTIONS = [
       'tetrominous',
       'kurotto',
       'compass',
+      'undead',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1293,6 +1300,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.compass.description'),
     score: 'level',
     scoreName: t('games.compass.score'),
+    isNew: true,
+  },
+  undead: {
+    kind: 'skill',
+    name: t('games.undead.name'),
+    description: t('games.undead.description'),
+    score: 'level',
+    scoreName: t('games.undead.score'),
     isNew: true,
   },
   watersort: {

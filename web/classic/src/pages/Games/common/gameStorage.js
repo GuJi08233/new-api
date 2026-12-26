@@ -17,6 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { accountId } from '../../../helpers/data';
+
+export function gameContextUserId(context) {
+  try {
+    return accountId(context?.[0]?.user);
+  } catch {
+    return null;
+  }
+}
+
 // Strict puzzles compare the canonical serialized replay across tabs.
 export const strictPuzzle = (game) =>
   game === 'galaxies' ||
@@ -47,10 +57,11 @@ export const strictPuzzle = (game) =>
   game === 'suguru' ||
   game === 'kurotto' ||
   game === 'compass' ||
-  game === 'tracks';
+  game === 'tracks' ||
+  game === 'undead';
 
 const boundedPuzzleKey =
-  /^(?:aquapelago|battleship|castlewall|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|yajikazu|yajilin|yinyang):v1:|^game-replay:v1:\d+:(?:aquapelago|battleship|castlewall|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|yajikazu|yajilin|yinyang):/;
+  /^(?:aquapelago|battleship|castlewall|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):v1:|^game-replay:v1:\d+:(?:aquapelago|battleship|castlewall|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -72,8 +83,8 @@ export function readGameStorage(
     if (
       raw !== null &&
       (key.startsWith('dominosa:v1:') ||
-        /^(?:aquapelago|castlewall|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|slant|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|yajikazu|yajilin|yinyang):v1:/.test(key) ||
-        /^game-replay:v1:\d+:(?:aquapelago|castlewall|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|yajikazu|yajilin|yinyang):/.test(key)) &&
+        /^(?:aquapelago|castlewall|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|slant|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):v1:/.test(key) ||
+        /^game-replay:v1:\d+:(?:aquapelago|castlewall|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shingoki|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
       throw new SyntaxError('Invalid puzzle record');
