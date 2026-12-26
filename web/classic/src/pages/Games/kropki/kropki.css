@@ -1,0 +1,519 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.kropki-page {
+  --kp-ink: #f2f8ed;
+  --kp-muted: #a9c7be;
+  --kp-mint: #96ebc4;
+  --kp-gold: #f3d491;
+  --kp-line: #a4e6cc36;
+  color-scheme: dark;
+  color: var(--kp-ink);
+  min-height: 100%;
+  min-width: 0;
+  width: 100%;
+  background:
+    radial-gradient(ellipse at 35% 20%, #1c574d 0%, transparent 63%),
+    linear-gradient(130deg, #0a302d, #081d20);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.is-game-viewport .kropki-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kropki-page *,
+.kropki-page *::before,
+.kropki-page *::after {
+  box-sizing: border-box;
+}
+.kropki-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.kropki-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  touch-action: manipulation;
+}
+.kropki-page button,
+.kropki-bar a,
+.kropki-brand,
+.kropki-bar > span {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+.kropki-page button {
+  font: inherit;
+  padding: 6px 12px;
+  border: 1px solid var(--kp-line);
+  border-radius: 10px;
+  background: #17473f;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s;
+  cursor: pointer;
+}
+.kropki-page button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.kropki-page button:not(:disabled):hover {
+  border-color: var(--kp-mint);
+}
+.kropki-page :is(button, a):focus-visible {
+  outline: 2px solid var(--kp-gold);
+  outline-offset: 2px;
+}
+.kropki-page .kropki-primary,
+.kropki-page button[aria-pressed='true'] {
+  background: var(--kp-mint);
+  color: #06382d;
+  border-color: #ddffe9;
+}
+.kropki-page .kropki-primary {
+  font-weight: 700;
+  padding-inline: 28px;
+  box-shadow: inset 0 -3px 0 #06534433;
+}
+.kropki-bar,
+.kropki-toolbar,
+.kropki-actions,
+.kropki-tools,
+.kropki-pad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kropki-bar {
+  background: #071f20d9;
+  border-bottom: 1px solid var(--kp-line);
+  padding: 6px max(10px, 3vw);
+}
+.kropki-brand {
+  margin: 0 auto;
+  font-weight: 700;
+}
+.kropki-bar > span {
+  color: var(--kp-gold);
+}
+.kropki-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 18px;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 20px;
+}
+.kropki-content main {
+  min-width: 0;
+}
+.kropki-stage,
+.kropki-side section,
+.kropki-pending {
+  border-radius: 20px;
+  border: 1px solid var(--kp-line);
+  background: #092c29d9;
+  box-shadow:
+    0 14px 36px #00161255,
+    inset 0 1px #e4fff60f;
+}
+.kropki-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  text-align: center;
+}
+.kropki-intro {
+  position: relative;
+  justify-content: center;
+  gap: 24px;
+  min-height: clamp(510px, 72vh, 720px);
+  background:
+    radial-gradient(ellipse at top, #38786596, transparent 66%),
+    linear-gradient(90deg, #94c1a909 1px, transparent 1px) center / 54px 54px,
+    linear-gradient(#94c1a909 1px, transparent 1px) center / 54px 54px,
+    #0a2c2a;
+}
+.kropki-page .kropki-intro h1 {
+  font:
+    700 clamp(28px, 5vw, 44px)/1.25 Georgia,
+    'Songti SC',
+    serif;
+  letter-spacing: 0.045em;
+}
+.kropki-page .kropki-intro > p {
+  margin-top: -12px;
+  max-width: 30em;
+  color: var(--kp-muted);
+}
+.kropki-samples,
+.kropki-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 420px);
+  gap: 10px;
+}
+.kropki-samples {
+  width: min(100%, 350px);
+  margin: 0 auto 8px;
+  pointer-events: none;
+}
+.kropki-samples span {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  aspect-ratio: 2;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.5px),
+      #728f81 50%,
+      transparent calc(50% + 0.5px)
+    ),
+    linear-gradient(155deg, #fbfae6, #b4dfc6);
+  border: 2px solid #dcf6de;
+  border-radius: 9px;
+  color: #154337;
+  font:
+    600 clamp(20px, 4vw, 30px) Georgia,
+    serif;
+  box-shadow:
+    0 4px #638c78,
+    0 10px 12px #021a1955;
+}
+.kropki-samples span:first-child {
+  transform: rotate(-8deg) translateY(12%);
+}
+.kropki-samples span:last-child {
+  transform: rotate(8deg) translateY(12%);
+}
+.kropki-levels button {
+  flex-direction: column;
+  padding: 12px 4px;
+  gap: 3px;
+}
+.kropki-levels strong {
+  font-size: 1.25em;
+}
+.kropki-actions > p {
+  flex-basis: 100%;
+}
+.kropki-toolbar,
+.kropki-pad,
+.kropki-tools {
+  width: min(100%, 480px);
+}
+.kropki-toolbar {
+  justify-content: space-between;
+  font-size: 0.92rem;
+  color: var(--kp-muted);
+}
+.kropki-status {
+  color: var(--kp-mint);
+  font-weight: 600;
+}
+.kropki-status[data-error='true'],
+.kropki-page [role='alert'] {
+  color: #ffb2a6;
+}
+.kropki-frame {
+  width: min(100%, max(292px, 53vh), 480px);
+  min-width: 282px;
+  padding: 8px;
+  border: 1px solid #e4d39e;
+  border-radius: 14px;
+  background: linear-gradient(
+    145deg,
+    #f0e2b3,
+    #8f7f52 34%,
+    #4b674e 60%,
+    #dbbe79
+  );
+  box-shadow:
+    inset 0 0 0 4px #233f34,
+    0 10px 24px #0617166b;
+}
+.kropki-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(44px, 1fr));
+  grid-template-rows: repeat(var(--n), minmax(44px, 1fr));
+  contain: layout style;
+  container-type: inline-size;
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, #fffcdf, #e1f4de 45%, #ebefd1);
+  isolation: isolate;
+}
+.kropki-board .kropki-cell {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  gap: 0;
+  font:
+    600 clamp(21px, calc(48cqi / var(--n)), 42px)/1 Georgia,
+    serif;
+  color: #143b34;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 0.6px #73968a;
+  opacity: 1;
+}
+.kropki-board .kropki-cell[data-line='true'] {
+  background: #5aac8736;
+}
+.kropki-board .kropki-cell[data-match='true'] {
+  background: #a6d7b2;
+}
+.kropki-board .kropki-cell[aria-pressed='true'] {
+  background: #80d9b4;
+  color: #052e24;
+  box-shadow: inset 0 0 0 3px #0c7156;
+}
+.kropki-board .kropki-cell[aria-invalid='true'] {
+  background: #ffd4c5;
+  color: #ae231b;
+  box-shadow: inset 0 0 0 2px #da5d4e;
+}
+.kropki-board .kropki-cell:focus-visible,
+.kropki-board .kropki-cell[aria-pressed='true'][aria-invalid='true'] {
+  outline: 2px solid #064e40;
+  outline-offset: -5px;
+}
+.kropki-notes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: calc(72cqi / var(--n));
+  gap: 1px;
+  color: #265a4e;
+}
+.kropki-notes small {
+  font:
+    600 clamp(10px, calc(21cqi / var(--n)), 17px)/1.2 system-ui,
+    sans-serif;
+}
+.kropki-pearl,
+.kropki-gap {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.kropki-gap {
+  background: linear-gradient(
+    90deg,
+    transparent 45%,
+    #84a59a 45% 55%,
+    transparent 55%
+  );
+}
+.kropki-pearl {
+  border-radius: 50%;
+  border: 1.4px solid #354d45;
+  background: radial-gradient(
+    circle at 32% 26%,
+    white 14%,
+    #fffff4 40%,
+    #d7e1dd 66%,
+    #8aa49e
+  );
+  box-shadow: 0 1px 2px #12262166;
+  pointer-events: none;
+}
+.kropki-pearl[data-dot='2'] {
+  background: radial-gradient(
+    circle at 33% 24%,
+    #68767a 0%,
+    #273332 30%,
+    #0a0e11 70%,
+    #334644
+  );
+  border-color: #061418;
+}
+.kropki-board .kropki-pearl {
+  width: clamp(12px, calc(24cqi / var(--n)), 20px);
+  height: auto;
+  aspect-ratio: 1;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+.kropki-pearl[data-state='satisfied'] {
+  box-shadow:
+    0 0 0 2px #179668,
+    0 0 0 3px #adffd8,
+    0 0 9px 3px #11996959;
+}
+.kropki-pearl[data-state='violated'] {
+  box-shadow:
+    0 0 0 2px #d53429,
+    0 0 0 4px #ffd6c9;
+}
+.kropki-pearl[data-dot='0'] {
+  border: 0;
+  border-radius: 3px;
+  background:
+    linear-gradient(45deg, transparent 42%, #fff 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #fff 42% 58%, transparent 58%),
+    #bd3025;
+  box-shadow: 0 0 0 1px #fff7e8;
+}
+.kropki-pad button {
+  flex: 1 0 44px;
+  padding: 4px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  box-shadow: inset 0 -3px #05191542;
+}
+.kropki-tools button {
+  flex: 1 0 auto;
+  padding: 6px 8px;
+  font-size: 0.9rem;
+}
+.kropki-outcome {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.kropki-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.kropki-side section,
+.kropki-pending {
+  padding: 18px;
+}
+.kropki-side h2,
+.kropki-side .kropki-best,
+.kropki-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kropki-page .kropki-side h2 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--kp-mint);
+}
+.kropki-page .kropki-side h3 {
+  font-size: 0.95rem;
+  margin-top: 12px;
+}
+.kropki-page .kropki-side p {
+  font-size: 0.91rem;
+  color: var(--kp-muted);
+  margin-top: 9px;
+}
+.kropki-side .kropki-tip,
+.kropki-best {
+  border-top: 1px solid var(--kp-line);
+  padding-top: 10px;
+}
+.kropki-best {
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.kropki-side strong {
+  color: var(--kp-gold);
+  font-size: 1.45rem;
+}
+.kropki-pending,
+.kropki-page [role='alert'],
+.kropki-page main > [role='status'] {
+  text-align: center;
+  padding: 10px;
+}
+@media (max-width: 840px) {
+  .kropki-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 620px;
+    padding: 10px;
+  }
+  .kropki-stage {
+    padding: 12px 8px;
+    gap: 10px;
+  }
+  .kropki-bar,
+  .kropki-toolbar {
+    gap: 5px;
+    font-size: 0.85rem;
+  }
+  .kropki-pad,
+  .kropki-tools {
+    gap: 4px;
+  }
+  .kropki-tools button {
+    flex: 1 0 20%;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 2px;
+    font-size: 0.81rem;
+  }
+  .kropki-intro {
+    padding: 30px 10px;
+    gap: 22px;
+    min-height: 440px;
+  }
+  .kropki-frame {
+    width: min(100%, 480px);
+  }
+}
+@media (max-width: 380px) {
+  .kropki-content {
+    padding: 6px 2px;
+  }
+  .kropki-stage {
+    padding-inline: 2px;
+  }
+  .kropki-pad {
+    gap: 2px;
+  }
+  .kropki-intro {
+    padding-inline: 10px;
+  }
+  .kropki-levels {
+    gap: 4px;
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 330px) {
+  .kropki-pad {
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kropki-page button {
+    transition: none;
+  }
+}

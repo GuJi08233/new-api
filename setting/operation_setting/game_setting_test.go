@@ -244,7 +244,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 92, checked, "85 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 93, checked, "86 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -1225,4 +1225,22 @@ func TestGameSettingKakurasu(t *testing.T) {
 	assert.Equal(t, 3, GameMaxTierScores()["kakurasu"])
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"kakurasu", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"kakurasu", `{"tiers":[{"score":4,"coins":1}]}`))
+}
+
+func TestGameSettingKropki(t *testing.T) {
+	setting := DefaultGameSetting()
+	setting.Enabled = true
+	assert.False(t, setting.GameEnabled("kropki"))
+	rule, ok := setting.SkillRuleOf("kropki")
+	require.True(t, ok)
+	assert.Equal(t, SkillRule{
+		DailyRewards: 1, MinSecondsPerCoin: 180,
+		Tiers: []RewardTier{{Score: 2, Coins: 1}},
+	}, rule)
+	assert.Zero(t, rule.Reward(1))
+	assert.Equal(t, 1.0, rule.Reward(2))
+	assert.Equal(t, 1.0, rule.Reward(3))
+	assert.Equal(t, 3, GameMaxTierScores()["kropki"])
+	require.NoError(t, ValidateGameOption(GameSettingPrefix+"kropki", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
+	assert.Error(t, ValidateGameOption(GameSettingPrefix+"kropki", `{"tiers":[{"score":4,"coins":1}]}`))
 }

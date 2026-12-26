@@ -1995,6 +1995,33 @@ export const KakurasuIcon = createGameIcon('KakurasuIcon', (id) => (
   </>
 ));
 
+export const KropkiIcon = createGameIcon('KropkiIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'jade'} x2='1' y2='1'>
+        <stop stopColor='#ccf4d6' />
+        <stop offset='1' stopColor='#51b89d' />
+      </linearGradient>
+      <radialGradient id={id + 'ink'} cx='.3' cy='.23' r='.8'>
+        <stop stopColor='#738589' />
+        <stop offset='.52' stopColor='#243537' />
+        <stop offset='1' stopColor='#081616' />
+      </radialGradient>
+      <radialGradient id={id + 'pearl'} cx='.3' cy='.25' r='.8'>
+        <stop stopColor='white' />
+        <stop offset='.6' stopColor='#fffef2' />
+        <stop offset='1' stopColor='#bfd0c7' />
+      </radialGradient>
+    </defs>
+    <rect x='2' y='2' width='28' height='28' rx='6' fill={`url(#${id}jade)`} stroke='#145147' strokeWidth='1.6' />
+    <path d='M16 2v28M2 16h28' stroke='#237e68' strokeWidth='1.3' />
+    <path d='M6 8a2 2 0 1 1 3.6 1.2L6 13h4M25 20l-4 5h6m-2-3v5' stroke='#164e42' strokeWidth='1.6' strokeLinecap='round' strokeLinejoin='round' />
+    <circle cx='16' cy='9' r='4' fill={`url(#${id}ink)`} stroke='#102521' />
+    <circle cx='16' cy='23' r='4' fill={`url(#${id}pearl)`} stroke='#286656' />
+    <circle cx='23' cy='16' r='2.6' fill={`url(#${id}pearl)`} stroke='#286656' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4885,6 +4912,7 @@ export const BESPOKE_GAME_ICONS = {
   lits: LitsIcon,
   stitches: StitchesIcon,
   kakurasu: KakurasuIcon,
+  kropki: KropkiIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

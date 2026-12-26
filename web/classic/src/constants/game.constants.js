@@ -247,6 +247,11 @@ export const getGameLevelNames = (t) => ({
     t('games.kakurasu.medium'),
     t('games.kakurasu.hard'),
   ],
+  kropki: [
+    t('games.kropki.easy'),
+    t('games.kropki.medium'),
+    t('games.kropki.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -371,6 +376,7 @@ export const GAME_ORDER = [
   'lits',
   'stitches',
   'kakurasu',
+  'kropki',
   'watersort',
   'onestroke',
   'triplematch',
@@ -492,6 +498,7 @@ export const GAME_SECTIONS = [
       'lits',
       'stitches',
       'kakurasu',
+      'kropki',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1038,6 +1045,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.kakurasu.description'),
     score: 'level',
     scoreName: t('games.kakurasu.score'),
+    isNew: true,
+  },
+  kropki: {
+    kind: 'skill',
+    name: t('games.kropki.name'),
+    description: t('games.kropki.description'),
+    score: 'level',
+    scoreName: t('games.kropki.score'),
     isNew: true,
   },
   watersort: {
