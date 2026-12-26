@@ -182,6 +182,31 @@ describe('待结算录像的账户隔离与生命周期', () => {
     expect(storage.length).toBe(0);
   });
 
+  test('strict 谜题成功删除后，同会话的新磁盘记录仍可被 list 感知与校验', () => {
+    const storage = replayStorage();
+    const now = 1000;
+    const store = createReplayStore(
+      () => storage,
+      3,
+      'tapa',
+      () => now,
+    );
+    const first = { session_id: 17, grid: [[1]] };
+    const second = { session_id: 17, grid: [[0]] };
+    expect(store.save(first, now).ok).toBe(true);
+    expect(store.remove(17).ok).toBe(true);
+    expect(storage.length).toBe(0);
+
+    const peer = createReplayStore(
+      () => storage,
+      3,
+      'tapa',
+      () => now,
+    );
+    expect(peer.save(second, now).ok).toBe(true);
+    expect(store.list().value.map((r) => r.payload)).toEqual([second]);
+  });
+
   test('listUserPendingReplays 按账号汇总本设备待提交街机录像并清理过期项', () => {
     const storage = replayStorage();
     let now = 2000;

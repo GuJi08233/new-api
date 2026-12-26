@@ -313,16 +313,19 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         // prior snapshot and relies on expectedPayload matching above.
         if (expected !== undefined && current === expected) {
           target.removeItem(key);
-          removed.add(sessionId);
+          if (volatile) removed.delete(sessionId);
+          else removed.add(sessionId);
         } else if (expected === null && current == null) {
-          removed.add(sessionId);
+          if (volatile) removed.delete(sessionId);
+          else removed.add(sessionId);
         } else if (expected !== undefined && current !== expected) {
           // The replacement belongs to another writer. Forget the stale
           // in-memory record and let the next list() adopt the new bytes.
           removed.delete(sessionId);
         } else if (expected === undefined) {
           target.removeItem(key);
-          removed.add(sessionId);
+          if (volatile) removed.delete(sessionId);
+          else removed.add(sessionId);
         }
         memory.delete(sessionId);
         observedRaw.delete(sessionId);
@@ -334,6 +337,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
         observedRaw.delete(sessionId);
         ownedRaw.delete(sessionId);
         volatile?.delete(sessionId);
+        removed.add(sessionId);
         return { ok: false, error };
       }
     },
