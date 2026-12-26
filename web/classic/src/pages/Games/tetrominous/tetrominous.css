@@ -1,0 +1,548 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.tetrominous-page {
+  --ink: #123844;
+  --subtle: #456570;
+  --blue: #106c61;
+  --line: #cee0dc;
+  --paper: #fefffd;
+  --red: #b22b44;
+  --bar: #ffffffb8;
+  --button: #fff;
+  --selected: #e1f7ef;
+  --tip: #fff6de;
+  --blank: #f4f8f6;
+  --grid: #ccdcd8;
+  --serif: Georgia, 'Times New Roman', serif;
+  color: var(--ink);
+  color-scheme: light;
+  background:
+    radial-gradient(ellipse at 88% 8%, #fff0d7, transparent 40%),
+    radial-gradient(ellipse at 8% 98%, #ccebe7, transparent 52%), #edf6f4;
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+:is(.dark, [theme-mode='dark']) .tetrominous-page {
+  color-scheme: dark;
+  --ink: #e5f5f3;
+  --subtle: #b4d1d3;
+  --blue: #76e2ca;
+  --line: #41616b;
+  --paper: #142c36;
+  --red: #ff9eae;
+  --bar: #10272ee8;
+  --button: #203f49;
+  --selected: #164b48;
+  --tip: #403528;
+  --blank: #243f4b;
+  --grid: #54737d;
+  background:
+    radial-gradient(ellipse at 88% 8%, #44362a, transparent 40%),
+    radial-gradient(ellipse at 8% 98%, #124846, transparent 52%), #0b1d26;
+}
+.is-game-viewport .tetrominous-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tetrominous-page *,
+.tetrominous-page *::before,
+.tetrominous-page *::after {
+  box-sizing: border-box;
+}
+.tetrominous-page :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+.tetrominous-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.tetrominous-page button,
+.tetrominous-bar a {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--button);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    box-shadow 120ms,
+    border-color 120ms;
+}
+.tetrominous-page button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.tetrominous-page svg {
+  flex-shrink: 0;
+}
+.tetrominous-page :is(a, button):focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.tetrominous-page [role='alert'] {
+  color: var(--red);
+}
+.tetrominous-page > p,
+.tetrominous-page main > p {
+  text-align: center;
+  padding: 10px;
+}
+.tetrominous-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px clamp(12px, 4vw, 64px);
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+.tetrominous-bar a,
+.tetrominous-bar button {
+  padding: 6px;
+  background: transparent;
+  border-color: transparent;
+}
+.tetrominous-brand,
+.tetrominous-bar > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.tetrominous-brand {
+  font-size: 18px;
+  margin-inline-end: auto;
+}
+.tetrominous-bar > span svg {
+  color: #b87717;
+}
+.tetrominous-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+  align-items: start;
+  gap: 22px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(12px, 3vh, 36px) 18px 44px;
+  font-size: 15px;
+}
+.tetrominous-stage,
+.tetrominous-side section,
+.tetrominous-pending {
+  background: var(--paper);
+  border: 1px solid #3446761c;
+  border-radius: 22px;
+  box-shadow:
+    0 12px 36px #2537630a,
+    0 3px 5px #25376305;
+  padding: 22px;
+}
+.tetrominous-side {
+  display: grid;
+  gap: 14px;
+  color: var(--subtle);
+}
+.tetrominous-side section {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+}
+.tetrominous-side :is(h2, h3),
+.tetrominous-best {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.tetrominous-side h3,
+.tetrominous-best {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.tetrominous-side strong {
+  color: var(--blue);
+  font-size: 24px;
+}
+.tetrominous-best {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.tetrominous-tip {
+  border-left: 3px solid #ddac54;
+  padding: 2px 12px 10px;
+  background: var(--tip);
+  margin-top: 4px;
+}
+.tetrominous-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+.tetrominous-intro {
+  min-height: min(650px, 78vh);
+  padding-bottom: 44px;
+  justify-content: center;
+}
+
+.tetrominous-page [data-value='1'] {
+  --stone: #9cd9fa;
+  --deep: #124666;
+}
+.tetrominous-page [data-value='2'] {
+  --stone: #ffda86;
+  --deep: #603905;
+}
+.tetrominous-page [data-value='3'] {
+  --stone: #d4bafa;
+  --deep: #4e2876;
+}
+.tetrominous-page [data-value='4'] {
+  --stone: #ffb8a4;
+  --deep: #702d1c;
+}
+.tetrominous-page [data-value='5'] {
+  --stone: #85e3c3;
+  --deep: #0a4d42;
+}
+.tetrominous-example {
+  display: flex;
+  gap: clamp(5px, 1vw, 13px);
+  margin-bottom: 16px;
+}
+.tetrominous-example span,
+.tetrominous-pad button[data-value] {
+  background: linear-gradient(140deg, #ffffff8a, transparent 56%), var(--stone);
+  color: var(--deep);
+  border: 1px solid #ffffff90;
+  box-shadow:
+    inset 0 -3px #0000000e,
+    0 4px 10px #1643530f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.tetrominous-example span {
+  width: clamp(46px, 10vw, 74px);
+  aspect-ratio: 4 / 5;
+  border-radius: 17px;
+  gap: 5px;
+  font: bold 21px var(--serif);
+}
+.tetrominous-example span:nth-child(odd) {
+  transform: translateY(7px);
+}
+.tetrominous-example svg {
+  width: 65%;
+}
+.tetrominous-intro h1 {
+  font: 700 clamp(28px, 4vw, 40px)/1.15 var(--serif);
+  letter-spacing: 0.025em;
+}
+.tetrominous-intro > p {
+  max-width: 42ch;
+  color: var(--subtle);
+}
+.tetrominous-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 490px);
+  gap: 9px;
+  margin-block: 12px 6px;
+}
+.tetrominous-levels button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 4px;
+}
+.tetrominous-levels strong {
+  font: 700 24px/1.2 var(--serif);
+}
+.tetrominous-levels small {
+  font-size: 13px;
+  color: var(--subtle);
+}
+.tetrominous-levels [aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--blue);
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.tetrominous-actions,
+.tetrominous-toolbar,
+.tetrominous-pending,
+.tetrominous-pad {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.tetrominous-pending {
+  margin-bottom: 15px;
+}
+.tetrominous-pending p,
+.tetrominous-actions p {
+  width: 100%;
+}
+.tetrominous-page .tetrominous-primary {
+  color: var(--paper);
+  border-color: transparent;
+  background: var(--blue);
+  box-shadow: 0 3px 5px #30469325;
+}
+.tetrominous-actions .tetrominous-primary {
+  min-width: 155px;
+  padding: 12px 22px;
+}
+.tetrominous-round-head {
+  display: flex;
+  width: min(100%, 490px);
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}
+.tetrominous-round-head b {
+  color: var(--ink);
+}
+
+.tetrominous-frame {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+}
+.tetrominous-board {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 62px), 510px);
+  position: relative;
+  contain: layout style;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  background: #243e4b;
+  outline: 2px solid #243e4b;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 6px 18px #15465322;
+}
+.tetrominous-board::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    #ffffff35,
+    transparent 42%,
+    #055d6a0a 78%,
+    #ffffff28
+  );
+  box-shadow: inset 0 2px 6px #15384222;
+}
+.tetrominous-board .tetrominous-cell {
+  position: relative;
+  padding: 0;
+  aspect-ratio: 1;
+  border: solid #243e4b;
+  border-radius: 0;
+  touch-action: none;
+  background: var(--stone);
+  color: var(--deep);
+  font: 800 clamp(21px, 4vw, 26px)/1 var(--serif);
+  text-shadow: 0 1px 1px #fff9;
+  cursor: crosshair;
+}
+.tetrominous-cell[data-value='0'] {
+  background: var(--blank);
+  border-color: var(--grid);
+}
+.tetrominous-cell[data-given='true'] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    #fff4 5px 7px
+  );
+  cursor: default;
+}
+.tetrominous-cell svg {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  stroke-width: 2.7;
+  pointer-events: none;
+}
+.tetrominous-cell[aria-invalid='true'] {
+  color: #860c28;
+  background-color: #ffced8;
+  box-shadow: inset 0 0 0 3px #cb254c;
+}
+.tetrominous-board .tetrominous-cell:focus-visible {
+  outline: 2px dashed var(--deep, var(--blue));
+  outline-offset: -6px;
+}
+.tetrominous-pad button {
+  font-size: 15px;
+  padding: 5px;
+  width: 58px;
+  min-height: 53px;
+  gap: 1px;
+  line-height: 1;
+}
+.tetrominous-pad button[data-value] svg {
+  width: 30px;
+}
+.tetrominous-pad button[aria-pressed='true'] {
+  outline: 2px solid var(--deep, var(--blue));
+  outline-offset: 2px;
+}
+.tetrominous-nav {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font-size: 13px;
+}
+.tetrominous-map {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 6px);
+  margin: 0 auto 3px;
+  width: fit-content;
+}
+.tetrominous-map i {
+  height: 6px;
+  background: var(--stone, #dee8ea);
+}
+.tetrominous-map i[data-visible='false'] {
+  opacity: 0.28;
+}
+.tetrominous-hint,
+.tetrominous-leave {
+  color: var(--subtle);
+  font-size: 14px;
+}
+.tetrominous-message {
+  color: var(--blue);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--selected);
+}
+.tetrominous-message b {
+  font-size: 19px;
+}
+@media (hover: hover) {
+  .tetrominous-board .tetrominous-cell:not([aria-disabled='true']):hover {
+    box-shadow: inset 0 0 0 2px #173d4c99;
+  }
+  .tetrominous-page button:not(.tetrominous-cell):enabled:hover,
+  .tetrominous-bar a:hover {
+    border-color: var(--blue);
+  }
+  .tetrominous-page .tetrominous-primary:enabled:hover {
+    background: color-mix(in srgb, var(--blue) 87%, var(--ink));
+  }
+}
+@media (max-width: 900px) {
+  .tetrominous-content {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 10px;
+  }
+  .tetrominous-stage {
+    padding: 15px 10px;
+  }
+  .tetrominous-toolbar button {
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 560px) {
+  .tetrominous-content {
+    font-size: 14px;
+    padding: 8px 0 32px;
+    gap: 12px;
+  }
+  .tetrominous-side {
+    padding-inline: 8px;
+  }
+  .tetrominous-stage {
+    gap: 11px;
+    border-inline: none;
+    border-radius: 0;
+  }
+  .tetrominous-play {
+    padding-inline: 0;
+  }
+  .tetrominous-round-head,
+  .tetrominous-hint,
+  .tetrominous-toolbar {
+    padding-inline: 8px;
+  }
+  .tetrominous-frame {
+    width: calc(100% - 12px);
+  }
+  .tetrominous-pad {
+    gap: 7px;
+  }
+  .tetrominous-pad button {
+    width: 44px;
+  }
+  .tetrominous-bar {
+    padding: 5px 8px;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .tetrominous-bar > a {
+    margin-right: auto;
+  }
+  .tetrominous-brand {
+    display: none;
+  }
+  .tetrominous-toolbar {
+    gap: 4px;
+  }
+  .tetrominous-toolbar button {
+    padding: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tetrominous-page button,
+  .tetrominous-bar a {
+    transition: none;
+  }
+}

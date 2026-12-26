@@ -2139,6 +2139,26 @@ export const AquapelagoIcon = createGameIcon('AquapelagoIcon', (id) => (
   </>
 ));
 
+// Four interlocking tetrominoes in a square frame.
+export const TetrominousIcon = createGameIcon('TetrominousIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'jade'} x2='1' y2='1'>
+        <stop stopColor='#336866' />
+        <stop offset='1' stopColor='#112d3d' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}jade)`} />
+    <g stroke='#163945' strokeWidth='1.1' strokeLinejoin='round'>
+      <rect x='4' y='4' width='24' height='6' rx='1.8' fill='#7de5ed' />
+      <path d='M4 10H16V16H10V28H4Z' fill='#ffc07b' />
+      <path d='M16 10H22V22H16V28H10V16H16Z' fill='#80edbe' />
+      <path d='M22 10H28V28H16V22H22Z' fill='#d3baff' />
+    </g>
+    <path d='M6 6H26M6 12H14M18 12V18M24 12V24' stroke='#fff' opacity='.72' strokeLinecap='round' />
+  </>
+));
+
 export const RippleIcon = createGameIcon('RippleIcon', (id) => (
   <>
     <defs>
@@ -5196,6 +5216,7 @@ export const BESPOKE_GAME_ICONS = {
   easyasabc: EasyAsABCIcon,
   castlewall: CastleWallIcon,
   aquapelago: AquapelagoIcon,
+  tetrominous: TetrominousIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

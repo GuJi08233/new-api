@@ -307,6 +307,11 @@ export const getGameLevelNames = (t) => ({
     t('games.aquapelago.medium'),
     t('games.aquapelago.hard'),
   ],
+  tetrominous: [
+    t('games.tetrominous.easy'),
+    t('games.tetrominous.medium'),
+    t('games.tetrominous.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -443,6 +448,7 @@ export const GAME_ORDER = [
   'easyasabc',
   'castlewall',
   'aquapelago',
+  'tetrominous',
   'watersort',
   'onestroke',
   'triplematch',
@@ -576,6 +582,7 @@ export const GAME_SECTIONS = [
       'easyasabc',
       'castlewall',
       'aquapelago',
+      'tetrominous',
       'watersort',
       'onestroke',
       'triplematch',
@@ -1218,6 +1225,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.aquapelago.description'),
     score: 'level',
     scoreName: t('games.aquapelago.score'),
+    isNew: true,
+  },
+  tetrominous: {
+    kind: 'skill',
+    name: t('games.tetrominous.name'),
+    description: t('games.tetrominous.description'),
+    score: 'level',
+    scoreName: t('games.tetrominous.score'),
     isNew: true,
   },
   watersort: {
