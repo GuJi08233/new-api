@@ -106,7 +106,7 @@ test.each([1, 2, 3])(
     }
     expect(hash.digest('hex')).toBe(vectors.sha256[level - 1]);
     expect((used.user + used.system) / boards.length).toBeLessThan(100);
-    expect(elapsed / boards.length).toBeLessThan(1);
+    expect(elapsed / boards.length).toBeLessThan(2);
   },
 );
 

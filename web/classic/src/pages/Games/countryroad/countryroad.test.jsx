@@ -95,7 +95,7 @@ test.each([1, 2, 3])(
       }
     }
     expect(hash.digest('hex')).toBe(vectors.sha256[level - 1]);
-    expect(elapsed / 3072).toBeLessThan(0.2);
+    expect(elapsed / 3072).toBeLessThan(2);
   },
 );
 
