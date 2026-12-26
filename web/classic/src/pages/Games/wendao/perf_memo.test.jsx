@@ -151,6 +151,9 @@ import { allianceAdvisorView } from '../sect/alliance_advisor';
 import AllianceBossPanel from '../sect/AllianceBossPanel';
 import AllianceBossAdvisorPanel from '../sect/AllianceBossAdvisorPanel';
 import * as bossAdvisor from '../sect/alliance_boss_advisor';
+import AllianceAstrolabePanel from '../sect/AllianceAstrolabePanel';
+import AstrolabeAdvisorPanel from '../sect/AstrolabeAdvisorPanel';
+import * as astrolabeAdvisor from '../sect/astrolabe_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
@@ -4491,6 +4494,100 @@ test('配装顾问折叠零派生，展开后只响应配装、背包和方案�
     act(() => byId('toggle').props.onClick());
     act(() => tree.update(page(start)));
     expect(derive).toHaveBeenCalledTimes(4);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('星盘顾问折叠零派生，展开后心跳零重绘，只响应星盘、UTC 日期和相关资源', () => {
+  const clock = testClock();
+  const render = spyOn(AstrolabeAdvisorPanel, 'type');
+  const derive = spyOn(astrolabeAdvisor, 'deriveAstrolabeAdvisor');
+  const astrolabe = {
+    day: '2027-01-04',
+    week: '2027-W01',
+    points: 1,
+    tiers: [{ target: 3, reached: false, claimed: false }],
+  };
+  const res = { stone: 100, herb: 20, rep: 5 };
+  const initial = {
+    astrolabe,
+    res,
+    memberContribution: 7,
+    utcDay: astrolabe.day,
+  };
+  function Parent(props) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <AllianceAstrolabePanel
+          {...props}
+          res={{ ...props.res, ore: now }}
+          onRefresh={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (props) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent {...props} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial));
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'astrolabe-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    act(() => tree.update(page({ ...initial, busy: true })));
+    expect(tree.root.findByType('time').children).toEqual([
+      String(clock.getSnapshot()),
+    ]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+
+    let props = initial;
+    const near = { ...astrolabe, points: 2 };
+    for (const [change, expected] of [
+      [{ astrolabe: near }, { goal: { gap: 1 }, after: 1 }],
+      [{ res: { ...res, stone: 50 } }, { balance: { stone: 130 } }],
+      [{ res: { ...res, stone: 50, herb: 3 } }, { balance: { herb: 13 } }],
+      [{ res: { stone: 50, herb: 3, rep: 0 } }, { balance: { rep: 3 } }],
+      [{ memberContribution: 10 }, { balance: { contribution: 26 } }],
+      [
+        { astrolabe: { ...near, infused: true, participated: true } },
+        { today: 0, remaining: 6, after: 0 },
+      ],
+      [{ utcDay: '2027-01-05' }, { advice: ['refresh'] }],
+    ]) {
+      render.mockClear();
+      derive.mockClear();
+      props = { ...props, ...change };
+      act(() => tree.update(page(props)));
+      clock.tick();
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(derive.mock.results[0].value).toMatchObject(expected);
+    }
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(initial)));
+    expect(derive).toHaveBeenCalledTimes(1);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

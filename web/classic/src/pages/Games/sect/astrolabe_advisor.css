@@ -1,0 +1,192 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-astrolabe-advisor {
+  --astro-sky: #faf8ff;
+  --astro-haze: #eee8fa;
+  --astro-ink: #372952;
+  --astro-violet: #563490;
+  --astro-gold: #77500b;
+  --astro-line: #c3b0da;
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+  border: 1px solid var(--astro-line);
+  border-radius: 11px;
+  background: var(--astro-sky);
+  color: var(--astro-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+body[theme-mode='dark'] .sc-astrolabe-advisor,
+html.dark .sc-astrolabe-advisor {
+  --astro-sky: #1b1831;
+  --astro-haze: #302747;
+  --astro-ink: #f0eafe;
+  --astro-violet: #ddc6ff;
+  --astro-gold: #ffda86;
+  --astro-line: #74608d;
+}
+
+.sc-astrolabe-advisor button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, var(--astro-haze), var(--astro-sky));
+  color: var(--astro-violet);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-astrolabe-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-astrolabe-advisor button:hover {
+  background: var(--astro-haze);
+}
+
+.sc-astrolabe-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.sc-astrolabe-advisor svg {
+  flex: none;
+}
+
+.sc-astrolabe-advisor button svg:first-child,
+.sc-astro-status strong,
+.sc-astro-gifts .is-lit b,
+.sc-astro-rewards strong {
+  color: var(--astro-gold);
+}
+
+.sc-astrolabe-advisor button svg {
+  transition: transform 160ms ease;
+}
+
+.sc-astrolabe-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-astrolabe-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-astro-report,
+.sc-astro-goal,
+.sc-astro-rewards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.sc-astro-report {
+  padding: 10px 12px 12px;
+  gap: 9px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.sc-astro-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.sc-astro-gifts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sc-astro-gifts > div {
+  padding: 6px;
+  border: 1px solid var(--astro-line);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.sc-astro-gifts .is-lit {
+  background: var(--astro-haze);
+}
+
+.sc-astro-gifts b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+@container (max-width: 400px) {
+  .sc-astro-gifts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sc-astro-gifts > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 8px;
+    padding-inline: 10px;
+    text-align: start;
+  }
+}
+
+.sc-astro-goal,
+.sc-astro-gifts b,
+.sc-astro-report li::marker {
+  color: var(--astro-violet);
+}
+
+.sc-astro-report ol {
+  margin: 0;
+  padding: 8px 10px;
+  padding-inline-start: 30px;
+  border-radius: 8px;
+  background: var(--astro-haze);
+  list-style: decimal;
+}
+
+.sc-astro-report li::marker {
+  font-weight: bold;
+}

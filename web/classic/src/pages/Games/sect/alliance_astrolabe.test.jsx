@@ -129,9 +129,15 @@ test('旧快照隐藏星盘，忙碌时锁定所有操作，领奖遵从服务�
     const astrolabe = chart({ points: 16 });
     astrolabe.tiers[1].claimable = false;
     rendered.update(panel({ astrolabe, busy: true, onRefresh }));
-    const buttons = rendered.root.findAllByType('button');
-    expect(buttons).toHaveLength(5);
-    expect(buttons.every((button) => button.props.disabled)).toBe(true);
+    const toggle = rendered.root.findByProps({
+      'data-testid': 'astrolabe-advisor-toggle',
+    });
+    const actions = rendered.root
+      .findAllByType('button')
+      .filter((button) => button !== toggle);
+    expect(actions).toHaveLength(5);
+    expect(actions.every((button) => button.props.disabled)).toBe(true);
+    expect(toggle.props.disabled).toBeFalsy();
     rendered.update(panel({ astrolabe, onRefresh }));
     const tiers = rendered.root.findAllByProps({
       className: 'sc-astrolabe-claim',
@@ -153,6 +159,128 @@ test('旧快照隐藏星盘，忙碌时锁定所有操作，领奖遵从服务�
     expect(JSON.stringify(rendered.toJSON())).toContain(
       '灵石 +30 · 声望 +3 · 贡献 +6',
     );
+  } finally {
+    rendered.unmount();
+  }
+});
+
+test('精简快照按服务端固定档位领奖，重复档不产生歧义操作', () => {
+  const onClaim = mock();
+  const full = chart({ points: 15 });
+  const [, second, third] = full.tiers;
+  const page = (tiers) => panel({ astrolabe: { ...full, tiers }, onClaim });
+  const rendered = create(page([second]));
+  const claims = () =>
+    rendered.root.findAllByProps({ className: 'sc-astrolabe-claim' });
+  try {
+    expect(claims()).toHaveLength(1);
+    expect(claims()[0].props.disabled).toBe(false);
+    act(() => {
+      claims()[0].props.onClick();
+    });
+    expect(onClaim.mock.calls).toEqual([
+      [{ expected_week: full.week, tier: 1 }],
+    ]);
+    rendered.update(page([third, second, { ...second, claimed: true }]));
+    expect(claims()).toHaveLength(1);
+    act(() => {
+      claims()[0].props.onClick();
+    });
+    expect(onClaim.mock.calls[1]).toEqual([
+      { expected_week: full.week, tier: 2 },
+    ]);
+  } finally {
+    rendered.unmount();
+  }
+});
+
+test('过期、矛盾或非布尔资格不能开启对应操作，刷新始终可用', () => {
+  const full = chart({ points: 8 });
+  const onRefresh = mock();
+  const rendered = create(panel({ astrolabe: full, onRefresh }));
+  try {
+    for (const change of [
+      { day: '2027-01-03' },
+      { week: '2026-W53' },
+      { points: Infinity },
+      { participated: 'false' },
+      { infused: true, participated: false },
+    ]) {
+      rendered.update(panel({ astrolabe: { ...full, ...change }, onRefresh }));
+      expect(
+        rendered.root.findByProps({ className: 'sc-astrolabe-action' }).props
+          .disabled,
+      ).toBe(true);
+      expect(
+        rendered.root.findByProps({ className: 'sc-astrolabe-refresh' }).props
+          .disabled,
+      ).toBe(false);
+      expect(
+        rendered.root
+          .findAllByProps({ className: 'sc-astrolabe-claim' })
+          .every((button) => button.props.disabled),
+      ).toBe(true);
+    }
+    for (const change of [
+      { claimable: 'false' },
+      { reached: 'false' },
+      { claimed: 0 },
+      { target: 15, reached: true },
+    ]) {
+      const row = { ...full.tiers[1], ...change };
+      rendered.update(panel({ astrolabe: { ...full, tiers: [row] } }));
+      expect(
+        rendered.root.findByProps({ className: 'sc-astrolabe-claim' }).props
+          .disabled,
+      ).toBe(true);
+    }
+    rendered.update(
+      panel({ astrolabe: full, utcDay: '2027-01-11', onRefresh }),
+    );
+    expect(
+      rendered.root.findByProps({ className: 'sc-astrolabe-action' }).props
+        .disabled,
+    ).toBe(true);
+    expect(
+      rendered.root
+        .findAllByProps({ className: 'sc-astrolabe-claim' })
+        .every((button) => button.props.disabled),
+    ).toBe(true);
+  } finally {
+    rendered.unmount();
+  }
+});
+
+test('精简快照尊重总体领取资格和单次贡献入账上限，跨日折叠也提示刷新', () => {
+  const full = chart({ points: 8 });
+  const rendered = create(panel({ astrolabe: { ...full, claimable: false } }));
+  const claim = () =>
+    rendered.root.findAllByProps({ className: 'sc-astrolabe-claim' })[1];
+  const infuse = () =>
+    rendered.root.findByProps({ className: 'sc-astrolabe-action' });
+  try {
+    expect(claim().props.disabled).toBe(true);
+    expect(infuse().props.disabled).toBe(false);
+    for (const [room, canInfuse, canClaim] of [
+      [5, false, false],
+      [6, true, false],
+      [18, true, true],
+    ]) {
+      rendered.update(
+        panel({
+          astrolabe: full,
+          memberContribution: Number.MAX_SAFE_INTEGER - room,
+        }),
+      );
+      expect(infuse().props.disabled).toBe(!canInfuse);
+      expect(claim().props.disabled).toBe(!canClaim);
+    }
+    rendered.update(
+      panel({ astrolabe: { ...full, infused: true }, utcDay: '2027-01-05' }),
+    );
+    const note = rendered.root.findByProps({ className: 'sc-astrolabe-note' });
+    expect(note.children.join('')).toContain('请刷新星盘');
+    expect(note.children.join('')).not.toContain('今日星火已入盘');
   } finally {
     rendered.unmount();
   }

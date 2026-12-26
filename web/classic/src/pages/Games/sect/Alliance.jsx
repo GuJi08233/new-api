@@ -516,6 +516,9 @@ const AllianceHome = ({
 
       <AllianceAstrolabePanel
         astrolabe={view.astrolabe}
+        utcDay={utcDay}
+        res={sect.res}
+        memberContribution={member.contribution}
         busy={busy}
         onInfuse={infuse}
         onClaim={claimStar}

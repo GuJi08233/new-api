@@ -4998,3 +4998,107 @@ test('弟子堂授业顾问不替换传功选项、普通招募位置或亲传�
     act(() => tree?.unmount());
   }
 });
+
+test('精简仙盟星盘按 UTC 周期提示，原注灵与领奖参数不变，跨日只提示刷新', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { gamePostOnce } = await import('../common/api');
+  const { value } = makeShell();
+  const sect = value.sectState.sect;
+  const day = '2023-11-14';
+  const week = '2023-W46';
+  const astrolabe = {
+    day,
+    week,
+    points: 2,
+    tiers: [{ target: 3, reached: false, claimed: false }],
+  };
+  const view = {
+    day: '2023-11-13',
+    week,
+    self: 1,
+    alliance: { id: 7, level: 1, leader_id: 2 },
+    member: { contribution: 5 },
+    members: [],
+    names: {},
+    rules: { max_level: 5, bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 0, max_hp: 100 },
+    astrolabe,
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
+  const infused = {
+    ...astrolabe,
+    points: 3,
+    participated: true,
+    infused: true,
+    tiers: [{ target: 3, reached: true, claimable: true, claimed: false }],
+  };
+  const post = mock()
+    .mockResolvedValueOnce({
+      alliance_id: 7,
+      astrolabe: infused,
+      member_contribution: 11,
+    })
+    .mockResolvedValueOnce({
+      alliance_id: 7,
+      astrolabe: {
+        ...infused,
+        tiers: [{ target: 3, reached: true, claimable: false, claimed: true }],
+      },
+      member_contribution: 21,
+    });
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const page = (now) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Alliance sect={sect} now={now} post={post} />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(BASE_NOW));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'astrolabe-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const report = () =>
+      tree.root.findByProps({ 'data-testid': 'astrolabe-advisor-report' });
+    const before = report().props;
+    expect(textOf(report())).toContain('还差 1 点，需 1 人次注灵');
+    expect(textOf(report())).toContain('贡献 21');
+    act(() => tree.update(page(BASE_NOW + 1)));
+    expect(report().props).toBe(before);
+    expect(post).not.toHaveBeenCalled();
+
+    const button = (name) =>
+      tree.root.findByProps({ className: 'sc-astrolabe-' + name });
+    await act(async () => button('action').props.onClick());
+    expect(textOf(report())).toContain('今日剩 0 次');
+    expect(textOf(report())).toContain('领完可领的 1 份星辉礼');
+    expect(button('claim').props.disabled).toBe(false);
+    await act(async () => button('claim').props.onClick());
+    expect(textOf(report())).toContain('已领取');
+    expect(textOf(report())).not.toContain('今天预计还可得');
+    expect(button('claim').props.disabled).toBe(true);
+    const path = '/api/game/wendao/sect/alliance/astrolabe';
+    expect(post.mock.calls).toEqual([
+      [
+        path + '/infuse',
+        { expected_day: day, expected_week: week },
+        gamePostOnce,
+      ],
+      [path + '/claim', { expected_week: week, tier: 0 }, gamePostOnce],
+    ]);
+    act(() => tree.update(page(BASE_NOW + 86400)));
+    expect(textOf(report())).toContain('请刷新星盘');
+    expect(textOf(report())).not.toContain('今日剩');
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

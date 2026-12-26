@@ -17,34 +17,55 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import AstrolabeAdvisorPanel from './AstrolabeAdvisorPanel';
+import {
+  astrolabeState,
+  canClaimStarGift,
+  canReceiveContribution,
+  infusionReward,
+  STAR_GIFTS,
+  starGiftReward,
+} from './astrolabe_advisor';
 import './alliance_astrolabe.css';
 
 const RING_RADIUS = 42;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
-const EMPTY_TIERS = [];
+const TARGET = STAR_GIFTS.at(-1).target;
 
 function AllianceAstrolabePanel({
   astrolabe,
+  utcDay,
+  res,
+  memberContribution,
   busy = false,
   onInfuse,
   onClaim,
   onRefresh,
 }) {
   const { t } = useTranslation();
-  if (!astrolabe) return null;
+  const state = useMemo(
+    () => astrolabeState(astrolabe, utcDay),
+    [astrolabe, utcDay],
+  );
+  if (!state) return null;
 
-  const tiers = Array.isArray(astrolabe.tiers) ? astrolabe.tiers : EMPTY_TIERS;
-  const target = Math.max(Number(astrolabe.target) || 15, 1);
-  const points = Math.max(Number(astrolabe.points) || 0, 0);
-  const progress = Math.min(points / target, 1);
+  const { points, rows, current } = state;
+  const stock =
+    res && typeof res === 'object' && !Array.isArray(res) ? res : null;
+  const daily = infusionReward(astrolabe);
+  const progress = Math.min(points / TARGET, 1);
   const offset = RING_LENGTH * (1 - progress);
   const canInfuse =
-    !busy && !astrolabe.infused && Boolean(astrolabe.week && astrolabe.day);
-  const infuseLabel = astrolabe.infused
-    ? t('wendao.astrolabe.infused')
-    : t('wendao.astrolabe.infuse');
+    !busy &&
+    current &&
+    !astrolabe.infused &&
+    canReceiveContribution(memberContribution, daily.contribution);
+  const infuseLabel =
+    astrolabe.infused === true
+      ? t('wendao.astrolabe.infused')
+      : t('wendao.astrolabe.infuse');
 
   return (
     <section
@@ -86,7 +107,9 @@ function AllianceAstrolabePanel({
           <h4>{t('wendao.astrolabe.title')}</h4>
           <p>{t('wendao.astrolabe.subtitle')}</p>
           <span className='sc-astrolabe-week'>
-            {t('wendao.astrolabe.week', { week: astrolabe.week })}
+            {t('wendao.astrolabe.week', {
+              week: state.days ? astrolabe.week : '—',
+            })}
           </span>
         </div>
         {onRefresh && (
@@ -109,22 +132,15 @@ function AllianceAstrolabePanel({
           role='progressbar'
           aria-label={t('wendao.astrolabe.progress')}
           aria-valuemin={0}
-          aria-valuemax={target}
-          aria-valuenow={Math.min(points, target)}
+          aria-valuemax={TARGET}
+          aria-valuenow={Math.min(points, TARGET)}
         >
           <strong>{points}</strong>
-          <span>/ {target}</span>
+          <span>/ {TARGET}</span>
         </div>
         <div className='sc-astrolabe-summary-copy'>
           <strong>{t('wendao.astrolabe.points')}</strong>
-          <span>
-            {t('wendao.astrolabe.dailyReward', {
-              stone: astrolabe.infuse_reward?.stone || 0,
-              rep: astrolabe.infuse_reward?.rep || 0,
-              contribution:
-                astrolabe.infuse_contribution || astrolabe.contribution || 0,
-            })}
-          </span>
+          <span>{t('wendao.astrolabe.dailyReward', daily)}</span>
         </div>
         <button
           type='button'
@@ -142,23 +158,23 @@ function AllianceAstrolabePanel({
       </div>
 
       <div className='sc-astrolabe-tiers'>
-        {tiers.map((tier, index) => {
-          const reached = Boolean(tier.reached);
-          const claimed = Boolean(tier.claimed);
+        {rows.map((tier, index) => {
+          if (!tier) return null;
+          const gift = starGiftReward(tier, STAR_GIFTS[index]);
+          const reached = tier.reached === true && points >= tier.target;
+          const claimed = tier.claimed === true;
           const claimable =
-            reached &&
-            !claimed &&
-            Boolean(astrolabe.week && astrolabe.participated) &&
-            tier.claimable !== false;
+            canClaimStarGift(state, tier) &&
+            canReceiveContribution(memberContribution, gift.contribution);
           const tierLabel = t('wendao.astrolabe.tier', { n: tier.target });
           const claimLabel = claimed
             ? t('wendao.astrolabe.claimed')
             : t('wendao.astrolabe.claim');
-          const tierProgress = Math.min(points, tier.target || 1);
+          const tierProgress = Math.min(points, tier.target);
           return (
             <div
               className={`sc-astrolabe-tier${reached ? ' is-reached' : ''}${claimed ? ' is-claimed' : ''}`}
-              key={tier.target || index}
+              key={tier.target}
             >
               <div className='sc-astrolabe-tier-head'>
                 <strong>{tierLabel}</strong>
@@ -183,13 +199,7 @@ function AllianceAstrolabePanel({
                 />
               </div>
               <div className='sc-astrolabe-tier-foot'>
-                <span>
-                  {t('wendao.astrolabe.reward', {
-                    stone: tier.reward?.stone || 0,
-                    herb: tier.reward?.herb || 0,
-                    contribution: tier.contribution || 0,
-                  })}
-                </span>
+                <span>{t('wendao.astrolabe.reward', gift)}</span>
                 <button
                   type='button'
                   className='sc-astrolabe-claim'
@@ -207,10 +217,20 @@ function AllianceAstrolabePanel({
         })}
       </div>
       <p className='sc-astrolabe-note'>
-        {astrolabe.infused
-          ? t('wendao.astrolabe.todayDone')
-          : t('wendao.astrolabe.todayHint')}
+        {!current
+          ? t('games.wendao.astrolabeAdvisor.refresh')
+          : astrolabe.infused === true
+            ? t('wendao.astrolabe.todayDone')
+            : t('wendao.astrolabe.todayHint')}
       </p>
+      <AstrolabeAdvisorPanel
+        astrolabe={astrolabe}
+        utcDay={utcDay}
+        stone={stock && (stock.stone ?? 0)}
+        herb={stock && (stock.herb ?? 0)}
+        rep={stock && (stock.rep ?? 0)}
+        memberContribution={memberContribution}
+      />
     </section>
   );
 }
