@@ -32,6 +32,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import TribulationPrepCard from './TribulationPrepCard';
 import './tribulation.css';
+import TribulationWardCard from './TribulationWardCard';
 
 const sigils = [CloudLightning, Zap, Sun, Snowflake, Star, Orbit];
 
@@ -143,6 +144,8 @@ export default function TribulationPanel({
   realm,
   view,
   prep,
+  wardApi,
+  onWardRefresh,
   onGo,
   pills,
   stone,
@@ -172,6 +175,12 @@ export default function TribulationPanel({
       rite.current?.querySelector(`[data-prep="${selection.tip}"]`)?.focus();
     }
   }, [selection]);
+  if (
+    !Array.isArray(view?.trials) ||
+    view.trials.length > sigils.length ||
+    view.trials.some((entry) => !entry)
+  )
+    return null;
   const trial = view.trials[selected - 1];
   const earned = view.trials.filter((entry) => entry.seal).length;
   const { seal, strike, temper, ready_at: readyAt } = trial || {};
@@ -311,6 +320,12 @@ export default function TribulationPanel({
           </p>
         </div>
       )}
+      <TribulationWardCard
+        get={wardApi?.get}
+        post={wardApi?.post}
+        onRefresh={onWardRefresh}
+        busy={busy}
+      />
     </section>
   );
 }

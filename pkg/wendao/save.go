@@ -90,6 +90,9 @@ type Save struct {
 	// 心灯只保存已签名的永久进度，照影和破障收据共用次日归档。
 	HeartLamp        *HeartLampState `json:"heart_lamp,omitempty"`
 	HeartLampArchive []Receipt       `json:"heart_lamp_archive,omitempty"`
+	// 四象护阵首次定阵后才写入，旧版 23 存档缺省为空。
+	TribulationWard        *TribulationWardState `json:"tribulation_ward,omitempty"`
+	TribulationWardArchive []Receipt             `json:"tribulation_ward_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
@@ -164,8 +167,12 @@ func ParseSave(data string) (*Save, error) {
 	if strings.TrimSpace(data) != "" {
 		if err := common.UnmarshalJsonStr(data, save); err != nil {
 			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
+			if strings.Contains(data, "tribulation_ward") {
+				return nil, ErrStaleState
+			}
 			var fieldErr *json.UnmarshalTypeError
 			if errors.As(err, &fieldErr) && (strings.Contains(fieldErr.Field, "realm_compass") ||
+				strings.Contains(fieldErr.Field, "tribulation_ward") ||
 				strings.Contains(fieldErr.Field, "forge_temper") ||
 				strings.Contains(fieldErr.Field, "arena_drill") ||
 				strings.Contains(fieldErr.Field, "relic_dig") ||
@@ -204,6 +211,9 @@ func ParseSave(data string) (*Save, error) {
 		return nil, ErrStaleState
 	}
 	if (save.HeartLamp != nil || save.HeartLampArchive != nil || strings.Contains(data, "heart_lamp")) && !save.validHeartLampEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.TribulationWard != nil || save.TribulationWardArchive != nil || strings.Contains(data, "tribulation_ward")) && !save.validWardEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

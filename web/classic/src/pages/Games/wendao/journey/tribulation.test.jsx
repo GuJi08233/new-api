@@ -187,3 +187,19 @@ test('第三雷过后点亮道印，用服务端实收贺礼展示完美渡劫',
   expect(button('开启渡劫')).toBeUndefined();
   expect(button('肉身硬抗·淬体')).toBeUndefined();
 });
+
+test('精简主角快照缺少渡劫数据时安全降级，恢复部分试炼数据后仍按需读盘', () => {
+  const wardApi = { get: mock(), post: mock() };
+  for (const view of [undefined, {}, { trials: [null] }]) {
+    renderTrial({}, mock(), { view, wardApi });
+    expect(rendered.toJSON()).toBeNull();
+  }
+  renderTrial({}, mock(), {
+    view: { trials: [{ strike: 0, temper: 0 }] },
+    wardApi,
+  });
+  const toggle = rendered.root.findByProps({ className: 'wd-ward-toggle' });
+  expect(toggle.props['aria-expanded']).toBe(false);
+  expect(wardApi.get).not.toHaveBeenCalled();
+  expect(wardApi.post).not.toHaveBeenCalled();
+});

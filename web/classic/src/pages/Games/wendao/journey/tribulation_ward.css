@@ -1,0 +1,338 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-ward {
+  contain: layout style;
+  container: ward / inline-size;
+  --ward-gold: #ffda93;
+  --ward-line: #93b6e047;
+  --ward-jade: #75f3c1;
+  min-width: 0;
+  margin-top: 10px;
+  border: 1px solid #847659;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 20% 0, #36557688, transparent 36%),
+    radial-gradient(ellipse at 90% 50%, #43366552, transparent 55%), #0e1b30;
+  color: #ebf3ff;
+  font: 13px/1.5 var(--wd-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wd-ward * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.wd-ward button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--ward-line);
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  background: #273854;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    box-shadow 150ms;
+}
+.wd-ward button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wd-ward button:focus-visible {
+  outline: 2px solid #fff8c8;
+  outline-offset: 2px;
+}
+.wd-ward .wd-ward-toggle {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, auto) 17px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ward-gold);
+  text-align: start;
+}
+.wd-ward-toggle strong {
+  font: 700 16px/1.3 var(--wd-serif, serif);
+}
+.wd-ward-toggle span {
+  font-size: 12px;
+  text-align: end;
+  color: #c5dcff;
+}
+.wd-ward-toggle span:last-child {
+  font-size: 18px;
+}
+.wd-ward-body {
+  display: grid;
+  gap: 9px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--ward-line);
+}
+.wd-ward-body p {
+  margin: 0;
+  font-size: 12px;
+  color: #ccddf5;
+}
+.wd-ward-body [role='alert'] {
+  color: #ffbf9a;
+}
+.wd-ward-metrics,
+.wd-ward-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.wd-ward-metrics strong,
+.wd-ward-marks strong {
+  margin-inline-end: auto;
+}
+.wd-ward-metrics span {
+  color: var(--ward-gold);
+}
+.wd-ward-gates,
+.wd-ward-seals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.wd-ward [data-gate='0'] {
+  --gate: #76e4ea;
+}
+.wd-ward [data-gate='1'] {
+  --gate: #ff9b86;
+}
+.wd-ward [data-gate='2'] {
+  --gate: #ffe0a1;
+}
+.wd-ward [data-gate='3'] {
+  --gate: #c2b1ff;
+}
+.wd-ward-gates {
+  background:
+    linear-gradient(
+      transparent 30%,
+      #a5bddd55 30% calc(30% + 1px),
+      transparent calc(30% + 1px)
+    ),
+    radial-gradient(ellipse at center, #40577566, transparent 72%);
+}
+.wd-ward-gates > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: var(--gate);
+  font-size: 12px;
+  text-align: center;
+}
+.wd-ward-gates svg {
+  display: block;
+  width: min(100%, 72px);
+  background: radial-gradient(circle, #233950, #122239 65%, transparent 67%);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  border-radius: 50%;
+  transition: box-shadow 140ms;
+}
+.wd-ward-orbit {
+  opacity: 0.32;
+  stroke-width: 4;
+  stroke-dasharray: 3 2;
+}
+.wd-ward-arc {
+  stroke-width: 4;
+  filter: drop-shadow(0 0 3px currentColor);
+  transition: stroke-dasharray 200ms;
+}
+.wd-ward-emblem {
+  stroke-linecap: round;
+  stroke-width: 1.45;
+}
+.wd-ward-gates b {
+  display: grid;
+  place-items: center;
+  margin-top: -21px;
+  z-index: 1;
+  background: #132642;
+  width: 24px;
+  height: 22px;
+  border: 1px solid currentColor;
+  border-radius: 7px;
+  font: bold 15px/1 sans-serif;
+  animation: ward-pulse 240ms ease-out;
+}
+.wd-ward-gates [data-phase='0'] svg,
+.wd-ward-gates [data-phase='0'] b {
+  color: var(--ward-jade);
+  background-color: #16493d;
+}
+.wd-ward-gates [data-target='true'] svg {
+  box-shadow:
+    0 0 0 1px currentColor,
+    0 0 12px var(--gate);
+}
+.wd-ward .wd-ward-accessible {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.wd-ward-seals button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border-color: #b99b65a6;
+  background: linear-gradient(160deg, #53473b, #262a3a 65%);
+  box-shadow: inset 0 0 0 3px #0e182766;
+  color: var(--ward-gold);
+}
+.wd-ward-seals button:enabled:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  box-shadow: inset 0 0 14px #ffb95c44;
+}
+.wd-ward-seals button:enabled:active {
+  background: #735739;
+}
+.wd-ward-seals svg {
+  stroke: currentColor;
+  stroke-width: 4;
+}
+.wd-ward-seals strong {
+  margin-bottom: auto;
+  font: 700 15px/1.25 var(--wd-serif, serif);
+}
+.wd-ward-links {
+  display: flex;
+  gap: 3px;
+}
+.wd-ward-links i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid #b2bed580;
+}
+.wd-ward-links [data-on='true'] {
+  border-color: var(--gate);
+  background: var(--gate);
+  box-shadow: 0 0 5px var(--gate);
+}
+.wd-ward-trace {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 34px;
+  padding: 4px;
+  border-block: 1px solid var(--ward-line);
+  color: #c4d7f4;
+  font-size: 12px;
+}
+.wd-ward-trace span {
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: #334866;
+}
+.wd-ward-trace span:last-child {
+  color: var(--ward-gold);
+}
+.wd-ward-actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+.wd-ward .wd-ward-submit {
+  font-weight: bold;
+  color: #271d14;
+  background: linear-gradient(170deg, #ffeabd, #d9a860);
+  border-color: #ffe4a2;
+}
+.wd-ward-grade {
+  text-align: center;
+  padding: 7px;
+  background: #29395788;
+  border-radius: 8px;
+}
+.wd-ward-grade strong {
+  display: block;
+  font: bold 16px/1.5 var(--wd-serif, serif);
+  color: #d8e5ff;
+}
+.wd-ward-grade[data-tier='supreme'] strong {
+  color: var(--ward-jade);
+}
+.wd-ward-grade[data-tier='refined'] strong {
+  color: var(--ward-gold);
+}
+.wd-ward-marks {
+  font-size: 12px;
+  color: #b6cbe5;
+}
+.wd-ward-marks [data-lit='true'] {
+  color: var(--ward-gold);
+}
+@container ward (max-width: 265px) {
+  .wd-ward-toggle span:first-of-type {
+    display: none;
+  }
+  .wd-ward .wd-ward-toggle {
+    grid-template-columns: 30px minmax(0, 1fr) 17px;
+  }
+}
+@container ward (max-width: 215px) {
+  .wd-ward-seals,
+  .wd-ward-gates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@keyframes ward-pulse {
+  from {
+    box-shadow: 0 0 15px currentColor;
+  }
+  to {
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wd-ward *,
+  .wd-ward button,
+  .wd-ward-gates svg,
+  .wd-ward-gates b {
+    animation: none;
+    transition: none;
+  }
+}

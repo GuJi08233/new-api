@@ -58,6 +58,18 @@ import {
 import '../sect/sect.css';
 import './journey/journey.css';
 
+// 每日解谜读写都转发取消信号，换日、换号或卸载即可中止。
+const dailyPuzzleApi = {
+  get: gameGet,
+  async post(url, body, config) {
+    const { data } = await gameClient.post(url, body, {
+      ...config,
+      skipErrorHandler: true,
+    });
+    return data.success ? { data: data.data } : { error: data.message };
+  },
+};
+
 const Cave = React.lazy(() => import('./cave/Cave'));
 
 const ILLUSTRATION_SIZE = { width: 120, height: 120 };
@@ -115,15 +127,7 @@ export const CaveStage = () => {
   const fortuneUsed = heroState.hero?.fortune_tree?.used;
   const graft = useMemo(
     () => ({
-      get: gameGet,
-      // 共享 gamePost 不转发取消信号，跨日和卸载时应同时中止读写。
-      async post(url, body, config) {
-        const { data } = await gameClient.post(url, body, {
-          ...config,
-          skipErrorHandler: true,
-        });
-        return data.success ? { data: data.data } : { error: data.message };
-      },
+      ...dailyPuzzleApi,
       onRefresh: syncTravelHero,
     }),
     [syncTravelHero],
@@ -637,6 +641,7 @@ const WendaoBody = ({ portalRef, activePanelRef, toasts, onDismissToast }) => {
       portalRef={portalRef}
       toasts={toasts}
       onDismissToast={onDismissToast}
+      wardApi={dailyPuzzleApi}
       showChrome
     >
       {stage}

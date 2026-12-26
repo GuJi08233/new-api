@@ -12,8 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 只允许本玩法的公开业务错误。解码和存储错误可能带有私有存档片段。
-func respondBeastLureError(c *gin.Context, err error) {
+// 每日解谜只返回公开业务错误。解码和存储错误可能带有私有存档片段。
+func respondDailyPuzzleError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, wendao.ErrStaleState), errors.Is(err, wendao.ErrNewerSave),
 		errors.Is(err, wendao.ErrUnavailable), errors.Is(err, wendao.ErrAction),
@@ -32,7 +32,7 @@ func getBeastLure(c *gin.Context) {
 	userID := c.GetInt("id")
 	save, err := loadWendaoSave(userID)
 	if err != nil {
-		respondBeastLureError(c, err)
+		respondDailyPuzzleError(c, err)
 		return
 	}
 	at := wendaoNow()
@@ -73,7 +73,7 @@ func actBeastLure(settle bool) gin.HandlerFunc {
 		})
 		replayed := errors.Is(err, wendao.ErrReplayed)
 		if err != nil && !replayed {
-			respondBeastLureError(c, err)
+			respondDailyPuzzleError(c, err)
 			return
 		}
 		if result == nil || result.Done != settle {

@@ -72,6 +72,8 @@ import RiftHistoryPanel from './doufa/RiftHistoryPanel';
 import RiftCodexPanel from './doufa/RiftCodexPanel';
 import * as riftCodex from './doufa/rift_codex';
 import BeastLureCard from './cave/BeastLureCard';
+import TribulationWardCard from './journey/TribulationWardCard';
+import TribulationPanel from './journey/TribulationPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
 import { caveAdvisorView } from './cave/cave_advisor';
@@ -3009,6 +3011,82 @@ test('珍宝阁顾问展开后父级每秒更新，面板零重绘，静态余�
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('渡劫面板的每秒心跳不重绘四象护阵，折叠不读盘，展开保留雷门相位', async () => {
+  const clock = testClock();
+  const render = spyOn(TribulationWardCard, 'type');
+  let reads = 0;
+  const wardApi = {
+    async get() {
+      reads++;
+      return {
+        data: {
+          day: '2026-12-25',
+          initial: [3, 2, 2, 3],
+          par: 3,
+          done: false,
+          solves: 0,
+          milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+        },
+      };
+    },
+    post: noOp,
+  };
+  function Trial() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <TribulationPanel
+          realm={1}
+          now={now}
+          view={{ trials: [{ temper: 0, strike: 0 }] }}
+          wardApi={wardApi}
+          onWardRefresh={noOp}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Trial />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({ className: 'wd-ward-toggle' });
+    for (const open of [false, true]) {
+      if (open) {
+        await act(async () => toggle.props.onClick());
+        act(() => tree.root.findByProps({ 'data-seal': 0 }).props.onClick());
+      }
+      const gates = tree.root.findAll((node) => node.props['data-phase'] != null);
+      expect(gates.map((gate) => gate.props['data-phase'])).toEqual(
+        open ? [0, 3, 2, 3] : [],
+      );
+      const before = gates.map((gate) => gate.props);
+      const header = toggle.props;
+      expect(clock.listeners.size).toBe(1);
+      render.mockClear();
+      clock.tick(1);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(toggle.props).toBe(header);
+      gates.forEach((gate, i) => expect(gate.props).toBe(before[i]));
+      expect(reads).toBe(open ? 1 : 0);
+    }
+  } finally {
+    act(() => tree?.unmount());
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);

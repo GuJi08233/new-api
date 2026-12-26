@@ -421,6 +421,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/artifact_compare.js',
     'wendao/journey/TribulationPrepCard.jsx',
     'wendao/journey/TribulationPanel.jsx',
+    'wendao/journey/TribulationWardCard.jsx',
+    'wendao/journey/tribulation_ward.js',
+    'wendao/journey/tribulation_ward.test.jsx',
     'wendao/doufa/BuildGuidePanel.jsx',
     'wendao/doufa/BeastSynergyGuide.jsx',
     'wendao/doufa/beast_synergy.js',
@@ -574,6 +577,7 @@ test.each([
   ['wendao/cave', 'SpiritGraftCard', 'spirit_graft', '.wd-graft'],
   ['wendao/world', 'SteleCipherCard', 'stele_cipher', '.wd-stele'],
   ['wendao/cave', 'ForgeTemperCard', 'forge_temper', '.wd-temper'],
+  ['wendao/journey', 'TribulationWardCard', 'tribulation_ward', '.wd-ward'],
   ['wendao/journey', 'RealmCompassCard', 'realm_compass', '.wd-compass'],
   ['wendao/journey', 'RelicDigCard', 'relic_dig', '.wd-relic'],
   ['sect', 'MarketAppraiseCard', 'market_appraise', '.sc-appraise'],
@@ -589,8 +593,10 @@ test.each([
       'spirit_graft',
       'heart_lamp',
       'beast_lure',
+      'tribulation_ward',
     ].includes(name);
     if (strict) files.push(name + '.css');
+    if (name === 'tribulation_ward') files.push(name + '.js');
     for (const file of files) {
       const code = readFileSync(join(folder, file), 'utf8');
       if (strict) expect(code).not.toContain('WendaoClockContext');

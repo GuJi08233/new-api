@@ -391,7 +391,7 @@ const ActivityStrip = React.memo(function ActivityStrip({
 });
 
 // 顶栏头像点开的快速角色抽屉：复用完整 HeroCard，支持实时修为、服丹与突破，并立即回写统一 Store。
-const QuickHeroContent = ({ onClose }) => {
+const QuickHeroContent = ({ onClose, wardApi }) => {
   const { t } = useTranslation();
   const text = useDungeonText();
   const sectText = useSectText();
@@ -536,6 +536,8 @@ const QuickHeroContent = ({ onClose }) => {
       info={journeyInfo}
       pills={heroState?.pills ?? sectState?.sect?.pills}
       stone={heroState?.res?.stone ?? sectState?.sect?.res?.stone}
+      wardApi={wardApi}
+      onWardRefresh={syncTravelHero}
       onTribulation={act}
       onGo={go}
       elapsed={elapsed}
@@ -668,6 +670,7 @@ export const WendaoPhoneShell = React.memo(function WendaoPhoneShell({
   portalRef,
   toasts = [],
   onDismissToast,
+  wardApi,
   showChrome = true,
   children,
 }) {
@@ -872,7 +875,7 @@ export const WendaoPhoneShell = React.memo(function WendaoPhoneShell({
           >
             <DungeonTextProvider>
               <SectTextProvider>
-                <QuickHeroContent onClose={closeSheet} />
+                <QuickHeroContent onClose={closeSheet} wardApi={wardApi} />
               </SectTextProvider>
             </DungeonTextProvider>
           </PhoneSheet>

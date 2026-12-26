@@ -10685,3 +10685,50 @@ test('Castle Wall localizes its rules, clues, controls and recovery in seven lan
     }
   }
 });
+
+test('四象护阵七语键与占位符一致，日语使用汉字和假名，繁中与日语不混入简体', () => {
+  const prefix = 'games.wendao.tribulationWard.';
+  const card = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/journey/TribulationWardCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      card.matchAll(/\bt\(\s*['"](games\.wendao\.tribulationWard\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(36);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(interpolationMultiset(cn[key]));
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja' || lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        // 数、点、来是日语常用汉字，繁中则应写作數、點、來。
+        expect(text, label).not.toMatch(/[护阵动镇让门归连东龙顺对应销盘领稳灵仅确认档级无继续战报实铁为计请腾间暂况]/u);
+        if (lang === 'zh-TW') expect(text, label).not.toMatch(/[后数余准当来点]/u);
+        if (lang === 'ja') {
+          expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        } else {
+          expect(text, label).not.toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        }
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

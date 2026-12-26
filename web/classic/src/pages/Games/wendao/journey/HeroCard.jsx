@@ -47,6 +47,8 @@ const HeroCard = ({
   hero,
   pills,
   stone,
+  wardApi,
+  onWardRefresh,
   onTribulation,
   onGo,
   elapsed,
@@ -355,6 +357,8 @@ const HeroCard = ({
           stone={stone}
           now={now}
           busy={busy || Boolean(hero.battle)}
+          wardApi={wardApi}
+          onWardRefresh={onWardRefresh}
           act={onTribulation}
         />
       )}
