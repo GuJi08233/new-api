@@ -58,6 +58,7 @@ export function usePuzzleStorage(
     storage = browserStorage,
     events = globalThis.window,
     locks = globalThis.navigator?.locks,
+    getUserId,
   } = {},
 ) {
   if (!Number.isSafeInteger(userId) || userId <= 0) userId = 0;
@@ -104,8 +105,12 @@ export function usePuzzleStorage(
   }, [scope]);
 
   const current = useCallback(
-    () => scope.mounted && scope.owner && scope.version === revision,
-    [scope, revision],
+    () =>
+      scope.mounted &&
+      scope.owner &&
+      scope.version === revision &&
+      (!getUserId || getUserId() === userId),
+    [scope, revision, getUserId, userId],
   );
   const invalidate = useCallback(() => {
     if (!current()) return;
@@ -306,6 +311,7 @@ export function usePuzzleStorage(
           );
         if (missing || replaced || conflict) {
           store.current.forget(id);
+          if (scope.memoryReplay === id) scope.memoryReplay = null;
           invalidate();
           return null;
         }
@@ -332,7 +338,8 @@ export function usePuzzleStorage(
               invalidate();
               return false;
             }
-            if (!store.current.remove(id).ok) setWarning(true);
+            if (saved.raw === null) store.current.forget(id);
+            else if (!store.current.remove(id).ok) setWarning(true);
             // Clear the exact draft under the same lock as the receipt.
             // While on the menu a newer draft can be adopted without remounting.
             if (clearDraft) {

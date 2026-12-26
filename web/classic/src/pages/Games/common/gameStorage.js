@@ -19,10 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 
 // Strict puzzles compare the canonical serialized replay across tabs.
 export const strictPuzzle = (game) =>
-  game === 'galaxies' || game === 'heyawake';
+  game === 'galaxies' || game === 'heyawake' || game === 'kurodoko';
 
 const boundedPuzzleKey =
-  /^(?:battleship|dominosa|fillomino|galaxies|heyawake|shakashaka|shikaku|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|heyawake|shakashaka|shikaku|slant|starbattle):/;
+  /^(?:battleship|dominosa|fillomino|galaxies|heyawake|kurodoko|shakashaka|shikaku|slant|starbattle):v1:|^game-replay:v1:\d+:(?:battleship|dominosa|fillomino|galaxies|heyawake|kurodoko|shakashaka|shikaku|slant|starbattle):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -34,10 +34,9 @@ export function readGameStorage(
     storage = maxLength;
     maxLength = Infinity;
   }
-  const limit =
-    maxLength === Infinity && boundedPuzzleKey.test(key)
-      ? PUZZLE_STORAGE_LIMIT
-      : maxLength;
+  const limit = boundedPuzzleKey.test(key)
+    ? Math.min(maxLength, PUZZLE_STORAGE_LIMIT)
+    : maxLength;
   try {
     const raw = storage().getItem(key);
     if (raw?.length > limit) throw new SyntaxError('Oversized game data');
@@ -45,8 +44,8 @@ export function readGameStorage(
     if (
       raw !== null &&
       (key.startsWith('dominosa:v1:') ||
-        /^(?:galaxies|heyawake|slant):v1:/.test(key) ||
-        /^game-replay:v1:\d+:(?:galaxies|heyawake):/.test(key)) &&
+        /^(?:galaxies|heyawake|kurodoko|slant):v1:/.test(key) ||
+        /^game-replay:v1:\d+:(?:galaxies|heyawake|kurodoko):/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
       throw new SyntaxError('Invalid puzzle record');
@@ -136,7 +135,9 @@ function readReplayRecord(target, key, userId, game, now) {
         Number.isSafeInteger(record.savedAt) &&
         record.startedAt <= now &&
         (!strictPuzzle(game) ||
-          (record.startedAt >= 0 && record.savedAt >= record.startedAt)) &&
+          (record.startedAt >= 0 &&
+            Number.isSafeInteger(record.expiresAt) &&
+            record.savedAt >= record.startedAt)) &&
         record.savedAt <= now))
   )
     return { record, raw };
@@ -194,6 +195,7 @@ export function createReplayStore(storage, userId, game, now = Date.now) {
           (serialized.length > PUZZLE_STORAGE_LIMIT ||
             !Number.isSafeInteger(startedAt) ||
             startedAt < 0 ||
+            !Number.isSafeInteger(record.expiresAt) ||
             !Number.isSafeInteger(record.savedAt) ||
             record.savedAt < startedAt ||
             record.savedAt >= record.expiresAt)

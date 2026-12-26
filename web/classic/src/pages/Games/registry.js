@@ -72,6 +72,7 @@ export const GAME_PAGES = {
   shikaku: lazy(() => import('./shikaku')),
   shakashaka: lazy(() => import('./shakashaka')),
   heyawake: lazy(() => import('./heyawake')),
+  kurodoko: lazy(() => import('./kurodoko')),
   watersort: lazy(() => import('./watersort')),
   onestroke: lazy(() => import('./onestroke')),
   triplematch: lazy(() => import('./triplematch')),

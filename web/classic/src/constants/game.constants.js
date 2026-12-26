@@ -197,6 +197,11 @@ export const getGameLevelNames = (t) => ({
     t('games.heyawake.medium'),
     t('games.heyawake.hard'),
   ],
+  kurodoko: [
+    t('games.kurodoko.easy'),
+    t('games.kurodoko.medium'),
+    t('games.kurodoko.hard'),
+  ],
   watersort: [t('4 种颜色'), t('6 种颜色'), t('8 种颜色')],
   onestroke: ['5×5', '6×6', '7×7'],
   triplematch: [
@@ -311,6 +316,7 @@ export const GAME_ORDER = [
   'shikaku',
   'shakashaka',
   'heyawake',
+  'kurodoko',
   'watersort',
   'onestroke',
   'triplematch',
@@ -422,6 +428,7 @@ export const GAME_SECTIONS = [
       'shikaku',
       'shakashaka',
       'heyawake',
+      'kurodoko',
       'watersort',
       'onestroke',
       'triplematch',
@@ -888,6 +895,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.heyawake.description'),
     score: 'level',
     scoreName: t('games.heyawake.score'),
+    isNew: true,
+  },
+  kurodoko: {
+    kind: 'skill',
+    name: t('games.kurodoko.name'),
+    description: t('games.kurodoko.description'),
+    score: 'level',
+    scoreName: t('难度'),
     isNew: true,
   },
   watersort: {

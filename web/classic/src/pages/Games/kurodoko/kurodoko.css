@@ -1,0 +1,502 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.kurodoko-page {
+  --ink: #203832;
+  --jade: #1b6458;
+  --faded: #536a60;
+  --line: #284e4029;
+  --paper: #fffcf3;
+  --red: #a23928;
+  --book: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #b4cabc80, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #a3b9af70, transparent 55%), #f1ede1;
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.kurodoko-page *,
+.kurodoko-page *::before,
+.kurodoko-page *::after {
+  box-sizing: border-box;
+}
+.kurodoko-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.kurodoko-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.kurodoko-page button,
+.kurodoko-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffdf6;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.kurodoko-page svg {
+  flex-shrink: 0;
+}
+.kurodoko-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.kurodoko-page :is(button, a):focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 3px;
+}
+.kurodoko-page [role='alert'] {
+  color: var(--red);
+}
+.kurodoko-page > p,
+.kurodoko-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.kurodoko-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: #fffdf5c9;
+  border-bottom: 1px solid var(--line);
+}
+.kurodoko-bar a,
+.kurodoko-bar button,
+.kurodoko-page .kurodoko-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--jade);
+  padding: 6px;
+}
+.kurodoko-brand,
+.kurodoko-bar > span,
+.kurodoko-side :is(h2, h3),
+.kurodoko-sight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.kurodoko-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--book);
+  letter-spacing: 0.08em;
+}
+.kurodoko-bar > span,
+.kurodoko-side strong {
+  color: #92571a;
+  font-variant-numeric: tabular-nums;
+}
+.kurodoko-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.kurodoko-content main {
+  min-width: 0;
+}
+.kurodoko-stage,
+.kurodoko-side section,
+.kurodoko-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #1d322810,
+    0 2px 2px #1d322807;
+}
+.kurodoko-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.kurodoko-stage > * {
+  max-width: 100%;
+}
+.kurodoko-intro {
+  min-height: 620px;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(#f3efdf, transparent 46%), var(--paper);
+}
+.kurodoko-art {
+  width: calc(100% + 4rem);
+  max-width: none;
+  margin-top: -1.5rem;
+  pointer-events: none;
+}
+.kurodoko-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--book);
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+}
+.kurodoko-intro > p {
+  max-width: 29rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.kurodoko-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.kurodoko-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.kurodoko-levels strong {
+  font: bold 1.3rem/1.5 var(--book);
+  color: var(--ink);
+}
+.kurodoko-levels [aria-pressed='true'] {
+  color: var(--jade);
+  border-color: var(--jade);
+  background: #e3eee6;
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+.kurodoko-actions,
+.kurodoko-toolbar,
+.kurodoko-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.kurodoko-actions p {
+  width: 100%;
+}
+.kurodoko-page .kurodoko-primary {
+  background: var(--jade);
+  color: #fffef8;
+  border-color: var(--jade);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #183f3526;
+}
+.kurodoko-actions .kurodoko-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.kurodoko-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.kurodoko-side section,
+.kurodoko-pending {
+  padding: 1.15rem 1.2rem;
+}
+.kurodoko-pending {
+  margin-bottom: 1rem;
+}
+.kurodoko-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--book);
+}
+.kurodoko-side svg {
+  color: var(--jade);
+}
+.kurodoko-side p + p {
+  margin-top: 0.5rem;
+}
+.kurodoko-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.kurodoko-tip {
+  margin-top: 0.9rem;
+  background: #e8eee453;
+  border-left: 2px solid #659380;
+  padding: 0 0.65rem;
+}
+.kurodoko-side strong {
+  font: bold 1.6rem/1.5 var(--book);
+}
+.kurodoko-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.kurodoko-round-head,
+.kurodoko-nav {
+  display: flex;
+  width: min(100%, 540px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.kurodoko-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.kurodoko-round-head b {
+  font: bold 1.15rem var(--book);
+}
+.kurodoko-round-head span,
+.kurodoko-nav {
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.kurodoko-sight {
+  color: var(--faded);
+  line-height: 1.2;
+}
+.kurodoko-sight strong {
+  font: bold 1.4rem var(--book);
+  font-variant-numeric: tabular-nums;
+  color: var(--red);
+}
+.kurodoko-sight[data-match='true'] strong,
+.kurodoko-message {
+  color: var(--jade);
+}
+.kurodoko-nav button {
+  padding: 0;
+}
+.kurodoko-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.kurodoko-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 64px));
+  margin: 0 auto;
+  background: #fffef7;
+  outline: 1px solid #55726a;
+  box-shadow:
+    0 0 0 5px #f8f2df,
+    0 0 0 6px #52604d54,
+    0 8px 18px #4d443620;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.kurodoko-page .kurodoko-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.5px #71807994;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--book);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.kurodoko-page .kurodoko-cell[data-ray] {
+  background-color: #d4eadf;
+}
+.kurodoko-cell[data-ray]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  background: #61958148;
+  pointer-events: none;
+  inset: calc(50% - 1.5px) 0;
+}
+.kurodoko-cell[data-ray='col']::before {
+  inset: 0 calc(50% - 1.5px);
+}
+.kurodoko-cell b {
+  color: var(--jade);
+  pointer-events: none;
+  font-weight: 700;
+}
+.kurodoko-cell[aria-invalid='true'] b {
+  color: var(--red);
+}
+.kurodoko-cell:is([data-state='over'], [data-state='under'])::after {
+  content: '+';
+  position: absolute;
+  right: 9%;
+  top: 10%;
+  font: 600 0.78rem/1 sans-serif;
+  color: var(--red);
+}
+.kurodoko-cell[data-state='under']::after {
+  content: '−';
+}
+.kurodoko-page .kurodoko-cell[data-selected='true'] {
+  box-shadow: inset 0 0 0 2px var(--jade);
+  background-color: #b4ddca;
+}
+.kurodoko-page .kurodoko-cell[data-island='true'] {
+  background-color: #faddd1;
+  box-shadow: inset 0 0 0 1px #c95945;
+}
+.kurodoko-cell i {
+  display: block;
+  pointer-events: none;
+  position: absolute;
+}
+.kurodoko-cell[data-value='1'] i {
+  inset: 10%;
+  background: radial-gradient(
+    ellipse at 32% 24%,
+    #465650,
+    #1b2a28 53%,
+    #101b1a 91%
+  );
+  border-radius: 48% 52% 49% 51% / 50% 47% 53% 50%;
+  box-shadow:
+    0 2px 2px #1524203b,
+    inset -2px -2px 3px #091311a3;
+}
+.kurodoko-cell[data-value='1'][aria-invalid='true'] i {
+  background: #712c20;
+  box-shadow: inset 0 0 0 3px #cf482c;
+}
+.kurodoko-cell[data-value='2'] i {
+  inset: 39%;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 2px #437968;
+}
+.kurodoko-page .kurodoko-cell:focus-visible {
+  outline-offset: -5px;
+  outline: 2px dashed #966523;
+}
+.kurodoko-page .kurodoko-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.kurodoko-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.kurodoko-play {
+  gap: 0.8rem;
+}
+.kurodoko-play .kurodoko-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .kurodoko-page button:enabled:hover,
+  .kurodoko-bar a:hover {
+    border-color: #478375;
+  }
+  .kurodoko-page .kurodoko-primary:enabled:hover {
+    background: #124f46;
+  }
+  .kurodoko-page .kurodoko-cell[aria-disabled='false']:hover {
+    background-color: #cde1d3;
+  }
+}
+@media (max-width: 815px) {
+  .kurodoko-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .kurodoko-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .kurodoko-intro {
+    min-height: min(540px, 80vh);
+    padding: 1.8rem 14px;
+  }
+  .kurodoko-art {
+    width: calc(100% + 2rem);
+    margin-top: 0;
+  }
+  .kurodoko-side {
+    margin-top: 1rem;
+  }
+  .kurodoko-toolbar {
+    gap: 0.4rem;
+  }
+  .kurodoko-toolbar button {
+    padding: 6px 9px;
+  }
+  .kurodoko-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .kurodoko-brand {
+    display: none;
+  }
+  .kurodoko-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .kurodoko-bar > span {
+    margin-left: auto;
+  }
+  .kurodoko-levels {
+    gap: 0.35rem;
+  }
+  .kurodoko-levels strong {
+    font-size: 1.1rem;
+  }
+  .kurodoko-art {
+    width: 125%;
+  }
+  .kurodoko-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kurodoko-page button,
+  .kurodoko-bar a {
+    transition: none;
+  }
+}

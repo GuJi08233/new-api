@@ -4580,6 +4580,28 @@ export const HeyawakeIcon = createGameIcon('HeyawakeIcon', (id) => (
   </>
 ));
 
+// 黑点视界：白格「5」的四向视线止于墨点。
+export const KurodokoIcon = createGameIcon('KurodokoIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={id + 'stone'} cx='.32' cy='.25' r='.72'>
+        <stop stopColor='#56635e' />
+        <stop offset='1' stopColor='#101c20' />
+      </radialGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#fff6dd' stroke='#43766d' strokeWidth='1.5' />
+    <path d='M11 2v28M21 2v28M2 11h28M2 21h28' stroke='#c3bca7' />
+    <path d='M3 16h26M16 3v26' stroke='#76bfa8' strokeWidth='4' />
+    <rect x='11' y='11' width='10' height='10' rx='2' fill='#16645b' />
+    <path d='M18 13h-4v2.7h2.3c2.5 0 2.2 3.4 0 3.4H14' stroke='#fff8e4' strokeWidth='1.35' strokeLinecap='round' strokeLinejoin='round' />
+    <g fill={`url(#${id}stone)`}>
+      <circle cx='6.5' cy='6.5' r='4.1' />
+      <circle cx='25.5' cy='25.5' r='4.1' />
+    </g>
+    <circle cx='25.5' cy='6.5' r='2.2' fill='#c75237' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -4630,6 +4652,7 @@ export const BESPOKE_GAME_ICONS = {
   shikaku: ShikakuIcon,
   shakashaka: ShakashakaIcon,
   heyawake: HeyawakeIcon,
+  kurodoko: KurodokoIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,
