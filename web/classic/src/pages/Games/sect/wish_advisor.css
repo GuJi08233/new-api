@@ -1,0 +1,230 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-wish-advisor {
+  --swa-red: #8b3f63;
+  --swa-gold: #765018;
+  --swa-paper: #fcf6ea;
+  --swa-inset: #f2e5d4;
+  --swa-ink: #302721;
+  --swa-muted: #5f554c;
+  --swa-line: #c8aa75;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 12px 0;
+  border: 1px solid var(--swa-line);
+  border-radius: 10px;
+  overflow: hidden;
+  color: var(--swa-ink);
+  background: var(--swa-paper);
+  overflow-wrap: anywhere;
+}
+
+body[theme-mode='dark'] .sc-wish-advisor,
+html.dark .sc-wish-advisor {
+  --swa-red: #ff9ebc;
+  --swa-gold: #f1cd82;
+  --swa-paper: #211b1d;
+  --swa-inset: #35262b;
+  --swa-ink: #f4e9dc;
+  --swa-muted: #d8c5b9;
+  --swa-line: #8c6747;
+}
+
+.sc-wish-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--swa-red);
+  background: linear-gradient(115deg, var(--swa-inset), var(--swa-paper));
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-wish-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--wd-serif, serif);
+}
+
+.sc-wish-advisor button:hover {
+  background: var(--swa-inset);
+}
+
+.sc-wish-advisor button:disabled {
+  cursor: default;
+  color: var(--swa-muted);
+}
+
+.sc-wish-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-wish-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.sc-wish-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-wish-advisor-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-wish-advisor-status,
+.sc-wish-advisor-allies li,
+.sc-wish-advisor-return {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.sc-wish-advisor-status strong,
+.sc-wish-advisor-return strong {
+  color: var(--swa-gold);
+}
+
+.sc-wish-advisor-status span,
+.sc-wish-advisor-return span,
+.sc-wish-advisor-muted,
+.sc-wish-advisor-allies small {
+  color: var(--swa-muted);
+}
+
+.sc-wish-advisor-advice {
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--swa-red);
+}
+
+.sc-wish-advisor-advice li::marker {
+  color: var(--swa-red);
+}
+
+.sc-wish-advisor-body section {
+  min-width: 0;
+}
+
+.sc-wish-advisor-body h5 {
+  margin: 0 0 5px;
+  color: var(--swa-gold);
+  font-size: 13px;
+}
+
+.sc-wish-advisor-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.sc-wish-advisor-options article {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--swa-line);
+  border-radius: 7px;
+  background: var(--swa-inset);
+}
+
+.sc-wish-advisor-options article.is-recommended {
+  border-color: var(--swa-red);
+  box-shadow: inset 0 0 0 1px var(--swa-red);
+}
+
+.sc-wish-advisor-options article strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sc-wish-advisor-options article b {
+  color: var(--swa-red);
+  font-size: 11px;
+}
+
+.sc-wish-advisor-options article span {
+  color: var(--swa-muted);
+  font-size: 11px;
+}
+
+.sc-wish-advisor-return {
+  padding: 8px 9px;
+  border-inline-start: 3px solid var(--swa-red);
+  border-radius: 3px 7px 7px 3px;
+  background: var(--swa-inset);
+}
+
+.sc-wish-advisor-allies {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-wish-advisor-allies li {
+  min-width: 0;
+  padding: 6px 7px;
+  border-block-start: 1px solid var(--swa-line);
+}
+
+.sc-wish-advisor-allies li > span {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.sc-wish-advisor-allies li b {
+  color: var(--swa-red);
+  font-size: 11px;
+}
+
+@media (max-width: 450px) {
+  .sc-wish-advisor-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-wish-advisor button svg {
+    transition: none;
+  }
+}

@@ -1,4 +1,25 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .sc-alliance-wish {
+  --wish-accent: #794773;
+  --wish-done: #265c40;
   container-type: inline-size;
   margin-block: 14px;
   border: 1px solid var(--wd-line-2, #c9b894);
@@ -11,31 +32,36 @@
   overflow-wrap: anywhere;
 }
 
+:is(html.dark, body[theme-mode='dark']) .sc-alliance-wish {
+  --wish-accent: #f3afda;
+  --wish-done: #96dfad;
+}
+
 .sc-alliance-wish-head {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
   color: #fff6df;
-  background: linear-gradient(125deg, #4d2b55 0%, #7b4c75 52%, #b27b87 100%);
+  background: linear-gradient(125deg, #4d2b55 0%, #7b4c75 52%, #804764 100%);
 }
 
 .sc-alliance-wish-mark {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: 50px;
+  height: 50px;
   flex: none;
   border: 1px solid #f9dfb2aa;
   border-radius: 50%;
   color: #f9dfb2;
-  font-size: 15px;
+  font-size: 13px;
   box-shadow: inset 0 0 0 4px #4d2b5577;
 }
 
 .sc-alliance-wish-mark span:nth-child(2) {
-  font-size: 22px;
+  font-size: 20px;
   color: #fff9ea;
 }
 
@@ -50,7 +76,6 @@
 .sc-alliance-wish-body p {
   margin: 2px 0 0;
   color: inherit;
-  opacity: 0.82;
   font-size: 12px;
 }
 
@@ -58,8 +83,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   margin-left: auto;
   border: 1px solid #f9dfb280;
   border-radius: 8px;
@@ -133,7 +158,7 @@
   display: grid;
   gap: 3px;
   place-items: center;
-  min-width: 0;
+  min-width: 44px;
   min-height: 48px;
   padding: 5px;
   font-size: 12px;
@@ -141,18 +166,24 @@
 
 .sc-alliance-wish-kinds button span,
 .sc-alliance-wish-kind span {
-  color: #8f5e8e;
+  color: var(--wish-accent);
   font-size: 18px;
 }
 
 .sc-alliance-wish-kinds button.is-selected {
+  color: #4d2b55;
   border-color: #8f5e8e;
   background: #f3dfeb;
   box-shadow: inset 0 0 0 1px #8f5e8e;
 }
 
+.sc-alliance-wish-kinds button.is-selected span {
+  color: #794773;
+}
+
 .sc-alliance-wish-action {
-  min-height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px 14px;
   color: #fffaf0;
   background: #8b476c;
@@ -163,7 +194,8 @@
 .sc-alliance-wish-kinds button:disabled,
 .sc-alliance-wish-refresh:disabled {
   cursor: default;
-  opacity: 0.58;
+  border-style: dashed;
+  filter: grayscale(1);
 }
 
 .sc-alliance-wish-progress {
@@ -194,7 +226,7 @@
 }
 
 .sc-alliance-wish-done {
-  color: #397253;
+  color: var(--wish-done);
   font-weight: 700;
 }
 
@@ -223,17 +255,17 @@
 
 .sc-alliance-wish-person span,
 .sc-alliance-wish-count,
-.sc-alliance-wish-list .sc-muted {
+.sc-alliance-wish .sc-muted {
   color: var(--wd-ink-2, #5c5750);
   font-size: 11px;
 }
 
 .sc-alliance-wish-boost {
-  min-height: 30px;
+  min-height: 44px;
   padding: 4px 10px;
   color: #68415e;
   background: #f8eee1;
-  white-space: nowrap;
+  min-width: 44px;
 }
 
 @container (max-width: 450px) {
@@ -254,6 +286,12 @@
   .sc-alliance-wish-boost {
     grid-column: 1 / -1;
     width: 100%;
+  }
+}
+
+@container (max-width: 210px) {
+  .sc-alliance-wish-kinds {
+    grid-template-columns: 1fr;
   }
 }
 

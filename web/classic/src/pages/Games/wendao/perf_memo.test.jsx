@@ -158,6 +158,8 @@ import BanquetAdvisorPanel from '../sect/BanquetAdvisorPanel';
 import * as banquetAdvisor from '../sect/banquet_advisor';
 import BountyAdvisorPanel from '../sect/BountyAdvisorPanel';
 import * as bountyAdvisor from '../sect/bounty_advisor';
+import AllianceWishPanel from '../sect/AllianceWishPanel';
+import * as wishAdvisor from '../sect/wish_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
@@ -4771,4 +4773,102 @@ test('仙盟悬赏顾问折叠零派生，展开后每秒心跳零重绘，榜�
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
+});
+
+test('仙盟祈愿顾问折叠零派生，展开后心跳不重绘，祈愿或库存变化才刷新', () => {
+  let now = Date.UTC(2026, 11, 25) / 1000;
+  const listeners = new Set();
+  const clock = {
+    getSnapshot: () => now,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const snapshot = {
+    wish: {
+      day: '2026-12-25',
+      wishes: [{ user_id: 2, kind: 'stone', boosts: 1 }],
+      boost_used: 0,
+      published: true,
+      mine: { user_id: 1, kind: 'herb', boosts: 1 },
+    },
+    alliance: { id: 3 },
+    self: 1,
+    res: { stone: 100, herb: 20, rep: 4 },
+  };
+  const derive = spyOn(wishAdvisor, 'deriveWishAdvisor');
+  function Parent({ value }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <AllianceWishPanel
+          wish={value.wish}
+          self={value.self}
+          alliance={value.alliance}
+          sectRes={value.res}
+          utcDay={new Date(time * 1000).toISOString().slice(0, 10)}
+          onRefresh={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (value) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent value={value} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(snapshot));
+    });
+    const panel = () =>
+      tree.root.findByProps({ 'data-testid': 'wish-advisor-panel' });
+    const toggle = () =>
+      panel().findByProps({ 'data-testid': 'wish-advisor-toggle' });
+    const tick = () => {
+      act(() => {
+        now += 1;
+        for (const listener of listeners) listener();
+      });
+      expect(tree.root.findByType('time').children).toEqual([String(now)]);
+    };
+    const collapsed = panel().props;
+    tick();
+    expect(panel().props).toBe(collapsed);
+    expect(listeners.size).toBe(1);
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle().props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const before = panel().findByProps({
+      'data-testid': 'wish-advisor-report',
+    }).props;
+    for (let second = 0; second < 3; second += 1) {
+      tick();
+      expect(listeners.size).toBe(1);
+      expect(
+        panel().findByProps({ 'data-testid': 'wish-advisor-report' }).props,
+      ).toBe(before);
+      expect(derive).toHaveBeenCalledTimes(1);
+    }
+    const changed = { ...snapshot, res: { ...snapshot.res, herb: 0 } };
+    act(() => tree.update(page(changed)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    const boosted = { ...changed, wish: { ...snapshot.wish, boost_used: 1 } };
+    act(() => tree.update(page(boosted)));
+    expect(derive).toHaveBeenCalledTimes(3);
+    act(() => toggle().props.onClick());
+    derive.mockClear();
+    act(() => tree.update(page(snapshot)));
+    tick();
+    expect(derive).not.toHaveBeenCalled();
+  } finally {
+    derive.mockRestore();
+    act(() => tree?.unmount());
+  }
+  expect(listeners.size).toBe(0);
 });

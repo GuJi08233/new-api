@@ -13016,3 +13016,66 @@ test('仙盟悬赏顾问七语覆盖榜单、缺口、成本和排序，占位�
     }
   }
 });
+
+test('R30-EH 仙盟祈願顧問七語完整、占位符一致且日文繁中用字正確', () => {
+  const prefix = 'games.wendao.wishAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/WishAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.wishAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const variables = {
+    progress: ['total', 'used'],
+    optionLine: ['per', 'reward', 'stock'],
+    boostCost: ['limit', 'remaining', 'used'],
+    boostReturn: ['contribution', 'rep', 'stone'],
+    advicePublish: ['kind'],
+    adviceContributionLimit: ['available'],
+  };
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(36);
+  expect(used).toEqual(new Set(expected));
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys, lang).toEqual(expected);
+    expect(Object.keys(translation).indexOf(keys[0]), lang).toBeGreaterThan(
+      Object.keys(translation).indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const id = key.slice(prefix.length);
+      const label = lang + ' · ' + id;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(variables[id] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}]/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(
+          /[优级满奖领还达请换对从个这后愿馆帮开过贡]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/[\p{Script=Han}]/u);
+        expect(text, label).not.toMatch(
+          /[优级满奖领还达请换对从个这后愿馆帮开过贡数发仅体获库灵进声资献余暂条记录额点单为们]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+    }
+  }
+});

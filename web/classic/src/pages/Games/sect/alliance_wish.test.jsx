@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import React from 'react';
 import { beforeAll, expect, mock, test } from 'bun:test';
 import { createInstance } from 'i18next';
@@ -118,7 +137,14 @@ test('换盟保留当日发愿及点香上限，未达标时不可领取', () =>
     expect(rendered.root.findByProps({ role: 'status' }).children).toEqual([
       '今日已发愿，明天可再次祈愿。',
     ]);
-    expect(rendered.root.findByType('button').props.disabled).toBe(true);
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'alliance-wish-boost-2' })
+        .props.disabled,
+    ).toBe(true);
+    expect(
+      rendered.root.findByProps({ 'data-testid': 'wish-advisor-toggle' }).props
+        .disabled,
+    ).toBe(false);
     rendered.update(
       panel({
         wish: { ...wish, mine: { kind: 'herb', boosts: 1 }, claimable: false },
@@ -133,5 +159,64 @@ test('换盟保留当日发愿及点香上限，未达标时不可领取', () =>
     ).toBe(true);
   } finally {
     rendered.unmount();
+  }
+});
+
+test('祈愿面板保留原操作并提供默认折叠的优先级顾问', () => {
+  const rendered = create(
+    panel({
+      wish: empty,
+      sectRes: { stone: 0, herb: 100, ore: 0, rep: 30 },
+      alliance: { id: 4 },
+      self: 1,
+    }),
+  );
+  try {
+    const advisor = rendered.root.findByProps({
+      'data-testid': 'wish-advisor-panel',
+    });
+    const toggle = advisor.findByProps({
+      'data-testid': 'wish-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    expect(
+      advisor.findAllByProps({ 'data-testid': 'wish-advisor-report' }),
+    ).toHaveLength(0);
+    act(() => toggle.props.onClick());
+    expect(
+      advisor.findByProps({ 'data-testid': 'wish-advisor-report' }),
+    ).toBeTruthy();
+  } finally {
+    rendered.unmount();
+  }
+});
+
+test('精简祈愿榜无需重复传入仙盟，贡献封顶时禁用点香并保持可刷新', () => {
+  const wish = { day, wishes: [{ user_id: 2, kind: 'herb' }] };
+  const rendered = create(
+    panel({ wish, names: { 2: '青蘅' }, contribution: 2 ** 53 - 10 }),
+  );
+  const button = (id) => rendered.root.findByProps({ 'data-testid': id });
+  try {
+    act(() => button('wish-advisor-toggle').props.onClick());
+    expect(button('alliance-wish-boost-2').props.disabled).toBe(true);
+    const report = JSON.stringify(rendered.toJSON());
+    expect(report).toContain('贡献上限');
+    expect(report).not.toContain('加入仙盟');
+    act(() => rendered.update(panel({ wish, contribution: 2 ** 53 - 11 })));
+    expect(button('alliance-wish-boost-2').props.disabled).toBe(false);
+    const onRefresh = mock();
+    act(() =>
+      rendered.update(
+        panel({ wish: { day, wishes: { length: 1 } }, onRefresh }),
+      ),
+    );
+    expect(
+      rendered.root.findAllByProps({ className: 'sc-alliance-wish-boost' }),
+    ).toHaveLength(0);
+    button('alliance-wish-refresh').props.onClick();
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => rendered.unmount());
   }
 });

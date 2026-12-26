@@ -5221,3 +5221,77 @@ test('仙盟精简榜单展开后心跳零重绘，阵容与库存变化刷新�
     act(() => tree?.unmount());
   }
 });
+
+test('仙盟祈愿顾问按 UTC 换日，心跳保持报告，跨日停用旧榜且不发请求', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { value } = makeShell();
+  const sect = value.sectState.sect;
+  const midnight = Date.UTC(2026, 11, 29) / 1000;
+  const view = {
+    day: '2026-12-29',
+    self: 1,
+    alliance: {
+      id: 7,
+      level: 1,
+      leader_id: 2,
+      members: 1,
+      funds: 0,
+      notice: '',
+    },
+    member: { attack_day: '', contribution: Number.MAX_SAFE_INTEGER },
+    members: [],
+    names: {},
+    cap: 5,
+    rules: { max_level: 5, bonus_per_level: 0.03 },
+    boss: { level: 1, kind: 'iron_shell', hp: 0, max_hp: 5000 },
+    wish: {
+      day: '2026-12-28',
+      wishes: [],
+      boost_used: 0,
+      boost_limit: 3,
+      required: 2,
+    },
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
+  const post = mock(async () => view);
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const page = (at) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Alliance sect={sect} now={at} post={post} />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(midnight - 2));
+    });
+    const panel = tree.root.findByProps({
+      'data-testid': 'wish-advisor-panel',
+    });
+    const toggle = panel.findByProps({ 'data-testid': 'wish-advisor-toggle' });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    expect(
+      panel.findAllByProps({ 'data-testid': 'wish-advisor-report' }),
+    ).toHaveLength(0);
+    act(() => toggle.props.onClick());
+    const report = () =>
+      panel.findByProps({ 'data-testid': 'wish-advisor-report' });
+    expect(textOf(report())).toContain('今天可以发布祈愿');
+    expect(textOf(report())).toContain('贡献上限');
+    const before = report().props;
+    act(() => tree.update(page(midnight - 1)));
+    expect(report().props).toBe(before);
+    act(() => tree.update(page(midnight)));
+    expect(textOf(report())).toContain('祈愿日期已变化');
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'alliance-wish-publish' }),
+    ).toHaveLength(0);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

@@ -516,6 +516,11 @@ const AllianceHome = ({
         onBoost={(body) => act('wish/boost', body)}
         onClaim={(body) => act('wish/claim', body)}
         onRefresh={onRefresh}
+        sectRes={sect?.res}
+        self={view.self}
+        members={view.members}
+        contribution={member.contribution}
+        utcDay={utcDay}
       />
 
       <AllianceGiftPanel
