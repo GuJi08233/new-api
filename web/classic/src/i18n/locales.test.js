@@ -9436,3 +9436,63 @@ test('R28-DB 宗门药圃顾问七语键与插值一致，日文和繁体单独�
     }
   }
 });
+
+test('R28-DC 论剑顾问七语键和插值齐全，日文与繁体字形无简体残留', () => {
+  const prefix = 'games.wendao.sectArenaAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectArenaAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.sectArenaAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(36);
+  expect(new Set(expected)).toEqual(used);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(typeof value, label).toBe('string');
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (!lang.startsWith('zh-') && lang !== 'ja') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+      if (lang === 'ja' || lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[门论剑战顾问还场灵奖励计晋阵对顺胜选击败优势总负额胶议伤归仅暂资轮药阶领规满]/,
+        );
+      }
+      if (lang === 'ja') {
+        expect(value, label).not.toBe(cn[key]);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ\p{Script=Han}]/u);
+      }
+      if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(/[为无声与后发数当体预从组这显]/);
+      }
+    }
+    if (lang === 'ja') {
+      const labels = keys.map((key) => translation[key]).join('');
+      expect(labels).toMatch(/\p{Script=Han}/u);
+      expect(labels).toMatch(/[ぁ-んァ-ヶ]/u);
+    }
+  }
+});

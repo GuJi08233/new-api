@@ -115,6 +115,13 @@ test.each([
   ],
   [
     'sect',
+    'SectArenaAdvisorPanel',
+    'sect_arena_advisor',
+    '.sc-sect-arena-advisor',
+    ':is(button, summary)',
+  ],
+  [
+    'sect',
     'TournamentAdvisorPanel',
     'tournament_advisor',
     '.sc-tournament-advisor',
@@ -171,7 +178,7 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor', 'officers_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor'].includes(name)) {
+        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor', 'officers_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
@@ -226,7 +233,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor') {
+    if (name === 'tournament_advisor' || name === 'officers_advisor' || name === 'arms_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor' || name === 'sect_arena_advisor') {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -415,6 +422,8 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/sect_garden_advisor.js',
     'sect/OfficersAdvisorPanel.jsx',
     'sect/officers_advisor.js',
+    'sect/SectArenaAdvisorPanel.jsx',
+    'sect/sect_arena_advisor.js',
     'sect/TournamentAdvisorPanel.jsx',
     'sect/tournament_advisor.js',
     'sect/MissionAdvisorPanel.jsx',
@@ -430,6 +439,7 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/sect_alchemy_advisor.test.jsx',
     'sect/sect_garden_advisor.test.jsx',
     'sect/officers_advisor.test.jsx',
+    'sect/sect_arena_advisor.test.jsx',
     'sect/tournament_advisor.test.jsx',
     'sect/alliance_advisor.test.jsx',
     'sect/mission_advisor.test.jsx',
@@ -619,6 +629,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_garden_advisor.js',
     'sect/OfficersAdvisorPanel.jsx',
     'sect/officers_advisor.js',
+    'sect/SectArenaAdvisorPanel.jsx',
+    'sect/sect_arena_advisor.js',
     'sect/TournamentAdvisorPanel.jsx',
     'sect/tournament_advisor.js',
     'sect/MissionAdvisorPanel.jsx',

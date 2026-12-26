@@ -88,6 +88,8 @@ import SpiritGraftCard from './cave/SpiritGraftCard';
 import VeinBreathCard from './world/VeinBreathCard';
 import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
+import SectArenaAdvisorPanel from '../sect/SectArenaAdvisorPanel';
+import { sectArenaAdvisorView } from '../sect/sect_arena_advisor';
 import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
 import SectAlchemyAdvisorPanel from '../sect/SectAlchemyAdvisorPanel';
@@ -1131,6 +1133,88 @@ test('灵符连印折叠和试演时均不随一秒心跳重绘', async () => {
     act(() => tree?.unmount());
   }
   expect(listeners.size).toBe(0);
+});
+
+test('论剑顾问展开后心跳零重绘，伤愈、跨日与对手变化才更新', () => {
+  const clock = testClock(100);
+  const arena = { day: '2026-12-25', day_runs: 4 };
+  const disciples = [
+    { id: 1, element: 0, power: 80 },
+    { id: 2, element: 2, power: 140, injured: 103 },
+  ];
+  const opponents = [
+    {
+      row: { user_id: 7, rating: 1000 },
+      defenders: [{ element: 3, power: 100 }],
+    },
+  ];
+  function Parent({ rivals }) {
+    const now = useWendaoNow();
+    const view = sectArenaAdvisorView({
+      sect: {
+        disciples,
+        buildings: [{ key: 'hall', level: 3 }],
+        arena,
+        daily: { day: arena.day, reset_at: 104 },
+        res: { stone: now },
+      },
+      overview: { me: { row: { rating: 1000 } }, opponents: rivals },
+      now,
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <SectArenaAdvisorPanel {...view} />
+      </>
+    );
+  }
+  const page = (rivals) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent rivals={rivals} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  const render = spyOn(SectArenaAdvisorPanel, 'type');
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(opponents));
+    });
+    const panel = tree.root.findByProps({
+      'data-testid': 'sect-arena-advisor-panel',
+    });
+    act(() => panel.findByType('button').props.onClick());
+    const body = panel.findByProps({
+      'data-testid': 'sect-arena-advisor-report',
+    });
+    expect(JSON.stringify(tree.toJSON())).toContain('Risky');
+    const before = body.props;
+    expect(render).toHaveBeenCalled();
+    render.mockClear();
+    for (const second of [101, 102]) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([String(second)]);
+      expect(clock.listeners.size).toBe(1);
+      expect(body.props).toBe(before);
+    }
+    expect(render).toHaveBeenCalledTimes(0);
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('Favored');
+    expect(JSON.stringify(tree.toJSON())).toContain('Spirit stones');
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Spirit stones');
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(2);
+    act(() => tree.update(page([])));
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Favored');
+  } finally {
+    render.mockRestore();
+    act(() => tree?.unmount());
+  }
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('执事顾问仅按宗门快照更新，展开时父级每秒心跳零重绘', () => {

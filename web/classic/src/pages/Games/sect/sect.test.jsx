@@ -3827,3 +3827,138 @@ test('精简灵田快照保留原田号和操作，顾问不随成熟倒计时�
     derive.mockRestore();
   }
 });
+
+test('论剑顾问在精简大厅只读切换目标，原有出战勾选和守擂顺序仍用于提交', async () => {
+  const { value } = makeShell();
+  const sect = {
+    disciples: [
+      null,
+      { id: 1, power: 100, element: 0 },
+      { id: 2, power: 200, element: 1, mission: -1 },
+      { id: 3, power: 80, element: 4 },
+      { id: 4, name: {}, injured: 0 },
+    ],
+  };
+  const data = {
+    me: { lineup: [1, 2], rank: { key: 'constructor' } },
+    opponents: [
+      null,
+      { row: { user_id: 7 }, defenders: [{ element: 1, power: 100 }] },
+      { row: { user_id: 8 }, defenders: [{ element: 3, power: 100 }] },
+    ],
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data } });
+  const post = mock(async () => null);
+  const page = (now) =>
+    wrap(<Arena sect={sect} now={now} busy={false} post={post} />, value);
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(BASE_NOW));
+    });
+    const pickers = tree.root.findAllByProps({ className: 'sc-picker' });
+    const checks = () => pickers[1].findAllByType('input');
+    expect(checks()).toHaveLength(3);
+    act(() => checks()[0].props.onChange({ target: { checked: false } }));
+    const panel = tree.root.findByProps({
+      'data-testid': 'sect-arena-advisor-panel',
+    });
+    act(() => panel.findByType('button').props.onClick());
+    const choices = panel
+      .findByProps({ role: 'group' })
+      .findAllByType('button');
+    act(() => choices[1].props.onClick());
+    const before = panel.props;
+    act(() => tree.update(page(BASE_NOW + 1)));
+    expect(panel.props).toBe(before);
+    expect(choices[1].props['aria-pressed']).toBe(true);
+    expect(checks().map((box) => box.props.checked)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(post).not.toHaveBeenCalled();
+    const button = (label) =>
+      tree.root.findAllByType('button').find((b) => textOf(b) === label);
+    await act(async () => button('更新守擂阵容').props.onClick());
+    await act(async () => button('挑战').props.onClick());
+    expect(post.mock.calls).toEqual([
+      ['/api/game/wendao/sect/arena/defense', { team: [1, 2] }],
+      ['/api/game/wendao/sect/arena/start', { opponent: 7, team: [3, 4] }],
+    ]);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+test('论剑大厅忽略畸形战报和赛季奖励，不能凭损坏的目标或进度发起领取', async () => {
+  const { value } = makeShell();
+  const invalid = { toString: null };
+  const data = {
+    self: 10,
+    me: { row: { rating: 0 }, rank: { key: 'apex' } },
+    opponents: [{ row: { user_id: 1 }, defenders: [null] }],
+    season: {
+      season: '2026-12',
+      battles: Infinity,
+      goals: [
+        {
+          id: 1,
+          kind: 'battles',
+          target: 5,
+          progress: 5,
+          reached: true,
+          claimed: false,
+          rare: '__proto__',
+          rare_count: 1,
+          reward: { stone: invalid, rep: 30 },
+        },
+        { id: 2, kind: 'wins', target: 5, progress: -1, reached: true },
+        { id: 3, kind: 'battles', target: 12, progress: 1, reached: 'yes' },
+        { id: 404, kind: 'peak', target: 1, progress: 1, reached: true },
+      ],
+    },
+    battles: [
+      { id: 5, attacker: 10, defender: invalid, attacker_delta: invalid },
+    ],
+  };
+  const sect = {
+    disciples: [
+      { id: 1, combat_power: invalid, element: 99 },
+      { id: 2, power: 12, element: 0 },
+    ],
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data } });
+  const post = mock(async () => null);
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(
+        wrap(
+          <Arena sect={sect} now={BASE_NOW} busy={false} post={post} />,
+          value,
+        ),
+      );
+    });
+    const root = tree.root;
+    const hero = root.findByProps({ 'data-testid': 'arena-rank-hero' });
+    expect(textOf(hero)).toContain('青铜剑徒');
+    expect(textOf(hero)).toContain('当前积分 0');
+    const track = root.findByProps({ 'data-testid': 'arena-season-track' });
+    const ready = track
+      .findAllByType('button')
+      .filter((b) => !b.props.disabled);
+    expect(ready).toHaveLength(1);
+    await act(async () => ready[0].props.onClick());
+    expect(post.mock.calls[0].slice(0, 2)).toEqual([
+      '/api/game/wendao/sect/arena/season/claim',
+      { goal: 1 },
+    ]);
+    expect(textOf(root)).not.toMatch(
+      /NaN|Infinity|undefined|\[object Object\]|\{\{/,
+    );
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
