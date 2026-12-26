@@ -1886,6 +1886,27 @@ export const HidatoIcon = createGameIcon('HidatoIcon', (id) => (
   </>
 ));
 
+export const NorinoriIcon = createGameIcon('NorinoriIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'ink'} x2='.3' y2='1'>
+        <stop stopColor='#3d5262' />
+        <stop offset='1' stopColor='#111b28' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='6' fill='#fdf1ce' stroke='#75432d' strokeWidth='1.6' />
+    <path d='M2 12h19v9H11v9H6a4 4 0 0 1-4-4Z' fill='#a3cfbf' />
+    <path d='M11 2v28M21 2v28M2 11h28M2 21h28' stroke='#827765' strokeOpacity='.48' />
+    <path d='M2 11h19v10H11v9' stroke='#62382b' strokeWidth='1.9' />
+    <g fill={`url(#${id}ink)`}>
+      <rect x='3.7' y='3.7' width='15.5' height='6' rx='2.2' />
+      <rect x='22.4' y='12.8' width='6' height='15.5' rx='2.2' />
+    </g>
+    <path d='M11 4v5M23 21h5' stroke='#ede1be' strokeOpacity='.7' />
+    <circle cx='6.5' cy='16' r='2.3' fill='#b7422a' />
+  </>
+));
+
 export const MagnetsIcon = createGameIcon('MagnetsIcon', (id) => (
   <>
     <defs>
@@ -4772,6 +4793,7 @@ export const BESPOKE_GAME_ICONS = {
   numberlink: NumberlinkIcon,
   tapa: TapaIcon,
   hidato: HidatoIcon,
+  norinori: NorinoriIcon,
   watersort: WatersortIcon,
   onestroke: OneStrokeIcon,
   triplematch: TripleMatchIcon,

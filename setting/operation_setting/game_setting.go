@@ -123,6 +123,7 @@ type GameSetting struct {
 	Numberlink   SkillRule `json:"numberlink"`
 	Tapa         SkillRule `json:"tapa"`
 	Hidato       SkillRule `json:"hidato"`
+	Norinori     SkillRule `json:"norinori"`
 	Watersort   SkillRule `json:"watersort"`
 	Onestroke   SkillRule `json:"onestroke"`
 	TripleMatch SkillRule `json:"triplematch"`
@@ -388,6 +389,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"numberlink":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"tapa":         {Kind: GameKindSkill, MaxTierScore: 3},
 	"hidato":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"norinori":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"watersort":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"onestroke":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"triplematch": {Kind: GameKindSkill, MaxTierScore: 3},
@@ -838,6 +840,7 @@ func DefaultGameSetting() *GameSetting {
 		Numberlink:   dailyCoinRule(2, 180),
 		Tapa:         dailyCoinRule(2, 180),
 		Hidato:       dailyCoinRule(2, 180),
+		Norinori:     dailyCoinRule(2, 180),
 		Watersort:   dailyCoinRule(2, 180),
 		Onestroke:   dailyCoinRule(2, 150),
 		TripleMatch: dailyCoinRule(2, 180),
@@ -1034,6 +1037,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Tapa, true
 	case "hidato":
 		return s.Hidato, true
+	case "norinori":
+		return s.Norinori, true
 	case "watersort":
 		return s.Watersort, true
 	case "onestroke":
