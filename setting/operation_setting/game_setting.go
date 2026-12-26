@@ -70,53 +70,54 @@ type GameSetting struct {
 	Confirmations int    `json:"confirmations"`
 
 	// 每个游戏一份规则，字段名(json 标签)就是游戏标识，也是 gameRuleSpecs 的键。
-	Tetris      SkillRule `json:"tetris"`
-	Game2048    SkillRule `json:"2048"`
-	Hex2048     SkillRule `json:"hex2048"`
-	Suika       SkillRule `json:"suika"`
-	BlockBlast  SkillRule `json:"blockblast"`
-	ColorLines  SkillRule `json:"colorlines"`
-	Snake       SkillRule `json:"snake"`
-	Flappy      SkillRule `json:"flappy"`
-	Minesweeper SkillRule `json:"minesweeper"`
-	Sudoku      SkillRule `json:"sudoku"`
-	KenKen      SkillRule `json:"kenken"`
-	Memory      SkillRule `json:"memory"`
-	Puzzle15    SkillRule `json:"puzzle15"`
-	Pairlink    SkillRule `json:"pairlink"`
-	Breakout    SkillRule `json:"breakout"`
-	Ballz       SkillRule `json:"ballz"`
-	Pegball     SkillRule `json:"pegball"`
-	Bubble      SkillRule `json:"bubble"`
-	Sokoban     SkillRule `json:"sokoban"`
-	Lightsout   SkillRule `json:"lightsout"`
-	Hanoi       SkillRule `json:"hanoi"`
-	Twentyfour  SkillRule `json:"twentyfour"`
-	Bulls       SkillRule `json:"bulls"`
-	Nonogram    SkillRule `json:"nonogram"`
-	Slitherlink SkillRule `json:"slitherlink"`
-	Kakuro      SkillRule `json:"kakuro"`
-	Nurikabe    SkillRule `json:"nurikabe"`
-	Futoshiki   SkillRule `json:"futoshiki"`
-	Mosaic      SkillRule `json:"mosaic"`
-	Hitori      SkillRule `json:"hitori"`
-	Queens      SkillRule `json:"queens"`
-	Aquarium    SkillRule `json:"aquarium"`
-	Takuzu      SkillRule `json:"takuzu"`
-	Tents       SkillRule `json:"tents"`
-	StarBattle  SkillRule `json:"starbattle"`
-	Skyscrapers SkillRule `json:"skyscrapers"`
-	Akari       SkillRule `json:"akari"`
-	Battleship  SkillRule `json:"battleship"`
-	Dominosa    SkillRule `json:"dominosa"`
-	Magnets     SkillRule `json:"magnets"`
-	Masyu       SkillRule `json:"masyu"`
-	Yajilin     SkillRule `json:"yajilin"`
-	Yajikazu    SkillRule `json:"yajikazu"`
-	Chocona     SkillRule `json:"chocona"`
-	Galaxies    SkillRule `json:"galaxies"`
-	Fillomino   SkillRule `json:"fillomino"`
-	Slant       SkillRule `json:"slant"`
+	Tetris       SkillRule `json:"tetris"`
+	Game2048     SkillRule `json:"2048"`
+	Hex2048      SkillRule `json:"hex2048"`
+	Suika        SkillRule `json:"suika"`
+	BlockBlast   SkillRule `json:"blockblast"`
+	ColorLines   SkillRule `json:"colorlines"`
+	Snake        SkillRule `json:"snake"`
+	Snakegrid    SkillRule `json:"snakegrid"`
+	Flappy       SkillRule `json:"flappy"`
+	Minesweeper  SkillRule `json:"minesweeper"`
+	Sudoku       SkillRule `json:"sudoku"`
+	KenKen       SkillRule `json:"kenken"`
+	Memory       SkillRule `json:"memory"`
+	Puzzle15     SkillRule `json:"puzzle15"`
+	Pairlink     SkillRule `json:"pairlink"`
+	Breakout     SkillRule `json:"breakout"`
+	Ballz        SkillRule `json:"ballz"`
+	Pegball      SkillRule `json:"pegball"`
+	Bubble       SkillRule `json:"bubble"`
+	Sokoban      SkillRule `json:"sokoban"`
+	Lightsout    SkillRule `json:"lightsout"`
+	Hanoi        SkillRule `json:"hanoi"`
+	Twentyfour   SkillRule `json:"twentyfour"`
+	Bulls        SkillRule `json:"bulls"`
+	Nonogram     SkillRule `json:"nonogram"`
+	Slitherlink  SkillRule `json:"slitherlink"`
+	Kakuro       SkillRule `json:"kakuro"`
+	Nurikabe     SkillRule `json:"nurikabe"`
+	Futoshiki    SkillRule `json:"futoshiki"`
+	Mosaic       SkillRule `json:"mosaic"`
+	Hitori       SkillRule `json:"hitori"`
+	Queens       SkillRule `json:"queens"`
+	Aquarium     SkillRule `json:"aquarium"`
+	Takuzu       SkillRule `json:"takuzu"`
+	Tents        SkillRule `json:"tents"`
+	StarBattle   SkillRule `json:"starbattle"`
+	Skyscrapers  SkillRule `json:"skyscrapers"`
+	Akari        SkillRule `json:"akari"`
+	Battleship   SkillRule `json:"battleship"`
+	Dominosa     SkillRule `json:"dominosa"`
+	Magnets      SkillRule `json:"magnets"`
+	Masyu        SkillRule `json:"masyu"`
+	Yajilin      SkillRule `json:"yajilin"`
+	Yajikazu     SkillRule `json:"yajikazu"`
+	Chocona      SkillRule `json:"chocona"`
+	Galaxies     SkillRule `json:"galaxies"`
+	Fillomino    SkillRule `json:"fillomino"`
+	Slant        SkillRule `json:"slant"`
 	Shikaku      SkillRule `json:"shikaku"`
 	Shakashaka   SkillRule `json:"shakashaka"`
 	Heyawake     SkillRule `json:"heyawake"`
@@ -148,28 +149,28 @@ type GameSetting struct {
 	Compass      SkillRule `json:"compass"`
 	Undead       SkillRule `json:"undead"`
 	StatuePark   SkillRule `json:"statuepark"`
-	Watersort   SkillRule `json:"watersort"`
-	Onestroke   SkillRule `json:"onestroke"`
-	TripleMatch SkillRule `json:"triplematch"`
-	Match3      SkillRule `json:"match3"`
-	Flood       SkillRule `json:"flood"`
-	Pipes       SkillRule `json:"pipes"`
-	Bridges     SkillRule `json:"bridges"`
-	Wordle      SkillRule `json:"wordle"`
-	SpellingBee SkillRule `json:"spellingbee"`
-	Yahtzee     SkillRule `json:"yahtzee"`
-	Dino        SkillRule `json:"dino"`
-	Klotski     SkillRule `json:"klotski"`
-	Solitaire   SkillRule `json:"solitaire"`
-	FreeCell    SkillRule `json:"freecell"`
-	Spider      SkillRule `json:"spider"`
-	Pyramid     SkillRule `json:"pyramid"`
-	TriPeaks    SkillRule `json:"tripeaks"`
-	Golf        SkillRule `json:"golf"`
-	AcesUp      SkillRule `json:"acesup"`
-	Spire       SkillRule `json:"spire"`
-	Mahjong     SkillRule `json:"mahjong"`
-	Shisen      SkillRule `json:"shisen"`
+	Watersort    SkillRule `json:"watersort"`
+	Onestroke    SkillRule `json:"onestroke"`
+	TripleMatch  SkillRule `json:"triplematch"`
+	Match3       SkillRule `json:"match3"`
+	Flood        SkillRule `json:"flood"`
+	Pipes        SkillRule `json:"pipes"`
+	Bridges      SkillRule `json:"bridges"`
+	Wordle       SkillRule `json:"wordle"`
+	SpellingBee  SkillRule `json:"spellingbee"`
+	Yahtzee      SkillRule `json:"yahtzee"`
+	Dino         SkillRule `json:"dino"`
+	Klotski      SkillRule `json:"klotski"`
+	Solitaire    SkillRule `json:"solitaire"`
+	FreeCell     SkillRule `json:"freecell"`
+	Spider       SkillRule `json:"spider"`
+	Pyramid      SkillRule `json:"pyramid"`
+	TriPeaks     SkillRule `json:"tripeaks"`
+	Golf         SkillRule `json:"golf"`
+	AcesUp       SkillRule `json:"acesup"`
+	Spire        SkillRule `json:"spire"`
+	Mahjong      SkillRule `json:"mahjong"`
+	Shisen       SkillRule `json:"shisen"`
 	// Wendao 是问道的开关与九幽秘境的领奖规则；WendaoTournament 是问道里宗门大比的开关与领奖规则。
 	Wendao           SkillRule `json:"wendao"`
 	WendaoTournament SkillRule `json:"wendao_tournament"`
@@ -360,53 +361,54 @@ type gameRuleSpec struct {
 
 // gameRuleSpecs 是所有游戏的规则类型，键是游戏标识，与 GameSetting 的字段名一致。
 var gameRuleSpecs = map[string]gameRuleSpec{
-	"tetris":      {Kind: GameKindSkill},
-	"2048":        {Kind: GameKindSkill},
-	"hex2048":     {Kind: GameKindSkill},
-	"suika":       {Kind: GameKindSkill},
-	"blockblast":  {Kind: GameKindSkill},
-	"colorlines":  {Kind: GameKindSkill},
-	"snake":       {Kind: GameKindSkill},
-	"flappy":      {Kind: GameKindSkill},
-	"minesweeper": {Kind: GameKindSkill, MaxTierScore: 3},
-	"sudoku":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"kenken":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"memory":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"puzzle15":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"pairlink":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"breakout":    {Kind: GameKindSkill},
-	"ballz":       {Kind: GameKindSkill},
-	"pegball":     {Kind: GameKindSkill},
-	"bubble":      {Kind: GameKindSkill},
-	"sokoban":     {Kind: GameKindSkill, MaxTierScore: 1},
-	"lightsout":   {Kind: GameKindSkill, MaxTierScore: 3},
-	"hanoi":       {Kind: GameKindSkill, MaxTierScore: 3},
-	"twentyfour":  {Kind: GameKindSkill, MaxTierScore: 3},
-	"bulls":       {Kind: GameKindSkill, MaxTierScore: 3},
-	"nonogram":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"slitherlink": {Kind: GameKindSkill, MaxTierScore: 3},
-	"kakuro":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"nurikabe":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"futoshiki":   {Kind: GameKindSkill, MaxTierScore: 3},
-	"mosaic":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"hitori":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"queens":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"aquarium":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"takuzu":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"tents":       {Kind: GameKindSkill, MaxTierScore: 3},
-	"starbattle":  {Kind: GameKindSkill, MaxTierScore: 3},
-	"skyscrapers": {Kind: GameKindSkill, MaxTierScore: 3},
-	"akari":       {Kind: GameKindSkill, MaxTierScore: 3},
-	"battleship":  {Kind: GameKindSkill, MaxTierScore: 3},
-	"dominosa":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"magnets":     {Kind: GameKindSkill, MaxTierScore: 3},
-	"masyu":       {Kind: GameKindSkill, MaxTierScore: 3},
-	"yajilin":     {Kind: GameKindSkill, MaxTierScore: 3},
-	"yajikazu":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"chocona":     {Kind: GameKindSkill, MaxTierScore: 3},
-	"galaxies":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"fillomino":   {Kind: GameKindSkill, MaxTierScore: 3},
-	"slant":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"tetris":       {Kind: GameKindSkill},
+	"2048":         {Kind: GameKindSkill},
+	"hex2048":      {Kind: GameKindSkill},
+	"suika":        {Kind: GameKindSkill},
+	"blockblast":   {Kind: GameKindSkill},
+	"colorlines":   {Kind: GameKindSkill},
+	"snake":        {Kind: GameKindSkill},
+	"snakegrid":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"flappy":       {Kind: GameKindSkill},
+	"minesweeper":  {Kind: GameKindSkill, MaxTierScore: 3},
+	"sudoku":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"kenken":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"memory":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"puzzle15":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"pairlink":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"breakout":     {Kind: GameKindSkill},
+	"ballz":        {Kind: GameKindSkill},
+	"pegball":      {Kind: GameKindSkill},
+	"bubble":       {Kind: GameKindSkill},
+	"sokoban":      {Kind: GameKindSkill, MaxTierScore: 1},
+	"lightsout":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"hanoi":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"twentyfour":   {Kind: GameKindSkill, MaxTierScore: 3},
+	"bulls":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"nonogram":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"slitherlink":  {Kind: GameKindSkill, MaxTierScore: 3},
+	"kakuro":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"nurikabe":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"futoshiki":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"mosaic":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"hitori":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"queens":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"aquarium":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"takuzu":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"tents":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"starbattle":   {Kind: GameKindSkill, MaxTierScore: 3},
+	"skyscrapers":  {Kind: GameKindSkill, MaxTierScore: 3},
+	"akari":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"battleship":   {Kind: GameKindSkill, MaxTierScore: 3},
+	"dominosa":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"magnets":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"masyu":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"yajilin":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"yajikazu":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"chocona":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"galaxies":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"fillomino":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"slant":        {Kind: GameKindSkill, MaxTierScore: 3},
 	"shikaku":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"shakashaka":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"heyawake":     {Kind: GameKindSkill, MaxTierScore: 3},
@@ -438,28 +440,28 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"compass":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"undead":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"statuepark":   {Kind: GameKindSkill, MaxTierScore: 3},
-	"watersort":   {Kind: GameKindSkill, MaxTierScore: 3},
-	"onestroke":   {Kind: GameKindSkill, MaxTierScore: 3},
-	"triplematch": {Kind: GameKindSkill, MaxTierScore: 3},
-	"match3":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"flood":       {Kind: GameKindSkill, MaxTierScore: 3},
-	"pipes":       {Kind: GameKindSkill, MaxTierScore: 3},
-	"bridges":     {Kind: GameKindSkill, MaxTierScore: 3},
-	"wordle":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"spellingbee": {Kind: GameKindSkill},
-	"yahtzee":     {Kind: GameKindSkill, MaxTierScore: yahtzee.MaxScore},
-	"dino":        {Kind: GameKindSkill},
-	"klotski":     {Kind: GameKindSkill, MaxTierScore: 3},
-	"solitaire":   {Kind: GameKindSkill, MaxTierScore: 2},
-	"freecell":    {Kind: GameKindSkill, MaxTierScore: 2},
-	"spider":      {Kind: GameKindSkill, MaxTierScore: 2},
-	"pyramid":     {Kind: GameKindSkill, MaxTierScore: 3},
-	"tripeaks":    {Kind: GameKindSkill, MaxTierScore: 3},
-	"golf":        {Kind: GameKindSkill, MaxTierScore: 3},
-	"acesup":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"spire":       {Kind: GameKindSkill},
-	"mahjong":     {Kind: GameKindSkill, MaxTierScore: 3},
-	"shisen":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"watersort":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"onestroke":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"triplematch":  {Kind: GameKindSkill, MaxTierScore: 3},
+	"match3":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"flood":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"pipes":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"bridges":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"wordle":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"spellingbee":  {Kind: GameKindSkill},
+	"yahtzee":      {Kind: GameKindSkill, MaxTierScore: yahtzee.MaxScore},
+	"dino":         {Kind: GameKindSkill},
+	"klotski":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"solitaire":    {Kind: GameKindSkill, MaxTierScore: 2},
+	"freecell":     {Kind: GameKindSkill, MaxTierScore: 2},
+	"spider":       {Kind: GameKindSkill, MaxTierScore: 2},
+	"pyramid":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"tripeaks":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"golf":         {Kind: GameKindSkill, MaxTierScore: 3},
+	"acesup":       {Kind: GameKindSkill, MaxTierScore: 3},
+	"spire":        {Kind: GameKindSkill},
+	"mahjong":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"shisen":       {Kind: GameKindSkill, MaxTierScore: 3},
 	// 问道：九幽秘境的成绩是打通的重数，奖励档位最多填到 30 重；
 	// 宗门大比的成绩是连胜场数，最多五场，与 pkg/wendao.MaxTierScore 一致。
 	"wendao":            {Kind: GameKindSkill, MaxTierScore: 30},
@@ -839,49 +841,50 @@ func DefaultGameSetting() *GameSetting {
 				{Score: 5000, Coins: 1},
 			},
 		},
-		BlockBlast:  dailyCoinRule(3000, 180),
-		ColorLines:  dailyCoinRule(100, 180),
-		Snake:       dailyCoinRule(20, 120),
-		Flappy:      dailyCoinRule(15, 120),
-		Minesweeper: dailyCoinRule(2, 180),
-		Sudoku:      dailyCoinRule(1, 300),
-		KenKen:      dailyCoinRule(1, 180),
-		Memory:      dailyCoinRule(2, 120),
-		Puzzle15:    dailyCoinRule(2, 180),
-		Pairlink:    dailyCoinRule(2, 120),
-		Breakout:    dailyCoinRule(300, 120),
-		Ballz:       dailyCoinRule(100, 150),
-		Pegball:     dailyCoinRule(20000, 180),
-		Bubble:      dailyCoinRule(1000, 180),
-		Sokoban:     dailyCoinRule(1, 180),
-		Lightsout:   dailyCoinRule(2, 180),
-		Hanoi:       dailyCoinRule(2, 180), // 中级（5 层）起奖，最简步数徽章不影响奖励。
-		Twentyfour:  dailyCoinRule(2, 180),
-		Bulls:       dailyCoinRule(2, 120),
-		Nonogram:    dailyCoinRule(2, 240),
-		Slitherlink: dailyCoinRule(2, 180),
-		Kakuro:      dailyCoinRule(2, 180),
-		Nurikabe:    dailyCoinRule(2, 180),
-		Futoshiki:   dailyCoinRule(2, 180),
-		Mosaic:      dailyCoinRule(2, 180),
-		Hitori:      dailyCoinRule(2, 180),
-		Queens:      dailyCoinRule(2, 180),
-		Aquarium:    dailyCoinRule(2, 180),
-		Takuzu:      dailyCoinRule(2, 180),
-		Tents:       dailyCoinRule(2, 180),
-		StarBattle:  dailyCoinRule(2, 180),
-		Skyscrapers: dailyCoinRule(2, 180),
-		Akari:       dailyCoinRule(2, 180),
-		Battleship:  dailyCoinRule(2, 180),
-		Dominosa:    dailyCoinRule(2, 180),
-		Magnets:     dailyCoinRule(2, 180),
-		Masyu:       dailyCoinRule(2, 180),
-		Yajilin:     dailyCoinRule(2, 180),
-		Yajikazu:    dailyCoinRule(2, 180),
-		Chocona:     dailyCoinRule(2, 180),
-		Galaxies:    dailyCoinRule(2, 180),
-		Fillomino:   dailyCoinRule(2, 180),
-		Slant:       dailyCoinRule(2, 180),
+		BlockBlast:   dailyCoinRule(3000, 180),
+		ColorLines:   dailyCoinRule(100, 180),
+		Snake:        dailyCoinRule(20, 120),
+		Snakegrid:    dailyCoinRule(2, 180),
+		Flappy:       dailyCoinRule(15, 120),
+		Minesweeper:  dailyCoinRule(2, 180),
+		Sudoku:       dailyCoinRule(1, 300),
+		KenKen:       dailyCoinRule(1, 180),
+		Memory:       dailyCoinRule(2, 120),
+		Puzzle15:     dailyCoinRule(2, 180),
+		Pairlink:     dailyCoinRule(2, 120),
+		Breakout:     dailyCoinRule(300, 120),
+		Ballz:        dailyCoinRule(100, 150),
+		Pegball:      dailyCoinRule(20000, 180),
+		Bubble:       dailyCoinRule(1000, 180),
+		Sokoban:      dailyCoinRule(1, 180),
+		Lightsout:    dailyCoinRule(2, 180),
+		Hanoi:        dailyCoinRule(2, 180), // 中级（5 层）起奖，最简步数徽章不影响奖励。
+		Twentyfour:   dailyCoinRule(2, 180),
+		Bulls:        dailyCoinRule(2, 120),
+		Nonogram:     dailyCoinRule(2, 240),
+		Slitherlink:  dailyCoinRule(2, 180),
+		Kakuro:       dailyCoinRule(2, 180),
+		Nurikabe:     dailyCoinRule(2, 180),
+		Futoshiki:    dailyCoinRule(2, 180),
+		Mosaic:       dailyCoinRule(2, 180),
+		Hitori:       dailyCoinRule(2, 180),
+		Queens:       dailyCoinRule(2, 180),
+		Aquarium:     dailyCoinRule(2, 180),
+		Takuzu:       dailyCoinRule(2, 180),
+		Tents:        dailyCoinRule(2, 180),
+		StarBattle:   dailyCoinRule(2, 180),
+		Skyscrapers:  dailyCoinRule(2, 180),
+		Akari:        dailyCoinRule(2, 180),
+		Battleship:   dailyCoinRule(2, 180),
+		Dominosa:     dailyCoinRule(2, 180),
+		Magnets:      dailyCoinRule(2, 180),
+		Masyu:        dailyCoinRule(2, 180),
+		Yajilin:      dailyCoinRule(2, 180),
+		Yajikazu:     dailyCoinRule(2, 180),
+		Chocona:      dailyCoinRule(2, 180),
+		Galaxies:     dailyCoinRule(2, 180),
+		Fillomino:    dailyCoinRule(2, 180),
+		Slant:        dailyCoinRule(2, 180),
 		Shikaku:      dailyCoinRule(2, 180),
 		Shakashaka:   dailyCoinRule(2, 180),
 		Heyawake:     dailyCoinRule(2, 180),
@@ -913,28 +916,28 @@ func DefaultGameSetting() *GameSetting {
 		Compass:      dailyCoinRule(2, 180),
 		Undead:       dailyCoinRule(2, 180),
 		StatuePark:   dailyCoinRule(2, 180),
-		Watersort:   dailyCoinRule(2, 180),
-		Onestroke:   dailyCoinRule(2, 150),
-		TripleMatch: dailyCoinRule(2, 180),
-		Match3:      dailyCoinRule(2, 180),
-		Flood:       dailyCoinRule(2, 150),
-		Pipes:       dailyCoinRule(2, 150),
-		Bridges:     dailyCoinRule(1, 180),
-		Wordle:      dailyCoinRule(2, 120),
-		SpellingBee: dailyCoinRule(100, 180),
-		Yahtzee:     dailyCoinRule(200, 180),
-		Dino:        dailyCoinRule(400, 120),
-		Klotski:     dailyCoinRule(2, 180),
-		Solitaire:   dailyCoinRule(1, 180),
-		FreeCell:    dailyCoinRule(1, 180),
-		Spider:      dailyCoinRule(1, 180),
-		Pyramid:     dailyCoinRule(2, 180),
-		TriPeaks:    dailyCoinRule(2, 180),
-		Golf:        dailyCoinRule(2, 180),
-		AcesUp:      dailyCoinRule(2, 180),
-		Spire:       dailyCoinRule(600, 180),
-		Mahjong:     dailyCoinRule(3, 180),
-		Shisen:      dailyCoinRule(3, 180),
+		Watersort:    dailyCoinRule(2, 180),
+		Onestroke:    dailyCoinRule(2, 150),
+		TripleMatch:  dailyCoinRule(2, 180),
+		Match3:       dailyCoinRule(2, 180),
+		Flood:        dailyCoinRule(2, 150),
+		Pipes:        dailyCoinRule(2, 150),
+		Bridges:      dailyCoinRule(1, 180),
+		Wordle:       dailyCoinRule(2, 120),
+		SpellingBee:  dailyCoinRule(100, 180),
+		Yahtzee:      dailyCoinRule(200, 180),
+		Dino:         dailyCoinRule(400, 120),
+		Klotski:      dailyCoinRule(2, 180),
+		Solitaire:    dailyCoinRule(1, 180),
+		FreeCell:     dailyCoinRule(1, 180),
+		Spider:       dailyCoinRule(1, 180),
+		Pyramid:      dailyCoinRule(2, 180),
+		TriPeaks:     dailyCoinRule(2, 180),
+		Golf:         dailyCoinRule(2, 180),
+		AcesUp:       dailyCoinRule(2, 180),
+		Spire:        dailyCoinRule(600, 180),
+		Mahjong:      dailyCoinRule(3, 180),
+		Shisen:       dailyCoinRule(3, 180),
 		// 问道的秘境一轮要玩很久，打败第一重首领就能领，时长按免费游戏的上限 5 分钟。问道本身默认关闭；宗门大比随问道
 		// 一起开放，连胜三场领 1 个游戏币：照着对手亮出的招式应对基本都能做到，乱点很难。
 		Wendao:           dailyCoinRule(1, 300),
@@ -1013,6 +1016,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.ColorLines, true
 	case "snake":
 		return s.Snake, true
+	case "snakegrid":
+		return s.Snakegrid, true
 	case "flappy":
 		return s.Flappy, true
 	case "minesweeper":

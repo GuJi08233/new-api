@@ -2403,6 +2403,23 @@ export const StatueParkIcon = createGameIcon('StatueParkIcon', (id) => (
   </>
 ));
 
+export const SnakegridIcon = createGameIcon('SnakegridIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'serpent'} x2='.8' y2='1'>
+        <stop stopColor='#b9ef9a' />
+        <stop offset='.45' stopColor='#3ba77b' />
+        <stop offset='1' stopColor='#0c4f43' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill='#0b3029' stroke='#8dd5a3' />
+    <path d='M5 7h22M5 14h22M5 21h22M5 28h22M7 5v22M14 5v22M21 5v22M28 5v22' stroke='#8ac49c' strokeOpacity='.24' />
+    <path d='M7 7C20 5 25 9 19 14S8 18 12 23s10 4 13-1' fill='none' stroke={`url(#${id}serpent)`} strokeWidth='5' strokeLinecap='round' />
+    <circle cx='7' cy='7' r='3.5' fill='#f2d878' stroke='#fff3a8' />
+    <path d='m24 22 4 3-4 3' fill='#d0f0a3' />
+  </>
+));
+
 export const CorralIcon = createGameIcon('CorralIcon', (id) => (
   <>
     <defs>
@@ -5423,6 +5440,7 @@ export const BESPOKE_GAME_ICONS = {
   aquapelago: AquapelagoIcon,
   tetrominous: TetrominousIcon,
   kurotto: KurottoIcon,
+  snakegrid: SnakegridIcon,
   compass: CompassIcon,
   undead: UndeadIcon,
   statuepark: StatueParkIcon,

@@ -1245,6 +1245,7 @@ const lightweightGames = [
   'golf',
   'spellingbee',
   'colorlines',
+  'snakegrid',
   'bridges',
   'hex2048',
   'kenken',
@@ -1320,6 +1321,70 @@ test.each(lightweightGames)('%s 的游戏代码不直接引入 Semi UI', (game) 
   expect(files.length).toBeGreaterThan(0);
   expect(files.filter(importsSemi)).toEqual([]);
 });
+
+test('灵蛇行径保留版权头、棋盘隔离、减弱动效和 44px 触控区域', () => {
+  const header =
+    readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split('*/', 1)[0] +
+    '*/';
+  for (const file of gameFiles('*.{js,jsx}', 'snakegrid')) {
+    const source = readFileSync(join(games, file), 'utf8');
+    expect(source, file).toStartWith(header);
+    expect(importsSemi(file), file).toBe(false);
+    expect(source, file).not.toMatch(
+      /\b(?:requestAnimationFrame|setInterval)\s*\(/,
+    );
+  }
+  const stylesheet = readFileSync(
+    join(games, 'snakegrid/snakegrid.css'),
+    'utf8',
+  );
+  expect(stylesheet).toStartWith(header);
+  const css = parse(stylesheet, { from: undefined });
+  const selectors = [
+    '.snakegrid-bar button',
+    '.snakegrid-bar a',
+    '.snakegrid-nav button',
+    '.snakegrid-levels button',
+    '.snakegrid-actions button',
+    '.snakegrid-tools button',
+    '.snakegrid-toolbar button',
+    '.snakegrid-leave',
+    '.snakegrid-cell',
+  ];
+  const dimensions = Object.fromEntries(
+    selectors.map((selector) => [selector, {}]),
+  );
+  css.walkRules((rule) => {
+    for (const selector of selectors.filter((value) =>
+      rule.selectors?.includes(value),
+    )) {
+      rule.walkDecls(/^min-(width|height)$/, ({ prop, value }) => {
+        dimensions[selector][prop] = value;
+      });
+    }
+  });
+  for (const selector of selectors) {
+    for (const property of ['min-width', 'min-height']) {
+      const size = dimensions[selector][property];
+      expect(size, selector).toMatch(/^\d+px$/);
+      expect(parseInt(size, 10), selector).toBeGreaterThanOrEqual(44);
+    }
+  }
+  const containment = [];
+  css.walkRules('.snakegrid-board', (rule) => {
+    rule.walkDecls('contain', ({ value }) =>
+      containment.push(...list.space(value)),
+    );
+  });
+  expect(containment).toEqual(expect.arrayContaining(['layout', 'style']));
+  const reduced = [];
+  css.walkAtRules('media', (media) => {
+    if (!reducedMotion.test(media.params)) return;
+    media.walkDecls('transition', ({ value }) => reduced.push(value));
+  });
+  expect(reduced).toContain('none');
+});
+
 
 test.each([
   ['futoshiki', '.futo-page button'],
@@ -1628,7 +1693,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心八十三款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心八十四款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -1639,7 +1704,7 @@ test('游戏中心八十三款小游戏的无 DOM 测试隔离 Semi UI，无限�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(83);
+  expect(new Set(gamesToCheck).size).toBe(84);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

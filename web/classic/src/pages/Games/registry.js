@@ -30,6 +30,7 @@ export const GAME_PAGES = {
   blockblast: lazy(() => import('./blockblast')),
   colorlines: lazy(() => import('./colorlines')),
   snake: lazy(() => import('./snake')),
+  snakegrid: lazy(() => import('./snakegrid')),
   flappy: lazy(() => import('./flappy')),
   minesweeper: lazy(() => import('./minesweeper')),
   sudoku: lazy(() => import('./sudoku')),

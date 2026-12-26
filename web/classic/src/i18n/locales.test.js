@@ -129,6 +129,45 @@ const ARTIFACT_COMPARE_KEYS = [
   'noCandidates',
 ].map((key) => ARTIFACT_COMPARE_PREFIX + key);
 
+test('Snakegrid keeps its 63-key contract and native CJK typography', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const prefix = 'games.snakegrid.';
+  const expected = Object.keys(locales.en).filter((key) =>
+    key.startsWith(prefix),
+  );
+  expect(expected).toHaveLength(63);
+  const traditionalResidues =
+    /[灵脉扩顾问总级间锁满还储炉阶产炼锻兽达战后资优费给领个层栏仅时树摇额与统筹数静画库开实无门为将当现齐试态经对浇宝机缘顺选择够种]/u;
+  for (const lang of LOCALES) {
+    const translation = locales[lang];
+    const keys = Object.keys(translation).filter((key) =>
+      key.startsWith(prefix),
+    );
+    expect(keys, lang).toEqual(expected);
+    for (const key of keys) {
+      const value = translation[key];
+      expect(typeof value, `${lang} · ${key}`).toBe('string');
+      expect(value.trim(), `${lang} · ${key}`).not.toBe('');
+      expect(interpolationVariables(value), `${lang} · ${key}`).toEqual(
+        interpolationVariables(locales.en[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      if (lang === 'ja') {
+        expect(text, `${lang} · ${key}`).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, `${lang} · ${key}`).not.toMatch(traditionalResidues);
+      }
+    }
+  }
+  const japanese = expected.map((key) => locales.ja[key]).join('');
+  expect(japanese).toMatch(/[\p{Script=Han}]/u);
+  expect(japanese).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+});
+
 const skipWhitespace = (source, index) => {
   while (/\s/.test(source[index] ?? '')) {
     index += 1;

@@ -60,6 +60,7 @@ export const getGameKindMap = (t) => ({
 // (中文显示为「高级」)，和渠道设置里表示高级设置的「高级」分开翻译。
 export const getGameLevelNames = (t) => ({
   minesweeper: [t('初级'), t('中级'), t('高级难度')],
+  snakegrid: [t('games.snakegrid.easy'), t('games.snakegrid.medium'), t('games.snakegrid.hard')],
   sudoku: [t('简单'), t('普通'), t('困难')],
   kenken: [
     t('games.kenken.easy'),
@@ -424,6 +425,7 @@ export const GAME_ORDER = [
   'blockblast',
   'colorlines',
   'snake',
+  'snakegrid',
   'flappy',
   'minesweeper',
   'sudoku',
@@ -573,6 +575,7 @@ export const GAME_SECTIONS = [
       'hex2048',
       'blockblast',
       'colorlines',
+      'snakegrid',
       'minesweeper',
       'sudoku',
       'kenken',
@@ -776,6 +779,14 @@ export const getGameMetaMap = (t) => ({
     description: t('控制小蛇吃豆变长，越吃越快，别撞墙也别咬到自己'),
     score: 'points',
     scoreName: t('吃到的豆子'),
+  },
+  snakegrid: {
+    kind: 'skill',
+    name: t('games.snakegrid.name'),
+    description: t('games.snakegrid.description'),
+    score: 'level',
+    scoreName: t('难度'),
+    isNew: true,
   },
   flappy: {
     kind: 'skill',

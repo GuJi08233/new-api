@@ -93,6 +93,10 @@ func TestValidateGameOption(t *testing.T) {
 			`{"enabled":true,"daily_rewards":3,"tiers":[{"score":2,"coins":1},{"score":3,"coins":2}]}`: true,
 			`{"enabled":true,"daily_rewards":3,"tiers":[{"score":2,"coins":1},{"score":4,"coins":2}]}`: false,
 		},
+		"snakegrid": {
+			`{"enabled":false,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`: true,
+			`{"enabled":false,"daily_rewards":1,"tiers":[{"score":4,"coins":1}]}`:                            false,
+		},
 		// 下注游戏只限制单次下注；按公式计算赔率的游戏返还率必须低于 100%，赔付表固定的游戏不能配置返还率；
 		// 分档投入的游戏只能从固定的几档里选最高开放到哪一档。
 		"dice": {
@@ -244,7 +248,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 113, checked, "106 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 114, checked, "107 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {
@@ -1551,7 +1555,6 @@ func TestGameSettingUndead(t *testing.T) {
 	require.NoError(t, ValidateGameOption(GameSettingPrefix+"undead", `{"enabled":true,"daily_rewards":1,"tiers":[{"score":2,"coins":1}],"min_seconds_per_coin":180}`))
 	assert.Error(t, ValidateGameOption(GameSettingPrefix+"undead", `{"tiers":[{"score":4,"coins":1}]}`))
 }
-
 
 func TestGameSettingStatuePark(t *testing.T) {
 	setting := DefaultGameSetting()

@@ -24,6 +24,7 @@ import {
   listUserPendingReplays,
   readGameStorage,
   REPLAY_TTL_MS,
+  strictPuzzle,
 } from './gameStorage';
 
 export function replayStorage() {
@@ -89,6 +90,35 @@ describe('待结算录像的账户隔离与生命周期', () => {
         }
       }
     }
+  });
+
+  test('snakegrid 录像走严格谜题白名单、容量上限和规范 JSON 校验', () => {
+    expect(strictPuzzle('snakegrid')).toBe(true);
+    const storage = replayStorage();
+    const key = 'snakegrid:v1:1';
+    storage.setItem(key, '{"session_id":1} ');
+    expect(readGameStorage(key, Infinity, () => storage).ok).toBe(false);
+    storage.setItem(key, JSON.stringify({ session_id: 1 }));
+    expect(readGameStorage(key, Infinity, () => storage).value).toEqual({
+      session_id: 1,
+    });
+    storage.setItem(key, 'x'.repeat(PUZZLE_STORAGE_LIMIT + 1));
+    expect(readGameStorage(key, Infinity, () => storage).ok).toBe(false);
+  });
+
+  test('snakegrid 同会话的非规范回放不会被恢复', () => {
+    const storage = replayStorage();
+    const store = createReplayStore(
+      () => storage,
+      1,
+      'snakegrid',
+      () => 1000,
+    );
+    expect(store.save({ session_id: 9, grid: [[1]] }, 900).ok).toBe(true);
+    const key = 'game-replay:v1:1:snakegrid:9';
+    storage.setItem(key, storage.getItem(key) + ' ');
+    expect(store.list().value).toEqual([]);
+    expect(storage.getItem(key)).toBeNull();
   });
 
   test('刷新能恢复同账户同游戏的完整录像，其他账户或游戏不能读取', () => {

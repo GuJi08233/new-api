@@ -1,0 +1,346 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.snakegrid-page {
+  min-height: 100%;
+  color: #e7f8ee;
+  background: radial-gradient(circle at 20% 0%, #183d35, #071c1a 60%, #061412);
+  overflow-wrap: anywhere;
+}
+.is-game-viewport .snakegrid-page {
+  min-height: 100%;
+  overflow-y: auto;
+}
+.snakegrid-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  min-height: 52px;
+  padding: 8px clamp(12px, 4vw, 42px);
+  border-bottom: 1px solid #5a9b7d55;
+}
+.snakegrid-bar a,
+.snakegrid-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+}
+.snakegrid-bar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.snakegrid-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.snakegrid-bar > span {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #f3cf77;
+}
+.snakegrid-bar > button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.snakegrid-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 20px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px clamp(10px, 3vw, 32px);
+}
+.snakegrid-content > main,
+.snakegrid-side,
+.snakegrid-side section {
+  min-width: 0;
+}
+.snakegrid-page button {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.snakegrid-page button:focus-visible {
+  outline: 3px solid #5fc4ff;
+  outline-offset: -3px;
+  z-index: 1;
+}
+.snakegrid-pending {
+  margin-bottom: 12px;
+  align-items: center;
+}
+.snakegrid-stage {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 26px);
+  border: 1px solid #62aa8955;
+  border-radius: 20px;
+  background: #0c2824cc;
+  box-shadow: 0 18px 55px #03110f88;
+}
+.snakegrid-intro {
+  text-align: center;
+}
+.snakegrid-art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  color: #9fe1ae;
+  font-size: 30px;
+  min-height: 100px;
+}
+.snakegrid-art span:nth-child(2) {
+  font-size: 54px;
+  filter: drop-shadow(0 7px 12px #020b09);
+}
+.snakegrid-levels,
+.snakegrid-actions,
+.snakegrid-tools,
+.snakegrid-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.snakegrid-levels {
+  margin: 20px auto;
+  max-width: 600px;
+}
+.snakegrid-levels button,
+.snakegrid-actions button,
+.snakegrid-tools button,
+.snakegrid-toolbar button,
+.snakegrid-nav button,
+.snakegrid-leave {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #75bf9a66;
+  border-radius: 10px;
+  color: #e7f8ee;
+  background: #1b4a3dcc;
+  cursor: pointer;
+}
+.snakegrid-levels button {
+  display: grid;
+  gap: 4px;
+  min-width: 125px;
+}
+.snakegrid-levels button[aria-pressed='true'],
+.snakegrid-tools button[aria-pressed='true'] {
+  border-color: #f1d077;
+  background: #336650;
+  box-shadow: 0 0 0 2px #f1d07744;
+}
+.snakegrid-primary {
+  color: #14271f !important;
+  border-color: #f0cf73 !important;
+  background: linear-gradient(135deg, #f6d887, #a9df9e) !important;
+  font-weight: 800;
+}
+.snakegrid-stage button:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+.snakegrid-round-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #c9edda;
+  margin-bottom: 12px;
+}
+.snakegrid-board-shell {
+  max-width: 660px;
+  margin: 14px auto;
+  padding: 5px;
+}
+.snakegrid-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.snakegrid-nav button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.snakegrid-board {
+  display: grid;
+  grid-template-columns: 28px repeat(
+      var(--snakegrid-columns),
+      minmax(44px, 1fr)
+    );
+  grid-template-rows: 28px;
+  contain: layout style;
+}
+.snakegrid-corner,
+.snakegrid-clue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c7d995;
+  font-weight: 800;
+}
+.snakegrid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.snakegrid-clue.met {
+  color: #75e5a0;
+}
+.snakegrid-clue.over {
+  color: #ff7f7f;
+}
+.snakegrid-clue.under {
+  color: #f3c66c;
+}
+.snakegrid-cell {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #72a9924d;
+  border-radius: 7px;
+  background: #dce9ca;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.snakegrid-cell.is-black {
+  background: linear-gradient(145deg, #49b889, #14634d);
+  box-shadow: inset 0 0 0 2px #8ce2ae66;
+}
+.snakegrid-cell.is-dot::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  left: calc(50% - 4px);
+  top: calc(50% - 4px);
+  border-radius: 50%;
+  background: #6c9273;
+}
+.snakegrid-cell.is-head,
+.snakegrid-cell.is-tail {
+  outline: 2px solid #efcd71;
+  outline-offset: -3px;
+}
+.snakegrid-marker {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: auto;
+  border-radius: 50%;
+  color: #3e2d10;
+  background: #f6d676;
+  font-weight: 900;
+  box-shadow: 0 1px 4px #071c1477;
+}
+.snakegrid-cell.is-tail .snakegrid-marker {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  border-radius: 4px;
+}
+.snakegrid-cell.is-fixed {
+  background: #f3f0d9;
+  color: #625932;
+  cursor: default;
+}
+.snakegrid-cell.is-invalid {
+  box-shadow:
+    inset 0 0 0 3px #f06464,
+    0 0 0 2px #f0646466;
+}
+.snakegrid-hint,
+.snakegrid-message {
+  min-height: 28px;
+  text-align: center;
+  color: #c5e9d2;
+}
+.snakegrid-leave {
+  display: block;
+  margin: 14px auto 0;
+  background: transparent;
+}
+.snakegrid-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.snakegrid-side section {
+  padding: 16px;
+  border: 1px solid #5d9d7b55;
+  border-radius: 14px;
+  background: #0d2b26aa;
+}
+.snakegrid-side h2 {
+  margin-top: 0;
+  color: #f1d27c;
+}
+@media (max-width: 780px) {
+  .snakegrid-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .snakegrid-side {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+@media (max-width: 450px) {
+  .snakegrid-bar {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .snakegrid-brand {
+    font-size: 14px;
+  }
+  .snakegrid-content {
+    padding: 8px 4px;
+  }
+  .snakegrid-stage {
+    border-radius: 12px;
+    padding: 10px 4px;
+  }
+  .snakegrid-board-shell {
+    margin-inline: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snakegrid-page * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
