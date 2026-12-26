@@ -12086,3 +12086,86 @@ test('九宫封印七语键与占位符一致，日语使用汉字和假名，�
     }
   }
 });
+
+test('游商议价参谋七语覆盖全部界面、报价区间与策略，占位符逐项一致', () => {
+  const prefix = 'games.wendao.haggleAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/HaggleAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    [
+      ...source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.haggleAdvisor\.\w+)['"]/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  expect(used.size).toBe(27);
+  const variables = {
+    daily: ['paid', 'remaining', 'saved', 'total'],
+    reference: ['base', 'max'],
+    quote: ['gap', 'price'],
+    floor: ['range'],
+    receipt: ['price', 'saved'],
+    short: ['need'],
+    ifAccepted: ['price'],
+    risk: ['accept', 'refuse', 'walk'],
+    deal: ['chance', 'saved'],
+    mean: ['cost', 'extra'],
+    draw: ['chance'],
+    tierOdds: ['accept', 'deal', 'refuse'],
+    gamble: ['need'],
+    accept: ['range'],
+    skip: ['range'],
+    refuse: ['range'],
+    fundLast: ['need'],
+    safeFirm: ['extra'],
+    safeGentle: ['extra'],
+    budget: ['need', 'option'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const id = key.slice(prefix.length);
+      expect(interpolationMultiset(value), label).toEqual(variables[id] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /灵石|靈石|议价|議價|报价|報價|摊|攤|还价/u,
+        );
+        if (
+          [
+            'method',
+            'buyLast',
+            'fundLast',
+            'safeFirm',
+            'safeGentle',
+            'budget',
+            'gamble',
+            'tomorrow',
+          ].includes(id)
+        )
+          expect(text, label).toMatch(/\p{Script=Hiragana}/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[游议价参谋买摊灵标现单轮开区间盖种报机择样计实还绝围档过补后会说试让备来时请门准较额]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(
+          /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/u,
+        );
+      }
+    }
+  }
+});

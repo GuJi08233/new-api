@@ -37,6 +37,7 @@ import {
 import { playSound } from '../common/sound';
 import { useWendao } from '../wendao/store';
 import HaggleBoothPanel from './HaggleBoothPanel';
+import { haggleDayStart, haggleItems } from './haggle_advisor';
 import MarketAppraiseCard from './MarketAppraiseCard';
 import SectMarketAdvisorPanel from './SectMarketAdvisorPanel';
 import { marketAdvisorView } from './sect_market_advisor';
@@ -297,14 +298,15 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
   const mountedRef = useRef(true);
   nowRef.current = sharedNow ?? view?.now;
   const booth = sect.haggle_booth;
-  const boothDay = booth?.day;
+  const boothStart = useMemo(() => haggleDayStart(booth?.day), [booth?.day]);
   const appraisal = sect.founded && sect.market_appraise;
   const dayStart = appraisal && Date.parse(appraisal.day) / 1000;
   const appraisalExpired = Boolean(
     appraisal && (now < dayStart || now >= dayStart + 86400),
   );
   const boothExpired =
-    sect.founded && (!boothDay || now >= Date.parse(boothDay) / 1000 + 86400);
+    sect.founded &&
+    (boothStart == null || now < boothStart || now >= boothStart + 86400);
   const syncSectState = shell?.syncSectState;
   const advisorView = useMemo(
     () => marketAdvisorView({ sect, market: view }),
@@ -380,7 +382,7 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
       // 丢包后若只读同步已确认上一轮降价，同一摊的下一轮试探须换新收据。
       const patience =
         body.action === 'haggle_bid'
-          ? booth.items[body.slot].patience
+          ? haggleItems(booth).find((item) => item.slot === body.slot)?.patience
           : undefined;
       const key = JSON.stringify([self, url, body, patience]);
       const pending = pendingReceipts.current;
@@ -560,11 +562,9 @@ const Market = ({ sect, now: sharedNow, busy, post, onSect }) => {
           onAction={appraise}
         />
       )}
-      <HaggleBoothPanel
-        sect={sect}
-        busy={writeDisabled || boothExpired}
-        act={haggle}
-      />
+      {!boothExpired && (
+        <HaggleBoothPanel sect={sect} busy={writeDisabled} act={haggle} />
+      )}
       <RuleList
         items={[
           t(

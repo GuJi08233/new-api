@@ -17,8 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import HaggleAdvisorPanel from './HaggleAdvisorPanel';
+import { haggleItems } from './haggle_advisor';
 import './haggle_booth.css';
 
 const goodsKeys = {
@@ -108,7 +110,7 @@ function HaggleCard({ item, day, stone, busy, act }) {
       <div className='sc-haggle-quote' aria-live='polite'>
         <strong>{t('wendao.haggle.current', { n: item.current_price })}</strong>
         <span>{t('wendao.haggle.list', { n: item.list_price })}</span>
-        {bought && item.floor_price > 0 && (
+        {bought && item.floor_price != null && (
           <span>{t('wendao.haggle.floor', { n: item.floor_price })}</span>
         )}
       </div>
@@ -116,22 +118,24 @@ function HaggleCard({ item, day, stone, busy, act }) {
         <Merchant hint={item.hint} />
         <span>{t(hintKeys[item.hint] || hintKeys.welcome)}</span>
       </div>
-      <div className='sc-haggle-row'>
-        {t('wendao.haggle.patience')}
-        <div
-          className='sc-haggle-patience'
-          role='meter'
-          aria-label={t('wendao.haggle.patience')}
-          aria-valuenow={item.patience}
-          aria-valuemin={0}
-          aria-valuemax={3}
-        >
-          {[1, 2, 3].map((point) => (
-            <span key={point} data-filled={point <= item.patience} />
-          ))}
+      {item.patience != null && (
+        <div className='sc-haggle-row'>
+          {t('wendao.haggle.patience')}
+          <div
+            className='sc-haggle-patience'
+            role='meter'
+            aria-label={t('wendao.haggle.patience')}
+            aria-valuenow={item.patience}
+            aria-valuemin={0}
+            aria-valuemax={3}
+          >
+            {[1, 2, 3].map((point) => (
+              <span key={point} data-filled={point <= item.patience} />
+            ))}
+          </div>
+          {item.patience}/3
         </div>
-        {item.patience}/3
-      </div>
+      )}
       <div className='sc-haggle-actions'>
         <button
           type='button'
@@ -171,8 +175,11 @@ function HaggleCard({ item, day, stone, busy, act }) {
 export default function HaggleBoothPanel({ sect, busy, act }) {
   const { t } = useTranslation();
   const booth = sect?.haggle_booth;
-  if (!booth?.day || !booth.items?.length) return null;
-  const stone = sect.res?.stone || 0;
+  const items = useMemo(() => haggleItems(booth), [booth]);
+  if (sect?.founded != null && sect.founded !== true) return null;
+  if (!items.length) return null;
+  const balance = sect.res?.stone;
+  const stone = Number.isSafeInteger(balance) && balance > 0 ? balance : 0;
 
   return (
     <section className='sc-haggle' aria-label={t('wendao.haggle.title')}>
@@ -182,7 +189,7 @@ export default function HaggleBoothPanel({ sect, busy, act }) {
       </div>
       <p>{t('wendao.haggle.rules')}</p>
       <div className='sc-haggle-stalls'>
-        {booth.items.map((item) => (
+        {items.map((item) => (
           <HaggleCard
             key={item.slot}
             item={item}
@@ -193,6 +200,13 @@ export default function HaggleBoothPanel({ sect, busy, act }) {
           />
         ))}
       </div>
+      <HaggleAdvisorPanel
+        founded={sect.founded}
+        day={booth.day}
+        items={items}
+        stone={stone}
+        busy={busy}
+      />
     </section>
   );
 }

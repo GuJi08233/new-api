@@ -31,8 +31,8 @@ const items = ['herb', 'ore', 'rare_lingzhi'].map((goods, slot) => ({
   goods,
   slot,
   count: [120, 60, 1][slot],
-  list_price: 160,
-  current_price: 160,
+  list_price: goods === 'rare_lingzhi' ? 320 : 160,
+  current_price: goods === 'rare_lingzhi' ? 320 : 160,
   patience: 3,
   status: 'open',
   hint: 'welcome',
@@ -40,7 +40,7 @@ const items = ['herb', 'ore', 'rare_lingzhi'].map((goods, slot) => ({
 const sect = {
   founded: true,
   buildings: [{ key: 'hall', level: 1 }],
-  res: { stone: 160 },
+  res: { stone: 320 },
   haggle_booth: { day, items },
 };
 let tree;
@@ -120,9 +120,10 @@ test('按最新报价判断灵石，忙碌时锁定所有操作', () => {
 test('只有成交卡片显示底价，严词拒绝与收摊状态禁止继续操作', () => {
   const updated = items.map((item, slot) => ({
     ...item,
-    current_price: 125,
+    // 160 → 136 → 125；第三摊从 320 砍至 256 后再直砍遭拒。
+    current_price: slot === 2 ? 256 : 125,
     floor_price: 101,
-    patience: [1, 2, 0][slot],
+    patience: [1, 1, 0][slot],
     status: ['open', 'bought', 'walked'][slot],
     hint: ['near', 'bought', 'refused'][slot],
   }));
@@ -153,67 +154,4 @@ test('只有成交卡片显示底价，严词拒绝与收摊状态禁止继续�
     }
   }
   expect(send).not.toHaveBeenCalled();
-});
-
-test('仙市通过宗门行动提交议价，未确认的重试沿用收据，下一次议价另开收据', async () => {
-  // 无 DOM 环境下，先替换依赖再加载旧仙市。
-  const { createSemiMock, mockSectDependencies } =
-    await import('./sectTestMocks');
-  mock.module('@douyinfe/semi-ui', createSemiMock);
-  mockSectDependencies();
-  const { API } = await import('../../../helpers');
-  const market = {
-    self: 42,
-    now: 1798156800,
-    listings: [],
-    offers: [],
-    mine: [],
-    trades: [],
-    rules: { min_hall: 2, goods: [] },
-  };
-  API.get = async (url) => ({
-    data: {
-      success: true,
-      data: url.includes('/neighbors') ? { neighbors: [] } : market,
-    },
-  });
-  const next = { ...sect, res: { stone: 200 } };
-  const success = { data: { success: true, data: { sect: next } } };
-  API.post = mock()
-    .mockResolvedValueOnce({ data: { success: true } })
-    .mockResolvedValue(success);
-  const { default: Market } = await import('./Market');
-  const { SectTextProvider } = await import('./parts');
-  const onSect = mock();
-  const post = async (url, body, send) =>
-    (await send(url, body, i18n.t.bind(i18n))).data;
-  await act(async () => {
-    tree = create(
-      <I18nextProvider i18n={i18n}>
-        <SectTextProvider>
-          <Market sect={sect} post={post} onSect={onSect} busy={false} />
-        </SectTextProvider>
-      </I18nextProvider>,
-    );
-  });
-  const gentle = tree.root
-    .findAllByType('article')[0]
-    .findAllByType('button')[0];
-  await act(async () => gentle.props.onClick());
-  expect(onSect).not.toHaveBeenCalled();
-  await act(async () => gentle.props.onClick());
-  expect(onSect).toHaveBeenCalledWith(next);
-  await act(async () => gentle.props.onClick());
-  const [first, retry, following] = API.post.mock.calls;
-  expect(first[0]).toBe('/api/game/wendao/sect/action');
-  expect(first[1]).toEqual({
-    action: 'haggle_bid',
-    option: 'gentle',
-    slot: 0,
-    expected_day: day,
-    request_id: expect.any(String),
-  });
-  expect(first[1].request_id).toBeTruthy();
-  expect(retry[1]).toEqual(first[1]);
-  expect(following[1].request_id).not.toBe(first[1].request_id);
 });

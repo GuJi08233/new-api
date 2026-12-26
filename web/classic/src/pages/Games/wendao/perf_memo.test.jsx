@@ -146,6 +146,9 @@ import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
 import { outpostAdvisorView } from '../sect/outpost_advisor';
 import MarketAppraiseCard from '../sect/MarketAppraiseCard';
 import SectMarketAdvisorPanel from '../sect/SectMarketAdvisorPanel';
+import HaggleBoothPanel from '../sect/HaggleBoothPanel';
+import HaggleAdvisorPanel from '../sect/HaggleAdvisorPanel';
+import * as haggleAdvisor from '../sect/haggle_advisor';
 import MeditationAdvisorPanel from './world/MeditationAdvisorPanel';
 import * as meditationAdvisor from './world/meditation_advisor';
 import { marketAdvisorView } from '../sect/sect_market_advisor';
@@ -4108,6 +4111,99 @@ test('九宫封印折叠零派生与请求，展开选牌后每秒心跳不重�
       cells.forEach((cell, i) => expect(cell.props).toBe(before[i]));
       expect(reads).toBe(open ? 1 : 0);
     }
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('议价顾问折叠零派生，重建同值报盘和每秒心跳零重绘，报价、耐心、余额与摊次独立刷新', () => {
+  const clock = testClock();
+  const render = spyOn(HaggleAdvisorPanel, 'type');
+  const derive = spyOn(haggleAdvisor, 'deriveHaggleAdvisor');
+  const offer = {
+    slot: 0,
+    goods: 'ore',
+    count: 60,
+    list_price: 120,
+    current_price: 102,
+    patience: 2,
+    status: 'open',
+    hint: 'room',
+  };
+  function Parent({ item, stone, day }) {
+    const now = useWendaoNow();
+    const sect = {
+      founded: true,
+      now,
+      res: { stone, herb: now },
+      haggle_booth: { day, items: [{ ...item }] },
+    };
+    return (
+      <>
+        <time>{now}</time>
+        <HaggleBoothPanel sect={sect} busy={false} act={() => {}} />
+      </>
+    );
+  }
+  const page = (item, stone = 120, day = '2026-12-25') => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent item={item} stone={stone} day={day} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(offer));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'haggle-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'haggle-advisor-report',
+    });
+    const before = report.props;
+    render.mockClear();
+    act(() => tree.update(page({ ...offer, floor_price: 78 })));
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+    const cheaper = { ...offer, current_price: 96 };
+    const last = { ...cheaper, patience: 1 };
+    const bought = { ...last, status: 'bought', floor_price: 75 };
+    act(() => tree.update(page(cheaper)));
+    expect(derive.mock.results[1].value.stalls[0].saved).toBe(24);
+    act(() => tree.update(page(last)));
+    expect(derive.mock.results[2].value.stalls[0].advice.action).toBe('buy');
+    act(() => tree.update(page(last, 95)));
+    expect(derive.mock.results[3].value.stalls[0].short).toBe(1);
+    act(() => tree.update(page(bought, 95)));
+    expect(derive.mock.results[4].value.remaining).toBe(0);
+    act(() => tree.update(page(bought, 95, '2026-12-26')));
+    act(() =>
+      tree.update(page({ ...bought, floor_price: 76 }, 95, '2026-12-26')),
+    );
+    expect(derive.mock.results[6].value.stalls[0].floor).toEqual([76, 76]);
+    act(() => tree.update(page(cheaper)));
+    act(() => tree.update(page({ ...cheaper, hint: 'near' })));
+    expect(derive.mock.results[8].value.stalls[0].floor).toEqual([78, 80]);
+    expect(render).toHaveBeenCalledTimes(8);
+    expect(derive).toHaveBeenCalledTimes(9);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(offer)));
+    expect(derive).toHaveBeenCalledTimes(9);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

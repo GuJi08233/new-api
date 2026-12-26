@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .sc-haggle {
   container-type: inline-size;
   margin-bottom: 16px;
@@ -80,9 +99,14 @@
 .sc-haggle-saving {
   padding: 1px 7px;
   border-radius: 12px;
-  color: var(--wd-jade, #3d7a5a);
+  color: #285e43;
   background: var(--wd-jade-soft, #dce9de);
   font-weight: 700;
+}
+
+body[theme-mode='dark'] .sc-haggle-saving,
+html.dark .sc-haggle-saving {
+  color: var(--wd-jade, #73b58c);
 }
 
 .sc-haggle-quote {
@@ -140,7 +164,9 @@
 
 .sc-haggle-actions button {
   min-width: 0;
-  min-height: 36px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 6px 4px;
   border: 1px solid var(--wd-line-2, #cfc3ac);
   border-radius: 7px;
@@ -168,11 +194,6 @@
   outline-offset: 2px;
 }
 
-.sc-haggle-actions button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
 .sc-haggle-actions .sc-haggle-buy {
   grid-column: 1 / -1;
   border-color: transparent;
@@ -181,12 +202,12 @@
 }
 
 .sc-haggle-actions .sc-haggle-buy:enabled:hover {
-  background: var(--wd-red-btn-hover, #982f21);
+  background: #982f21;
 }
 
-.sc-haggle-card[data-status='bought'] .sc-haggle-buy,
-.sc-haggle-card[data-status='walked'] .sc-haggle-buy {
-  opacity: 1;
+.sc-haggle-actions button:disabled {
+  cursor: default;
+  border-style: dashed;
   background: var(--wd-paper-2, #ebe3d1);
   color: var(--wd-ink-2, #5c5750);
 }

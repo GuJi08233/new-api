@@ -2383,6 +2383,164 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('仙市乱序议价盘展开参谋不发请求，三项操作仍携带原槽位、日期和收据', async () => {
+    const day = '2026-12-25';
+    marketView.now = Date.parse(day) / 1000;
+    const item = {
+      slot: 2,
+      goods: 'ore',
+      count: 60,
+      list_price: 120,
+      current_price: 96,
+      patience: 2,
+      status: 'open',
+      hint: 'room',
+    };
+    const items = [
+      item,
+      {
+        ...item,
+        slot: 0,
+        goods: 'herb',
+        count: 120,
+        status: 'walked',
+        patience: 0,
+        hint: 'refused',
+      },
+      {
+        ...item,
+        slot: 1,
+        goods: 'rare_zhuguo',
+        count: 1,
+        list_price: 160,
+        current_price: 136,
+        status: 'bought',
+        hint: 'bought',
+      },
+    ];
+    const sect = makeSect({ haggle_booth: { day, items } });
+    const { value } = makeShell();
+    const onSect = mock();
+    const post = async (url, body, send) =>
+      (await send(url, body, i18n.t.bind(i18n))).data;
+    let tree;
+    try {
+      await act(async () => {
+        tree = create(
+          wrap(
+            <Market sect={sect} busy={false} post={post} onSect={onSect} />,
+            value,
+          ),
+        );
+      });
+      const reads = getSpy.mock.calls.length;
+      const toggle = tree.root.findByProps({
+        'data-testid': 'haggle-advisor-toggle',
+      });
+      expect(toggle.props['aria-expanded']).toBe(false);
+      act(() => toggle.props.onClick());
+      expect(toggle.props['aria-expanded']).toBe(true);
+      expect(getSpy).toHaveBeenCalledTimes(reads);
+      expect(postSpy).not.toHaveBeenCalled();
+      const stalls = tree.root.findAllByProps({
+        className: 'sc-haggle-actions',
+      });
+      for (const closed of stalls.slice(1)) {
+        expect(
+          closed.findAllByType('button').every((b) => b.props.disabled),
+        ).toBe(true);
+      }
+      const buttons = stalls[0].findAllByType('button');
+      expect(buttons).toHaveLength(3);
+      for (const button of buttons) {
+        await act(async () => button.props.onClick());
+      }
+      const receipt = {
+        slot: 2,
+        expected_day: day,
+        request_id: expect.any(String),
+      };
+      const endpoint = '/api/game/wendao/sect/action';
+      expect(postSpy.mock.calls.map(([url, body]) => [url, body])).toEqual([
+        [endpoint, { ...receipt, action: 'haggle_bid', option: 'gentle' }],
+        [endpoint, { ...receipt, action: 'haggle_bid', option: 'firm' }],
+        [endpoint, { ...receipt, action: 'haggle_buy' }],
+      ]);
+      expect(onSect).toHaveBeenCalledTimes(3);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
+  test('精简议价盘按实际槽位重试未确认的收据，再次议价换新收据，跨日撤下旧盘', async () => {
+    const day = '2026-12-25';
+    const midnight = Date.parse('2026-12-26T00:00:00Z') / 1000;
+    const item = {
+      slot: 2,
+      goods: 'ore',
+      list_price: 120,
+      current_price: 120,
+      patience: 3,
+      status: 'open',
+    };
+    const sect = makeSect({ haggle_booth: { day, items: [item] } });
+    const next = makeSect({ res: { stone: 200 } });
+    postSpy
+      .mockResolvedValueOnce({ data: { success: true } })
+      .mockResolvedValue({ data: { success: true, data: { sect: next } } });
+    const { value } = makeShell();
+    const onSect = mock();
+    const post = async (url, body, send) =>
+      (await send(url, body, i18n.t.bind(i18n))).data;
+    const page = (now) =>
+      wrap(
+        <Market
+          sect={sect}
+          now={now}
+          busy={false}
+          post={post}
+          onSect={onSect}
+        />,
+        value,
+      );
+    let tree;
+    try {
+      await act(async () => {
+        tree = create(page(midnight - 1));
+      });
+      const gentle = tree.root
+        .findByProps({ className: 'sc-haggle-actions' })
+        .findAllByType('button')[0];
+      await act(async () => gentle.props.onClick());
+      expect(onSect).not.toHaveBeenCalled();
+      await act(async () => gentle.props.onClick());
+      expect(onSect).toHaveBeenCalledWith(next);
+      await act(async () => gentle.props.onClick());
+      const [first, retry, following] = postSpy.mock.calls;
+      expect(first[0]).toBe('/api/game/wendao/sect/action');
+      expect(first[1]).toEqual({
+        action: 'haggle_bid',
+        option: 'gentle',
+        slot: 2,
+        expected_day: day,
+        request_id: expect.any(String),
+      });
+      expect(first[1].request_id).toBeTruthy();
+      expect(retry[1]).toEqual(first[1]);
+      expect(following[1].request_id).not.toBe(first[1].request_id);
+      value.syncSectState.mockClear();
+      act(() => tree.update(page(midnight)));
+      act(() => tree.update(page(midnight + 1)));
+      expect(tree.root.findAllByProps({ className: 'sc-haggle' })).toHaveLength(
+        0,
+      );
+      expect(value.syncSectState).toHaveBeenCalledTimes(1);
+      expect(postSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
   test('鉴宝沿用坊市收据，心跳不重绘，跨日撤下旧盘且只同步一次', async () => {
     const day = '2026-12-25';
     const midnight = Date.parse('2026-12-26T00:00:00Z') / 1000;
