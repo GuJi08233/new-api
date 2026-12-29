@@ -60,6 +60,18 @@ export const PhoneSheet = ({
   const canPortal = typeof Element !== 'undefined' && host instanceof Element;
   const dialogRef = useModalFocus(visible, zIndex, canPortal);
 
+  // 卡片在 Portal 内，舞台的滚动容器无法定位。只由目标抽屉消费这次跳转。
+  const focus = visible && sheetId ? shell?.focus : null;
+  const clearFocus = shell?.clearFocus;
+  useLayoutEffect(() => {
+    if (!focus?.sheetAnchor || focus.sheetId !== sheetId) return;
+    const card = dialogRef.current?.getElementsByClassName(
+      focus.sheetAnchor,
+    )[0];
+    card?.scrollIntoView({ block: 'start' });
+    clearFocus?.();
+  }, [focus, sheetId, dialogRef, clearFocus]);
+
   useLayoutEffect(() => {
     if (!visible || canPortal) return;
     const mounted = shell?.portalContainer?.();

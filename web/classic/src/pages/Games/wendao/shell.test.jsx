@@ -2423,6 +2423,27 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
       'data-testid': 'wendao-phone-shell',
     });
     expect(shellWithChrome.props.className).toContain('has-chrome');
+    const hub = rendered.root.findByProps({
+      'data-testid': 'wendao-hud-daily-games',
+    });
+    expect(hub.props['aria-expanded']).toBe(false);
+    act(() => hub.props.onClick());
+    const directory = rendered.root.findByProps({
+      'data-testid': 'daily-games-hub',
+    });
+    act(() =>
+      directory
+        .findByProps({ 'data-game': 'sword_stance' })
+        .findByType('button')
+        .props.onClick(),
+    );
+    expect(ctx.go).toHaveBeenCalledWith({
+      part: 'journey',
+      tab: 'doufa',
+      sheetId: 'journey-practice',
+      sheetAnchor: 'df-sword',
+    });
+    expect(hub.props['aria-expanded']).toBe(false);
     expect(
       rendered.root.findAllByProps({
         className: 'wd-hud-brand wd-hud-brand-desktop',
@@ -2450,5 +2471,8 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
       'data-testid': 'wendao-phone-shell',
     });
     expect(shellWithoutChrome.props.className).not.toContain('has-chrome');
+    expect(
+      rendered.root.findAllByProps({ 'data-testid': 'wendao-hud-daily-games' }),
+    ).toHaveLength(0);
   });
 });
