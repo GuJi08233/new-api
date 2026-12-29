@@ -32,6 +32,9 @@ const catalogue = {
   manuals: 3,
 };
 const keys = Object.keys(catalogue);
+const catalogueTotal = Object.values(catalogue).reduce((sum, n) => sum + n, 0);
+// Remember identities, never values, across the modal's sanitized copy.
+const hubInputs = new WeakMap();
 const count = (n) => Number.isSafeInteger(n) && n >= 0;
 const matches = (value, expected) => value === undefined || value === expected;
 
@@ -80,7 +83,7 @@ export function readCodexHub(source, withNavigation = false) {
           return null;
         row = { __proto__: null, key, collected, total };
         if (percent !== undefined) row.percent = percent;
-        if (withNavigation) row.target = codexHubField(item, 'target');
+        if (withNavigation) row.navigation = item;
         seen.set(item, row);
       }
       if (used.has(row.key)) return null;
@@ -100,20 +103,41 @@ export function readCodexHub(source, withNavigation = false) {
     if (!count(value)) return null;
     hub[key] = value;
   }
+  const hints = withNavigation ? codexHubField(source, 'next_hints') : null;
   if (withNavigation) {
-    const hints = codexHubField(source, 'next_hints');
     hub.next_hints =
       hints === list ? dimensions.slice(0, 3) : (readRows(hints, true) ?? []);
+    hub.complete =
+      hub.total === catalogueTotal &&
+      hub.collected === hub.total &&
+      matches(hub.rank, 4) &&
+      matches(hub.percent, 100) &&
+      dimensions.length === keys.length &&
+      dimensions.every(
+        (row) =>
+          row.total === catalogue[row.key] &&
+          row.collected === row.total &&
+          matches(row.percent, 100),
+      );
   }
+  const inputs = new WeakSet([source, list, ...seen.keys()]);
+  if (hints && typeof hints === 'object') inputs.add(hints);
+  hubInputs.set(hub, inputs);
   return hub;
 }
 
 // Ranks have no rewards. Only verified AchieveView rows can be claimable.
 // Reject a partial list or contradictory counters without losing hub progress.
-function codexMilestones(achieves) {
+function codexMilestones(achieves, inputs) {
+  if (inputs.has(achieves)) return null;
   if (!matches(codexHubField(achieves, 'partial'), false)) return null;
   const items = codexHubField(achieves, 'items');
-  const snapshot = readCodexItems(items, false, achieves);
+  if (inputs.has(items)) return null;
+  const snapshot = readCodexItems(
+    items,
+    false,
+    (row) => row === achieves || inputs.has(row),
+  );
   if (
     !snapshot?.items.length ||
     snapshot.partial ||
@@ -198,6 +222,9 @@ export function deriveCodexHubAdvisor(source, achieves) {
     next,
     rows,
     priorities,
-    milestones: codexMilestones(achieves),
+    milestones: codexMilestones(
+      achieves,
+      hubInputs.get(source) ?? hubInputs.get(hub),
+    ),
   };
 }

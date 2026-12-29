@@ -63,9 +63,6 @@ const clampPercent = (value) =>
     ? Math.max(0, Math.min(100, Number(value)))
     : 0;
 
-const safeTarget = (target) =>
-  typeof codexHubField(target, 'part') === 'string' ? target : null;
-
 const ProgressRing = ({ percent, t }) => {
   const radius = 51;
   const circumference = 2 * Math.PI * radius;
@@ -109,7 +106,10 @@ const CodexHubContent = ({ onClose, hub: providedHub }) => {
   const { t } = useTranslation();
   const shell = useContext(WendaoContext);
   // Never combine a standalone hub with another hero's claim status.
-  const heroState = providedHub ? null : codexHubField(shell, 'heroState');
+  const heroState = useMemo(
+    () => (providedHub ? null : codexHubField(shell, 'heroState')),
+    [providedHub, shell],
+  );
   const hero = useMemo(() => codexHubField(heroState, 'hero'), [heroState]);
   const { source, achieves, deferredHero } = useMemo(() => {
     if (!hero) return { source: providedHub };
@@ -139,9 +139,18 @@ const CodexHubContent = ({ onClose, hub: providedHub }) => {
     [t],
   );
 
-  const openTarget = (target) => {
-    const next = safeTarget(target);
-    if (!next) return;
+  const openTarget = (row) => {
+    const target = codexHubField(row, 'target');
+    const part = codexHubField(target, 'part');
+    if (typeof part !== 'string' || !part) return;
+    // The router may read a field more than once. Pass only plain values.
+    const next = { __proto__: null, part };
+    for (const key of ['tab', 'view']) {
+      const value = codexHubField(target, key);
+      if (value === undefined) continue;
+      if (typeof value !== 'string') return;
+      next[key] = value;
+    }
     onClose?.();
     shell?.go?.(next);
   };
@@ -223,7 +232,7 @@ const CodexHubContent = ({ onClose, hub: providedHub }) => {
                   key={dimension.key}
                   className={`wd-codex-hub-card is-${meta.tone}`}
                   data-testid={`codex-hub-dimension-${dimension.key}`}
-                  onClick={() => openTarget(dimension.target)}
+                  onClick={() => openTarget(dimension.navigation)}
                 >
                   <span className='wd-codex-hub-card-icon' aria-hidden>
                     <Icon size={16} />
@@ -266,7 +275,7 @@ const CodexHubContent = ({ onClose, hub: providedHub }) => {
                     key={hint.key}
                     className='wd-codex-hub-hint'
                     data-testid={`codex-hub-hint-${hint.key}`}
-                    onClick={() => openTarget(hint.target)}
+                    onClick={() => openTarget(hint.navigation)}
                   >
                     <span>
                       {labelFor(hint.key)} ·{' '}
@@ -278,7 +287,7 @@ const CodexHubContent = ({ onClose, hub: providedHub }) => {
                   </button>
                 ))}
               </div>
-            ) : hub.total > 0 && hub.collected === hub.total ? (
+            ) : hub.complete ? (
               <p className='wd-codex-hub-hint-complete'>
                 {t('wendao.codexHub.allComplete')}
               </p>

@@ -268,6 +268,27 @@ test('汇总自身混入明细时不二次读取状态，也不把计数误当�
   expect(report.milestones).toBeNull();
 });
 
+test('两种图鉴共用对象或数组时不重复读取同一个总数或槽位', () => {
+  for (const select of [(h) => h, (h) => h.dimensions[0]]) {
+    const source = hub();
+    const data = achievements();
+    const overview = select(source);
+    const get = mock(() => data.total).mockReturnValueOnce(
+      overview.total ?? 89,
+    );
+    Object.defineProperty(Object.assign(overview, data), 'total', { get });
+    const report = advise(source, overview);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(report.milestones).toBeNull();
+  }
+  const source = hub();
+  const row = source.dimensions[0];
+  const get = mock(() => row);
+  Object.defineProperty(source.dimensions, 0, { get });
+  expect(advise(source, { items: source.dimensions }).milestones).toBeNull();
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
 test('冻结的无原型快照只认显式未领且进度达标的明细，忽略奖励字段', () => {
   const record = (row) => Object.assign(Object.create(null), row);
   const data = achievements();
@@ -535,9 +556,15 @@ test('总览与顾问共用一次读取，展开不跳转，原提示仍关闭�
   const row = data.dimensions[0];
   const get = mock(() => 17);
   Object.defineProperty(row, 'collected', { get });
-  row.target = { part: 'world', view: 'travel' };
+  const part = mock(() => {
+    throw new Error('second read');
+  }).mockReturnValueOnce('world');
+  const target = mock(() =>
+    Object.defineProperty({ view: 'travel' }, 'part', { get: part }),
+  );
+  Object.defineProperty(row, 'target', { get: target });
   data.next_hints = [row];
-  const go = mock();
+  const go = mock((to) => to.part);
   const close = mock();
   const hero = { codex_hub: data, achieves: achievements() };
   const { toggle, find, text } = await mount(
@@ -549,12 +576,36 @@ test('总览与顾问共用一次读取，展开不跳转，原提示仍关闭�
   expect(text()).toContain('Collected 17 / 89 (19%)');
   expect(text()).toContain('Ten Steps of the Heart');
   expect(get).toHaveBeenCalledTimes(1);
+  expect(target).not.toHaveBeenCalled();
   expect(go).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
   act(() => find('hint-travel_atlas').props.onClick());
   expect(close).toHaveBeenCalledTimes(1);
   expect(go).toHaveBeenCalledTimes(1);
-  expect(go).toHaveBeenCalledWith(row.target);
+  expect(go).toHaveBeenCalledWith({ part: 'world', view: 'travel' });
+  expect(target).toHaveBeenCalledTimes(1);
+  expect(part).toHaveBeenCalledTimes(1);
+});
+
+test('汇总与分馆冲突时宿主也不显示全收集，跳转字段异常不关闭弹窗', async () => {
+  const data = { ...hub(), collected: 89, total: 89 };
+  const close = mock();
+  const broken = mock(() => {
+    throw new Error('view');
+  });
+  data.dimensions[0].target = Object.defineProperty({ part: 'world' }, 'view', {
+    get: broken,
+  });
+  const { find, i18n, text, update } = await mount(
+    <CodexHubModal open hub={data} onClose={close} />,
+  );
+  expect(text()).not.toContain(i18n.t('wendao.codexHub.allComplete'));
+  act(() => find('dimension-travel_atlas').props.onClick());
+  expect(broken).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
+  const complete = hub(catalogue.map(([, total]) => total));
+  update(<CodexHubModal open hub={{ ...data, ...complete }} />);
+  expect(text()).toContain(i18n.t('wendao.codexHub.allComplete'));
 });
 
 test('损坏分馆不会使宿主崩溃或使顾问误报全收集', async () => {
