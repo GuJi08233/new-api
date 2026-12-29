@@ -5715,6 +5715,28 @@ export const TasquareIcon = createGameIcon('TasquareIcon', (id) => (
   </>
 ));
 
+export const LookairIcon = createGameIcon('LookairIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sky'} x2='0.65' y2='1'>
+        <stop stopColor='#176d84' />
+        <stop offset='1' stopColor='#112541' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}sky)`} />
+    <path d='M5 6H17V18H5Z M17 18H23V24H17Z' fill='#76e1d0' />
+    <path d='M5 12H17M11 6V18' stroke='#237687' strokeWidth='.7' />
+    <path d='M22 3L23 6L26 7L23 8L22 11L21 8L18 7L21 6Z' fill='#fff7c1' />
+    <path d='M12 28L16 20L20 28M16 21V28' stroke='#c9edf1' strokeWidth='1.5' strokeLinecap='round' />
+    <g transform='rotate(-25 16 18)' stroke='#112541' strokeLinejoin='round'>
+      <path d='M3 16H13V20H3Z' fill='#f6ffff' />
+      <path d='M9 15L26 13V23L9 21Z' fill='#ffbd61' />
+      <rect x='24' y='12' width='4' height='12' rx='1.4' fill='#fdf5dc' />
+      <circle cx='16' cy='20' r='2' fill='#e0f8fc' />
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5801,6 +5823,7 @@ export const BESPOKE_GAME_ICONS = {
   hotaru: HotaruIcon,
   tilepaint: TilepaintIcon,
   tasquare: TasquareIcon,
+  lookair: LookairIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,

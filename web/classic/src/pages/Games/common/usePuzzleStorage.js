@@ -253,11 +253,12 @@ export function usePuzzleStorage(
       scope.unsaved = next;
       persist(() => {
         if (!unchanged() || scope.unsaved !== next) return;
-        if (JSON.stringify(scope.snapshot) === JSON.stringify(next)) {
-          scope.unsaved = null;
-          return;
-        }
-        if (scope.readable && write(key, next).ok) {
+        // A submission queued behind this save already holds `next`.
+        // Adopt that same snapshot even when the bytes need no rewrite.
+        if (
+          JSON.stringify(scope.snapshot) === JSON.stringify(next) ||
+          (scope.readable && write(key, next).ok)
+        ) {
           scope.snapshot = next;
           scope.unsaved = null;
         } else setWarning(true);
@@ -339,17 +340,20 @@ export function usePuzzleStorage(
             if (!unchanged()) return false;
             const latest = read(replayKey, PUZZLE_STORAGE_LIMIT);
             if (scope.memoryReplay === id) scope.memoryReplay = null;
-            if (!before.ok || !latest.ok || !saved.ok) {
+            if (!before.ok || !latest.ok) {
               store.current.forget(id);
               setWarning(true);
               return true;
             }
-            if (latest.raw !== saved.raw) {
+            // A quota failure left the replay in memory. Only an empty
+            // slot still belongs to this attempt when its receipt arrives.
+            const savedRaw = saved.ok ? saved.raw : null;
+            if (latest.raw !== savedRaw) {
               store.current.forget(id);
               invalidate();
               return false;
             }
-            if (saved.raw === null) store.current.forget(id);
+            if (savedRaw === null) store.current.forget(id);
             else if (!store.current.remove(id).ok) setWarning(true);
             // Clear the exact draft under the same lock as the receipt.
             // While on the menu a newer draft can be adopted without remounting.

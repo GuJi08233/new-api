@@ -373,6 +373,11 @@ export const getGameLevelNames = (t) => ({
     t('games.tasquare.medium'),
     t('games.tasquare.hard'),
   ],
+  lookair: [
+    t('games.lookair.easy'),
+    t('games.lookair.medium'),
+    t('games.lookair.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -593,6 +598,7 @@ export const GAME_ORDER = [
   'hotaru',
   'tilepaint',
   'tasquare',
+  'lookair',
   'moonsun',
   'nurimisaki',
   'corral',
@@ -754,6 +760,7 @@ export const GAME_SECTIONS = [
       'hotaru',
       'tilepaint',
       'tasquare',
+      'lookair',
       'moonsun',
       'nurimisaki',
       'corral',
@@ -1522,6 +1529,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.tasquare.description'),
     score: 'level',
     scoreName: t('games.tasquare.score'),
+    isNew: true,
+  },
+  lookair: {
+    kind: 'skill',
+    name: t('games.lookair.name'),
+    description: t('games.lookair.description'),
+    score: 'level',
+    scoreName: t('games.lookair.score'),
     isNew: true,
   },
   moonsun: {
