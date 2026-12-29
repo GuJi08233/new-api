@@ -22,11 +22,14 @@ import { ChevronDown, Compass } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MAX_MERIDIAN_LEVEL } from './meridian_codex';
 import { deriveMeridianCodexAdvisor } from './meridian_codex_advisor';
-import { ownGearField } from './text';
+import { meridianCodexText, ownGearField } from './text';
 import './meridian_codex_advisor.css';
 
-const nodeName = (t, id) =>
-  t(`wendao.meridianResonance.node.${id}`, { keySeparator: false });
+// Keep the shared snapshot and focus callback out of React's prop copy.
+// Inherited read-only fields can otherwise prevent mounting the disclosure.
+export const MeridianCodexContext = React.createContext(null);
+
+const nodeName = (t, id) => t(`wendao.meridianResonance.node.${id}`);
 
 function Milestone({ plan, recommendation, t }) {
   const { id, target, gaps, cost, missing, locked, steps } = plan;
@@ -39,9 +42,7 @@ function Milestone({ plan, recommendation, t }) {
               target,
             })
           : t('games.wendao.meridianCodexAdvisor.resonance', {
-              name: t(`wendao.meridianResonance.set.${id}`, {
-                keySeparator: false,
-              }),
+              name: t(`wendao.meridianResonance.set.${id}`),
               stage:
                 target === 1
                   ? t('wendao.meridianResonance.state.nascent')
@@ -143,22 +144,24 @@ function CollectionReport({ report, t }) {
 
 const MeridianCodexAdvisorPanel = React.memo(
   function MeridianCodexAdvisorPanel(view) {
-    const { t } = useTranslation();
+    const t = meridianCodexText(useTranslation().t);
+    const codex = React.useContext(MeridianCodexContext);
     const id = useId();
     const [expanded, setExpanded] = useState(false);
     const getReport = useMemo(() => {
       let report;
       return () => {
         if (report === undefined) {
-          // Keep the codex copy intact instead of spreading wire keys into React props.
-          const snapshot = ownGearField(view, 'snapshot', null);
+          const snapshot = codex
+            ? codex.getSnapshot()
+            : ownGearField(view, 'snapshot', null);
           report = deriveMeridianCodexAdvisor(
             snapshot === undefined ? view : snapshot,
           );
         }
         return report;
       };
-    }, [view]);
+    }, [codex, view]);
 
     return (
       <section
@@ -167,6 +170,7 @@ const MeridianCodexAdvisorPanel = React.memo(
         data-testid='meridian-codex-advisor-panel'
       >
         <button
+          ref={codex?.toggleRef}
           type='button'
           aria-controls={id}
           aria-expanded={expanded}

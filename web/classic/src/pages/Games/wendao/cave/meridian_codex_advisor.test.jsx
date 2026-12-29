@@ -269,6 +269,9 @@ test('拒绝稀疏数组、伪造门槛、多余扣费项和累加溢出', () =>
   const revoked = Proxy.revocable([], {});
   revoked.revoke();
   expect(advise({ ...base, specs: revoked.proxy })).toBeNull();
+  for (const key of ['specs', 'resonanceRules', 'levels']) {
+    expect(advise(meridianView({ ...base, [key]: revoked.proxy }))).toBeNull();
+  }
 });
 
 test('原型字段、数组继承槽位和自带迭代器都不能参与推演', () => {
@@ -299,7 +302,15 @@ test('无原型快照可用，图鉴和顾问都不访问原型上的选项、�
   const inherited = mock(() => {
     throw new Error('inherited data');
   });
-  const keys = ['effects', 'hero', 'rules', 'damage', 'cultivate_pct'];
+  const keys = [
+    'effects',
+    'hero',
+    'rules',
+    'damage',
+    'cultivate_pct',
+    'immediate',
+    'resonance',
+  ];
   let report;
   let codex;
   try {
@@ -350,6 +361,88 @@ test('抛错的规则表不能回退旧规则，重复引用的报价和失败�
   expect(fail).toHaveBeenCalledTimes(2);
 });
 
+test('图鉴输入保留真实零值，异常字段不能经显示用默认值或旧重数恢复为可推演', () => {
+  const hero = { meridians: {}, realm: 0, essence: 15 };
+  const raw = { info, hero, res: { stone: 120 } };
+  const read = (change) =>
+    readMeridianCodexSnapshot(meridianView({ ...raw, ...change }), {
+      effects: true,
+    });
+  expect(advise(read({})).recommendation.id).toBe('ren');
+  expect(advise(read({ res: { stone: 0 } })).plans[0].missing.stone).toBe(240);
+  for (const change of [
+    { hero: { ...hero, realm: NaN } },
+    { hero: { ...hero, essence: -1 } },
+    { hero: { ...hero, meridians: [], meridian_summary: { levels: full } } },
+    { res: { stone: Number.MAX_SAFE_INTEGER + 1 } },
+    { res: {} },
+    { res: { stone: null }, stone: 120 },
+    { inBattle: {} },
+    { info: { ...info, meridian: { ...info.meridian, max_level: 4 } } },
+  ]) {
+    const snapshot = read(change);
+    expect(deriveMeridianCodex(snapshot).channels).toHaveLength(8);
+    expect(advise(snapshot)).toBeNull();
+    expect(advise(meridianView(snapshot))).toBeNull();
+  }
+});
+
+test('图鉴入口只读一次自有字段，抛错或继承的英雄与库存不能生成建议', () => {
+  const inherited = mock(() => 120);
+  const res = Object.create(
+    Object.defineProperty({}, 'stone', { get: inherited }),
+  );
+  const levels = mock(() => ({ ren: 1 }));
+  const hero = { realm: 3, essence: 15, meridians: {} };
+  const player = Object.defineProperty({ ...hero }, 'meridians', {
+    get: levels,
+  });
+  expect(advise(meridianView({ info, hero: player, res }))).toBeNull();
+  expect(inherited).not.toHaveBeenCalled();
+  expect(levels).toHaveBeenCalledTimes(1);
+  const fail = mock(() => {
+    throw new Error('failed read');
+  });
+  for (const field of ['battle', 'meridians', 'realm', 'essence']) {
+    const broken = Object.defineProperty(
+      { ...hero, meridian_summary: { levels: full } },
+      field,
+      { get: fail },
+    );
+    expect(
+      advise(meridianView({ info, hero: broken, res: { stone: 120 } })),
+    ).toBeNull();
+    expect(fail).toHaveBeenCalledTimes(1);
+    fail.mockClear();
+  }
+});
+
+test('图鉴兼容自有 rules 包装，拒绝继承、抛错和与单组不一致的总门槛', () => {
+  const rules = mock(() => base.resonanceRules);
+  const wrapper = Object.defineProperty({ target: 3 }, 'rules', { get: rules });
+  const input = { ...base, resonanceRules: wrapper };
+  const snapshot = readMeridianCodexSnapshot(input, { effects: true });
+  expect(advise(snapshot)).toEqual(advise(base));
+  expect(deriveMeridianCodex(snapshot).resonance).toHaveLength(4);
+  expect(rules).toHaveBeenCalledTimes(1);
+  expect(
+    advise({ ...base, resonanceRules: Object.create(wrapper) }),
+  ).toBeNull();
+  expect(rules).toHaveBeenCalledTimes(1);
+  const fail = mock(() => {
+    throw new Error('failed read');
+  });
+  const broken = Object.defineProperty({}, 'rules', { get: fail });
+  expect(advise({ ...base, resonanceRules: broken })).toBeNull();
+  expect(fail).toHaveBeenCalledTimes(1);
+  expect(
+    advise({
+      ...base,
+      resonanceRules: { rules: base.resonanceRules, target: 2 },
+    }),
+  ).toBeNull();
+});
+
 let tree;
 let i18n;
 afterEach(() => {
@@ -357,7 +450,7 @@ afterEach(() => {
   tree = null;
 });
 
-function render(child, lng = 'en') {
+function render(child, lng = 'en', options) {
   if (!tree) {
     i18n = i18next.createInstance();
     i18n.init({
@@ -370,7 +463,7 @@ function render(child, lng = 'en') {
   const page = <I18nextProvider i18n={i18n}>{child}</I18nextProvider>;
   act(() => {
     if (tree) tree.update(page);
-    else tree = create(page);
+    else tree = create(page, options);
   });
 }
 
@@ -378,15 +471,47 @@ const find = (name) =>
   tree.root.findByProps({ 'data-testid': 'meridian-codex-advisor-' + name });
 const toggle = () => act(() => find('toggle').props.onClick());
 
+test('刷新移除顾问时，仅在顾问按钮持有焦点时将焦点交回图鉴开关', () => {
+  const ownerDocument = { activeElement: null };
+  const codexButton = { focus: mock() };
+  const advisorButton = { ownerDocument };
+  const page = (specs) => <MeridianCodexPanel {...base} specs={specs} />;
+  render(page(base.specs), 'en', {
+    createNodeMock: ({ props }) => {
+      if (props['data-testid'] === 'meridian-codex-toggle') return codexButton;
+      if (props['data-testid'] === 'meridian-codex-advisor-toggle')
+        return advisorButton;
+      return null;
+    },
+  });
+  act(() =>
+    tree.root
+      .findByProps({ 'data-testid': 'meridian-codex-toggle' })
+      .props.onClick(),
+  );
+  ownerDocument.activeElement = advisorButton;
+  toggle();
+  render(page(base.specs.slice()));
+  expect(codexButton.focus).not.toHaveBeenCalled();
+  render(page(base.specs.slice(1)));
+  expect(codexButton.focus).toHaveBeenCalledTimes(1);
+  ownerDocument.activeElement = null;
+  render(page(base.specs));
+  render(page([]));
+  expect(codexButton.focus).toHaveBeenCalledTimes(1);
+});
+
 test('折叠的图鉴和顾问不解构继承的参数，展开时也不采信原型库存', () => {
   const inherited = mock(() => 120);
+  const keys = ['stone', 'snapshot', 'toggleRef'];
   const props = { ...base };
   delete props.stone;
   try {
-    Object.defineProperty(Object.prototype, 'stone', {
-      configurable: true,
-      get: inherited,
-    });
+    for (const key of keys)
+      Object.defineProperty(Object.prototype, key, {
+        configurable: true,
+        get: inherited,
+      });
     render(<MeridianCodexAdvisorPanel {...props} />);
     render(<MeridianCodexPanel {...props} />);
     expect(inherited).not.toHaveBeenCalled();
@@ -396,7 +521,7 @@ test('折叠的图鉴和顾问不解构继承的参数，展开时也不采信�
     act(() => codex.props.onClick());
     toggle();
   } finally {
-    delete Object.prototype.stone;
+    for (const key of keys) delete Object.prototype[key];
   }
   expect(inherited).not.toHaveBeenCalled();
   expect(JSON.stringify(tree.toJSON())).toContain(
@@ -405,11 +530,12 @@ test('折叠的图鉴和顾问不解构继承的参数，展开时也不采信�
   expect(find('report').findAllByType('ol')).toHaveLength(0);
 });
 
-test('脉名和共鸣名称直接读取完整翻译键，忽略原型上的同名字段', () => {
+test('图鉴和顾问直接读取完整翻译键，忽略原型上的同名字段', () => {
   const inherited = mock(() => 'wrong name');
   const levels = Object.assign(Object.create(null), { ren: 1 });
+  const keys = ['ren', 'rendu', 'immediate', 'resonance', 'cost'];
   try {
-    for (const key of ['ren', 'rendu'])
+    for (const key of keys)
       Object.defineProperty(Object.prototype, key, {
         configurable: true,
         get: inherited,
@@ -421,8 +547,7 @@ test('脉名和共鸣名称直接读取完整翻译键，忽略原型上的同�
     act(() => codex.props.onClick());
     toggle();
   } finally {
-    delete Object.prototype.ren;
-    delete Object.prototype.rendu;
+    for (const key of keys) delete Object.prototype[key];
   }
   expect(inherited).not.toHaveBeenCalled();
   expect(find('report').findAllByType('dt')[0].children).toEqual(['Ren']);

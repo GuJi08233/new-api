@@ -22,6 +22,7 @@ import {
   MAX_MERIDIAN_LEVEL,
   MERIDIAN_IDS,
   RESONANCE_BONUS_KEYS,
+  meridianResonanceRules,
   validMeridianCost,
 } from './meridian_codex';
 import { GEAR_MOD_CAPS, gearRows, gearSnapshotReader } from './text';
@@ -56,7 +57,8 @@ export function readMeridianCodexSnapshot(input, options) {
   try {
     if (!record(input)) return null;
     const effects = read(options, 'effects') === true;
-    const raw = read(input, 'resonanceRules');
+    const canPlan = read(input, 'canPlan');
+    const raw = meridianResonanceRules(read(input, 'resonanceRules'), read);
     const rules = gearRows(raw, DEFAULT_RESONANCE_RULES.length, read)?.map(
       (rule) => {
         const row = fields(rule, ['id', 'target']);
@@ -101,6 +103,7 @@ export function readMeridianCodexSnapshot(input, options) {
     });
     return {
       __proto__: null,
+      canPlan: canPlan === undefined || canPlan === true,
       specs,
       resonanceRules: raw === undefined ? undefined : (rules ?? null),
       levels: fields(read(input, 'levels'), MERIDIAN_IDS),
@@ -164,6 +167,7 @@ export function deriveMeridianCodexAdvisor(input) {
   // but broken table must never silently turn into the default four sets.
   const { resonanceRules = DEFAULT_RESONANCE_RULES } = view;
   if (
+    !view.canPlan ||
     !levels ||
     maxLevel !== MAX_MERIDIAN_LEVEL ||
     specs?.length !== MERIDIAN_IDS.length ||

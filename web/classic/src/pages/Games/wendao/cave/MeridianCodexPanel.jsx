@@ -17,20 +17,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getRealmNames } from '../../sect/text';
 import { activeModsList } from '../doufa/text';
 import { deriveMeridianCodex, MERIDIAN_IDS } from './meridian_codex';
 import { readMeridianCodexSnapshot } from './meridian_codex_advisor';
+import { meridianCodexText } from './text';
 import './meridian_codex.css';
-import MeridianCodexAdvisorPanel from './MeridianCodexAdvisorPanel';
+import MeridianCodexAdvisorPanel, {
+  MeridianCodexContext,
+} from './MeridianCodexAdvisorPanel';
 
 const materialLabel = (t, key) =>
   key === 'stone'
-    ? t('wendao.meridianCodex.stone', { keySeparator: false })
-    : t('wendao.meridianCodex.essence', { keySeparator: false });
+    ? t('wendao.meridianCodex.stone')
+    : t('wendao.meridianCodex.essence');
 
 const amountText = (n) => (Number.isFinite(n) ? String(n) : '0');
 
@@ -100,14 +103,7 @@ function Materials({ t, budget }) {
 }
 
 function MeridianName({ t, id }) {
-  return (
-    <>
-      {t(`wendao.meridianResonance.node.${id}`, {
-        keySeparator: false,
-        defaultValue: id,
-      })}
-    </>
-  );
+  return <>{t(`wendao.meridianResonance.node.${id}`, { defaultValue: id })}</>;
 }
 
 function RecommendationList({ t, codex }) {
@@ -179,7 +175,6 @@ function ResonancePlan({ t, plan, allMaxed }) {
       <p className='wd-mc-muted'>
         {t('wendao.meridianCodex.resonanceTarget', {
           id: t(`wendao.meridianResonance.set.${plan.id}`, {
-            keySeparator: false,
             defaultValue: plan.id,
           }),
           n: plan.next_target,
@@ -310,18 +305,34 @@ function ChannelCard({ t, channel, realms }) {
 // The panel receives decomposed primitive props from MeridianPanel. It never
 // subscribes to Wendao's clock. While collapsed, no codex calculation runs.
 const MeridianCodexPanel = React.memo(function MeridianCodexPanel(view) {
-  const { t } = useTranslation();
+  const t = meridianCodexText(useTranslation().t);
   const [expanded, setExpanded] = useState(false);
   const id = useId();
-  const getSnapshot = useMemo(() => {
+  const codexToggle = useRef(null);
+  const advisorToggle = useRef(null);
+  // A partial rules refresh can remove the focused disclosure button.
+  const trackAdvisorToggle = useCallback((button) => {
+    const previous = advisorToggle.current;
+    if (
+      !button &&
+      previous &&
+      previous.ownerDocument?.activeElement === previous
+    )
+      codexToggle.current?.focus();
+    advisorToggle.current = button;
+  }, []);
+  const advisor = useMemo(() => {
     let snapshot;
-    return () => {
-      if (snapshot === undefined)
-        snapshot = readMeridianCodexSnapshot(view, { effects: true });
-      return snapshot;
+    return {
+      toggleRef: trackAdvisorToggle,
+      getSnapshot() {
+        if (snapshot === undefined)
+          snapshot = readMeridianCodexSnapshot(view, { effects: true });
+        return snapshot;
+      },
     };
-  }, [view]);
-  const snapshot = expanded ? getSnapshot() : null;
+  }, [view, trackAdvisorToggle]);
+  const snapshot = expanded ? advisor.getSnapshot() : null;
   const codex = useMemo(
     () => snapshot && deriveMeridianCodex(snapshot),
     [snapshot],
@@ -334,6 +345,7 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel(view) {
       aria-labelledby={`${id}-title`}
     >
       <button
+        ref={codexToggle}
         type='button'
         className='wd-mc-toggle'
         data-testid='meridian-codex-toggle'
@@ -370,7 +382,9 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel(view) {
                 </span>
               </div>
               {codex.channels.length === MERIDIAN_IDS.length && (
-                <MeridianCodexAdvisorPanel snapshot={snapshot} />
+                <MeridianCodexContext.Provider value={advisor}>
+                  <MeridianCodexAdvisorPanel />
+                </MeridianCodexContext.Provider>
               )}
               {codex.allMaxed ? (
                 <strong className='wd-mc-good'>

@@ -5674,17 +5674,18 @@ test('R34-GI 八脉图鉴顾问折叠零计算，心跳不重绘，库存变化�
   const clock = testClock();
   const paint = spyOn(MeridianCodexAdvisorPanel, 'type');
   const derive = spyOn(meridianCodexAdvisor, 'deriveMeridianCodexAdvisor');
-  const view = meridianView({
-    info: meridianRules,
-    levels: { ren: 1 },
-    essence: 15,
-  });
+  const meridians = { ren: 1 };
   function Parent({ stone }) {
     const second = useWendaoNow();
+    const view = meridianView({
+      info: meridianRules,
+      hero: { meridians, realm: 3, essence: 15, now: second },
+      res: { stone, herb: second },
+    });
     return (
       <>
         <time>{second}</time>
-        <MeridianCodexPanel {...view} stone={stone} />
+        <MeridianCodexPanel {...view} />
       </>
     );
   }
@@ -5704,9 +5705,18 @@ test('R34-GI 八脉图鉴顾问折叠零计算，心跳不重绘，库存变化�
     });
     toggle('meridian-codex-toggle');
     act(() => tree.update(page(119)));
+    paint.mockClear();
     clock.tick();
+    expect(paint).not.toHaveBeenCalled();
     expect(derive).not.toHaveBeenCalled();
     toggle('meridian-codex-advisor-toggle');
+    expect(tree.root.findAllByProps({ 'data-priority': true })).toHaveLength(0);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.meridianAdvisor.shortfall', {
+        stone: 1,
+        essence: 0,
+      }),
+    );
     paint.mockClear();
     clock.tick();
     expect(tree.root.findByType('time').children).toEqual(['1700000002']);
@@ -5715,6 +5725,7 @@ test('R34-GI 八脉图鉴顾问折叠零计算，心跳不重绘，库存变化�
     expect(derive).toHaveBeenCalledTimes(1);
     act(() => tree.update(page(120)));
     expect(derive).toHaveBeenCalledTimes(2);
+    expect(tree.root.findAllByProps({ 'data-priority': true })).toHaveLength(1);
     toggle('meridian-codex-advisor-toggle');
     act(() => tree.update(page(0)));
     expect(derive).toHaveBeenCalledTimes(2);
@@ -6067,7 +6078,6 @@ test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换
   }
   expect(clock.listeners.size).toBe(0);
 });
-
 
 test.each([
   [
