@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { validSealView } from './seal_view';
+import { sealSnapshot, validSealDay, validSealView } from './seal_view';
 
 export const wardLimit = 16;
 export const sealTargets = [
@@ -27,7 +27,17 @@ export const sealTargets = [
   [0, 1, 3],
 ];
 
+function validMoves(moves) {
+  return (
+    Array.isArray(moves) &&
+    moves.length <= wardLimit &&
+    moves.every((move) => Number.isInteger(move) && move >= 0 && move < 4)
+  );
+}
+
 export function replayWard(initial, moves) {
+  [initial, moves] = sealSnapshot([initial, moves]) ?? [];
+  if (!validPhases(initial) || !validMoves(moves)) return [];
   const phases = [...initial];
   for (const seal of moves) {
     for (const gate of sealTargets[seal]) phases[gate] = (phases[gate] + 1) % 4;
@@ -73,4 +83,14 @@ const wardRules = {
 
 export function validWardView(view, previous) {
   return validSealView(view, previous, wardRules);
+}
+
+export function wardRequest(day, moves) {
+  moves = sealSnapshot(moves);
+  if (!validSealDay(day) || !validMoves(moves)) return null;
+  return Object.freeze({
+    request_id: 'ward:' + day + ':' + moves.join(''),
+    expected_day: day,
+    moves,
+  });
 }

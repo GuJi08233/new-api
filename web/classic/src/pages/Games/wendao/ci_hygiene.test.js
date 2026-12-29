@@ -3626,3 +3626,131 @@ test('R35-GP 镜像顾问保留许可头，只读榜单与共享时钟，无请�
     }
   }
 });
+
+test.each([
+  ['tribulation_ward', '.wd-ward'],
+  ['tower_seal', '.wd-tseal'],
+])('%s 禁用按钮不降低文字对比度，保留可辨的禁用提示', (name, selector) => {
+  const sheet = parse(
+    readFileSync(join(games, 'wendao/journey', name + '.css'), 'utf8'),
+  );
+  const style = {};
+  sheet.walkRules(selector + ' button:disabled', (rule) =>
+    rule.walkDecls(({ prop, value }) => {
+      style[prop] = value;
+    }),
+  );
+  expect(style.opacity).toBe('1');
+  expect(style['-webkit-text-fill-color']).toBe('currentColor');
+  expect(style['border-style']).toBe('dashed');
+});
+
+test('R36-GX 四宫道阵的七语扁平键、插值与字形，剑意战报不假定今日', () => {
+  const source = readFileSync(
+    join(games, 'wendao/journey/FourPalaceCard.jsx'),
+    'utf8',
+  );
+  const keys = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*'(games\.wendao\.fourPalace\.\w+)'/g),
+      ([, key]) => key,
+    ),
+  );
+  const read = (lang) =>
+    JSON.parse(
+      readFileSync(join(games, '../../i18n/locales', lang + '.json'), 'utf8'),
+    ).translation;
+  const cn = read('zh-CN');
+  const markers = (text) => (text.match(/{{\w+}}/g) ?? []).sort();
+  for (const lang of ['zh-CN', 'zh-TW', 'ja', 'en', 'fr', 'ru', 'vi']) {
+    const tr = lang === 'zh-CN' ? cn : read(lang);
+    const all = Object.keys(tr);
+    const labels = all.filter((key) =>
+      key.startsWith('games.wendao.fourPalace.'),
+    );
+    expect(new Set(labels), lang).toEqual(keys);
+    expect(all.indexOf(labels[0])).toBeGreaterThan(all.indexOf('黄忠'));
+    expect(tr['games.wendao.swordStance.won'], lang).not.toMatch(
+      /今日|本日|today|aujourd’hui|сегодня|hôm nay/iu,
+    );
+    for (const key of keys) {
+      const text = tr[key];
+      expect(markers(text), key).toEqual(markers(cn[key]));
+      const value = text.replace(/{{\w+}}/g, '').trim();
+      expect(value.length, key).toBeGreaterThan(0);
+      expect(value, key).not.toMatch(/[{}]/);
+      if (lang === 'ja')
+        expect(value, key).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      if (lang === 'zh-TW')
+        expect(value, key).not.toMatch(
+          /[宫阵体键盘选数点复错请为验余领计输过]/u,
+        );
+    }
+  }
+});
+
+test('R36-GX 四象、九宫、八卦的双主题文字与按钮对比度至少 4.5:1', () => {
+  const check = (fg, bg) => {
+    const a = relativeLuminance(fg);
+    const b = relativeLuminance(bg);
+    expect(
+      (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+      fg + ' / ' + bg,
+    ).toBeGreaterThanOrEqual(4.5);
+  };
+  for (const [file, paper, colors] of [
+    [
+      'wendao/journey/tower_seal',
+      '--paper',
+      ['--ink', '--muted', '--bronze', '--jade'],
+    ],
+    [
+      'sect/array_align',
+      '--array-paper',
+      ['--array-ink', '--array-muted', '--array-gold'],
+    ],
+  ]) {
+    const css = parse(readFileSync(join(games, file + '.css'), 'utf8'));
+    let themes = 0;
+    css.walkRules((rule) => {
+      const palette = {};
+      rule.walkDecls(/^--/, ({ prop, value }) => {
+        palette[prop] = value;
+      });
+      if (!palette[paper]) return;
+      themes++;
+      for (const color of colors) check(palette[color], palette[paper]);
+    });
+    expect(themes).toBe(2);
+  }
+  // 四象在两种主题中共用深色底，分别核对普通键、按压态和提交渐变的两端。
+  const sheet = parse(
+    readFileSync(join(games, 'wendao/journey/tribulation_ward.css'), 'utf8'),
+  );
+  const styles = {};
+  sheet.walkRules((rule) => {
+    const style = (styles[rule.selector] ??= {});
+    rule.walkDecls(({ prop, value }) => {
+      style[prop] = value;
+    });
+  });
+  const ward = styles['.wd-ward'];
+  check(ward.color, styles['.wd-ward button'].background);
+  check(
+    ward['--ward-gold'],
+    styles['.wd-ward-seals button:enabled:active'].background,
+  );
+  for (const selector of [
+    '.wd-ward-seals button',
+    '.wd-ward .wd-ward-submit',
+  ]) {
+    const style = styles[selector];
+    const stops = style.background.match(/#[\da-f]{6}/gi);
+    expect(stops).toHaveLength(2);
+    for (const stop of stops)
+      check(
+        style.color === 'var(--ward-gold)' ? ward['--ward-gold'] : style.color,
+        stop,
+      );
+  }
+});

@@ -22487,7 +22487,7 @@
     "games.wendao.swordStance.miss": "Parade manquée",
     "games.wendao.swordStance.again": "Reprenez les manches manquées, changez de posture et réessayez.",
     "games.wendao.swordStance.submit": "Valider les cinq postures",
-    "games.wendao.swordStance.won": "Cinq parades réussies ! +{{exp}} points de cultivation aujourd’hui",
+    "games.wendao.swordStance.won": "Cinq parades réussies ! +{{exp}} points de cultivation",
     "games.wendao.swordStance.history": "Sans-faute hier · +{{exp}} points de cultivation",
     "games.wendao.swordStance.total": "Sans-faute au total · {{n}}",
     "games.wendao.swordStance.loading": "Vérification des postures…",

@@ -17,16 +17,81 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
+import { UserContext } from '../../../../context/User';
+import { sealSnapshot, sealRecord } from './seal_view';
 import { USER_DATA_EVENT } from '../../../../helpers/data';
 import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
 
 const dayMs = 86400000;
 
-// 四象、九宫、八卦、晨钟、剑意辨势与四宫道阵共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
+const unreadable = Symbol('unreadable');
+
+function field(source, key) {
+  if (!source || typeof source !== 'object') return undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (!descriptor) return undefined;
+    return Object.hasOwn(descriptor, 'value') ? descriptor.value : unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+
+const unauthorized = (error) =>
+  field(field(error, 'response'), 'status') === 401;
+
+function ownerId(user) {
+  if (user == null) return undefined;
+  const id = field(user, 'id');
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  try {
+    return Array.isArray(user) ? null : id;
+  } catch {
+    return null;
+  }
+}
+
+// 没有账号上下文时允许独立挂载。已提供但不可读的账号不显示入口。
+export function useSealUserId() {
+  const account = field(useContext(UserContext), '0');
+  if (account == null) return undefined;
+  return ownerId(field(account, 'user')) ?? null;
+}
+
+// 折叠只释放网络会话。账号切换由面板的 key 一并重建读盘基准和待同步日期。
+export function useSealPanel() {
+  const [open, setOpen] = useState(false);
+  const pending = useRef('');
+  const confirmed = useRef(null);
+  const firstOpenEpoch = useRef(null);
+  const panel = useRef(null);
+  const toggle = useRef(null);
+  const collapse = useCallback(() => {
+    const root = panel.current;
+    if (root?.contains(root.ownerDocument.activeElement))
+      toggle.current?.focus();
+    setOpen(false);
+  }, []);
+  return {
+    open,
+    panel,
+    toggle,
+    collapse,
+    onToggle: open ? collapse : () => setOpen(true),
+    sessionProps: { pending, confirmed, firstOpenEpoch },
+  };
+}
+
 export function useDailySeal(
-  { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch },
+  { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch, busy },
   puzzle,
   retry,
   onRollover,
@@ -43,6 +108,31 @@ export function useDailySeal(
   const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / dayMs));
   const session = useRef(null);
   const mountEpoch = useRef(epoch);
+  const root = useRef(null);
+  const lastFocus = useRef(null);
+  useLayoutEffect(() => {
+    const target = lastFocus.current;
+    const panel = root.current;
+    if (!target || !panel) return;
+    const { body, activeElement } = target.ownerDocument;
+    if (activeElement !== body && activeElement !== target) {
+      lastFocus.current = null;
+      return;
+    }
+    if (!expired && panel.contains(target) && !target.disabled) return;
+    // 等待新盘时只承接到加载提示，历史战报永远不是本次提交的结果。
+    let next = panel.querySelector('[data-recover]');
+    if (!next && expired) next = panel;
+    if (!next && !busy && !loading) {
+      next = panel.querySelector(
+        '[data-cell][tabindex="0"]:not(:disabled),button:enabled:not([tabindex="-1"])',
+      );
+    }
+    if (!next) return;
+    lastFocus.current = next;
+    next.focus();
+  }, [loading, error, expired, view, busy]);
+
   // 翻译函数可以随渲染或语言切换而改变，不能因此中断提交、重建锁或循环读盘。
   const callbacks = useRef({ t, onRefresh });
   useLayoutEffect(() => {
@@ -64,6 +154,9 @@ export function useDailySeal(
         : '';
     const path = '/api/game/wendao/' + puzzle.slug;
     const channel = 'wendao:' + puzzle.slug + ':' + userId;
+    const submitPath = Object.hasOwn(puzzle, 'submitPath')
+      ? puzzle.submitPath
+      : '/settle';
     let locked = false;
     let reread = false;
     const expire = () => {
@@ -76,7 +169,7 @@ export function useDailySeal(
     // storage 通知可能晚于点击或回包，读写及刷新主角前均核对账号和 UTC 日。
     const active = (response) => {
       if (signal.aborted) return false;
-      if (readGameStorage('user').value?.id !== userId) {
+      if (ownerId(readGameStorage('user').value) !== userId) {
         expire();
         return false;
       }
@@ -88,16 +181,36 @@ export function useDailySeal(
           onRollover();
           return false;
         }
+        setLoading(true);
         setView((prev) => (prev?.done ? prev : (prev?.history ?? null)));
         setEpoch(Math.floor(now / dayMs));
         return false;
       }
       // 休眠时旧请求的 401 可能先于换日定时器到达，只让当日请求判定登录失效。
-      if (response?.auth) {
+      if (field(response, 'auth') === true) {
         expire();
         return false;
       }
       return true;
+    };
+
+    const readView = (response, submitting, probing) => {
+      const auth = field(response, 'auth');
+      if (auth === true) {
+        expire();
+        return null;
+      }
+      if (auth !== undefined && auth !== false) return null;
+      const data = field(response, 'data');
+      if (!submitting) return sealSnapshot(data);
+      const replayed = field(data, 'replayed');
+      // 探测重放只包含当步记录，需重读后续进度。异常标记同样按未知结果校准。
+      if (
+        replayed !== undefined &&
+        (typeof replayed !== 'boolean' || (probing && replayed))
+      )
+        return null;
+      return sealSnapshot(field(data, puzzle.result));
     };
 
     const run = async (moves) => {
@@ -108,51 +221,69 @@ export function useDailySeal(
       }
       const start = confirmed.current;
       if (moves && (!start || start.done || start.full)) return;
-      const probing = moves && puzzle.isProbe?.(moves);
+      if (moves) {
+        moves = sealSnapshot(moves);
+        if (!moves) {
+          setError('retry');
+          return;
+        }
+      }
+      const probing =
+        moves && Object.hasOwn(puzzle, 'isProbe') && puzzle.isProbe(moves);
       locked = true;
       setLoading(true);
       setError('');
       try {
         let next;
         if (moves) {
-          if (!probing) pending.current = start.day;
-          // 相同手顺的重试保留原编号。未知结果只做 GET 校准，不自动重发。
+          // 编号、实际提交和回执重放共用同一份冻结手顺。
           const body = puzzle.request(start.day, moves);
+          if (!body) {
+            setError('retry');
+            return;
+          }
+          if (!probing) pending.current = start.day;
           try {
             const response = await post(
-              path + (probing ? '/probe' : (puzzle.submitPath ?? '/settle')),
+              path + (probing ? '/probe' : submitPath),
               body,
               config,
               active,
             );
-            if (!active(response)) return;
-            const result = response?.data?.[puzzle.result];
-            const accepted = puzzle.validateSubmission
-              ? puzzle.validateSubmission(result, start, moves)
-              : puzzle.validate(result, start) &&
-                result.done &&
-                result.day === start.day &&
-                result.steps === moves.length &&
-                result.final.join() ===
-                  puzzle.replay(start.initial, moves).join();
-            // 探测回执只包含当步记录，重放时需要读回后续进度。
-            if (accepted && !(probing && response?.data?.replayed)) {
+            if (!active()) return;
+            const result = readView(response, true, probing);
+            const accepted =
+              sealRecord(result) &&
+              (Object.hasOwn(puzzle, 'validateSubmission')
+                ? puzzle.validateSubmission(result, start, moves)
+                : puzzle.validate(result, start) &&
+                  result.done &&
+                  result.day === start.day &&
+                  result.steps === moves.length &&
+                  result.final.join() ===
+                    puzzle.replay(start.initial, moves).join());
+            if (accepted) {
               next = result;
               // 明确未过关时没有待同步的实收，保留逐轮反馈，允许原盘再试。
               if (next.retryable) pending.current = '';
             }
           } catch (error) {
             if (!active()) return;
-            if (error?.response?.status === 401) return expire();
+            if (unauthorized(error)) return expire();
             // 读回服务端已签收的战报。
           }
         }
         if (!active()) return;
         if (!next) {
           const response = await get(path, callbacks.current.t, config, active);
-          if (!active(response)) return;
-          next = response?.data;
-          if (!puzzle.validate(next, start) || next.day < minimumDay) {
+          if (!active()) return;
+          next = readView(response, false);
+          if (signal.aborted) return;
+          if (
+            !sealRecord(next) ||
+            !puzzle.validate(next, start) ||
+            next.day < minimumDay
+          ) {
             setError('retry');
             return;
           }
@@ -166,13 +297,18 @@ export function useDailySeal(
             setError('retry');
           }
         }
+        if (!active()) return;
         confirmed.current = next;
         setView(next);
         // 回包和首次读回都丢失时，重连后首次确认本页待结算的提交也要通知其他页。
+        const receipt = next.done ? next : next.history;
         const recovered =
-          !start?.done && pending.current === next.day && next.done;
+          start &&
+          !start.done &&
+          start.day === pending.current &&
+          receipt?.day === pending.current;
         if (userId && (moves || recovered)) {
-          if (next.done) writeGameStorage(channel, next.day);
+          if (recovered || next.done) writeGameStorage(channel, receipt.day);
           else if (
             probing &&
             next.day === start.day &&
@@ -195,7 +331,7 @@ export function useDailySeal(
         }
       } catch (error) {
         if (!active()) return;
-        if (error?.response?.status === 401) return expire();
+        if (unauthorized(error)) return expire();
         setError('retry');
       } finally {
         if (!signal.aborted) {
@@ -222,7 +358,7 @@ export function useDailySeal(
         const { value } = readGameStorage('user', () => ({
           getItem: () => raw,
         }));
-        if (value?.id !== userId) return expire();
+        if (ownerId(value) !== userId) return expire();
       }
       active();
     };
@@ -262,6 +398,16 @@ export function useDailySeal(
   ]);
 
   return {
+    lastFocus,
+    focusProps: {
+      ref: root,
+      onFocusCapture: (event) => {
+        lastFocus.current = event.target;
+      },
+      onBlurCapture: (event) => {
+        if (event.relatedTarget) lastFocus.current = null;
+      },
+    },
     view,
     loading,
     error: error === 'sync' ? t('同步失败，请重试') : error ? retry : '',

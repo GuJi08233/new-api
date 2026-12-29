@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { useDailySeal } from './useDailySeal';
+import { useDailySeal, useSealUserId, useSealPanel } from './useDailySeal';
 import {
   replayWard,
+  wardRequest,
   sealTargets,
   validWardView,
   wardLimit,
@@ -35,11 +35,7 @@ const ward = {
   result: 'tribulation_ward_result',
   replay: replayWard,
   validate: validWardView,
-  request: (day, moves) => ({
-    request_id: 'ward:' + day + ':' + moves.join(''),
-    expected_day: day,
-    moves,
-  }),
+  request: wardRequest,
 };
 const trigrams = ['111', '000', '001', '110'];
 const emblems = [
@@ -232,10 +228,16 @@ function WardBoard({ view, locked, submit, gates, tiers }) {
   );
 }
 
-function WardReport({ view, tiers }) {
+function WardReport({ recover, view, tiers }) {
   const { t } = useTranslation();
   return (
-    <div className='wd-ward-grade' role='status' data-tier={view.tier}>
+    <div
+      className='wd-ward-grade'
+      role='status'
+      tabIndex={-1}
+      data-recover={recover || undefined}
+      data-tier={view.tier}
+    >
       <span>
         {t('games.wendao.tribulationWard.report', {
           day: view.day,
@@ -257,12 +259,17 @@ function WardReport({ view, tiers }) {
 function WardSession(props) {
   const { t } = useTranslation();
   const { busy, confirmed } = props;
-  const { view, loading, error, expired, session } = useDailySeal(
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
     props,
     ward,
     t('games.wendao.tribulationWard.retry'),
   );
-  if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
+  if (expired)
+    return (
+      <p role='alert' tabIndex={-1} {...focusProps}>
+        {t('登录已过期，请重新登录')}
+      </p>
+    );
   const gates = [
     t('games.wendao.tribulationWard.dragon'),
     t('games.wendao.tribulationWard.bird'),
@@ -275,12 +282,16 @@ function WardSession(props) {
     supreme: t('games.wendao.tribulationWard.supreme'),
   };
   return (
-    <div className='wd-ward-body' aria-busy={loading}>
+    <div className='wd-ward-body' aria-busy={loading} {...focusProps}>
       {view &&
         (view.done ? (
           <>
             <WardGates gates={gates} phases={view.final} />
-            <WardReport view={view} tiers={tiers} />
+            <WardReport
+              recover={!loading && !error}
+              view={view}
+              tiers={tiers}
+            />
           </>
         ) : (
           <WardBoard
@@ -296,14 +307,16 @@ function WardSession(props) {
           />
         ))}
       {loading && (
-        <p role='status'>{t('games.wendao.tribulationWard.loading')}</p>
+        <p role='status' tabIndex={-1} data-recover>
+          {t('games.wendao.tribulationWard.loading')}
+        </p>
       )}
       {view?.full && (
         <p role='alert'>{t('games.wendao.tribulationWard.full')}</p>
       )}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('games.wendao.tribulationWard.refresh')}
         </button>
       )}
@@ -335,18 +348,16 @@ function WardSession(props) {
 function WardPanel(props) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  // 折叠只卸载网络会话。保留本账号的校验基准，换号时由 WardPanel 的 key 一起清空。
-  const confirmed = useRef(null);
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
-    <section className='wd-ward'>
+    <section ref={panel} className='wd-ward'>
       <button
+        ref={toggle}
         type='button'
         className='wd-ward-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={onToggle}
       >
         <svg aria-hidden='true' viewBox='0 0 32 32' width='30' height='30'>
           <path
@@ -361,19 +372,16 @@ function WardPanel(props) {
         <span aria-hidden='true'>{open ? '−' : '＋'}</span>
       </button>
       <div id={id} hidden={!open}>
-        {open && (
-          <WardSession {...props} pending={pending} confirmed={confirmed} />
-        )}
+        {open && <WardSession {...props} {...sessionProps} />}
       </div>
     </section>
   );
 }
 
 const TribulationWardCard = React.memo(function TribulationWardCard(props) {
-  const account = React.useContext(UserContext)?.[0];
-  const userId = account?.user?.id;
+  const userId = useSealUserId();
   if (
-    (account && !userId) ||
+    userId === null ||
     typeof props.get !== 'function' ||
     typeof props.post !== 'function'
   )

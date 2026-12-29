@@ -451,6 +451,10 @@ test('剑意辨势窄屏可换行，触控至少 44px，明暗主题所有文字
   });
   expect(css['.df-sword button:focus-visible'].outline).toContain('solid');
   expect(css['.df-sword button:disabled'].opacity).toBe('1');
+  // 提交按钮启用时文字立即换成纸色，背景若渐变，首帧二者同色。
+  expect(css['.df-sword button'].transition ?? '').not.toMatch(
+    /(?:all|background|color)/,
+  );
   expect(css['.df-sword-choices']['grid-template-columns']).toBe(
     'repeat(6, minmax(0, 1fr))',
   );

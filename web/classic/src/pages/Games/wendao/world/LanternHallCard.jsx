@@ -17,19 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, {
-  useCallback,
-  useContext,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Check, ChevronDown, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { gameContextUserId } from '../../common/gameStorage';
-import { useDailySeal } from '../journey/useDailySeal';
+import {
+  useDailySeal,
+  useSealUserId,
+  useSealPanel,
+} from '../journey/useDailySeal';
 import {
   emptyCell,
   lanternHallGrid,
@@ -258,43 +253,19 @@ function LanternHallBoard({ view, locked, submit }) {
 
 function LanternHallSession(props) {
   const { t } = useTranslation();
-  const { view, loading, error, expired, session } = useDailySeal(
-    props,
-    lanternHallPuzzle,
-    t('games.wendao.lanternHall.retry'),
-    props.onRollover,
-  );
-  const panel = useRef(null);
-  const lastFocus = useRef(null);
-  // 仅当原焦点随提交、刷新或换日消失时接续，用户已移到其他位置时不抢焦点。
-  useLayoutEffect(() => {
-    const target = lastFocus.current;
-    const root = panel.current;
-    if (!target || !root) return;
-    const { body, activeElement } = target.ownerDocument;
-    if (activeElement !== body && activeElement !== target) {
-      lastFocus.current = null;
-      return;
-    }
-    if (root.contains(target) && !target.disabled) return;
-    const next =
-      root.querySelector('[data-recover]') ??
-      root.querySelector('[data-cell][tabindex="0"]');
-    // 换日时旧盘可能先卸载，等加载提示或新盘挂载后再接续焦点。
-    if (!next) return;
-    lastFocus.current = next;
-    next.focus();
-  }, [loading, expired, view, error, props.busy]);
-
+  const { view, loading, error, expired, session, focusProps, lastFocus } =
+    useDailySeal(
+      props,
+      lanternHallPuzzle,
+      t('games.wendao.lanternHall.retry'),
+      props.onRollover,
+    );
   const report = view?.done ? view : view?.history;
   return (
     <div
       className='wd-lantern-session'
-      ref={panel}
+      {...focusProps}
       aria-busy={loading && !expired}
-      onFocusCapture={(event) => {
-        lastFocus.current = event.target;
-      }}
     >
       {expired ? (
         <p role='alert' tabIndex={-1} data-recover>
@@ -342,7 +313,7 @@ function LanternHallSession(props) {
               role='status'
               className='wd-lantern-receipt'
               tabIndex={-1}
-              data-recover={view.done ? true : undefined}
+              data-recover={(view.done && !loading && !error) || undefined}
             >
               {t('games.wendao.lanternHall.won', {
                 day: report.day,
@@ -362,18 +333,8 @@ function LanternHallSession(props) {
 function LanternHallPanel(props) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  const confirmed = useRef(null);
-  const firstOpenEpoch = useRef(null);
-  const panel = useRef(null);
-  const toggle = useRef(null);
-  const collapseForNewDay = useCallback(() => {
-    const root = panel.current;
-    if (root?.contains(root.ownerDocument.activeElement))
-      toggle.current?.focus();
-    setOpen(false);
-  }, []);
+  const { open, panel, toggle, onToggle, sessionProps, collapse } =
+    useSealPanel();
   return (
     <section
       ref={panel}
@@ -386,7 +347,7 @@ function LanternHallPanel(props) {
         className='wd-lantern-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((current) => !current)}
+        onClick={onToggle}
       >
         <Lantern />
         <strong>{t('games.wendao.lanternHall.title')}</strong>
@@ -397,10 +358,8 @@ function LanternHallPanel(props) {
         {open && (
           <LanternHallSession
             {...props}
-            pending={pending}
-            confirmed={confirmed}
-            firstOpenEpoch={firstOpenEpoch}
-            onRollover={collapseForNewDay}
+            {...sessionProps}
+            onRollover={collapse}
           />
         )}
       </div>
@@ -409,14 +368,13 @@ function LanternHallPanel(props) {
 }
 
 const LanternHallCard = React.memo(function LanternHallCard(props) {
-  const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
+  const userId = useSealUserId();
+  if (userId === null) return null;
   return (
     <LanternHallPanel
       key={userId}
       {...props}
-      userId={userId ?? undefined}
+      userId={userId}
       get={props.get || defaultGet}
       post={props.post || defaultPost}
     />

@@ -17,9 +17,114 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+// 同一次校验中的别名共用一份拷贝。只复用我们自己冻结的对象，
+// 不缓存外部引用，下一次读盘仍须重新核对网络数据。
+const frozen = new WeakSet();
+export function sealSnapshot(source) {
+  if (!source || typeof source !== 'object') return null;
+  if (frozen.has(source)) return source;
+  const copies = new WeakMap();
+  // 最多两份含昨日战报的盘面和一份 16 步手顺。最深为 inputs[i].history.clues[r][c]。
+  let budget = 256;
+  function copy(value, depth) {
+    if (
+      value === null ||
+      typeof value === 'string' ||
+      typeof value === 'boolean' ||
+      (Number.isFinite(value) && !Object.is(value, -0))
+    )
+      return value;
+    if (typeof value !== 'object' || depth > 4)
+      throw Error('Invalid seal field');
+    if (frozen.has(value)) return value;
+    if (copies.has(value)) {
+      const prior = copies.get(value);
+      if (!prior) throw Error('Circular seal');
+      return prior;
+    }
+    copies.set(value, null);
+    const list = Array.isArray(value);
+    const keys = Reflect.ownKeys(value);
+    budget -= keys.length;
+    if (budget < 0 || keys.length > 17) throw Error('Oversized seal');
+    const target = list ? [] : Object.create(null);
+    if (list) {
+      const length = Object.getOwnPropertyDescriptor(value, 'length');
+      if (
+        !length ||
+        !Object.hasOwn(length, 'value') ||
+        length.value !== keys.length - 1
+      )
+        throw Error('Sparse seal');
+    }
+    for (let i = 0; i < keys.length - Number(list); i++) {
+      const key = list ? String(i) : keys[i];
+      const field = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== 'string' ||
+        !field?.enumerable ||
+        !Object.hasOwn(field, 'value')
+      )
+        throw Error('Invalid seal property');
+      const child = copy(field.value, depth + 1);
+      if (list)
+        Object.defineProperty(target, key, { value: child, enumerable: true });
+      else target[key] = child;
+    }
+    Object.freeze(target);
+    frozen.add(target);
+    copies.set(value, target);
+    return target;
+  }
+  try {
+    return copy(source, 0);
+  } catch {
+    return null;
+  }
+}
+
+export function sealInputs(view, previous, play) {
+  const values = [view, previous ?? null];
+  if (play !== undefined) values.push(play);
+  return sealSnapshot(values) ?? [];
+}
+
+export const sealRecord = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export function validSealDay(day) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const date = Date.parse(day);
+  return (
+    Number.isFinite(date) && new Date(date).toISOString().slice(0, 10) === day
+  );
+}
+
+const fields = new Set([
+  'day',
+  'initial',
+  'par',
+  'done',
+  'full',
+  'solves',
+  'milestones',
+  'tier',
+  'reward',
+  'steps',
+  'final',
+  'history',
+]);
+
 // 每日封印的公开战报共用道印、三档实收与跨日连续性校验。
 export function validSealView(view, previous, rules) {
-  if (typeof view?.day !== 'string') return false;
+  [view, previous] = sealInputs(view, previous);
+  if (
+    !sealRecord(view) ||
+    !validSealDay(view.day) ||
+    Object.keys(view).some((key) => !fields.has(key)) ||
+    (previous !== null && !validSealView(previous, null, rules))
+  )
+    return false;
   const {
     day,
     initial,
@@ -36,8 +141,6 @@ export function validSealView(view, previous, rules) {
   } = view;
   const start = Date.parse(day);
   if (
-    !Number.isFinite(start) ||
-    new Date(start).toISOString().slice(0, 10) !== day ||
     !rules.validInitial(initial, par) ||
     typeof done !== 'boolean' ||
     (full !== undefined && typeof full !== 'boolean') ||
@@ -46,7 +149,11 @@ export function validSealView(view, previous, rules) {
     !Array.isArray(milestones) ||
     milestones.length !== 3 ||
     !milestones.every(
-      (m, i) => m?.at === [1, 5, 15][i] && m.lit === solves >= m.at,
+      (m, i) =>
+        sealRecord(m) &&
+        Object.keys(m).length === 2 &&
+        m.at === [1, 5, 15][i] &&
+        m.lit === solves >= m.at,
     )
   )
     return false;
@@ -67,9 +174,10 @@ export function validSealView(view, previous, rules) {
       (!done ||
         tier !== previous.tier ||
         steps !== previous.steps ||
-        reward?.stone !== previous.reward.stone ||
-        reward?.ore !== previous.reward.ore ||
-        reward?.exp !== previous.reward.exp ||
+        !sealRecord(reward) ||
+        reward.stone !== previous.reward.stone ||
+        reward.ore !== previous.reward.ore ||
+        reward.exp !== previous.reward.exp ||
         !rules.validBoard(final) ||
         final.join() !== previous.final.join())
     )
@@ -92,7 +200,8 @@ export function validSealView(view, previous, rules) {
       return solves - previous.solves <= elapsed - 1 - Number(previous.done);
     }
     return (
-      history?.done === true &&
+      sealRecord(history) &&
+      history.done === true &&
       history.solves === solves &&
       validSealView(
         history,
@@ -103,7 +212,12 @@ export function validSealView(view, previous, rules) {
     );
   }
 
-  if (!rules.validBoard(final)) return false;
+  if (
+    !rules.validBoard(final) ||
+    !sealRecord(reward) ||
+    Object.keys(reward).length !== 3
+  )
+    return false;
   const distance = rules.distance(initial, final);
   const rank = ['steady', 'refined', 'supreme'].indexOf(tier) + 1;
   return (
@@ -116,8 +230,9 @@ export function validSealView(view, previous, rules) {
     (steps - distance) % rules.period === 0 &&
     tier === rules.tier(final, steps, par) &&
     rank > 0 &&
-    reward?.stone === rank * 12 &&
-    (rules.validReward
+    (!Object.hasOwn(rules, 'validSteps') || rules.validSteps(initial, steps)) &&
+    reward.stone === rank * 12 &&
+    (Object.hasOwn(rules, 'validReward')
       ? rules.validReward(reward, rank)
       : reward.ore === rank * 6 &&
         Number.isFinite(reward.exp) &&

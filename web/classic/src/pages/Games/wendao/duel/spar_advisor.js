@@ -27,7 +27,10 @@ const MS_PER_DAY = 86400000;
 const LAST_DAY = Date.UTC(9999, 11, 31) / MS_PER_DAY;
 const invalid = Symbol('invalid');
 const integer = (value, min, max = Number.MAX_SAFE_INTEGER) =>
-  Number.isSafeInteger(value) && value >= min && value <= max;
+  Number.isSafeInteger(value) &&
+  !Object.is(value, -0) &&
+  value >= min &&
+  value <= max;
 
 function record(value) {
   if (!value || typeof value !== 'object' || value === Object.prototype)
@@ -47,7 +50,13 @@ function record(value) {
 // proxies whose descriptor changes between inspections.
 function snapshotReader() {
   const cache = new WeakMap();
-  return (source, key) => {
+  const records = new WeakMap();
+  function isRecord(source) {
+    if (source == null || typeof source !== 'object') return false;
+    if (!records.has(source)) records.set(source, record(source));
+    return records.get(source);
+  }
+  function read(source, key) {
     if (source == null) return undefined;
     if (typeof source !== 'object') return invalid;
     let fields = cache.get(source);
@@ -59,7 +68,7 @@ function snapshotReader() {
     let value = invalid;
     try {
       const arrayField = typeof key === 'number' || key === 'length';
-      if (arrayField ? Array.isArray(source) : record(source)) {
+      if (arrayField ? Array.isArray(source) : isRecord(source)) {
         const field = Object.getOwnPropertyDescriptor(source, key);
         if (!field) value = undefined;
         else if (Object.hasOwn(field, 'value')) value = field.value;
@@ -69,7 +78,8 @@ function snapshotReader() {
     }
     fields.set(key, value);
     return value;
-  };
+  }
+  return { read, isRecord };
 }
 
 function profile(read, source) {
@@ -149,7 +159,7 @@ function sparCandidates(read, data, board, player, activeId) {
 }
 
 export function deriveSparAdvisor(snapshot, day) {
-  const read = snapshotReader();
+  const { read, isRecord } = snapshotReader();
   const hero = read(snapshot, 'hero');
   const world = read(snapshot, 'world');
   const data = read(snapshot, 'data');
@@ -196,14 +206,14 @@ export function deriveSparAdvisor(snapshot, day) {
       read(read(world, 'meditation'), 'active'),
     ],
   ]) {
-    if (values.some(record)) conflicts.push(kind);
-    if (values.some((value) => value != null && !record(value)))
+    if (values.some(isRecord)) conflicts.push(kind);
+    if (values.some((value) => value != null && !isRecord(value)))
       uncertain = true;
   }
   return {
     daily,
     resetAt: current ? resetAt : null,
-    duelOnly: record(active) && !record(battle),
+    duelOnly: isRecord(active) && !isRecord(battle),
     player,
     conflicts,
     uncertain,

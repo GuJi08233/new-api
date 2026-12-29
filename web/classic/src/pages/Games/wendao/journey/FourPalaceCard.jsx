@@ -17,11 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useId, useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { Grid2X2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { useDailySeal } from './useDailySeal';
+import { useDailySeal, useSealUserId, useSealPanel } from './useDailySeal';
 import { fourPalaceConflicts, fourPalacePuzzle } from './four_palace';
 import './four_palace.css';
 
@@ -185,14 +184,19 @@ function FourPalaceBoard({ view, locked, submit, showFeedback }) {
 
 function FourPalaceSession(props) {
   const { t } = useTranslation();
-  const { view, loading, error, expired, session } = useDailySeal(
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
     props,
     fourPalacePuzzle,
     t('games.wendao.fourPalace.retry'),
   );
-  if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
+  if (expired)
+    return (
+      <p role='alert' tabIndex={-1} {...focusProps}>
+        {t('登录已过期，请重新登录')}
+      </p>
+    );
   return (
-    <div className='jn-palace-session' aria-busy={loading}>
+    <div className='jn-palace-session' aria-busy={loading} {...focusProps}>
       {view && !view.done && !view.full && (
         <FourPalaceBoard
           key={view.day}
@@ -204,16 +208,25 @@ function FourPalaceSession(props) {
           }}
         />
       )}
-      {loading && <p role='status'>{t('games.wendao.fourPalace.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} data-recover>
+          {t('games.wendao.fourPalace.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.fourPalace.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('games.wendao.fourPalace.refresh')}
         </button>
       )}
       {view?.done && (
-        <strong role='status' className='jn-palace-hit'>
+        <strong
+          role='status'
+          tabIndex={-1}
+          data-recover={(!loading && !error) || undefined}
+          className='jn-palace-hit'
+        >
           {t('games.wendao.fourPalace.won', {
             day: view.day,
             exp: view.reward.exp,
@@ -231,21 +244,20 @@ function FourPalaceSession(props) {
 function FourPalacePanel({ userId, get, post, onRefresh, busy = false }) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  const confirmed = useRef(null);
-  const firstOpenEpoch = useRef(null);
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
     <section
+      ref={panel}
       className='jn-palace'
       aria-label={t('games.wendao.fourPalace.title')}
     >
       <button
+        ref={toggle}
         type='button'
         className='jn-palace-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
+        onClick={onToggle}
       >
         <Grid2X2 size={22} aria-hidden='true' />
         <strong>{t('games.wendao.fourPalace.title')}</strong>
@@ -261,9 +273,7 @@ function FourPalacePanel({ userId, get, post, onRefresh, busy = false }) {
               post,
               onRefresh,
               busy,
-              pending,
-              confirmed,
-              firstOpenEpoch,
+              ...sessionProps,
             }}
           />
         )}
@@ -273,9 +283,8 @@ function FourPalacePanel({ userId, get, post, onRefresh, busy = false }) {
 }
 
 const FourPalaceCard = React.memo(function FourPalaceCard(props) {
-  const account = useContext(UserContext)?.[0];
-  const userId = account?.user?.id;
-  if (account && !userId) return null;
+  const userId = useSealUserId();
+  if (userId === null) return null;
   return <FourPalacePanel key={userId} {...props} userId={userId} />;
 });
 

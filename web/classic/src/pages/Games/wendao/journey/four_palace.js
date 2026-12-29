@@ -17,6 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import {
+  sealSnapshot,
+  sealInputs,
+  sealRecord,
+  validSealDay,
+} from './seal_view';
+
 const indices = [0, 1, 2, 3];
 const fields = new Set([
   'day',
@@ -52,6 +59,45 @@ function validGrid(grid, clues) {
   );
 }
 
+// 同行、同列、同宫没有重复也可能无解。只寻找第一个可行填法，不保存答案。
+function solvable(clues) {
+  const rows = [0, 0, 0, 0];
+  const cols = [0, 0, 0, 0];
+  const boxes = [0, 0, 0, 0];
+  const empty = [];
+  for (const r of indices) {
+    for (const c of indices) {
+      const box = (r >> 1) * 2 + (c >> 1);
+      const n = clues[r][c];
+      if (!n) {
+        empty.push([r, c, box]);
+        continue;
+      }
+      const bit = 1 << n;
+      if ((rows[r] | cols[c] | boxes[box]) & bit) return false;
+      rows[r] |= bit;
+      cols[c] |= bit;
+      boxes[box] |= bit;
+    }
+  }
+  function fill(i) {
+    if (i === empty.length) return true;
+    const [r, c, box] = empty[i];
+    for (let bit = 2; bit <= 16; bit <<= 1) {
+      if ((rows[r] | cols[c] | boxes[box]) & bit) continue;
+      rows[r] |= bit;
+      cols[c] |= bit;
+      boxes[box] |= bit;
+      if (fill(i + 1)) return true;
+      rows[r] ^= bit;
+      cols[c] ^= bit;
+      boxes[box] ^= bit;
+    }
+    return false;
+  }
+  return fill(0);
+}
+
 // 冲突按行、列、宫独立统计，只标记真正重复的格子。空格不参与比较。
 export function fourPalaceConflicts(grid) {
   const conflicts = { rows: [], columns: [], boxes: [] };
@@ -84,8 +130,30 @@ export function fourPalaceConflicts(grid) {
 }
 
 export function validFourPalaceView(view, previous, grid) {
+  [view, previous, grid] = sealInputs(view, previous, grid);
+  // 同盘重试的校验基准可能是上一轮的未通过回执。
+  if (sealRecord(previous) && previous.retryable === true) {
+    const { conflicts, retryable, ...board } = previous;
+    if (
+      board.done ||
+      board.full ||
+      !(
+        sealRecord(conflicts) &&
+        Object.keys(conflicts).length === 3 &&
+        ['rows', 'columns', 'boxes'].every((key) =>
+          four(conflicts[key], (v) => typeof v === 'boolean'),
+        ) &&
+        ['rows', 'columns', 'boxes'].some((key) => conflicts[key].some(Boolean))
+      )
+    )
+      return false;
+    previous = sealSnapshot(board);
+  }
   if (
-    typeof view?.day !== 'string' ||
+    !sealRecord(view) ||
+    !validSealDay(view.day) ||
+    (previous !== null && !validFourPalaceView(previous)) ||
+    (grid !== undefined && (!previous || previous.done || previous.full)) ||
     Object.keys(view).some((k) => !fields.has(k))
   )
     return false;
@@ -102,8 +170,6 @@ export function validFourPalaceView(view, previous, grid) {
   } = view;
   const date = Date.parse(day);
   if (
-    !Number.isFinite(date) ||
-    new Date(date).toISOString().slice(0, 10) !== day ||
     !validGrid(clues) ||
     !Number.isSafeInteger(solves) ||
     solves < 0 ||
@@ -112,8 +178,7 @@ export function validFourPalaceView(view, previous, grid) {
   )
     return false;
   const count = clues.flat().filter(Boolean).length;
-  if (count < 6 || count > 8 || fourPalaceConflicts(clues).cells.size)
-    return false;
+  if (count < 6 || count > 8 || !solvable(clues)) return false;
 
   const elapsed = previous
     ? (date - Date.parse(previous.day)) / 86400000
@@ -136,14 +201,13 @@ export function validFourPalaceView(view, previous, grid) {
       return false;
   }
   if (grid !== undefined) {
-    if (elapsed !== 0 || full || previous.done || !validGrid(grid, clues))
-      return false;
+    if (elapsed !== 0 || full || !validGrid(grid, clues)) return false;
     const check = fourPalaceConflicts(grid);
     if (done !== (check.cells.size === 0)) return false;
     if (
       !done &&
       (retryable !== true ||
-        !conflicts ||
+        !sealRecord(conflicts) ||
         Object.keys(conflicts).length !== 3 ||
         !Object.keys(check.conflicts).every((key) =>
           four(conflicts[key], (v, i) => v === check.conflicts[key][i]),
@@ -161,7 +225,8 @@ export function validFourPalaceView(view, previous, grid) {
       !full &&
       solves > 0 &&
       history === undefined &&
-      reward?.exp === 10 &&
+      sealRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -174,7 +239,8 @@ export function validFourPalaceView(view, previous, grid) {
     );
   }
   return (
-    history?.done === true &&
+    sealRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validFourPalaceView(history, elapsed === 0 ? previous.history : previous) &&
     date - Date.parse(history.day) === 86400000
@@ -186,11 +252,14 @@ export const fourPalacePuzzle = {
   submitPath: '/solve',
   result: 'four_palace_result',
   request(day, grid) {
-    return {
+    grid = sealSnapshot(grid);
+    if (!validSealDay(day) || !validGrid(grid) || grid.flat().includes(0))
+      return null;
+    return Object.freeze({
       request_id: `palace:${day}:${grid.flat().join('')}`,
       expected_day: day,
       grid,
-    };
+    });
   },
   validate: validFourPalaceView,
   validateSubmission: validFourPalaceView,

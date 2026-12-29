@@ -22601,7 +22601,7 @@
     "games.wendao.swordStance.miss": "Missed",
     "games.wendao.swordStance.again": "Select a missed round, change your stance and try again.",
     "games.wendao.swordStance.submit": "Submit five stances",
-    "games.wendao.swordStance.won": "All five countered! +{{exp}} cultivation today",
+    "games.wendao.swordStance.won": "All five countered! +{{exp}} cultivation",
     "games.wendao.swordStance.history": "Yesterday’s perfect run · +{{exp}} cultivation",
     "games.wendao.swordStance.total": "Perfect runs · {{n}}",
     "games.wendao.swordStance.loading": "Checking stances…",

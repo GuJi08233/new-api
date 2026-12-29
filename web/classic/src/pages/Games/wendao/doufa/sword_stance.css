@@ -59,7 +59,7 @@ For commercial licensing, please contact support@quantumnous.com
   color: var(--sword-ink);
   font: inherit;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: none;
 }
 .df-sword button:enabled:hover {
   border-color: var(--sword-jade);

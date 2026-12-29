@@ -17,6 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import {
+  sealSnapshot,
+  sealInputs,
+  sealRecord,
+  validSealDay,
+} from '../journey/seal_view';
+
 const goal = [1, 2, 3, 4, 5];
 
 function validBoard(board) {
@@ -38,12 +45,16 @@ export function jadeSortInversions(board) {
   return count;
 }
 
+const validSwaps = (swaps) =>
+  Array.isArray(swaps) &&
+  swaps.length <= 10 &&
+  swaps.every((i) => Number.isInteger(i) && i >= 0 && i <= 3);
+
 export function replayJadeSort(initial, swaps) {
-  if (!validBoard(initial) || !Array.isArray(swaps) || swaps.length > 10)
-    return null;
+  [initial, swaps] = sealSnapshot([initial, swaps]) ?? [];
+  if (!validBoard(initial) || !validSwaps(swaps)) return null;
   const board = initial.slice();
   for (const i of swaps) {
-    if (!Number.isInteger(i) || i < 0 || i > 3 || Object.is(i, -0)) return null;
     [board[i], board[i + 1]] = [board[i + 1], board[i]];
   }
   return board;
@@ -63,9 +74,12 @@ const fields = new Set([
 ]);
 
 export function validJadeSortView(view, previous, swaps) {
+  [view, previous, swaps] = sealInputs(view, previous, swaps);
   if (
-    typeof view?.day !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
+    !sealRecord(view) ||
+    !validSealDay(view.day) ||
+    (previous !== null && !validJadeSortView(previous)) ||
+    (swaps !== undefined && (!previous || previous.done || previous.full)) ||
     Object.keys(view).some((k) => !fields.has(k))
   )
     return false;
@@ -83,8 +97,6 @@ export function validJadeSortView(view, previous, swaps) {
   } = view;
   const date = Date.parse(day);
   if (
-    !Number.isFinite(date) ||
-    new Date(date).toISOString().slice(0, 10) !== day ||
     !validBoard(initial) ||
     par !== jadeSortInversions(initial) ||
     par < 4 ||
@@ -134,7 +146,8 @@ export function validJadeSortView(view, previous, swaps) {
       steps === par &&
       validBoard(final) &&
       final.join() === goal.join() &&
-      reward?.exp === 10 &&
+      sealRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -148,7 +161,8 @@ export function validJadeSortView(view, previous, swaps) {
     );
   }
   return (
-    history?.done === true &&
+    sealRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validJadeSortView(history, elapsed === 0 ? previous.history : previous) &&
     date - Date.parse(history.day) === 86400000
@@ -156,11 +170,13 @@ export function validJadeSortView(view, previous, swaps) {
 }
 
 export function jadeSortRequest(day, swaps) {
-  return {
+  swaps = sealSnapshot(swaps);
+  if (!validSealDay(day) || !validSwaps(swaps) || swaps.length < 4) return null;
+  return Object.freeze({
     request_id: `jade:${day}:${swaps.join('')}`,
     expected_day: day,
     swaps,
-  };
+  });
 }
 
 export const jadeSortPuzzle = {
