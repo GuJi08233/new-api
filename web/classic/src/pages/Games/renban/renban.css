@@ -1,0 +1,536 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.renban-page {
+  --gold: #7b4412;
+  --jade: #07585a;
+  --ink: #102f3a;
+  --haze: #364f60;
+  --border: #24576330;
+  --rose: #9a1837;
+  --panel: #fcfffe;
+  --accent: #43759116;
+  --paper: #edf6f4;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #77baac25, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #b8d4cb26, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .renban-page {
+  --gold: #ffda90;
+  --jade: #8cebd8;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #a7b8ff38;
+  --rose: #ffb1b7;
+  --panel: #102b3b;
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .renban-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.renban-page *,
+.renban-page *::before,
+.renban-page *::after {
+  box-sizing: border-box;
+}
+.renban-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.renban-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.renban-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  touch-action: manipulation;
+  color: inherit;
+}
+.renban-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.renban-page button:disabled {
+  color: var(--haze);
+  border-style: dashed;
+  cursor: default;
+}
+.renban-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.renban-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.renban-page button.renban-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffba69, #ffda90 54%, #ffc36d);
+  color: #092d31;
+  border-color: #edaa50;
+  box-shadow: 0 5px 20px #c5913c32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.renban-page svg {
+  flex-shrink: 0;
+}
+.renban-page [role='alert'] {
+  color: var(--rose);
+}
+.renban-page > p,
+.renban-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.renban-bar,
+.renban-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.renban-bar,
+.renban-brand,
+.renban-bar span,
+.renban-page h2,
+.renban-tools,
+.renban-actions,
+.renban-round,
+.renban-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.renban-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.renban-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.renban-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.renban-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.renban-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.renban-side {
+  display: grid;
+  gap: 14px;
+}
+.renban-content :is(main, aside) {
+  min-width: 0;
+}
+.renban-stage,
+.renban-side section,
+.renban-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.renban-side section,
+.renban-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 21px;
+}
+.renban-side h2,
+.renban-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.renban-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.renban-best b {
+  color: var(--jade);
+}
+.renban-side h3 {
+  font-size: 15px;
+}
+
+.renban-example {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.renban-example span {
+  display: flex;
+  color: var(--jade);
+  border: 2px dashed currentColor;
+  border-radius: 8px;
+}
+.renban-example b {
+  padding: 3px 8px;
+}
+.renban-example b + b {
+  border-left: 1px solid var(--border);
+}
+.renban-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.renban-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.renban-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #808cd91c, transparent 67%), var(--panel);
+}
+.renban-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #82c8b733, transparent 43%),
+    radial-gradient(circle, #2c766a29 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.renban-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 176px);
+  aspect-ratio: 1;
+  border: 1px solid #2d786a73;
+  border-radius: 24%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #7e85c53d,
+    0 0 60px #1a78652b;
+  margin: 10px auto;
+}
+.renban-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.renban-intro > p {
+  max-width: min(100%, 27em);
+  font-size: 15px;
+}
+.renban-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.renban-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.renban-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.renban-actions,
+.renban-tools,
+.renban-win h2 {
+  justify-content: center;
+}
+.renban-actions p {
+  width: 100%;
+}
+.renban-round,
+.renban-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.renban-round strong {
+  color: var(--gold);
+}
+.renban-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.renban-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+.renban-status[data-state='good'],
+.renban-win {
+  color: var(--jade);
+}
+.renban-status[data-state='bad'] {
+  color: var(--rose);
+}
+.renban-win {
+  margin-bottom: 18px;
+}
+.renban-win h2 {
+  font-size: 21px;
+}
+
+.renban-board {
+  contain: layout style;
+  --edge: #143b46;
+  --line: #744198;
+  --active: #bbede6;
+  --related: #e5f5f2;
+  --incorrect: #ffe4e8;
+  width: min(100%, calc(var(--n) * 76px));
+  margin: 14px auto;
+  outline: 3px solid var(--edge);
+  border-radius: 3px;
+  background: var(--panel);
+  user-select: none;
+}
+:is(.dark, [theme-mode='dark']) .renban-board {
+  --edge: #b7d4da;
+  --line: #e3b7ff;
+  --active: #234958;
+  --related: #173a45;
+  --incorrect: #482337;
+}
+.renban-board [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.renban-board .renban-cell {
+  position: relative;
+  padding: 0;
+  border: 0 solid var(--edge);
+  border-radius: 0;
+  font:
+    600 clamp(21px, 5.5vw, 31px)/1 system-ui,
+    sans-serif;
+  color: var(--jade);
+  aspect-ratio: 1;
+  width: 100%;
+  background: transparent;
+  transition: none;
+}
+.renban-board .renban-cell[data-fixed='true'] {
+  font-weight: 850;
+  color: var(--ink);
+}
+.renban-cell[data-peer='true'] {
+  background: var(--related);
+}
+.renban-board .renban-cell[aria-selected='true'] {
+  background: var(--active);
+  box-shadow: inset 0 0 0 3px var(--jade);
+}
+.renban-board .renban-cell[aria-invalid='true'] {
+  color: var(--rose);
+  background: var(--incorrect);
+  text-decoration: underline wavy;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+.renban-board .renban-cell:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+  z-index: 1;
+}
+.renban-cage {
+  position: absolute;
+  pointer-events: none;
+  border: dashed var(--line);
+}
+.renban-pad {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px auto 10px;
+}
+.renban-pad button {
+  padding: 0;
+  width: clamp(44px, 8vw, 54px);
+  font-size: 20px;
+  color: var(--jade);
+}
+.renban-tools {
+  margin: 10px auto;
+}
+.renban-stage > .renban-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .renban-page button:enabled:not(.renban-cell):not(.renban-primary):hover,
+  .renban-page a:hover {
+    color: var(--jade);
+    border-color: currentColor;
+  }
+  .renban-page .renban-primary:enabled:hover {
+    box-shadow: 0 4px 16px #e7963e77;
+  }
+  .renban-cell:hover {
+    outline: 2px solid var(--jade);
+    outline-offset: -2px;
+  }
+}
+@media (max-width: 980px) {
+  .renban-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .renban-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .renban-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .renban-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .renban-pad {
+    gap: 3px;
+  }
+  .renban-brand {
+    display: none;
+  }
+  .renban-content,
+  .renban-bar {
+    padding-inline: 10px;
+  }
+  .renban-bar {
+    min-height: 56px;
+  }
+  .renban-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .renban-stage {
+    padding: 10px 12px 16px;
+  }
+  .renban-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .renban-tools,
+  .renban-levels {
+    gap: 6px;
+  }
+  .renban-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .renban-levels strong {
+    font-size: 19px;
+  }
+  .renban-status {
+    font-size: 13px;
+  }
+}
+/* Fit the 300px verification widget within the narrowest intro panel. */
+@media (max-width: 346px) {
+  .renban-stage {
+    padding-inline: 6px;
+  }
+  .renban-content {
+    padding-inline: 6px;
+  }
+  .renban-intro .game-turnstile {
+    zoom: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .renban-page button {
+    transition: none;
+  }
+}

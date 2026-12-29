@@ -17066,3 +17066,69 @@ test('Fourwinds localizes ray geometry, controls and receipts in all seven langu
     }
   }
 });
+
+test('Renban Sudoku localizes every group, box and control in all seven languages', () => {
+  const prefix = 'games.renban.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/renban/index.jsx',
+    'pages/Games/renban/RenbanGame.jsx',
+    'pages/Games/renban/Board.jsx',
+    'pages/Games/renban/request.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.renban\.\w+)['"]/g))
+      used.add(key);
+  }
+  const variables = {
+    board: ['size', 'size'],
+    given: ['digit'],
+    entered: ['digit'],
+    group: ['count', 'id'],
+    cell: ['box', 'col', 'row', 'state'],
+    progress: ['filled', 'total'],
+    recover: ['id'],
+  };
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(57);
+  const names = { 'zh-CN': '连号组数独', 'zh-TW': '連號組數獨', ja: '連番ナンプレ', en: 'Renban Sudoku' };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (names[lang]) expect(translation[prefix + 'name']).toBe(names[lang]);
+    expect(translation[prefix + 'units'], lang).toContain('N×N');
+    expect(translation[prefix + 'example'], lang).toMatch(/3.*1.*2.*1.*2.*3/);
+    if (lang === 'ja') {
+      for (const field of ['name', 'groups', 'units', 'tip']) {
+        expect(translation[prefix + field]).toMatch(/\p{Script=Han}/u);
+        expect(translation[prefix + field]).toMatch(/[ぁ-んァ-ヶ]/u);
+      }
+    }
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(
+          /[邻红绿标达难盘线侧续选关连边页储奖额币规则这过认请题码键进简头复开闭环处长两总从图实显记联涂黑应损坏]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[组独虚围体内顺后须输宫变弯号画点个转处长两总从断图实显记续联换对邻红绿标达难盘线侧选关连边页储奖额币规则这过认请题数码键横进简头复开闭环区签读预览设余级门条涂应损坏谜弃确载继满网张试发游戏账圆异让与仅间]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -5957,6 +5957,23 @@ export const FourwindsIcon = createGameIcon('FourwindsIcon', (id) => (
   </>
 ));
 
+// 连数数独：彩色连通笼和一条连续数字链。
+export const RenbanIcon = createGameIcon('RenbanIcon', (id) => (
+  <>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill='#10293a' />
+    <g stroke='#6ee7c8' strokeWidth='1.2' fill='#1d5960'>
+      <rect x='4' y='4' width='11' height='11' rx='3' />
+      <rect x='16.5' y='4' width='11.5' height='11' rx='3' fill='#6d4f78' />
+      <rect x='4' y='16.5' width='11' height='11.5' rx='3' fill='#81672b' />
+      <rect x='16.5' y='16.5' width='11.5' height='11.5' rx='3' fill='#22526f' />
+    </g>
+    <path d='M7 10h18M7 22h18' stroke='#fef3c7' strokeWidth='1.5' strokeDasharray='2 2' />
+    <g fill='#f8fafc' fontSize='6.5' fontWeight='800' textAnchor='middle'>
+      <text x='9.5' y='13'>1</text><text x='16' y='13'>2</text><text x='22.5' y='13'>3</text>
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -6054,6 +6071,7 @@ export const BESPOKE_GAME_ICONS = {
   sandwich: SandwichIcon,
   antiknight: AntiknightIcon,
   fourwinds: FourwindsIcon,
+  renban: RenbanIcon,
   herugolf: HerugolfIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
