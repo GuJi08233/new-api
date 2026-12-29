@@ -1,0 +1,630 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.herugolf-page {
+  --gold: #7b4412;
+  --jade: #07584b;
+  --ink: #102f3a;
+  --haze: #364f60;
+  --border: #24576330;
+  --rose: #9a1837;
+  --panel: #fcfffe;
+  --accent: #43759116;
+  --paper: #eef6ef;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #7abd911e, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #419e8e24, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .herugolf-page {
+  --gold: #ffda90;
+  --jade: #98f4c5;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #89d8bf38;
+  --rose: #ff9586;
+  --panel: #102b3b;
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .herugolf-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.herugolf-page *,
+.herugolf-page *::before,
+.herugolf-page *::after {
+  box-sizing: border-box;
+}
+.herugolf-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.herugolf-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.herugolf-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  touch-action: manipulation;
+  color: inherit;
+}
+.herugolf-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.herugolf-page button:disabled {
+  color: var(--haze);
+  border-style: dashed;
+  cursor: default;
+}
+.herugolf-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.herugolf-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.herugolf-page button.herugolf-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffba69, #ffda90 54%, #ffc36d);
+  color: #092d31;
+  border-color: #edaa50;
+  box-shadow: 0 5px 20px #c5913c32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.herugolf-page svg {
+  flex-shrink: 0;
+}
+.herugolf-page [role='alert'] {
+  color: var(--rose);
+}
+.herugolf-page > p,
+.herugolf-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.herugolf-bar,
+.herugolf-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.herugolf-bar,
+.herugolf-brand,
+.herugolf-bar span,
+.herugolf-page h2,
+.herugolf-tools,
+.herugolf-actions,
+.herugolf-round,
+.herugolf-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.herugolf-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.herugolf-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.herugolf-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.herugolf-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.herugolf-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.herugolf-side {
+  display: grid;
+  gap: 14px;
+}
+.herugolf-content :is(main, aside) {
+  min-width: 0;
+}
+.herugolf-stage,
+.herugolf-side section,
+.herugolf-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.herugolf-side section,
+.herugolf-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 21px;
+}
+.herugolf-side h2,
+.herugolf-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.herugolf-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.herugolf-best b {
+  color: var(--jade);
+}
+.herugolf-side h3 {
+  font-size: 15px;
+}
+.herugolf-rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.herugolf-rule svg {
+  width: 76px;
+  color: var(--jade);
+  stroke: currentColor;
+  fill: none;
+  stroke-linejoin: round;
+}
+.herugolf-rule text {
+  fill: currentColor;
+  font:
+    bold 16px system-ui,
+    sans-serif;
+  stroke: none;
+}
+
+.herugolf-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.herugolf-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.herugolf-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #52ad7e1c, transparent 67%), var(--panel);
+}
+.herugolf-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #60c09832, transparent 43%),
+    radial-gradient(circle, #35755628 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.herugolf-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 176px);
+  aspect-ratio: 1;
+  border: 1px solid #29795f73;
+  border-radius: 24%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #3585693d,
+    0 0 60px #23815b38;
+  margin: 10px auto;
+}
+.herugolf-intro-art::before,
+.herugolf-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.herugolf-intro-art::before {
+  top: 0;
+}
+.herugolf-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.herugolf-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.herugolf-intro > p {
+  max-width: min(100%, 27em);
+  font-size: 15px;
+}
+.herugolf-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.herugolf-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.herugolf-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.herugolf-actions,
+.herugolf-tools,
+.herugolf-win h2 {
+  justify-content: center;
+}
+.herugolf-actions p {
+  width: 100%;
+}
+.herugolf-round,
+.herugolf-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.herugolf-round strong {
+  color: var(--gold);
+}
+.herugolf-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.herugolf-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+/* Reserve the tallest localized hint so a warning never moves the board
+   underneath a finger. Only the current hint is visible and announced. */
+.herugolf-hints {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.herugolf-hints span {
+  grid-area: 1 / 1;
+}
+.herugolf-hints span[aria-hidden='true'] {
+  visibility: hidden;
+}
+.herugolf-hints span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.herugolf-status[data-state='good'],
+.herugolf-win {
+  color: var(--jade);
+}
+.herugolf-status[data-state='bad'] {
+  color: var(--rose);
+}
+.herugolf-win {
+  margin-bottom: 18px;
+}
+.herugolf-win h2 {
+  font-size: 21px;
+}
+
+.herugolf-board {
+  contain: layout style;
+  width: min(100%, 534px);
+  margin: 0 auto;
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  border: 3px solid #397365;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: repeat(var(--size), 1fr);
+  background: #f3faec;
+  color: #103e32;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 16px #12382818;
+  --grass: #d8efcf;
+  --pool: #a3deef;
+  --wave: #0c5272;
+  --stroke: #194f48;
+  --line: #315e4b45;
+  --target: #5a4000;
+  --active: #7a3300;
+  --warning: #a30526;
+  --flag: #a31238;
+}
+:is(.dark, [theme-mode='dark']) .herugolf-board {
+  border-color: #72ac99;
+  background: #0f2a2b;
+  color: #e5fff0;
+  --grass: #1c463c;
+  --pool: #123d5a;
+  --wave: #80d3ff;
+  --stroke: #b9f3dc;
+  --line: #aae5c43d;
+  --target: #ffed9a;
+  --active: #ffbf63;
+  --warning: #ffa1a9;
+  --flag: #ffacb1;
+}
+.herugolf-course {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+}
+.herugolf-course .grass {
+  fill: var(--grass);
+}
+.herugolf-course .pool {
+  fill: var(--pool);
+}
+.herugolf-course .ripples {
+  fill: none;
+  stroke: var(--wave);
+  stroke-width: 4;
+}
+.herugolf-course .flight {
+  fill: none;
+  stroke: var(--stroke);
+  stroke-width: 8;
+  stroke-dasharray: 10 15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.herugolf-course .flight[data-active='true'] {
+  stroke: var(--active);
+}
+.herugolf-course .ball circle {
+  fill: #fffdf5;
+  stroke: #19534a;
+  stroke-width: 5;
+}
+.herugolf-course text {
+  font:
+    800 52px system-ui,
+    sans-serif;
+  fill: #123735;
+}
+.herugolf-course .landing circle,
+.herugolf-course .sunk circle {
+  fill: #07594c;
+  stroke: #e0ffe6;
+  stroke-width: 4;
+}
+.herugolf-course .landing text {
+  fill: white;
+  font-size: 34px;
+}
+.herugolf-course .cup ellipse {
+  fill: #061d24;
+  stroke: var(--stroke);
+  stroke-width: 3;
+}
+.herugolf-course .flag {
+  fill: var(--flag);
+}
+.herugolf-course .target {
+  fill: none;
+  stroke: var(--target);
+  stroke-width: 6;
+  stroke-dasharray: 14 7;
+}
+.herugolf-board [role='row'] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--size), 1fr);
+}
+.herugolf-board [role='gridcell'] {
+  box-shadow: inset -1px -1px var(--line);
+  cursor: pointer;
+  min-width: 0;
+  outline: none;
+}
+.herugolf-board [aria-disabled='true'] {
+  cursor: default;
+}
+.herugolf-board [aria-selected='true'] {
+  box-shadow: inset 0 0 0 3px var(--active);
+  background: #ffb74417;
+}
+.herugolf-board [role='gridcell']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+.herugolf-board [aria-invalid='true'] {
+  box-shadow: inset 0 0 0 4px var(--warning);
+  background: #ff324115;
+}
+.herugolf-tools {
+  margin: 9px auto 10px;
+}
+.herugolf-stage > .herugolf-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .herugolf-page button:enabled:hover,
+  .herugolf-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .herugolf-page button.herugolf-primary:enabled:hover {
+    box-shadow: 0 0 22px #f3b3575e;
+    color: #181626;
+    border-color: #edaa50;
+  }
+  .herugolf-board
+    [role='gridcell'][aria-disabled='false'][aria-invalid='false']:hover {
+    background: #eeb44e16;
+  }
+}
+@media (max-width: 980px) {
+  .herugolf-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .herugolf-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .herugolf-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .herugolf-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .herugolf-brand {
+    display: none;
+  }
+  .herugolf-content,
+  .herugolf-bar {
+    padding-inline: 10px;
+  }
+  .herugolf-bar {
+    min-height: 56px;
+  }
+  .herugolf-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .herugolf-stage {
+    padding: 10px 12px 16px;
+  }
+  .herugolf-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .herugolf-tools,
+  .herugolf-levels {
+    gap: 6px;
+  }
+  .herugolf-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .herugolf-levels strong {
+    font-size: 19px;
+  }
+  .herugolf-status {
+    font-size: 13px;
+  }
+}
+/* Fit the 300px verification widget within the narrowest intro panel. */
+@media (max-width: 346px) {
+  .herugolf-intro .game-turnstile {
+    zoom: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .herugolf-page button {
+    transition: none;
+  }
+}

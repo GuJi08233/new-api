@@ -92,6 +92,9 @@ API.interceptors.request.use((config) => {
   const uid = getUserIdFromLocalStorage();
   if (uid && uid !== -1) {
     config.headers['New-API-User'] = uid;
+  } else if (config.requireFreshUserHeader) {
+    // 验证重试会复制上一次的请求头。读不到当前账号时让调用方的身份检查拒绝发送。
+    config.headers.delete('New-API-User');
   }
   return config;
 });

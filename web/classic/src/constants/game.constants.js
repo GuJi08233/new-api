@@ -393,6 +393,11 @@ export const getGameLevelNames = (t) => ({
     t('games.kuroshuto.medium'),
     t('games.kuroshuto.hard'),
   ],
+  herugolf: [
+    t('games.herugolf.easy'),
+    t('games.herugolf.medium'),
+    t('games.herugolf.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -617,6 +622,7 @@ export const GAME_ORDER = [
   'kuroshiro',
   'reflectlink',
   'kuroshuto',
+  'herugolf',
   'moonsun',
   'nurimisaki',
   'corral',
@@ -782,6 +788,7 @@ export const GAME_SECTIONS = [
       'kuroshiro',
       'reflectlink',
       'kuroshuto',
+      'herugolf',
       'moonsun',
       'nurimisaki',
       'corral',
@@ -1582,6 +1589,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.kuroshuto.description'),
     score: 'level',
     scoreName: t('games.kuroshuto.score'),
+    isNew: true,
+  },
+  herugolf: {
+    kind: 'skill',
+    name: t('games.herugolf.name'),
+    description: t('games.herugolf.description'),
+    score: 'level',
+    scoreName: t('games.herugolf.score'),
     isNew: true,
   },
   moonsun: {
