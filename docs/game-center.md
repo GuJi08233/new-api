@@ -161,7 +161,7 @@
 
 ### 小游戏卫生守卫
 
-[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)的 `gamesToCheck` 覆盖 **117 款小游戏**，要求每款都有测试与样式文件，无 DOM 测试的静态依赖链不能引入 Semi UI，无限动画须响应系统减弱动效设置。其中 `lightweightGames` 的 **111 款**还禁止非测试 JS/JSX 直接引入 Semi UI。另 6 款为 `suika`、`blockblast`、`ballz`、`triplematch`、`solitaire`、`wordle`。守卫和待结算恢复各覆盖 117 款，两份清单有 111 款重合。下表按首页分区列出守卫检查的全部游戏。
+[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)的 `gamesToCheck` 覆盖 **117 款小游戏**，要求每款都有测试与样式文件，无 DOM 测试的静态依赖链不能引入 Semi UI，无限动画须响应系统减弱动效设置。其中 `lightweightGames` 的 **111 款**还禁止非测试 JS/JSX 直接引入 Semi UI。另 6 款为 `suika`、`blockblast`、`ballz`、`triplematch`、`solitaire`、`wordle`。守卫和待结算恢复各覆盖 117 款，两份清单有 111 款重合。下表按首页分区列出守卫检查的全部游戏。在 `web/classic/` 运行 `bun test ./src/pages/Games/wendao/ci_hygiene.test.js` 可复查守卫。
 
 | 分区 | 支持恢复待结算内容 | 其他检查对象 |
 | --- | --- | --- |
@@ -218,12 +218,12 @@
 - **九幽四系流派羁绊（Round 8G）**按本轮祝福分为剑意、雷法、丹体、身法，同系 2 件激活、3 件升级，结束后可复制构筑战报。游戏币仍按打通重数结算。
 - **仙盟周首领战报（Round 8C）**按盟累计，成员离开保留绘阵进度。**仙盟周悬赏（8H）**分捐献、相助、讨伐三项，各满 6 次后本周出力者可领赏。**仙门论道宴（11N）**每日首次举杯领茶礼，满 3、5、8 人可补领祥瑞。换盟沿用个人周、日领取记录。
 - **新手引路（Round 9D）**从已有进度推导创角、首胜、初探洞府、丹器入门、广开山门 5 步，散修完成每日功课也能毕业。历练胜利、摇树等操作可点亮三选一的**灵光奇遇卡（9C）**，每日最多 6 张，每张保留 30 分钟。
-- 历练法器页的**流派构筑工作台（Round 10E）**可预览散搭或 3 套预设的评分、属性、套装与灵兽共鸣差异，再去试剑或应用。**剑诀秘录（12P）**按五种流派做本地体检，列出达成度与优先补齐项。
+- 历练「法宝与行囊」中的**流派构筑工作台（Round 10E）**可预览散搭或 3 套预设的评分、属性、套装与灵兽共鸣差异，再去试剑或应用。**剑诀秘录（12P）**按五种流派做本地体检，列出达成度与优先补齐项。
 - 世界页的**每日问卦求签（Round 10I）**可获与灵潮叠加的祝福，未抽到上上签可花灵石焚香改运一次。**聚宝奇珍阁（10J）**每天上架 4 格折扣货物，可用灵石刷新 3 次。兽苑的**灵兽寻宝巡游（10K）**可同时派出 2 只闲置灵兽，三处目的地分别耗时 2、4、8 小时。
 - 风云榜的**修仙道牒（Round 10G）**可查看、复制本人或道友的境界、称号、道印、法器、灵兽与图鉴等进度。`GET /api/game/wendao/dao-card?user_id=…` 查看他人时只读榜单投影，仙盟名与贡献仅本人可见。
 - 宗门每日功课面板中的**仙途日课（Round 12O）**按当天行为计算活跃度，满 30/60/100 分可分档领礼盒。掌门每日可汲取**宗门灵泉（12R）**，有弟子时随机一人顿悟，连续第 7 日紫气降临，资源翻倍。
 - **本命法器与灵宝蜕仙、仙府洞天 5 主题、奇经八脉、万灵图鉴与灵脉聚宝盆**：洞府器室提供兵印/道袍/玉佩/步履四槽装备锻造（可选灵药催化）、`+0 → +5` 器魂注灵强化、**「灵宝蜕仙」**（`+5` 灵宝消耗器魂/灵石/七彩莲直接蜕变为仙器并保留强化、灵纹与词条）、6 种**灵纹附魔**、同槽高强**灵韵继承**、单条副词条锁定重铸、分解熔炼、**一键批量熔炼低品法器**（自动保护已穿戴与配装方案法器）、灵力评分与历练掉落，支持五品阶随机词条、五行 2/4 件套效果与 **3 套战斗配装方案**一键原子切换（联动四槽法器、法宝/法术与出战灵兽）；洞府新增 **5 座水墨「仙府洞天」画境主题**（每解锁额外主题提升聚宝盆产率 +3%，最高 +12%），丹室支持**一键收取全部丹炉**，兽苑支持**一键喂满今日次数**；洞府屋子总等级 ≥ 4 级开启**灵脉聚宝盆**（24 小时自动凝聚灵石、灵草、玄铁与器魂，满 10 分钟即可一键收取，零游戏币）；兽苑新增**万灵图鉴与 4 项永久灵兽羁绊**（历史拥有自动回填）及「灵兽洗髓」资质提升；洞府「经脉」开放八条奇经八脉星图（0–3 重，消耗灵石与器魂，支持散功重修全返器魂），在属性明细、闭关/灵兽/锻造与历练斗法中生效（严格隔离于发游戏币的九幽秘境）。
-- **合体新境、归墟星宫第二幕、四大地域奇遇、问道路引与 50 项仙途图鉴**：最高境界拓展至**合体境（`MaxRealm = 6`）**与洞府 **14 级**上限；除苏青禾「药香」、林牧「剑庐旧事」外，青岚山「井底回灯」、赤霞原「残炉寻火」、北冥寒渊「冰碑听剑」、万妖林「青狐问铃」四大地域山河奇遇解谜线全数开放，第五章尾声后向全身份开放 **10 节点**终局新篇「归墟海」（含守阵古尊掉落 `guixu_core`、双结局界碑、炼虚深海三关与沧溟古鲲、`gx_throne` 掉落合体机缘 `star_jade`，以及合体星宫第二幕**界外星门 `gx_void_gate`**与**太初星君 `gx_star_emperor`**，首通赐器魂与必得灵宝/仙器），同步开放世界第六地域「归墟海」（游历产器魂、归墟星脉 +95% 打坐、第五座下院）以及每日轮换的六大「沧澜天地灵潮」与配套山河奇遇。九幽秘境新增「神秘祭坛」奇遇房、0–3 级可选劫数挑战（+20%/劫道韵与宗门带回材料，游戏币规则不变）与 4 项新祝福（共 20 项）。顶栏新增 100% 免费零游戏币的 10 档月度通行证**「问道路引」**（自动累计道行点，支持一键领取，满档必得灵宝/仙器法器），「仙途图鉴」扩展至 **50 项**服务端校验里程碑与 **43 个**可佩戴称号（仅发修仙资源与称号，不发游戏币）。
+- **合体新境、归墟星宫第二幕、四大地域奇遇、问道路引与 50 项仙途图鉴**：最高境界拓展至**合体境（`MaxRealm = 6`）**与洞府 **14 级**上限；除苏青禾「药香」、林牧「剑庐旧事」外，青岚山「井底回灯」、赤霞原「残炉寻火」、北冥寒渊「冰碑听剑」、万妖林「青狐问铃」四大地域山河奇遇解谜线全数开放，第五章尾声后向全身份开放 **10 节点**终局新篇「归墟海」（含守阵古尊掉落 `guixu_core`、双结局界碑、炼虚深海三关与沧溟古鲲、`gx_throne` 掉落合体机缘 `star_jade`，以及合体星宫第二幕**界外星门 `gx_void_gate`**与**太初星君 `gx_star_emperor`**，首通赐器魂与必得灵宝/仙器），同步开放世界第六地域「归墟海」（游历产器魂、归墟星脉 +95% 打坐、第五座下院）以及每日轮换的六大「沧澜天地灵潮」与配套山河奇遇。九幽秘境新增「神秘祭坛」奇遇房、0–3 级可选劫数挑战（+20%/劫道韵与宗门带回材料，游戏币规则不变）与 4 项新祝福（共 20 项）。顶栏新增 100% 免费零游戏币的 10 档月度通行证**「问道路引」**（自动累计道行点，支持一键领取，满档掉落灵宝或仙器，无法入袋时须先确认熔炼），「仙途图鉴」扩展至 **50 项**服务端校验里程碑与 **43 个**可佩戴称号（仅发修仙资源与称号，不发游戏币）。
 - **宗门苍穹远征、弟子佩印、护山大阵、多维风云榜与仙盟协作**：世界页支持游历（固定出发实力，单次上限 12 小时）与灵脉打坐（提高自然闭关倍率，与游历/斗法互斥）；主殿三级后可在异地建 1–3 级[下院](../pkg/wendao/outpost.go)派驻 2–4 名筑基弟子，开启 `0–5` 级五行**护山大阵**（金/木/水/火/土五阵切换，分别增益战力、灵田、修炼、炼丹与矿产），并派遣 2–3 名弟子开展三阶段交互式**「苍穹远征」**（焚天古墟、北冥冰宫、归墟星岛，强攻/稳健/撤离抉择）；掌门可赐予弟子专属**佩印**（青锋剑印/玄铁甲印/灵玉符印）；金丹师长可收亲传弟子（自然修为 +15%）；宗门提供四大执事任职、三条永久弟子奇遇与山门纪事碑、论剑 6 段位与月度四档赛季里程碑、风云榜七榜并行（修为榜、**法器榜**、**星渊榜**、九幽秘境榜、**渡劫榜**、宗门论剑榜、仙盟榜，附「我的战帖概况卡」与「切磋」异步镜像斗法）、万宝阁分类筛选/排序/快捷定价与**器魂交易**，以及仙盟三套 ISO 周轮换首领、12 笔「合力绘阵」八卦星阵画卷、每日同门「灵气相助」与个人贡献每周限兑的「仙盟藏宝库」（跨盟共享周上限）。
 - **Round 13–14** 在试剑台新增剑心试炼，宗门开放山门景致、师徒传功、游商议价坊、丹炉控火温养和论道台每日一问。九幽战记与本周仙报可回顾进度，万灵羁绊谱、法宝幻化衣橱、词条图鉴、九州风物图鉴和成就碑道号各有独立的收集条件。
 - **Round 15–16** 将药园节气与灵植图鉴、仙盟同心祈愿、周天经脉共鸣、灵树晨露和器魂共鸣纳入日常修行。心魔镜、仙途手札、藏经楼焚香温书、星渊塔锦囊与周箱、灵兽抚灵、青云奇匣和仙盟周天星盘分别提供挑战、回顾和周期奖励。
@@ -239,15 +239,15 @@
 | --- | --- | --- |
 | Round 20 | 世界「灵脉共鸣采集」从五个节点依次选三个，兼顾丰度和相生连段。宗门周考按五项事务计分，30/60/100 分分档领奖 | 丹室预览丹方、火候、品质概率和材料缺口。试剑台的[灵兽协同战技顾问](../web/classic/src/pages/Games/wendao/doufa/BeastSynergyGuide.jsx)按登塔、爆发、续航推荐出战灵兽 |
 | Round 21 | 洞府「灵兽三路五行演阵」逐路克制。仙盟同门传功每日可发帖、参悟各一次，五行相生时加成 35% | 顶栏和历练的仙途日程罗盘汇总日课、周课并支持跳转。器室淬灵图录预览催化和保底，弟子堂顾问比较执事、派遣和师承人选 |
-| Round 22 | 世界古碑铭文破译从五行中选四个排序，最多四次，根据元素与位置命中数缩小范围 | 世界法宝图鉴比较祭炼、神兵与绝学参悟条件。宗门经济总览拆解产率和升级瓶颈，仙盟[藏宝库周限兑顾问](../web/classic/src/pages/Games/sect/AllianceVaultGuide.jsx)核对贡献缺口，星渊塔顾问对照下一层敌人与配装 |
+| Round 22 | 世界古碑铭文破译从五行中选四个不同元素排序，最多四次，根据元素与位置命中数缩小范围 | 世界法宝图鉴比较祭炼、神兵与绝学参悟条件。宗门经济总览拆解产率和升级瓶颈，仙盟[藏宝库周限兑顾问](../web/classic/src/pages/Games/sect/AllianceVaultGuide.jsx)核对贡献缺口，星渊塔顾问对照下一层敌人与配装 |
 | Round 23 | 历练「探幽罗盘」在 4×4 盘上根据方向和距离找主秘宝，途中可发现两处灵泉 | 洞府法器套装图鉴预览五行两件、四件效果与锁词条重铸区间。宗门大总管晨报「宗门执事巡检」按即时、今日、长期整理待办 |
-| Round 24 | 宗门药圃调和五行灵丹，坊市开放灵石鉴宝。洞府器室可控火淬锋，世界天机观星台可寻星 | 奇经八脉星图与[经脉冲关规划](../web/classic/src/pages/Games/wendao/cave/MeridianCodexPanel.jsx)列出冲关增益和共鸣成本。下院顾问最多推荐三项调防，兽苑可比较灵兽养成与羁绊 |
+| Round 24 | 宗门灵田调和五行灵丹，万宝阁开放灵石鉴宝。洞府器室可控火淬锋，世界天机观星台可寻星 | 奇经八脉星图与[经脉冲关规划](../web/classic/src/pages/Games/wendao/cave/MeridianCodexPanel.jsx)列出冲关增益和共鸣成本。下院顾问最多推荐三项调防，兽苑可比较灵兽养成与羁绊 |
 
 仙盟同门传功走 `POST /api/game/wendao/alliance/action`。它与灵脉共鸣采集、灵兽演阵等日常玩法各自记录进度，均不占用下表的每日收据归档。
 
 #### 每日小玩法收据归档
 
-[收据目录](../pkg/wendao/receipt.go)的 `dailyReceiptArchives()` 与 `archiveDailyReceipt` 覆盖下表中的每日小玩法。通用窗口保留最近 32 张、未满 24 小时的收据。因容量或时限移出窗口的每日玩法收据，仍按 UTC 保留当日和前一日的记录。重试沿用原 `request_id`、`expected_day` 和操作参数，同号换参会被拒绝。逐步重放的反馈与当前盘面分开，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
+[收据目录](../pkg/wendao/receipt.go)的 `dailyReceiptArchives()` 与 `archiveDailyReceipt` 覆盖下表全部 **26 项**每日小玩法。通用窗口保留最近 32 张、未满 24 小时的收据。因容量或时限移出窗口的每日玩法收据，仍按 UTC 保留当日和前一日的记录。重试沿用原 `request_id`、`expected_day` 和操作参数，同号换参会被拒绝。逐步重放的反馈与当前盘面分开，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
 
 下表按轮次排列。[存档](../pkg/wendao/save.go)中的归档字段在收据字段后加 `_archive`，例如八卦轮转的 `array_align_archive`。提交均用 `POST`，路径省略 [`/api/game/wendao`](../controller/game_wendao.go) 前缀。走[主角动作](../controller/game_wendao_hero.go)或[宗门动作](../controller/game_sect.go)时，`action` 填表中的收据字段名。
 
@@ -255,14 +255,14 @@
 | --- | --- | --- | --- |
 | R22-BS | 世界 · [沧澜古碑 · 铭文破译](../pkg/wendao/stele_cipher.go)（`stele_cipher`） | `/hero/action` | 从五行中选出四个排序，按元素和位置命中数推断铭文，最多猜四次。 |
 | R23-BX | 历练 · [秘境灵脉 · 探幽罗盘](../pkg/wendao/realm_compass.go)（`realm_compass`） | `/hero/action` | 在 4×4 盘上根据方向与距离找主秘宝，途中可发现两处灵泉。 |
-| R24-CA | 宗门药圃 · [五行灵丹调和](../pkg/wendao/garden_brew.go)（`garden_brew`） | `/sect/action` | 将十份材料分给三味，按火候反馈调整比例。 |
+| R24-CA | 宗门灵田 · [五行灵丹调和](../pkg/wendao/garden_brew.go)（`garden_brew`） | `/sect/action` | 将十份材料分给三味，按火候反馈调整比例。 |
 | R24-CC | 洞府器室 · [灵火淬锋试炼](../pkg/wendao/forge_temper.go)（`forge_temper`） | `/cave/forge/temper` | 用三步调节温度、杂质和纯度。 |
 | R24-CD | 世界 · [天机观星台](../pkg/wendao/star_observatory.go)（`star_observatory`） | `/world/star-observatory` | 根据行列线索，在九宫中寻找三颗主星。 |
-| R24-CF | 宗门坊市 · [灵石鉴宝](../pkg/wendao/market_appraise.go)（`market_appraise`） | `/sect/market/appraise` | 从三枚原石中选一枚切开，可先探查两次。 |
+| R24-CF | 宗门万宝阁 · [灵石鉴宝](../pkg/wendao/market_appraise.go)（`market_appraise`） | `/sect/market/appraise` | 从三枚原石中选一枚切开，可先探查两次。 |
 | R25-CH | 宗门论剑 · [演武破招阵](../pkg/wendao/arena_drill.go)（`arena_drill`） | `/arena-drill/probe`、`/arena-drill/settle` | 最多试招两次，按三式的正克数结算。 |
 | R25-CI | 历练 · [古修遗府 · 九宫灵脉探宝](../pkg/wendao/relic_dig.go)（`relic_dig`） | `/relic-dig/probe`、`/relic-dig/settle` | 最多探查三次，根据核心距离和相邻暗雷数选一室启宝。 |
-| R25-CJ | 洞府丹室 · [九转丹诀 · 阴阳火候配伍](../pkg/wendao/pill_refine.go)（`pill_refine`） | `/pill-refine/probe`、`/pill-refine/settle` | 选三味不同灵药，可试丹两次，再选火候开炉。 |
-| R25-CK | 世界 · [灵符连印 · 九宫破阵](../pkg/wendao/talisman_seal.go)（`talisman_seal`） | `/talisman-seal/settle` | 点击灵符翻转自身及上下左右相邻符，目标是九符全亮。 |
+| R25-CJ | 洞府丹室 · [九转丹诀 · 阴阳火候配伍](../pkg/wendao/pill_refine.go)（`pill_refine`） | `/pill-refine/probe`、`/pill-refine/settle` | 每次选三味不同灵药和一种火候，最多试丹两次，再开炉。 |
+| R25-CK | 世界斗法配置 · [灵符连印 · 九宫破阵](../pkg/wendao/talisman_seal.go)（`talisman_seal`） | `/talisman-seal/settle` | 点击灵符翻转自身及上下左右相邻符，目标是九符全亮。 |
 | R26-CO | 世界 · [周天引气 · 五行灵脉调和](../pkg/wendao/vein_breath.go)（`vein_breath`） | `/vein-breath/settle` | 沿五行环联动调节窍位，使五窍归衡。 |
 | R27-CT | 洞府经脉 · [周天贯脉 · 奇经一笔画](../pkg/wendao/meridian_flow.go)（`meridian_flow`） | `/meridian-flow/settle` | 从指定起点走遍八脉，各经过一次，途经灵潮通道增加灵韵。 |
 | R27-CV | 洞府灵树 · [灵树接枝 · 九格灵脉导流](../pkg/wendao/spirit_graft.go)（`spirit_graft`） | `/spirit-graft/settle` | 顺时针旋转枝节，让灵泉流经九格并接通三枚灵果。 |
@@ -271,21 +271,22 @@
 | R29-DM | 历练渡劫 · [四象护阵](../pkg/wendao/tribulation_ward.go)（`tribulation_ward`） | `/tribulation-ward/settle` | 催动镇印，使相连雷门的相位按四档轮转，目标是四门归零。 |
 | R29-DV | 历练星渊塔 · [锁妖塔 · 九宫封印](../pkg/wendao/tower_seal.go)（`tower_seal`） | `/tower-seal/settle` | 对调符牌，使三行、三列及两条对角线的和均为 15。 |
 | R30-EE | 宗门概览 · [宗门护山大阵·八卦轮转](../pkg/wendao/array_align.go)（`array_align`） | `/array-align/solve`、`/array-align` | 操纵三个阵眼联动旋转三环，让三个乾卦同时对准顶部。 |
-| R31-EM | 宗门概览 · [宗门晨钟·五音调律](../pkg/wendao/bell_chime.go)（`bell_chime`） | `/bell-chime/solve` | 按三元五音联动调钟，使五口晨钟归于宫音。 |
-| R32-ET | 斗法演武 · [剑意辨势](../pkg/wendao/sword_stance.go)（`sword_stance`） | `/sword-stance/solve` | 按五行相克连续破招五回合，每日一次结算修为。 |
+| R31-EM | 宗门概览 · [宗门晨钟·五音调律](../pkg/wendao/bell_chime.go)（`bell_chime`） | `/bell-chime/solve`、`/bell-chime` | 按三元五音联动调钟，使五口晨钟归于宫音。 |
+| R32-ET | 试剑台 · [剑意辨势](../pkg/wendao/sword_stance.go)（`sword_stance`） | `/sword-stance/solve`、`/sword-stance` | 按五行相克连续破招五回合，五轮全中才结算修为，未全中可重试。 |
 | R33-EY | 历练 · [四宫道阵](../pkg/wendao/four_palace.go)（`four_palace`） | `/four-palace/solve`、`/four-palace` | 在 4×4 盘面每行、每列、每个 2×2 宫填入 1 至 4 各一次，固定符印不可更改。 |
-| R33-FF | 洞府 · [阴阳斜翻](../pkg/wendao/yin_yang_flip.go)（`yin_yang_flip`） | `/yin-yang-flip/solve`、`/yin-yang-flip` | 在 4×4 盘面点格翻转自身及斜邻格，使十六格全部翻至阳面。 |
-| R33-FG | 洞府 · [玉简归序](../pkg/wendao/jade_sort.go)（`jade_sort`） | `/jade-sort/solve`、`/jade-sort` | 交换相邻玉简，以最少步数从左到右排成 1 至 5。 |
-| R34-GB | 世界 · [玉盘归位](../pkg/wendao/qi_slide.go)（`qi_slide`） | `/qi-slide/solve`、`/qi-slide` | 在 3×3 九宫格滑动玉片至 `[1..8, 0]`，最短 4 至 8 步，每个 UTC 日限领一次修为。 |
+| R33-FF | 洞府 · [阴阳斜翻](../pkg/wendao/yin_yang_flip.go)（`yin_yang_flip`） | `/yin-yang-flip/solve`、`/yin-yang-flip` | 在 4×4 盘面点格翻转自身及斜邻格，提交时格号不可重复，目标为十六格全阳。 |
+| R33-FG | 洞府屋子 · [玉简归序](../pkg/wendao/jade_sort.go)（`jade_sort`） | `/jade-sort/solve`、`/jade-sort` | 交换相邻玉简，以最少步数从左到右排成 1 至 5。 |
+| R34-GB | 世界 · [玉盘归位](../pkg/wendao/qi_slide.go)（`qi_slide`） | `/qi-slide/solve`、`/qi-slide` | 每步将一枚正交相邻的玉片滑入空格，须恰用最短的 4–8 步排成 `[1..8, 0]`，每日可得 10 点修为。 |
 | R34-GC | 洞府丹室 · [丹秤鉴真](../pkg/wendao/pill_balance.go)（`pill_balance`） | `/pill-balance/probe`、`/pill-balance/settle` | 最多称两次，在九枚灵丹中找出唯一偏重的伪丹，每个 UTC 日可揭晓一次。 |
+| R34-GD | 宗门概览 · [灵符数织](../pkg/wendao/rune_nonogram.go)（`rune_nonogram`） | `/rune-nonogram/solve`、`/rune-nonogram` | 按行列线索点亮 4×4 符盘，连续亮格段之间至少留一格。任一符合线索的解均可，每日首次通过得 10 点修为。 |
 
 [器室淬锋](../controller/game_wendao_cave.go)与[观星](../controller/game_wendao_world.go)各有独立路径。主角动作 `forge_temper` 仍用于[温炉共鸣](../pkg/wendao/forge_pity.go)。[八卦轮转](../web/classic/src/pages/Games/sect/ArrayAlignCard.jsx)使用 `/array-align/solve`，服务端也接受 `/array-align`。
 
 #### 问道顾问面板
 
-[问道与宗门](../web/classic/src/pages/Games/)共有 **85 个文件名含 `Advisor` 的面板**，包括 84 个 `*AdvisorPanel.jsx` 和星渊塔的 `TowerClimbAdvisor.jsx`。其中 [Round 29](#round-29-顾问) 新增 15 个，[Round 30](#round-30-顾问) 新增 7 个，[Round 31](#round-31-顾问) 新增 5 个，[Round 32](#round-32-顾问) 新增 4 个，[Round 33](#round-33-顾问) 新增 25 个，[Round 34](#round-34-顾问) 新增 4 个。顾问使用现有快照提供建议和试算，实际派遣、兑换或领奖仍需另行操作。
+[问道与宗门](../web/classic/src/pages/Games/)共有 **92 个非测试 `*Advisor*.jsx` 文件**，包括 91 个 `*AdvisorPanel.jsx` 和星渊塔的 `TowerClimbAdvisor.jsx`。其中 [Round 29](#round-29-顾问) 新增 15 个，[Round 30](#round-30-顾问) 新增 7 个，[Round 31](#round-31-顾问) 新增 5 个，[Round 32](#round-32-顾问) 新增 4 个，[Round 33](#round-33-顾问) 新增 25 个，[Round 34](#round-34-顾问) 新增 11 个。顾问使用现有快照提供建议和试算，实际派遣、兑换或领奖仍需另行操作。
 
-上面的灵兽协同、藏宝库周限兑和经脉冲关规划属于 `Guide` 或 `Codex` 面板，单独列在 Round 20–24 表中。试剑台的[剑诀秘录](../web/classic/src/pages/Games/wendao/doufa/BuildGuidePanel.jsx)可检查流派构筑，R25-CM 九幽秘境的[九幽灾劫推演与祝福图鉴](../web/classic/src/pages/Games/wendao/doufa/RiftCodexPanel.jsx)可试算劫数收益、比较祝福搭配。
+上面的灵兽协同、藏宝库周限兑和经脉冲关规划属于 `Guide` 或 `Codex` 面板，单独列在 Round 20–24 表中。历练页的[剑诀秘录](../web/classic/src/pages/Games/wendao/doufa/BuildGuidePanel.jsx)可检查流派构筑，R25-CM 九幽秘境的[九幽灾劫推演与祝福图鉴](../web/classic/src/pages/Games/wendao/doufa/RiftCodexPanel.jsx)可试算劫数收益、比较祝福搭配。
 
 ##### Round 21–27 顾问
 
@@ -300,11 +301,11 @@
 | R26-CP | 历练周天试炼 | [周天试炼 · 天象克制与三关备战](../web/classic/src/pages/Games/wendao/journey/TrialsAdvisorPanel.jsx) | 比较三关风险与助战人选 |
 | R26-CQ | 历练问心阶 | [问心阶 · 心魔路线与收益](../web/classic/src/pages/Games/wendao/journey/StepsAdvisorPanel.jsx) | 估算到首领或登顶的首通收益 |
 | R26-CR | 宗门大比 | [宗门大比排阵与五行克制推演顾问](../web/classic/src/pages/Games/sect/TournamentAdvisorPanel.jsx) | 对照对手推演阵序与出招 |
-| R26-CS | 宗门悬赏 | [宗门悬赏 · 派遣与编队顾问](../web/classic/src/pages/Games/sect/MissionAdvisorPanel.jsx) | 比较派遣成功率与每小时期望收益 |
+| R26-CS | 宗门派遣 | [宗门悬赏 · 派遣与编队顾问](../web/classic/src/pages/Games/sect/MissionAdvisorPanel.jsx) | 比较派遣成功率与每小时期望收益 |
 | R27-CU | 历练地图 | [突破材料与节点掉落速查](../web/classic/src/pages/Games/wendao/journey/MapAdvisorPanel.jsx) | 按突破材料查找掉落节点 |
 | R27-CW | 宗门执事 | [宗门长老任免收益与最优人选顾问](../web/classic/src/pages/Games/sect/OfficersAdvisorPanel.jsx) | 比较四席人选与换任增益 |
-| R27-CX | 历练图鉴 | [图鉴收集进度与套装加成速查](../web/classic/src/pages/Games/wendao/journey/CollectionAdvisorPanel.jsx) | 查找未收集项与斗法加成来源 |
-| R27-CY | 神兵与神通 | [神兵与神通流派搭配与解锁优先级顾问](../web/classic/src/pages/Games/wendao/world/ArmsAdvisorPanel.jsx) | 比较流派搭配与参悟条件 |
+| R27-CX | 历练 · 功法 | [图鉴收集进度与套装加成速查](../web/classic/src/pages/Games/wendao/journey/CollectionAdvisorPanel.jsx) | 查找未收集项与斗法加成来源 |
+| R27-CY | 历练或世界的斗法配置 | [神兵与神通流派搭配与解锁优先级顾问](../web/classic/src/pages/Games/wendao/world/ArmsAdvisorPanel.jsx) | 比较流派搭配与参悟条件 |
 | R27-CZ | 宗门护山大阵 | [护山大阵 · 五行阵势与升阶收益顾问](../web/classic/src/pages/Games/sect/SectArrayAdvisorPanel.jsx) | 比较阵势加成和升阶成本 |
 
 ##### Round 28 顾问
@@ -312,10 +313,10 @@
 | 轮次 | 查看位置 | 面板 | 可查看的内容 |
 | --- | --- | --- | --- |
 | R28-DA | 宗门丹房 | [宗门丹房折扣构成与满炼收益规划顾问](../web/classic/src/pages/Games/sect/SectAlchemyAdvisorPanel.jsx) | 核对折扣来源与批量炼丹收益 |
-| R28-DB | 宗门药圃 | [宗门药圃 · 种植收益与轮作规划](../web/classic/src/pages/Games/sect/SectGardenAdvisorPanel.jsx) | 比较作物收益与轮作方案 |
+| R28-DB | 宗门灵田 | [宗门药圃 · 种植收益与轮作规划](../web/classic/src/pages/Games/sect/SectGardenAdvisorPanel.jsx) | 比较作物收益与轮作方案 |
 | R28-DC | 宗门论剑 | [宗门论剑擂台克制与出战阵容顾问](../web/classic/src/pages/Games/sect/SectArenaAdvisorPanel.jsx) | 按对手和五行选择出战人选 |
-| R28-DE | 宗门坊市 | [宗门坊市·奇货行情、税率与买卖收益顾问](../web/classic/src/pages/Games/sect/SectMarketAdvisorPanel.jsx) | 估算报价、税费与成交收益 |
-| R28-DF | 历练法器 | [装备提升顾问](../web/classic/src/pages/Games/wendao/journey/GearAdvisorPanel.jsx) | 排列强化与升阶优先级 |
+| R28-DE | 宗门万宝阁 | [宗门坊市·奇货行情、税率与买卖收益顾问](../web/classic/src/pages/Games/sect/SectMarketAdvisorPanel.jsx) | 估算报价、税费与成交收益 |
+| R28-DF | 历练 · 法宝与行囊 | [装备提升顾问](../web/classic/src/pages/Games/wendao/journey/GearAdvisorPanel.jsx) | 排列强化与升阶优先级 |
 | R28-DG | 宗门藏经楼 | [宗门功法藏经研习顾问](../web/classic/src/pages/Games/sect/SectManualAdvisorPanel.jsx) | 对照功法研习路线与被动加成 |
 | R28-DI | 世界打坐 | [灵气潮汐、打坐吐纳效率与破境时长顾问](../web/classic/src/pages/Games/wendao/world/MeditationAdvisorPanel.jsx) | 比较修炼效率与预计破境时间 |
 | R28-DJ | 洞府灵树 | [灵树培养与收益顾问](../web/classic/src/pages/Games/wendao/cave/SpiritTreeAdvisorPanel.jsx) | 估算摇树收益、保底与升级进度 |
@@ -326,20 +327,20 @@
 
 | 轮次 | 查看位置 | 面板 | 可查看的内容 |
 | --- | --- | --- | --- |
-| R29-DN | 宗门远征 | [远征路线与编队顾问](../web/classic/src/pages/Games/sect/ExpeditionAdvisorPanel.jsx) | 比较路线、队伍与单次期望收益 |
+| R29-DN | 宗门派遣 · 苍穹远征 | [远征路线与编队顾问](../web/classic/src/pages/Games/sect/ExpeditionAdvisorPanel.jsx) | 比较路线、队伍与单次期望收益 |
 | R29-DO | 宗门身份 | [道途顾问 · 契约与切磋](../web/classic/src/pages/Games/sect/SectPathAdvisorPanel.jsx) | 核对晋升贡献缺口与契约奖励 |
-| R29-DQ | 洞府丹室 | [丹炉筹策](../web/classic/src/pages/Games/wendao/cave/FurnaceAdvisorPanel.jsx) | 比较丹方、备料与单炉期望收益 |
-| R29-DR | 世界聚宝奇珍阁 | [珍宝阁奇珍顾问](../web/classic/src/pages/Games/wendao/world/TreasurePavilionAdvisorPanel.jsx) | 核对法宝收藏目标与佩戴加成 |
-| R29-DS | 洞府器室 | [炼器顾问 · 保底与备料](../web/classic/src/pages/Games/wendao/cave/ForgeAdvisorPanel.jsx) | 比较直接锻造和升级器室后的可锻炉数 |
+| R29-DQ | 洞府丹室 | [丹炉筹策](../web/classic/src/pages/Games/wendao/cave/FurnaceAdvisorPanel.jsx) | 按当前库存比较丹方的可炼炉数、材料缺口与单炉收益 |
+| R29-DR | 世界聚宝奇珍阁 | [珍宝阁奇珍顾问](../web/classic/src/pages/Games/wendao/world/TreasurePavilionAdvisorPanel.jsx) | 查看法宝与套装加成，按灵石预算比较货架折扣和兑换后余额 |
+| R29-DS | 洞府器室 | [炼器顾问 · 保底与备料](../web/classic/src/pages/Games/wendao/cave/ForgeAdvisorPanel.jsx) | 估算保底所需材料，比较直接锻造和升级器室后的可锻炉数与高品期望件数 |
 | R29-DT | 洞府经脉 | [冲穴问策 · 周天路线](../web/classic/src/pages/Games/wendao/cave/MeridianAdvisorPanel.jsx) | 按现有库存安排冲穴顺序 |
 | R29-DU | 宗门概览 | [营造司 · 建筑升级与回本](../web/classic/src/pages/Games/sect/SectBuildAdvisorPanel.jsx) | 比较升级材料缺口与回本时间 |
 | R29-DW | 历练角色属性 | [战力拆解与突破诊断](../web/classic/src/pages/Games/wendao/journey/StatAdvisorPanel.jsx) | 拆分战力来源，提示属性上限与突破条件 |
 | R29-DX | 宗门每日功课 | [功课顾问 · 今日收益与顺序](../web/classic/src/pages/Games/sect/SectDailyAdvisorPanel.jsx) | 安排功课、贡献与俸禄领取顺序 |
 | R29-DY | 仙盟周首领 | [镇魔出击顾问](../web/classic/src/pages/Games/sect/AllianceBossAdvisorPanel.jsx) | 试算阵容伤害与阶段奖进度 |
-| R29-DZ | 宗门坊市 | [游商议价参谋](../web/classic/src/pages/Games/sect/HaggleAdvisorPanel.jsx) | 比较各摊再议一轮的成交价与期望节省 |
-| R29-EA | 宗门弟子堂 | [每日授业顾问](../web/classic/src/pages/Games/sect/MentorAdvisorPanel.jsx) | 按实得修为与悟性推荐传功对象和课程 |
-| R29-EB | 宗门日课活跃宝箱 | [活跃宝箱顾问](../web/classic/src/pages/Games/wendao/journey/ActivityAdvisorPanel.jsx) | 对照各档活跃缺口与未领宝箱收益 |
-| R29-EC | 历练流派构筑工作台 | [流派配装顾问](../web/classic/src/pages/Games/wendao/journey/BuildAdvisorPanel.jsx) | 比较属性分、流派契合度与套装效果 |
+| R29-DZ | 宗门万宝阁 | [游商议价参谋](../web/classic/src/pages/Games/sect/HaggleAdvisorPanel.jsx) | 比较各摊再议一轮的成交价与期望节省 |
+| R29-EA | 宗门弟子 · 师徒传功 | [每日授业顾问](../web/classic/src/pages/Games/sect/MentorAdvisorPanel.jsx) | 按实得修为与悟性推荐传功对象和课程 |
+| R29-EB | 宗门每日功课 · 仙途活跃度 | [活跃宝箱顾问](../web/classic/src/pages/Games/wendao/journey/ActivityAdvisorPanel.jsx) | 对照各档活跃缺口与未领宝箱收益 |
+| R29-EC | 法宝与行囊 · 流派构筑工作台 | [流派配装顾问](../web/classic/src/pages/Games/wendao/journey/BuildAdvisorPanel.jsx) | 比较属性分、流派契合度与套装效果 |
 | R29-ED | 仙盟周天星盘 | [星盘顾问 · 本周星辉](../web/classic/src/pages/Games/sect/AstrolabeAdvisorPanel.jsx) | 核对注灵余次、星辉档位与待领奖励 |
 
 ##### Round 30 顾问
@@ -351,24 +352,24 @@
 | R30-EH | 仙盟同心祈愿 | [仙盟祈愿池顾问](../web/classic/src/pages/Games/sect/WishAdvisorPanel.jsx) | 按库存比较祈愿礼，查看助力回报 |
 | R30-EI | 仙盟同门灵礼匣 | [灵礼互助与捐献顾问](../web/classic/src/pages/Games/sect/GiftAdvisorPanel.jsx) | 核对投赠与领取余次，估算资源和盟贡 |
 | R30-EJ | 仙盟同门传功演武台 | [仙盟传道顾问](../web/classic/src/pages/Games/sect/AllianceMentorAdvisorPanel.jsx) | 查看发帖和参悟机会，比较五行相生加成 |
-| R30-EK | 宗门药圃黄历 | [药圃黄历 · 播种吉时与收成倍率](../web/classic/src/pages/Games/sect/AlmanacAdvisorPanel.jsx) | 比较不同时段的节气加成与预计收成 |
+| R30-EK | 宗门灵田的灵植图鉴 | [药圃黄历 · 播种吉时与收成倍率](../web/classic/src/pages/Games/sect/AlmanacAdvisorPanel.jsx) | 比较今日和明日采收的节气加成与预计收成，同日各时辰倍率相同 |
 | R30-EL | 宗门藏经楼温书 | [藏经楼 · 典籍研读与补全顾问](../web/classic/src/pages/Games/sect/TomeAdvisorPanel.jsx) | 对照各卷进度、温书收益与藏经印缺口 |
 
 ##### Round 31 顾问
 
 | 轮次 | 查看位置 | 面板 | 可查看的内容 |
 | --- | --- | --- | --- |
-| R31-EN | 斗法剑心试炼 | [剑心试炼进度顾问](../web/classic/src/pages/Games/wendao/doufa/MasteryAdvisorPanel.jsx) | 查看四阶试炼进度、待领毕业礼与差额 |
-| R31-EO | 历练法宝幻化衣橱 | [幻形收集与解锁顾问](../web/classic/src/pages/Games/wendao/journey/TransmogAdvisorPanel.jsx) | 统计已解锁幻形、可领取里程碑与缺口 |
+| R31-EN | 试剑台 · 剑心试炼 | [剑心试炼进度顾问](../web/classic/src/pages/Games/wendao/doufa/MasteryAdvisorPanel.jsx) | 核对四项试炼的首通奖励和结业礼，提示下一项挑战 |
+| R31-EO | 法宝与行囊 · 法宝幻化衣橱 | [幻形收集与解锁顾问](../web/classic/src/pages/Games/wendao/journey/TransmogAdvisorPanel.jsx) | 查看已解锁和可免费解锁的外观、下个目标缺口与可省灵石 |
 | R31-EP | 世界九州风物图鉴 | [图鉴探索与里程碑顾问](../web/classic/src/pages/Games/wendao/world/TravelAtlasAdvisorPanel.jsx) | 查看风物收录进度与下一里程碑奖励 |
-| R31-EQ | 宗门概览纪年 | [宗门纪年 · 事件回顾与里程碑顾问](../web/classic/src/pages/Games/sect/ChronicleAdvisorPanel.jsx) | 按日期梳理宗门大事件与成长里程碑 |
+| R31-EQ | 宗门概览 · 山门纪事碑 | [宗门纪年 · 事件回顾与里程碑顾问](../web/classic/src/pages/Games/sect/ChronicleAdvisorPanel.jsx) | 按日期梳理宗门大事件与成长里程碑 |
 | R31-ES | 世界每日问卦 | [卦象宜忌与收益顾问](../web/classic/src/pages/Games/wendao/world/DivinationAdvisorPanel.jsx) | 按服务器记账日校验签礼到期并比较改运收益 |
 
 ##### Round 32 顾问
 
 | 轮次 | 查看位置 | 面板 | 可查看的内容 |
 | --- | --- | --- | --- |
-| R32-EU | 世界灵符图鉴 | [灵符收集与研习顾问](../web/classic/src/pages/Games/wendao/world/TalismanCodexAdvisorPanel.jsx) | 统计收录缺口、里程碑与按品阶研习建议 |
+| R32-EU | 历练或世界的斗法配置 · 法宝与神兵 | [灵符收集与研习顾问](../web/classic/src/pages/Games/wendao/world/TalismanCodexAdvisorPanel.jsx) | 核对各卷法宝收录缺口、首通来源和下一阶祭炼条件 |
 | R32-EV | 洞府经脉共鸣 | [经脉共鸣与冲关顾问](../web/classic/src/pages/Games/wendao/cave/MeridianResonanceAdvisorPanel.jsx) | 查看共鸣档位、八脉贡献与推荐补齐顺序 |
 | R32-EW | 洞府灵兽巡游 | [灵兽巡游与收益顾问](../web/classic/src/pages/Games/wendao/cave/BeastPatrolAdvisorPanel.jsx) | 核对双槽状态、到期收益、跨日刷新与策略 |
 | R32-EX | 历练渡劫面板 | [渡劫筹备与风险顾问](../web/classic/src/pages/Games/wendao/journey/TribulationAdvisorPanel.jsx) | 汇总雷次成功率、护阵缺口与筹备优先级 |
@@ -377,47 +378,57 @@
 
 | 轮次 | 查看位置 | 面板 | 可查看的内容 |
 | --- | --- | --- | --- |
-| R33-EZ | 洞府法器套装图鉴 | [套装收集与激活顾问](../web/classic/src/pages/Games/wendao/cave/GearSetCodexAdvisorPanel.jsx) | 统计套装收集缺口、已激活套数与加成合计 |
-| R33-FA | 洞府丹方图录 | [丹方收集与炼制顾问](../web/classic/src/pages/Games/wendao/cave/AlchemyCodexAdvisorPanel.jsx) | 对照丹方收录状态、材料缺口与炼制建议 |
-| R33-FB | 洞府淬灵图录 | [器谱收集与锻造顾问](../web/classic/src/pages/Games/wendao/cave/ForgeCodexAdvisorPanel.jsx) | 查看器谱解锁缺口与锻造材料筹备建议 |
-| R33-FC | 道号称号 | [道号解锁与佩戴顾问](../web/classic/src/pages/Games/wendao/DaoTitleAdvisorPanel.jsx) | 比较未解锁道号差距、已解锁数量与佩戴增益 |
-| R33-FD | 宗门经济总览 | [宗门收支与盈余顾问](../web/classic/src/pages/Games/sect/SectEconomyAdvisorPanel.jsx) | 汇总宗门各类资源收支、净盈余与瓶颈提醒 |
+| R33-EZ | 洞府器室 · 五行套装图鉴 | [套装收集与激活顾问](../web/classic/src/pages/Games/wendao/cave/GearSetCodexAdvisorPanel.jsx) | 统计套装收集缺口、已激活套数与加成合计 |
+| R33-FA | 洞府丹室 · 丹方图录与炼丹火候 | [丹方收集与炼制顾问](../web/classic/src/pages/Games/wendao/cave/AlchemyCodexAdvisorPanel.jsx) | 对照丹方收录状态、材料缺口与炼制建议 |
+| R33-FB | 洞府器室 · 淬灵图录 | [器谱收集与锻造顾问](../web/classic/src/pages/Games/wendao/cave/ForgeCodexAdvisorPanel.jsx) | 按部位和品阶统计行囊缺项，按下一炉补缺概率推荐锻造部位 |
+| R33-FC | 仙途图鉴 · 道号 | [道号解锁与佩戴顾问](../web/classic/src/pages/Games/wendao/DaoTitleAdvisorPanel.jsx) | 查看当前佩戴的称号、已解锁的道号与按差额排列的解锁建议 |
+| R33-FD | 宗门经济总览 | [宗门收支与盈余顾问](../web/classic/src/pages/Games/sect/SectEconomyAdvisorPanel.jsx) | 按本宗与下院灵石产率试算升级预算、结余和缺口 |
 | R33-FE | 宗门执事巡检 | [执事简报与待办优先级顾问](../web/classic/src/pages/Games/sect/SectStewardAdvisorPanel.jsx) | 按紧急度排列执事简报待办与巡检建议 |
-| R33-FH | 历练法器对比 | [法宝对比与换装收益顾问](../web/classic/src/pages/Games/wendao/journey/ArtifactCompareAdvisorPanel.jsx) | 对比同槽法宝战力差值与换装收益 |
+| R33-FH | 法宝与行囊 · 法宝五行共鸣模拟器 | [法宝对比与换装收益顾问](../web/classic/src/pages/Games/wendao/journey/ArtifactCompareAdvisorPanel.jsx) | 对比同槽换装前后的主副属性、套装共鸣与实际斗法加成 |
 | R33-FI | 历练星渊塔情报 | [爬塔层情与破关准备顾问](../web/classic/src/pages/Games/wendao/journey/TowerIntelAdvisorPanel.jsx) | 对照紧邻已过层倍率与下层词缀威胁，提示破关准备 |
 | R33-FJ | 九幽战记（只读） | [秘境历史复盘顾问](../web/classic/src/pages/Games/wendao/doufa/RiftHistoryAdvisorPanel.jsx) | 只读回顾九幽历史战绩与流派表现，不改动秘境状态 |
-| R33-FK | 问道博物总览 | [总图鉴收集统筹顾问](../web/classic/src/pages/Games/wendao/CodexOverviewAdvisorPanel.jsx) | 汇总各分馆图鉴进度与优先补全目标 |
+| R33-FK | 仙途图鉴 | [总图鉴收集统筹顾问](../web/classic/src/pages/Games/wendao/CodexOverviewAdvisorPanel.jsx) | 按分类统计图鉴达成率，优先推荐差距最小的未完成条目 |
 | R33-FL | 风云榜 | [榜单冲刺与差距顾问](../web/classic/src/pages/Games/wendao/RankingsAdvisorPanel.jsx) | 计算各榜距下一名次的战力/进度差距 |
 | R33-FM | 问道路引 | [大道之路 · 节点与里程碑顾问](../web/classic/src/pages/Games/wendao/RoadAdvisorPanel.jsx) | 核对路引节点进度、待领档位与差额 |
-| R33-FN | 宗门山门景致 | [宗门风物主题解锁与搭配顾问](../web/classic/src/pages/Games/sect/SectThemeAdvisorPanel.jsx) | 查看风物主题解锁条件与搭配加成 |
+| R33-FN | 宗门山门景致 | [宗门风物主题解锁与搭配顾问](../web/classic/src/pages/Games/sect/SectThemeAdvisorPanel.jsx) | 按主殿等级、灵石和声望缺口排列解锁顺序，提示可免费切换的景致 |
 | R33-FO | 仙盟藏宝库 | [仙盟宝库配额与兑换顾问](../web/classic/src/pages/Games/sect/AllianceVaultAdvisorPanel.jsx) | 核对本周限兑配额、贡献缺口与兑换顺序 |
-| R33-FP | 宗门传承谱系 | [师徒传承谱系与授业顾问](../web/classic/src/pages/Games/sect/LineageAdvisorPanel.jsx) | 梳理师承关系、授业槽位与传承收益 |
+| R33-FP | 宗门弟子 · 师徒传承 | [师徒传承谱系与授业顾问](../web/classic/src/pages/Games/sect/LineageAdvisorPanel.jsx) | 查看师承代数、授业状态、亲传空位和收徒人选 |
 | R33-FQ | 试剑台灵兽协同 | [灵兽羁绊搭配与增益顾问](../web/classic/src/pages/Games/wendao/doufa/BeastSynergyAdvisorPanel.jsx) | 比较灵兽羁绊激活情况与出战搭配增益 |
 | R33-FR | 试剑台伤害拆解 | [伤害构成与短板诊断](../web/classic/src/pages/Games/wendao/doufa/DamageBreakdownAdvisorPanel.jsx) | 拆解各来源伤害占比并定位输出短板 |
 | R33-FS | 历练落败复盘 | [战败归因与整改清单](../web/classic/src/pages/Games/wendao/journey/DefeatReviewAdvisorPanel.jsx) | 归纳落败原因并列出优先提升项 |
 | R33-FT | 新手引路 | [新手里程碑与卡点](../web/classic/src/pages/Games/wendao/NewbieTrackAdvisorPanel.jsx) | 定位入门五步当前卡点与下一步建议 |
 | R33-FU | 本周仙报 | [周报复盘与下周规划顾问](../web/classic/src/pages/Games/wendao/WeeklyDigestAdvisorPanel.jsx) | 汇总本周关键进度并给出下周规划重点 |
-| R33-FV | 仙途手札 | [修行纪要与里程碑盘点顾问](../web/classic/src/pages/Games/wendao/JourneyMemoirAdvisorPanel.jsx) | 盘点修行纪要事件与里程碑完成度 |
+| R33-FV | 仙途手札 | [修行纪要与里程碑盘点顾问](../web/classic/src/pages/Games/wendao/JourneyMemoirAdvisorPanel.jsx) | 按手札章序统计已达成章节、跨度内缺章和下个纪念目标 |
 | R33-FW | 宗门每日功课 | [日常漏项与连签风险](../web/classic/src/pages/Games/sect/SectDailyGapAdvisorPanel.jsx) | 提示今日未完成功课与连签中断风险 |
-| R33-FX | 星渊无尽塔（只读） | [深渊词缀与攻坚筹备顾问](../web/classic/src/pages/Games/wendao/doufa/AbyssAdvisorPanel.jsx) | 只读查看本周词缀、威胁与攻坚准备 |
-| R33-FY | 仙途日程 | [日程效率与收益归因顾问](../web/classic/src/pages/Games/wendao/AgendaReportAdvisorPanel.jsx) | 评估日程完成效率与各活动收益来源 |
+| R33-FX | 九幽秘境（只读） | [深渊词缀与攻坚筹备顾问](../web/classic/src/pages/Games/wendao/doufa/AbyssAdvisorPanel.jsx) | 根据当前劫数、重数和已有词缀预估威胁，提示攻坚准备 |
+| R33-FY | 离线回流报告 | [日程效率与收益归因顾问](../web/classic/src/pages/Games/wendao/AgendaReportAdvisorPanel.jsx) | 比较闭关、宗门和游历的计时上限与时均收益，游历收益须回程后入账 |
 | R33-FZ | 世界斗法契约 | [契约难度与收益顾问](../web/classic/src/pages/Games/wendao/duel/ContractsAdvisorPanel.jsx) | 比较当日契约难度、奖励与挑战优先级 |
 
 ##### Round 34 顾问
 
 | 轮次 | 查看位置 | 面板 | 可查看的内容 |
 | --- | --- | --- | --- |
-| R34-GE | 图鉴总汇弹窗 | [图鉴总汇进度与里程碑顾问](../web/classic/src/pages/Games/wendao/CodexHubAdvisorPanel.jsx) | 汇总八馆收集率、核实后的可领里程碑与下一等阶缺口（最多推荐 3 馆） |
-| R34-GF | 今日规划弹窗 | [今日规划与风险顾问](../web/classic/src/pages/Games/wendao/DailyPlannerAdvisorPanel.jsx) | 按过期/高收益/必做/补充排序今日待办，校验 UTC 与服务器本地重置窗口 |
-| R34-GH | 洞府万灵羁绊 | [万灵羁绊补齐顾问](../web/classic/src/pages/Games/wendao/cave/BeastBondsAdvisorPanel.jsx) | 区分永久图鉴与在场洞府羁绊加成与缺口，明确标注不带入九幽秘境 |
-| R34-GK | 九幽图鉴（只读） | [九幽灾劫推演与协同顾问](../web/classic/src/pages/Games/wendao/doufa/RiftCodexAdvisorPanel.jsx) | 严格只读对比四档劫数倍率与四系祝福 2/3 件协同缺口，零九幽状态改动 |
+| R34-GE | 顶栏 · 问道博物总览 | [图鉴补全顾问](../web/classic/src/pages/Games/wendao/CodexHubAdvisorPanel.jsx) | 汇总八馆收集率和下一等阶缺口，核对仙途图鉴里程碑，最多推荐三馆 |
+| R34-GF | 顶栏或历练 · 仙途日程罗盘 | [今日规划与漏项提醒](../web/classic/src/pages/Games/wendao/DailyPlannerAdvisorPanel.jsx) | 按快照将待办分为即将过期、高收益待领、每日必做和可选补充，区分 UTC 日与服务器记账日 |
+| R34-GG | 风云榜 · 修仙道牒 | [道牒展示顾问](../web/classic/src/pages/Games/wendao/DaoCardAdvisorPanel.jsx) | 核对境界、道印、法器与套装、出战灵兽、图鉴、称号六项。本人可看补齐建议，查看道友时只列公开进度与缺口 |
+| R34-GH | 洞府灵兽 · 万灵图鉴与羁绊谱 | [万灵羁绊补齐顾问](../web/classic/src/pages/Games/wendao/cave/BeastBondsAdvisorPanel.jsx) | 分别按历史最高阶和当前已孵化灵兽计算永久斗法羁绊与洞府修行羁绊，提示补齐顺序。两类加成都不带入九幽秘境 |
+| R34-GI | 洞府经脉 · 经脉冲关规划 | [八脉图鉴 · 冲穴优先级](../web/classic/src/pages/Games/wendao/cave/MeridianCodexAdvisorPanel.jsx) | 统计贯通重数，按解锁状态和灵石、器魂缺口排列共鸣与八脉里程碑，建议优先冲穴的脉位 |
+| R34-GJ | 历练 · 剑诀秘录 · 流派指南 | [流派短板参悟顾问](../web/classic/src/pages/Games/wendao/doufa/BuildGuideAdvisorPanel.jsx) | 按当前配装推荐契合度最高的流派，每个流派按权重列出最多三项待补条件 |
+| R34-GK | 九幽灾劫推演与祝福图鉴（只读） | [劫数对比与羁绊补齐建议](../web/classic/src/pages/Games/wendao/doufa/RiftCodexAdvisorPanel.jsx) | 比较四档劫数的敌人强度与加成，按推荐核心试算四系祝福两件、三件羁绊缺口 |
+| R34-GL | 历练 · 法宝与行囊 · 法宝幻化衣橱 | [幻化图鉴补全指南](../web/classic/src/pages/Games/wendao/journey/TransmogCodexAdvisorPanel.jsx) | 核对剑纹收录、缺失词条与品质，优先列出已达标或可同时推进两款剑纹的目标 |
+| R34-GM | 历练 · 法宝与行囊 · 法器构筑评分 | [法器提分与词条优先级](../web/classic/src/pages/Games/wendao/journey/GearRatingAdvisorPanel.jsx) | 查看距下一评级还差多少分，单独估算品质、注灵、词条覆盖率和套装的提分空间 |
+| R34-GN | 宗门灵田 · 灵植图鉴 | [灵植图鉴 · 收集缺口与季产规划](../web/classic/src/pages/Games/sect/GardenAlmanacAdvisorPanel.jsx) | 核对累计收获茬数、下一档缺口和未领奖励，按田况规划本季与下季收成，不核对种子库存 |
+| R34-GO | 宗门概览 · 山门周度考核碑 | [周考冲分路线与缺项](../web/classic/src/pages/Games/sect/SectWeeklyExamAdvisorPanel.jsx) | 按五项事务本周得分估算各档差额和所需次数，标明领取与仓位状态，不推断事务是否开放 |
 
 ### 问道恢复与性能
 
 - **恢复与退出边界**：九幽秘境在两间房之间保存进度，已发出的战斗房刷新或离开后重进需消耗 1 次退路（界面明确提示剩余退路与用尽后果并在消耗前确认）；世界斗法契约接下即消耗次数，放弃前二次确认且不退次数，若本页已保留完成录像则优先提供原样重交。
 - 五个板块按**路由懒加载**，拆包提交记录的入口 JS 体积减少 60.5%。KeepAlive 按 LRU(2) 保留当前与待命板块，战斗锁保护进行中的斗法。低端机可手动开启轻量动效，系统要求减少动效时自动启用。
 - 可见页面使用**单飞轮询**，静态规则预编码并支持 ETag/304。风云榜通过 `GET /api/game/wendao/rankings?board=…` 取单榜，可见页每 60 秒通过 `POST /api/game/wendao/agenda/sync` 同步待办，配合 `GET /api/game/wendao/travel?summary=1` 更新概况。仙盟 Boss 阶段奖按成员 O(1) 惰性结算，存档写入统计耗时与大小，超过 64 KiB 告警。详见[问道接口与性能](../pkg/wendao/world.md#接口与性能)。
-- **[面板性能回归](../web/classic/src/pages/Games/wendao/perf_memo.test.jsx)** 用共享时钟检查静态面板、顾问和每日小游戏的重绘，覆盖折叠时跳过明细计算、展开后复用结果与跨日失效。
+- **[面板性能回归](../web/classic/src/pages/Games/wendao/perf_memo.test.jsx)** 用共享时钟检查静态面板、顾问和每日小游戏的重绘，覆盖折叠时跳过明细计算、展开后复用结果与跨日失效。运行方法见[前端性能与 CI 卫生守卫](../pkg/wendao/world.md#前端性能与-ci-卫生守卫)。
+- **R34-AUDIT-FE** 在跨周时清理[风云榜](../web/classic/src/pages/Games/wendao/RankingsPanel.jsx)缓存，丢弃过期响应并重新加载当前榜单。[功课](../web/classic/src/pages/Games/sect/DailyPanel.jsx)与[路引](../web/classic/src/pages/Games/wendao/RoadPanel.jsx)遇到领取状态冲突时不开放相应领取入口。
+- **R34-AUDIT-GO** 在[每日盘面](../pkg/wendao/element_picks.go)的回拨检查中计入归档收据时间。[存档校验失败](../controller/game_wendao_daily_test.go)时，接口向玩家返回通用提示，避免暴露私有盘面与解码细节。
+- **R34-AUDIT-DOUFA** 保留进行中的[周天试炼](../pkg/wendao/weekly.go)快照。[契约](../pkg/wendao/duel.go)胜场结算核对开局强度，镜像切磋核对敌方编组，校验失败保留对局。活跃礼盒和路引按库存余量结算，详见[容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
 - **数值与升级工具**：见 [斗法数值模拟](../scripts/wendao-balance/README.md)、[存档表升级演练](../scripts/wendao-upgrade/README.md) 与 [整站升级演练](../scripts/wendao-site-upgrade/README.md)。
 
 ## 稳定性、安全与管理诊断
