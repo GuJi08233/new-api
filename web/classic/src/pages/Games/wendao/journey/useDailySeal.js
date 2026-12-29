@@ -168,7 +168,10 @@ export function useDailySeal(
         }
         confirmed.current = next;
         setView(next);
-        if (moves && userId) {
+        // 回包和首次读回都丢失时，重连后首次确认本页待结算的提交也要通知其他页。
+        const recovered =
+          !start?.done && pending.current === next.day && next.done;
+        if (userId && (moves || recovered)) {
           if (next.done) writeGameStorage(channel, next.day);
           else if (
             probing &&

@@ -551,6 +551,44 @@ test('网络中断后只 GET 核实已落账的解，刷新失败可重试同步
   expect(tree.root.findAllByProps({ role: 'alert' })).toHaveLength(0);
 });
 
+test('提交和首次读回均断网，重连确认实收后只通知其他标签页一次', async () => {
+  const win = new EventTarget();
+  const setItem = mock();
+  override('window', win);
+  override('localStorage', {
+    getItem: () => JSON.stringify({ id: 41 }),
+    setItem,
+  });
+  const offline = async () => {
+    throw new Error('offline');
+  };
+  const get = mock(async () => ({ data: done }))
+    .mockResolvedValueOnce({ data: start })
+    .mockImplementationOnce(offline);
+  const post = mock(offline);
+  const onRefresh = mock(async () => true);
+  renderCard({ get, post, onRefresh }, 41);
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(setItem).not.toHaveBeenCalled();
+  expect(onRefresh).not.toHaveBeenCalled();
+  await act(async () => {
+    win.dispatchEvent(new Event('online'));
+  });
+  expect(find('receipt').children[0]).toContain('+10');
+  expect(setItem.mock.calls).toEqual([
+    ['wendao:lantern-hall:41', JSON.stringify(day)],
+  ]);
+  await act(async () => {
+    win.dispatchEvent(new Event('online'));
+  });
+  expect(setItem).toHaveBeenCalledTimes(1);
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
 test('当日提交 401 清空棋盘、阻止后续读回和主角刷新', async () => {
   const get = mock(async () => ({ data: start }));
   const post = mock(async () => {
