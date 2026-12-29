@@ -8088,7 +8088,7 @@ test('R33-FG 玉简归序折叠零读盘与校验，展开后每秒心跳零重�
   );
 });
 
-test('R34-GE 图鉴总汇折叠零派生，同日心跳不重绘，跨日或更换快照才重算', () => {
+test('R34-GE 图鉴总汇折叠零派生，同日心跳不重绘，跨日收起，重开或更换快照才重算', () => {
   const clock = testClock(86397);
   const render = spyOn(CodexHubAdvisorPanel, 'type');
   const derive = spyOn(codexHub, 'deriveCodexHubAdvisor');
@@ -8138,6 +8138,9 @@ test('R34-GE 图鉴总汇折叠零派生，同日心跳不重绘，跨日或更�
     expect(derive).toHaveBeenCalledTimes(1);
     clock.tick();
     expect(render).toHaveBeenCalledTimes(1);
+    expect(find('toggle').props['aria-expanded']).toBe(false);
+    expect(derive).toHaveBeenCalledTimes(1);
+    toggle();
     expect(derive).toHaveBeenCalledTimes(2);
     toggle();
     toggle();

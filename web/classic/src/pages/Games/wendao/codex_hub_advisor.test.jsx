@@ -443,6 +443,10 @@ test('折叠不读快照，切语言或重开复用失败结果，跨日与替�
   expect(text()).toContain('分馆数据不完整');
   expect(getter).toHaveBeenCalledTimes(1);
   update(panel(invalid, 1));
+  expect(button.props['aria-expanded']).toBe(false);
+  expect(region.props.hidden).toBe(true);
+  expect(getter).toHaveBeenCalledTimes(1);
+  toggle();
   expect(getter).toHaveBeenCalledTimes(2);
   toggle();
   const dimensions = data.dimensions;
@@ -497,6 +501,34 @@ test.each(Object.keys(resources))(
     );
   },
 );
+
+test('弹窗折叠不读里程碑 getter，跨日保留开关节点并等到再次展开才读取', async () => {
+  const invalid = mock(() => {
+    throw new Error('private');
+  });
+  const hero = Object.defineProperty({ codex_hub: hub() }, 'achieves', {
+    get: invalid,
+  });
+  const page = (now) => (
+    <WendaoContext.Provider value={{ heroState: { hero }, now }}>
+      <CodexHubModal open />
+    </WendaoContext.Provider>
+  );
+  const { button, find, toggle, update, i18n, text } = await mount(page(86398));
+  update(page(86399));
+  expect(invalid).not.toHaveBeenCalled();
+  toggle();
+  expect(text()).toContain(i18n.t('games.wendao.codexHubAdvisor.unknown'));
+  toggle();
+  toggle();
+  expect(invalid).toHaveBeenCalledTimes(1);
+  update(page(86400));
+  expect(find('advisor-toggle')).toBe(button);
+  expect(button.props['aria-expanded']).toBe(false);
+  expect(invalid).toHaveBeenCalledTimes(1);
+  toggle();
+  expect(invalid).toHaveBeenCalledTimes(2);
+});
 
 test('总览与顾问共用一次读取，展开不跳转，原提示仍关闭并直达原入口', async () => {
   const data = hub([17]);

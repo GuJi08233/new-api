@@ -21,7 +21,7 @@ import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Library } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getCodexText } from './journey/text';
-import { deriveCodexHubAdvisor } from './codex_hub_advisor';
+import { codexHubField, deriveCodexHubAdvisor } from './codex_hub_advisor';
 import './codex_hub_advisor.css';
 
 function CodexHubReport({ report, t }) {
@@ -117,19 +117,27 @@ function CodexHubReport({ report, t }) {
 export const CodexHubAdvisorPanel = React.memo(function CodexHubAdvisorPanel({
   hub,
   achieves,
-  day,
+  deferredHero,
+  day = null,
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [expanded, setExpanded] = useState(false);
+  // A new day closes the report without replacing the focused button.
+  const [expandedDay, setExpandedDay] = useState();
+  const expanded = expandedDay === day;
   // Keep both valid and rejected reports across toggles and locale changes.
   const getReport = useMemo(() => {
     let report;
     return () => {
-      if (report === undefined) report = deriveCodexHubAdvisor(hub, achieves);
+      if (report === undefined) {
+        const snapshot = deferredHero
+          ? codexHubField(deferredHero, 'achieves')
+          : achieves;
+        report = deriveCodexHubAdvisor(hub, snapshot);
+      }
       return report;
     };
-  }, [hub, achieves, day]);
+  }, [hub, achieves, deferredHero, day]);
 
   return (
     <section
@@ -142,7 +150,9 @@ export const CodexHubAdvisorPanel = React.memo(function CodexHubAdvisorPanel({
         data-testid='codex-hub-advisor-toggle'
         aria-expanded={expanded}
         aria-controls={id}
-        onClick={() => setExpanded((open) => !open)}
+        onClick={() =>
+          setExpandedDay((open) => (open === day ? undefined : day))
+        }
       >
         <Library size={18} aria-hidden />
         <strong id={id + '-title'}>

@@ -108,16 +108,24 @@ const CodexHubModal = ({ open, ...props }) =>
 const CodexHubContent = ({ onClose, hub: providedHub }) => {
   const { t } = useTranslation();
   const shell = useContext(WendaoContext);
-  const heroState = codexHubField(shell, 'heroState');
-  const { source, achieves } = useMemo(() => {
-    // Never combine a standalone hub with another hero's claim status.
-    if (providedHub) return { source: providedHub, achieves: null };
-    const hero = codexHubField(heroState, 'hero');
-    return {
-      source: codexHubField(hero, 'codex_hub'),
-      achieves: codexHubField(hero, 'achieves'),
-    };
-  }, [providedHub, heroState]);
+  // Never combine a standalone hub with another hero's claim status.
+  const heroState = providedHub ? null : codexHubField(shell, 'heroState');
+  const hero = useMemo(() => codexHubField(heroState, 'hero'), [heroState]);
+  const { source, achieves, deferredHero } = useMemo(() => {
+    if (!hero) return { source: providedHub };
+    const source = codexHubField(hero, 'codex_hub');
+    // Keep plain snapshots referentially stable across unrelated hero updates.
+    // An accessor must wait until the advisor actually opens.
+    try {
+      const field = Object.getOwnPropertyDescriptor(hero, 'achieves');
+      if (!field) return { source };
+      return Object.hasOwn(field, 'value')
+        ? { source, achieves: field.value }
+        : { source, deferredHero: hero };
+    } catch {
+      return { source };
+    }
+  }, [providedHub, hero]);
   const hub = useMemo(() => readCodexHub(source, true) ?? EMPTY_HUB, [source]);
   const { dimensions, next_hints: hints } = hub;
   const rank = Math.min(4, hub.rank ?? 0);
@@ -191,7 +199,12 @@ const CodexHubContent = ({ onClose, hub: providedHub }) => {
             </div>
           </div>
 
-          <CodexHubAdvisorPanel hub={hub} achieves={achieves} day={day} />
+          <CodexHubAdvisorPanel
+            hub={hub}
+            achieves={achieves}
+            deferredHero={deferredHero}
+            day={day}
+          />
 
           <section
             className='wd-codex-hub-dimensions'
