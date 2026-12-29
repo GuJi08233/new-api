@@ -17,6 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import {
+  sealSnapshot,
+  sealInputs,
+  sealRecord,
+  validSealDay,
+} from '../journey/seal_view';
+
 // 金、木、水、火、土。表项为该剑势克制的对手，与问道大比的五行关系一致。
 export const STANCE_TARGETS = [1, 4, 3, 0, 2];
 
@@ -48,8 +55,23 @@ const fields = new Set([
 
 // 只接受同一天的原谱与连续的累计值。未完成的 GET 不能携带上一次尝试的反馈。
 export function validSwordStanceView(view, previous, picks) {
+  [view, previous, picks] = sealInputs(view, previous, picks);
+  // 同盘重试的校验基准可能是上一轮的未通过回执。
+  if (sealRecord(previous) && previous.retryable === true) {
+    const { matches, retryable, ...board } = previous;
+    if (
+      previous.done ||
+      previous.full ||
+      !(five(matches, (v) => typeof v === 'boolean') && !matches.every(Boolean))
+    )
+      return false;
+    previous = sealSnapshot(board);
+  }
   if (
-    typeof view?.day !== 'string' ||
+    !sealRecord(view) ||
+    !validSealDay(view.day) ||
+    (previous !== null && !validSwordStanceView(previous)) ||
+    (picks !== undefined && (!previous || previous.done || previous.full)) ||
     Object.keys(view).some((k) => !fields.has(k))
   )
     return false;
@@ -66,8 +88,6 @@ export function validSwordStanceView(view, previous, picks) {
   } = view;
   const date = Date.parse(day);
   if (
-    !Number.isFinite(date) ||
-    new Date(date).toISOString().slice(0, 10) !== day ||
     !five(enemy, isElement) ||
     new Set(enemy).size !== 5 ||
     !Number.isSafeInteger(solves) ||
@@ -120,7 +140,8 @@ export function validSwordStanceView(view, previous, picks) {
       history === undefined &&
       retryable === undefined &&
       five(matches, (v) => v === true) &&
-      reward?.exp === 10 &&
+      sealRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -133,7 +154,8 @@ export function validSwordStanceView(view, previous, picks) {
     );
   }
   return (
-    history?.done === true &&
+    sealRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validSwordStanceView(
       history,
@@ -144,11 +166,13 @@ export function validSwordStanceView(view, previous, picks) {
 }
 
 export function swordStanceRequest(day, picks) {
-  return {
+  picks = sealSnapshot(picks);
+  if (!validSealDay(day) || !five(picks, isElement)) return null;
+  return Object.freeze({
     request_id: `sword:${day}:${picks.join('')}`,
     expected_day: day,
     picks,
-  };
+  });
 }
 
 export const swordStancePuzzle = {

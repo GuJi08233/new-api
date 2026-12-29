@@ -16,11 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import React, { useContext, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../context/User';
-import { useDailySeal } from '../wendao/journey/useDailySeal';
+import {
+  useDailySeal,
+  useSealUserId,
+  useSealPanel,
+} from '../wendao/journey/useDailySeal';
 import {
   ARRAY_ALIGN_LEVERS,
   ARRAY_ALIGN_TRIGRAMS,
@@ -31,13 +34,13 @@ import {
 } from './array_align';
 import './array_align.css';
 
-const defaultGet = async (url, t, config) => {
+const defaultGet = async (url, t, config, active) => {
   const { dailyPuzzleApi } = await import('../wendao/dailyPuzzleApi');
-  return dailyPuzzleApi.get(url, t, config);
+  if (active()) return dailyPuzzleApi.get(url, t, config);
 };
-const defaultPost = async (url, body, config) => {
+const defaultPost = async (url, body, config, active) => {
   const { dailyPuzzleApi } = await import('../wendao/dailyPuzzleApi');
-  return dailyPuzzleApi.post(url, body, config);
+  if (active()) return dailyPuzzleApi.post(url, body, config);
 };
 const puzzle = {
   slug: 'array-align',
@@ -171,10 +174,16 @@ function ArrayAlignBoard({ view, locked, submit }) {
   );
 }
 
-function ArrayAlignReport({ view }) {
+function ArrayAlignReport({ recover, view }) {
   const { t } = useTranslation();
   return (
-    <div className='sc-array-align-result' role='status'>
+    <div
+      className='sc-array-align-result'
+      role='status'
+      tabIndex={-1}
+      data-recover={recover || undefined}
+    >
+      <time dateTime={view.day}>{view.day} UTC</time>
       <strong>{t(`games.wendao.arrayAlign.tier.${view.tier}`)}</strong>
       <span>
         {t('games.wendao.arrayAlign.reward', {
@@ -187,25 +196,23 @@ function ArrayAlignReport({ view }) {
   );
 }
 
-function ArrayAlignSession({
-  get,
-  post,
-  onRefresh,
-  busy,
-  userId,
-  pending,
-  confirmed,
-}) {
+function ArrayAlignSession(props) {
+  const { busy, confirmed } = props;
   const { t } = useTranslation();
   const retry = t('games.wendao.arrayAlign.retry');
-  const { view, loading, error, expired, session } = useDailySeal(
-    { userId, get, post, onRefresh, pending, confirmed },
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
+    props,
     puzzle,
     retry,
   );
-  if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
+  if (expired)
+    return (
+      <p role='alert' tabIndex={-1} {...focusProps}>
+        {t('登录已过期，请重新登录')}
+      </p>
+    );
   return (
-    <div className='sc-array-align-session' aria-busy={loading}>
+    <div className='sc-array-align-session' aria-busy={loading} {...focusProps}>
       {view && !view.done && !view.full && (
         <ArrayAlignBoard
           key={`${view.day}-${view.initial.join('')}`}
@@ -217,15 +224,21 @@ function ArrayAlignSession({
           }}
         />
       )}
-      {loading && <p role='status'>{t('games.wendao.arrayAlign.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} data-recover>
+          {t('games.wendao.arrayAlign.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.arrayAlign.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('games.wendao.arrayAlign.refresh')}
         </button>
       )}
-      {view?.done && <ArrayAlignReport view={view} />}
+      {view?.done && (
+        <ArrayAlignReport recover={!loading && !error} view={view} />
+      )}
       {view && (
         <div className='sc-array-align-marks'>
           {t('games.wendao.arrayAlign.marks', { n: view.solves })}
@@ -242,31 +255,28 @@ function ArrayAlignSession({
 }
 
 function ArrayAlignPanel({
-  sect,
+  userId,
   busy,
   get = defaultGet,
   post = defaultPost,
   onRefresh,
 }) {
   const { t } = useTranslation();
-  const account = useContext(UserContext)?.[0];
-  const userId = account?.user?.id;
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  const confirmed = useRef(null);
-  if ((account && !userId) || sect?.founded === false) return null;
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
     <section
+      ref={panel}
       className='sc-array-align'
       aria-label={t('games.wendao.arrayAlign.title')}
     >
       <button
+        ref={toggle}
         type='button'
         className='sc-array-align-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((current) => !current)}
+        onClick={onToggle}
       >
         <span className='sc-array-align-toggle-glyph' aria-hidden='true'>
           ☷
@@ -278,7 +288,7 @@ function ArrayAlignPanel({
       <div id={id} hidden={!open}>
         {open && (
           <ArrayAlignSession
-            {...{ get, post, onRefresh, busy, userId, pending, confirmed }}
+            {...{ get, post, onRefresh, busy, userId, ...sessionProps }}
           />
         )}
       </div>
@@ -288,8 +298,9 @@ function ArrayAlignPanel({
 
 const ArrayAlignCard = React.memo(
   function ArrayAlignCard(props) {
-    const account = useContext(UserContext)?.[0];
-    return <ArrayAlignPanel key={account?.user?.id} {...props} />;
+    const userId = useSealUserId();
+    if (userId === null || props.sect?.founded === false) return null;
+    return <ArrayAlignPanel key={userId} {...props} userId={userId} />;
   },
   (previous, next) =>
     previous.busy === next.busy &&

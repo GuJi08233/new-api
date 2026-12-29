@@ -17,11 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Check, ChevronDown, Moon, RotateCcw, Sun, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { useDailySeal } from '../journey/useDailySeal';
+import {
+  useDailySeal,
+  useSealUserId,
+  useSealPanel,
+} from '../journey/useDailySeal';
 import { replayYinYangFlip, yinYangFlipPuzzle } from './yin_yang_flip';
 import './yin_yang_flip.css';
 
@@ -120,14 +123,19 @@ function YinYangBoard({ view, locked, submit }) {
 
 function YinYangSession(props) {
   const { t } = useTranslation();
-  const { view, loading, error, expired, session } = useDailySeal(
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
     props,
     yinYangFlipPuzzle,
     t('未能确认阴阳棋盘，请刷新后重试。'),
   );
-  if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
+  if (expired)
+    return (
+      <p role='alert' tabIndex={-1} {...focusProps}>
+        {t('登录已过期，请重新登录')}
+      </p>
+    );
   return (
-    <div className='cv-flip-session' aria-busy={loading}>
+    <div className='cv-flip-session' aria-busy={loading} {...focusProps}>
       {view && !view.done && !view.full && (
         <YinYangBoard
           key={view.day}
@@ -138,18 +146,26 @@ function YinYangSession(props) {
           }}
         />
       )}
-      {loading && <p role='status'>{t('正在核对阴阳棋盘…')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} data-recover>
+          {t('正在核对阴阳棋盘…')}
+        </p>
+      )}
       {view?.full && (
         <p role='alert'>{t('修为余量不足 10 点，请先突破再刷新。')}</p>
       )}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('刷新')}
         </button>
       )}
       {view?.done && (
-        <div role='status'>
+        <div
+          role='status'
+          tabIndex={-1}
+          data-recover={(!loading && !error) || undefined}
+        >
           <time dateTime={view.day}>{view.day} UTC</time>{' '}
           <strong className='cv-flip-won'>
             {t('全盘归阳！{{steps}} 步完成，修为 +{{exp}}', {
@@ -175,18 +191,16 @@ function YinYangSession(props) {
 function YinYangPanel(props) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  const confirmed = useRef(null);
-  const firstOpenEpoch = useRef(null);
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
-    <section className='cv-flip' aria-label={t('阴阳斜翻')}>
+    <section ref={panel} className='cv-flip' aria-label={t('阴阳斜翻')}>
       <button
+        ref={toggle}
         type='button'
         className='cv-flip-toggle'
         aria-controls={id}
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={onToggle}
       >
         <span className='cv-flip-symbol' aria-hidden='true'>
           ☯
@@ -196,24 +210,16 @@ function YinYangPanel(props) {
         <ChevronDown size={18} aria-hidden='true' />
       </button>
       <div id={id} hidden={!open}>
-        {open && (
-          <YinYangSession
-            {...props}
-            pending={pending}
-            confirmed={confirmed}
-            firstOpenEpoch={firstOpenEpoch}
-          />
-        )}
+        {open && <YinYangSession {...props} {...sessionProps} />}
       </div>
     </section>
   );
 }
 
 const YinYangFlipCard = React.memo(function YinYangFlipCard(props) {
-  const account = useContext(UserContext)?.[0];
-  const userId = account?.user?.id;
+  const userId = useSealUserId();
   if (
-    (account && !userId) ||
+    userId === null ||
     typeof props.get !== 'function' ||
     typeof props.post !== 'function'
   )

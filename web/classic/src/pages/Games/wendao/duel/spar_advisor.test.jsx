@@ -495,3 +495,23 @@ test('R35-GP 七语文案位于保护区之后，插值和字形完整', () => {
     }
   }
 });
+
+test('负零不能冒充有效的零胜或境界，空洞排行榜不读取原型行', () => {
+  expect(advise(withBook({ ...book, spar_wins: -0 })).daily).toBeNull();
+  expect(advise(withRows({ ...target, realm: -0 })).candidates).toEqual([]);
+  const rows = Array(1);
+  Object.setPrototypeOf(rows, [target]);
+  expect(advise({ data: { ...data, realm: rows } }).candidates).toEqual([]);
+});
+
+test('只读取一次活动对象类型，变化的代理不产生互相矛盾的占用与对手标记', () => {
+  const getPrototypeOf = mock(() => {
+    throw Error('second inspection');
+  }).mockImplementationOnce(() => Object.prototype);
+  const active = new Proxy({ kind: 'spar', id: '7' }, { getPrototypeOf });
+  const report = advise(withBook({ ...book, active }));
+  expect(report.conflicts).toContain('battle');
+  expect(report.candidates[0].current).toBe(true);
+  expect(report.duelOnly).toBe(true);
+  expect(getPrototypeOf).toHaveBeenCalledTimes(1);
+});

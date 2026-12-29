@@ -22975,7 +22975,7 @@
     "games.wendao.swordStance.miss": "Chưa hóa giải",
     "games.wendao.swordStance.again": "Chọn hiệp chưa hóa giải, đổi chiêu rồi thử lại.",
     "games.wendao.swordStance.submit": "Gửi năm chiêu",
-    "games.wendao.swordStance.won": "Hóa giải cả năm chiêu! Hôm nay nhận {{exp}} điểm tu vi",
+    "games.wendao.swordStance.won": "Hóa giải cả năm chiêu! Nhận {{exp}} điểm tu vi",
     "games.wendao.swordStance.history": "Hôm qua toàn thắng · Tu vi +{{exp}}",
     "games.wendao.swordStance.total": "Số lần toàn thắng · {{n}}",
     "games.wendao.swordStance.loading": "Đang kiểm tra kiếm phổ…",

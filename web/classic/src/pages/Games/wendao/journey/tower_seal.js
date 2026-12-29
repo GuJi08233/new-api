@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { validSealView } from './seal_view';
+import { sealSnapshot, validSealDay, validSealView } from './seal_view';
 
 export const towerSealLimit = 16;
 const lines = [
@@ -35,7 +35,23 @@ export function towerSealSums(board) {
   return lines.map(([a, b, c]) => board[a] + board[b] + board[c]);
 }
 
+function validMoves(swaps) {
+  return (
+    Array.isArray(swaps) &&
+    swaps.length <= towerSealLimit &&
+    swaps.every(
+      (move) =>
+        Array.isArray(move) &&
+        move.length === 2 &&
+        move[0] !== move[1] &&
+        move.every((i) => Number.isInteger(i) && i >= 0 && i <= 8),
+    )
+  );
+}
+
 export function replayTowerSeal(initial, swaps) {
+  [initial, swaps] = sealSnapshot([initial, swaps]) ?? [];
+  if (!validBoard(initial) || !validMoves(swaps)) return [];
   const board = [...initial];
   for (const [a, b] of swaps) [board[a], board[b]] = [board[b], board[a]];
   return board;
@@ -110,4 +126,14 @@ const rules = {
 
 export function validTowerSealView(view, previous) {
   return validSealView(view, previous, rules);
+}
+
+export function towerSealRequest(day, swaps) {
+  swaps = sealSnapshot(swaps);
+  if (!validSealDay(day) || !validMoves(swaps)) return null;
+  return Object.freeze({
+    request_id: 'tower:' + day + ':' + swaps.flat().join(''),
+    expected_day: day,
+    swaps,
+  });
 }

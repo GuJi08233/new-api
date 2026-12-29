@@ -22507,7 +22507,7 @@
     "games.wendao.swordStance.miss": "Промах",
     "games.wendao.swordStance.again": "Выберите раунд с промахом, смените стойку и попробуйте снова.",
     "games.wendao.swordStance.submit": "Проверить пять стоек",
-    "games.wendao.swordStance.won": "Все пять ударов отбиты! Сегодня +{{exp}} к развитию",
+    "games.wendao.swordStance.won": "Все пять ударов отбиты! +{{exp}} к развитию",
     "games.wendao.swordStance.history": "Вчера без промахов · +{{exp}} к развитию",
     "games.wendao.swordStance.total": "Безупречных серий · {{n}}",
     "games.wendao.swordStance.loading": "Сверяем стойки…",

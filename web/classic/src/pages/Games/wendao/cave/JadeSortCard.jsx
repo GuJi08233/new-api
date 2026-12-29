@@ -17,18 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, {
-  useContext,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, ChevronDown, ScrollText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { gameContextUserId } from '../../common/gameStorage';
-import { useDailySeal } from '../journey/useDailySeal';
+import {
+  useDailySeal,
+  sealFocusProps,
+  useSealUserId,
+  useSealPanel,
+} from '../journey/useDailySeal';
 import {
   jadeSortInversions,
   jadeSortPuzzle,
@@ -50,6 +47,7 @@ function JadeSortBoard({ view, locked, submit }) {
   const { t } = useTranslation();
   const [swaps, setSwaps] = useState([]);
   const controls = useRef(null);
+  const focused = useRef(null);
   const board = replayJadeSort(view.initial, swaps);
   const remaining = view.par - swaps.length;
   const minimum = jadeSortInversions(board);
@@ -57,15 +55,16 @@ function JadeSortBoard({ view, locked, submit }) {
   useLayoutEffect(() => {
     const root = controls.current;
     if (!root || locked || (remaining && swaps.length)) return;
-    // 步数用尽或撤销到初盘时，原按钮会被禁用。
-    const current = root.querySelector('button:disabled:focus-visible');
-    if (current)
-      root
-        .querySelector(solved ? '.cv-jade-submit' : 'button:enabled')
-        ?.focus();
+    // 禁用时浏览器可能已把焦点移到 body，不能再依赖 :focus-visible 查找原按钮。
+    const current = focused.current;
+    if (!current?.disabled) return;
+    focused.current = null;
+    const { activeElement, body } = current.ownerDocument;
+    if (activeElement !== body && activeElement !== current) return;
+    root.querySelector(solved ? '.cv-jade-submit' : 'button:enabled')?.focus();
   }, [locked, remaining, solved, swaps.length]);
   return (
-    <div className='cv-jade-board' ref={controls}>
+    <div className='cv-jade-board' ref={controls} {...sealFocusProps(focused)}>
       <p>{t('games.wendao.jadeSort.rules')}</p>
       <div className='cv-jade-progress' role='status'>
         <strong>
@@ -134,9 +133,8 @@ function JadeSortBoard({ view, locked, submit }) {
         type='button'
         className='cv-jade-submit'
         disabled={locked || !solved}
-        onClick={(event) => {
-          if (!locked && solved)
-            submit(swaps, event?.detail === 0 ? event.currentTarget : null);
+        onClick={() => {
+          if (!locked && solved) submit(swaps);
         }}
       >
         {t('games.wendao.jadeSort.submit')}
@@ -147,49 +145,41 @@ function JadeSortBoard({ view, locked, submit }) {
 
 function JadeSortSession(props) {
   const { t } = useTranslation();
-  const keyboardSubmitter = useRef(null);
-  const result = useRef(null);
-  const { view, loading, error, expired, session } = useDailySeal(
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
     props,
     jadeSortPuzzle,
     t('games.wendao.jadeSort.retry'),
   );
-  // 键盘提交会禁用并移除焦点所在的按钮。等待期间用户若已移到别处，不夺回焦点。
-  useLayoutEffect(() => {
-    const button = keyboardSubmitter.current;
-    if (!button || (loading && !expired)) return;
-    keyboardSubmitter.current = null;
-    const { activeElement, body } = button.ownerDocument;
-    if (activeElement === body || activeElement === button)
-      result.current?.focus();
-  }, [loading, expired, view, error]);
   if (expired)
     return (
-      <p role='alert' tabIndex={-1} ref={result}>
+      <p role='alert' tabIndex={-1} {...focusProps}>
         {t('登录已过期，请重新登录')}
       </p>
     );
   // 离线重开时仅有最后确认的战报，始终显示战报本身的 UTC 日期。
   const report = view?.done ? view : view?.history;
   return (
-    <div className='cv-jade-session' aria-busy={loading}>
+    <div className='cv-jade-session' aria-busy={loading} {...focusProps}>
       {view && !view.done && !view.full && (
         <JadeSortBoard
           key={view.day}
           view={view}
           locked={loading || props.busy}
-          submit={(swaps, button) => {
+          submit={(swaps) => {
             if (props.confirmed.current !== view) return;
-            keyboardSubmitter.current = button;
             void session.current?.(swaps);
           }}
         />
       )}
-      {loading && <p role='status'>{t('games.wendao.jadeSort.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} data-recover>
+          {t('games.wendao.jadeSort.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.jadeSort.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' ref={result} onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('games.wendao.jadeSort.refresh')}
         </button>
       )}
@@ -198,7 +188,7 @@ function JadeSortSession(props) {
           role='status'
           className='cv-jade-receipt'
           tabIndex={-1}
-          ref={view.done && !error ? result : null}
+          data-recover={(view.done && !loading && !error) || undefined}
         >
           {t('games.wendao.jadeSort.won', {
             day: report.day,
@@ -221,18 +211,20 @@ function JadeSortPanel({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  const confirmed = useRef(null);
-  const firstOpenEpoch = useRef(null);
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
-    <section className='cv-jade' aria-label={t('games.wendao.jadeSort.title')}>
+    <section
+      ref={panel}
+      className='cv-jade'
+      aria-label={t('games.wendao.jadeSort.title')}
+    >
       <button
+        ref={toggle}
         type='button'
         className='cv-jade-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
+        onClick={onToggle}
       >
         <ScrollText size={22} aria-hidden='true' />
         <strong>{t('games.wendao.jadeSort.title')}</strong>
@@ -248,9 +240,7 @@ function JadeSortPanel({
               post,
               onRefresh,
               busy,
-              pending,
-              confirmed,
-              firstOpenEpoch,
+              ...sessionProps,
             }}
           />
         )}
@@ -260,10 +250,9 @@ function JadeSortPanel({
 }
 
 const JadeSortCard = React.memo(function JadeSortCard(props) {
-  const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
-  return <JadeSortPanel key={userId} {...props} userId={userId ?? undefined} />;
+  const userId = useSealUserId();
+  if (userId === null) return null;
+  return <JadeSortPanel key={userId} {...props} userId={userId} />;
 });
 
 export default JadeSortCard;

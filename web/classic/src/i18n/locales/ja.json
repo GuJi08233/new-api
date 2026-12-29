@@ -22447,7 +22447,7 @@
     "games.wendao.swordStance.miss": "見切り失敗",
     "games.wendao.swordStance.again": "見切れなかった手番で構えを変え、もう一度挑戦しましょう。",
     "games.wendao.swordStance.submit": "五つの構えで挑む",
-    "games.wendao.swordStance.won": "五戦すべて成功！本日の修為 +{{exp}}",
+    "games.wendao.swordStance.won": "五戦すべて成功！修為 +{{exp}}",
     "games.wendao.swordStance.history": "昨日は全勝・修為 +{{exp}}",
     "games.wendao.swordStance.total": "これまでの全勝数・{{n}}回",
     "games.wendao.swordStance.loading": "剣譜を確認中…",

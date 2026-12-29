@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { useDailySeal } from './useDailySeal';
+import { useDailySeal, useSealUserId, useSealPanel } from './useDailySeal';
 import {
   replayTowerSeal,
+  towerSealRequest,
   towerSealLimit,
   towerSealSums,
   towerSealTier,
@@ -35,11 +35,7 @@ const towerSeal = {
   result: 'tower_seal_result',
   replay: replayTowerSeal,
   validate: validTowerSealView,
-  request: (day, swaps) => ({
-    request_id: 'tower:' + day + ':' + swaps.flat().join(''),
-    expected_day: day,
-    swaps,
-  }),
+  request: towerSealRequest,
 };
 
 function SealGrid({ board, selected, choose, disabled }) {
@@ -221,10 +217,16 @@ function SealBoard({ view, locked, submit, tiers }) {
   );
 }
 
-function SealReport({ view, tiers }) {
+function SealReport({ recover, view, tiers }) {
   const { t } = useTranslation();
   return (
-    <div className='wd-tseal-grade' role='status' data-tier={view.tier}>
+    <div
+      className='wd-tseal-grade'
+      role='status'
+      tabIndex={-1}
+      data-recover={recover || undefined}
+      data-tier={view.tier}
+    >
       <span>
         {t('games.wendao.towerSeal.report', {
           day: view.day,
@@ -246,24 +248,33 @@ function SealReport({ view, tiers }) {
 function SealSession(props) {
   const { t } = useTranslation();
   const { busy, confirmed } = props;
-  const { view, loading, error, expired, session } = useDailySeal(
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
     props,
     towerSeal,
     t('games.wendao.towerSeal.retry'),
   );
-  if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
+  if (expired)
+    return (
+      <p role='alert' tabIndex={-1} {...focusProps}>
+        {t('登录已过期，请重新登录')}
+      </p>
+    );
   const tiers = {
     steady: t('games.wendao.towerSeal.steady'),
     refined: t('games.wendao.towerSeal.refined'),
     supreme: t('games.wendao.towerSeal.supreme'),
   };
   return (
-    <div className='wd-tseal-body' aria-busy={loading}>
+    <div className='wd-tseal-body' aria-busy={loading} {...focusProps}>
       {view &&
         (view.done ? (
           <>
             <SealGrid board={view.final} />
-            <SealReport view={view} tiers={tiers} />
+            <SealReport
+              recover={!loading && !error}
+              view={view}
+              tiers={tiers}
+            />
           </>
         ) : (
           <SealBoard
@@ -277,11 +288,15 @@ function SealSession(props) {
             }}
           />
         ))}
-      {loading && <p role='status'>{t('games.wendao.towerSeal.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} data-recover>
+          {t('games.wendao.towerSeal.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.towerSeal.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('games.wendao.towerSeal.refresh')}
         </button>
       )}
@@ -313,18 +328,16 @@ function SealSession(props) {
 function SealPanel(props) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  // 折叠只卸载网络会话。保留本账号的校验基准，换号时由 SealPanel 的 key 一起清空。
-  const confirmed = useRef(null);
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
-    <section className='wd-tseal'>
+    <section ref={panel} className='wd-tseal'>
       <button
+        ref={toggle}
         type='button'
         className='wd-tseal-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={onToggle}
       >
         <svg aria-hidden='true' viewBox='0 0 32 32' width='30' height='30'>
           <path
@@ -339,19 +352,16 @@ function SealPanel(props) {
         <span aria-hidden='true'>{open ? '−' : '＋'}</span>
       </button>
       <div id={id} hidden={!open}>
-        {open && (
-          <SealSession {...props} pending={pending} confirmed={confirmed} />
-        )}
+        {open && <SealSession {...props} {...sessionProps} />}
       </div>
     </section>
   );
 }
 
 const TowerSealCard = React.memo(function TowerSealCard(props) {
-  const account = useContext(UserContext)?.[0];
-  const userId = account?.user?.id;
+  const userId = useSealUserId();
   if (
-    (account && !userId) ||
+    userId === null ||
     typeof props.get !== 'function' ||
     typeof props.post !== 'function'
   )

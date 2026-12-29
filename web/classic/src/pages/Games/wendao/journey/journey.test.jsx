@@ -792,6 +792,63 @@ describe('DoufaPractice', () => {
   });
 });
 
+test('每日读盘适配器只将自有数据属性上的 401 标为登录失效', async () => {
+  const { API } = await import('../../../../helpers');
+  const { dailyPuzzleApi } = await import('../dailyPuzzleApi');
+  const status = mock(() => 401);
+  const get = spyOn(API, 'get');
+  const read = () => dailyPuzzleApi.get('/api/game/wendao/four-palace', i18n.t);
+  try {
+    for (const error of [
+      Object.create({ response: { status: 401 } }),
+      { response: Object.create({ status: 401 }) },
+      { response: Object.defineProperty({}, 'status', { get: status }) },
+      Object.defineProperty({}, 'response', { get: status }),
+    ]) {
+      get.mockRejectedValueOnce(error);
+      expect(await read()).toEqual({
+        network: true,
+        error: '加载失败，请刷新重试',
+      });
+    }
+    expect(status).not.toHaveBeenCalled();
+    get.mockRejectedValueOnce({ response: { status: 401 } });
+    expect(await read()).toEqual({ auth: true });
+  } finally {
+    get.mockRestore();
+  }
+});
+
+test.each(['get', 'post'])(
+  '每日 %s 适配器不接受继承的成功标志或调用载荷访问器',
+  async (method) => {
+    const { API } = await import('../../../../helpers');
+    const { dailyPuzzleApi } = await import('../dailyPuzzleApi');
+    const payload = { day: '2026-12-29' };
+    const getter = mock(() => payload);
+    const send = spyOn(API, method);
+    const run = () =>
+      dailyPuzzleApi[method](
+        '/api/game/wendao/four-palace',
+        method === 'get' ? i18n.t : {},
+      );
+    try {
+      for (const data of [
+        Object.assign(Object.create({ success: true }), { data: payload }),
+        Object.defineProperty({ success: true }, 'data', { get: getter }),
+      ]) {
+        send.mockResolvedValueOnce({ data });
+        expect((await run()).data).toBeUndefined();
+      }
+      expect(getter).not.toHaveBeenCalled();
+      send.mockResolvedValueOnce({ data: { success: true, data: payload } });
+      expect(await run()).toEqual({ data: payload });
+    } finally {
+      send.mockRestore();
+    }
+  },
+);
+
 describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
   let rendered = null;
 
@@ -1768,7 +1825,9 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
       ],
     };
     act(() => {
-      rendered = create(wrap(store, <Gear hero={hero} info={{}} act={action} />));
+      rendered = create(
+        wrap(store, <Gear hero={hero} info={{}} act={action} />),
+      );
     });
     const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
     act(() => byId('workbench-toggle').props.onClick());
@@ -2034,13 +2093,26 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     };
     act(() => {
       rendered = create(
-        wrap(makeStore(), <BattleStage hero={makeHero()} ended={ended} onBack={onBack} />),
+        wrap(
+          makeStore(),
+          <BattleStage hero={makeHero()} ended={ended} onBack={onBack} />,
+        ),
       );
     });
-    const stats = rendered.root.findByProps({ className: 'df-stats na-tabular-nums' });
-    expect(stats.findAllByType('li').map((li) => li.children.join(''))).toEqual(['击败 0']);
-    expect(rendered.root.findByProps({ 'data-testid': 'defeat-review-advisor-toggle' }).props['aria-expanded']).toBe(false);
-    const back = rendered.root.findByProps({ 'data-testid': 'battle-recap-back' });
+    const stats = rendered.root.findByProps({
+      className: 'df-stats na-tabular-nums',
+    });
+    expect(stats.findAllByType('li').map((li) => li.children.join(''))).toEqual(
+      ['击败 0'],
+    );
+    expect(
+      rendered.root.findByProps({
+        'data-testid': 'defeat-review-advisor-toggle',
+      }).props['aria-expanded'],
+    ).toBe(false);
+    const back = rendered.root.findByProps({
+      'data-testid': 'battle-recap-back',
+    });
     expect(back.props.type).toBe('button');
     act(() => back.props.onClick());
     expect(onBack).toHaveBeenCalledTimes(1);

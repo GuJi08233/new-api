@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, {
-  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -27,10 +26,12 @@ import React, {
 } from 'react';
 import { ChevronDown, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { gameContextUserId } from '../../common/gameStorage';
 import { dailyPuzzleTransport } from '../world/qi_slide';
-import { useDailySeal } from '../journey/useDailySeal';
+import {
+  useDailySeal,
+  sealFocusProps,
+  useSealUserId,
+} from '../journey/useDailySeal';
 import {
   canWeigh,
   pillBalancePuzzle,
@@ -366,13 +367,7 @@ function BalanceSession(props) {
     <div
       className='cv-balance-session'
       aria-busy={loading}
-      onFocusCapture={(event) => {
-        focused.current = event.target;
-      }}
-      onBlurCapture={(event) => {
-        // 后台读盘会暂时禁用控件。只有主动离开时才放弃恢复焦点。
-        if (event.relatedTarget) focused.current = null;
-      }}
+      {...sealFocusProps(focused)}
     >
       {view && !view.done && <p>{t('games.wendao.pillBalance.rules')}</p>}
       {view && !view.full && (
@@ -511,10 +506,9 @@ function BalancePanel({
 }
 
 const PillBalanceCard = React.memo(function PillBalanceCard(props) {
-  const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
-  return <BalancePanel key={userId} {...props} userId={userId ?? undefined} />;
+  const userId = useSealUserId();
+  if (userId === null) return null;
+  return <BalancePanel key={userId} {...props} userId={userId} />;
 });
 
 export default PillBalanceCard;

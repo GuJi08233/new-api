@@ -71,8 +71,10 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 .wd-tseal button:disabled {
-  opacity: 0.56;
-  cursor: default;
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+  border-style: dashed;
+  cursor: not-allowed;
 }
 .wd-tseal button:focus-visible {
   outline: 3px solid var(--jade);

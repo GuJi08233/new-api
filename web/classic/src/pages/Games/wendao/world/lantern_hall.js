@@ -17,6 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import {
+  sealSnapshot,
+  sealInputs,
+  sealRecord,
+  validSealDay,
+} from '../journey/seal_view';
+
 export const emptyCell = -2;
 const fields = new Set([
   'day',
@@ -30,6 +37,7 @@ const fields = new Set([
 
 // 低位从左上角开始。空格的视野包括自身，墙的视野只包括四邻空格。
 export function lanternHallLayout(initial) {
+  initial = sealSnapshot(initial);
   if (!Array.isArray(initial) || initial.length !== 16) return null;
   let open = 0;
   const clues = [];
@@ -117,24 +125,27 @@ function solvable(layout) {
   return false;
 }
 
-function solves(layout, grid) {
-  if (!Array.isArray(grid) || grid.length !== 4) return false;
+function lampMask(grid) {
+  if (!Array.isArray(grid) || grid.length !== 4) return null;
   let lamps = 0;
   for (let r = 0; r < 4; r++) {
     const row = grid[r];
-    if (!Array.isArray(row) || row.length !== 4) return false;
+    if (!Array.isArray(row) || row.length !== 4) return null;
     for (let c = 0; c < 4; c++) {
       if (row[c] === 1) lamps |= 1 << (r * 4 + c);
-      else if (!Object.is(row[c], 0)) return false;
+      else if (!Object.is(row[c], 0)) return null;
     }
   }
-  return lanternHallProgress(layout, lamps).solved;
+  return lamps;
 }
 
 export function validLanternHallView(view, previous, grid) {
+  [view, previous, grid] = sealInputs(view, previous, grid);
   if (
-    typeof view?.day !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
+    !sealRecord(view) ||
+    !validSealDay(view.day) ||
+    (previous !== null && !validLanternHallView(previous)) ||
+    (grid !== undefined && (!previous || previous.done || previous.full)) ||
     Object.keys(view).some((key) => !fields.has(key))
   )
     return false;
@@ -142,8 +153,6 @@ export function validLanternHallView(view, previous, grid) {
   const date = Date.parse(day);
   const layout = lanternHallLayout(initial);
   if (
-    !Number.isFinite(date) ||
-    new Date(date).toISOString().slice(0, 10) !== day ||
     !layout ||
     !Number.isSafeInteger(total) ||
     total < 0 ||
@@ -174,12 +183,12 @@ export function validLanternHallView(view, previous, grid) {
       return false;
   }
   if (grid !== undefined) {
+    const lamps = lampMask(grid);
     if (
       elapsed !== 0 ||
-      previous.done ||
-      previous.full ||
       !done ||
-      !solves(layout, grid)
+      lamps === null ||
+      !lanternHallProgress(layout, lamps).solved
     )
       return false;
   } else if (!solvable(layout)) return false;
@@ -188,7 +197,8 @@ export function validLanternHallView(view, previous, grid) {
       !full &&
       total > 0 &&
       history === undefined &&
-      reward?.exp === 10 &&
+      sealRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -201,7 +211,8 @@ export function validLanternHallView(view, previous, grid) {
     );
   }
   return (
-    history?.done === true &&
+    sealRecord(history) &&
+    history.done === true &&
     history.solves === total &&
     validLanternHallView(
       history,
@@ -216,11 +227,13 @@ export const lanternHallPuzzle = {
   submitPath: '/solve',
   result: 'lantern_hall_result',
   request(day, grid) {
-    return {
+    grid = sealSnapshot(grid);
+    if (!validSealDay(day) || lampMask(grid) === null) return null;
+    return Object.freeze({
       request_id: `lantern-hall:${day}:${grid.flat().join('')}`,
       expected_day: day,
       grid,
-    };
+    });
   },
   validate: validLanternHallView,
   validateSubmission: validLanternHallView,

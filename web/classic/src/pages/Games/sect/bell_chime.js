@@ -17,7 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { validSealView } from '../wendao/journey/seal_view';
+import {
+  sealSnapshot,
+  validSealDay,
+  validSealView,
+} from '../wendao/journey/seal_view';
 
 export const BELL_CHIME_MAX_STEPS = 10;
 
@@ -31,17 +35,19 @@ function validBoard(board) {
   );
 }
 
+function validMoves(moves) {
+  return (
+    Array.isArray(moves) &&
+    moves.length <= BELL_CHIME_MAX_STEPS &&
+    moves.every((move) => Number.isInteger(move) && move >= 0 && move <= 4)
+  );
+}
+
 export function replayBellChime(initial, moves) {
-  if (
-    !validBoard(initial) ||
-    !Array.isArray(moves) ||
-    moves.length > BELL_CHIME_MAX_STEPS
-  )
-    return [];
+  [initial, moves] = sealSnapshot([initial, moves]) ?? [];
+  if (!validBoard(initial) || !validMoves(moves)) return [];
   const board = [...initial];
   for (const bell of moves) {
-    if (!Number.isInteger(bell) || Object.is(bell, -0) || bell < 0 || bell > 4)
-      return [];
     for (const i of [(bell + 4) % 5, bell, (bell + 1) % 5]) {
       board[i] = (board[i] + 1) % 3;
     }
@@ -90,6 +96,8 @@ const rules = {
     validBoard(board) && [3, 4].includes(par) && distance(board) === par,
   distance,
   period: 1,
+  validSteps: (board, steps) =>
+    solutionLengths(board).some((n) => steps >= n && (steps - n) % 3 === 0),
   limit: BELL_CHIME_MAX_STEPS,
   tier: bellChimeTier,
   validReward: (reward, rank) =>
@@ -97,20 +105,15 @@ const rules = {
 };
 
 export function validBellChimeView(view, previous) {
-  if (!validSealView(view, previous, rules)) return false;
-  const report = view.done ? view : view.history;
-  return (
-    !report ||
-    solutionLengths(report.initial).some(
-      (n) => report.steps >= n && (report.steps - n) % 3 === 0,
-    )
-  );
+  return validSealView(view, previous, rules);
 }
 
 export function bellChimeRequest(day, moves) {
-  return {
+  moves = sealSnapshot(moves);
+  if (!validSealDay(day) || !validMoves(moves) || !moves.length) return null;
+  return Object.freeze({
     request_id: `bell:${day}:${moves.join('')}`,
     expected_day: day,
     moves,
-  };
+  });
 }

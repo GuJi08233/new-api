@@ -58,8 +58,10 @@ For commercial licensing, please contact support@quantumnous.com
     box-shadow 150ms;
 }
 .wd-ward button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+  border-style: dashed;
+  cursor: not-allowed;
 }
 .wd-ward button:focus-visible {
   outline: 2px solid #fff8c8;

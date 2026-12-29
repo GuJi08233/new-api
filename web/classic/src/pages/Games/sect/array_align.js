@@ -16,7 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { validSealView } from '../wendao/journey/seal_view';
+import {
+  sealSnapshot,
+  validSealDay,
+  validSealView,
+  sealRecord,
+} from '../wendao/journey/seal_view';
 
 export const ARRAY_ALIGN_MAX_STEPS = 10;
 
@@ -47,24 +52,28 @@ function validBoard(board) {
   );
 }
 
+function validMoves(moves) {
+  return (
+    Array.isArray(moves) &&
+    moves.length <= ARRAY_ALIGN_MAX_STEPS &&
+    moves.every(
+      (move) =>
+        sealRecord(move) &&
+        Object.keys(move).length === 2 &&
+        Number.isInteger(move.lever) &&
+        move.lever >= 0 &&
+        move.lever < ARRAY_ALIGN_LEVERS.length &&
+        (move.dir === 1 || move.dir === -1),
+    )
+  );
+}
+
 export function replayArrayAlign(initial, moves) {
-  if (
-    !validBoard(initial) ||
-    !Array.isArray(moves) ||
-    moves.length > ARRAY_ALIGN_MAX_STEPS
-  )
-    return [];
+  [initial, moves] = sealSnapshot([initial, moves]) ?? [];
+  if (!validBoard(initial) || !validMoves(moves)) return [];
   const next = [...initial];
   for (const move of moves) {
-    const index = move?.lever;
-    const dir = move?.dir;
-    if (
-      !Number.isInteger(index) ||
-      index < 0 ||
-      index >= ARRAY_ALIGN_LEVERS.length ||
-      (dir !== 1 && dir !== -1)
-    )
-      return [];
+    const { lever: index, dir } = move;
     const { delta } = ARRAY_ALIGN_LEVERS[index];
     for (let i = 0; i < 3; i += 1) {
       next[i] = (next[i] + dir * delta[i] + 8) % 8;
@@ -117,12 +126,14 @@ export function validArrayAlignView(view, previous) {
 }
 
 export function arrayAlignRequest(day, moves) {
+  moves = sealSnapshot(moves);
+  if (!validSealDay(day) || !validMoves(moves) || !moves.length) return null;
   const code = moves
     .map(({ lever, dir }) => `${lever}${dir < 0 ? '-' : '+'}`)
     .join('');
-  return {
+  return Object.freeze({
     request_id: `array:${day}:${code}`,
     expected_day: day,
     moves,
-  };
+  });
 }

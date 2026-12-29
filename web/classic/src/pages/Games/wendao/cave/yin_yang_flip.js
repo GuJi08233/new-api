@@ -17,6 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import {
+  sealSnapshot,
+  sealInputs,
+  sealRecord,
+  validSealDay,
+} from '../journey/seal_view';
+
 // 位 4*r+c 代表第 r 行、第 c 列。每步异或自身和盘内的斜邻，两次点击相互抵消。
 const masks = Array.from({ length: 16 }, (_, cell) => {
   let mask = 1 << cell;
@@ -38,21 +45,28 @@ function validBoard(initial) {
   );
 }
 
-export function replayYinYangFlip(initial, moves) {
-  if (!validBoard(initial) || !Array.isArray(moves) || moves.length > 16)
-    return [];
+function flipMask(moves) {
+  if (!Array.isArray(moves) || moves.length > 16) return null;
   let changed = 0;
   let seen = 0;
   for (const pair of moves) {
-    if (!Array.isArray(pair) || pair.length !== 2) return [];
+    if (!Array.isArray(pair) || pair.length !== 2) return null;
     for (const n of pair) {
-      if (!Number.isInteger(n) || Object.is(n, -0) || n < 0 || n > 3) return [];
+      if (!Number.isInteger(n) || Object.is(n, -0) || n < 0 || n > 3)
+        return null;
     }
     const cell = pair[0] * 4 + pair[1];
-    if (seen & (1 << cell)) return [];
+    if (seen & (1 << cell)) return null;
     seen |= 1 << cell;
     changed ^= masks[cell];
   }
+  return changed;
+}
+
+export function replayYinYangFlip(initial, moves) {
+  [initial, moves] = sealSnapshot([initial, moves]) ?? [];
+  const changed = flipMask(moves);
+  if (!validBoard(initial) || changed === null) return [];
   return initial.map((value, i) => value ^ ((changed >> i) & 1));
 }
 
@@ -96,16 +110,18 @@ const fields = new Set([
 ]);
 
 export function validYinYangFlipView(view, previous, moves) {
+  [view, previous, moves] = sealInputs(view, previous, moves);
   if (
-    typeof view?.day !== 'string' ||
+    !sealRecord(view) ||
+    !validSealDay(view.day) ||
+    (previous !== null && !validYinYangFlipView(previous)) ||
+    (moves !== undefined && (!previous || previous.done || previous.full)) ||
     Object.keys(view).some((key) => !fields.has(key))
   )
     return false;
   const { day, initial, done, full, solves, steps, reward, history } = view;
   const date = Date.parse(day);
   if (
-    !Number.isFinite(date) ||
-    new Date(date).toISOString().slice(0, 10) !== day ||
     !validBoard(initial) ||
     typeof done !== 'boolean' ||
     (full !== undefined && typeof full !== 'boolean') ||
@@ -141,8 +157,6 @@ export function validYinYangFlipView(view, previous, moves) {
   if (moves !== undefined) {
     if (
       elapsed !== 0 ||
-      previous.done ||
-      previous.full ||
       !done ||
       !Array.isArray(moves) ||
       steps !== moves.length
@@ -157,7 +171,8 @@ export function validYinYangFlipView(view, previous, moves) {
       solves > 0 &&
       history === undefined &&
       lengths.includes(steps) &&
-      reward?.exp === 10 &&
+      sealRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -170,7 +185,8 @@ export function validYinYangFlipView(view, previous, moves) {
     );
   }
   return (
-    history?.done === true &&
+    sealRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validYinYangFlipView(
       history,
@@ -181,13 +197,16 @@ export function validYinYangFlipView(view, previous, moves) {
 }
 
 export function yinYangFlipRequest(day, moves) {
+  moves = sealSnapshot(moves);
+  if (!validSealDay(day) || flipMask(moves) === null || !moves.length)
+    return null;
   // 固定宽度的单个十六进制数对应一次翻转，保留顺序，重试沿用编号。
   const sequence = moves.map(([r, c]) => (4 * r + c).toString(16)).join('');
-  return {
+  return Object.freeze({
     request_id: `yin-yang:${day}:${sequence}`,
     expected_day: day,
     moves,
-  };
+  });
 }
 
 export const yinYangFlipPuzzle = {

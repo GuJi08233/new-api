@@ -18,16 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { API as gameClient } from '../../../helpers';
-import {
-  isPuzzleUnauthorized,
-  puzzleResponseField,
-} from './dailyPuzzleResponse';
+import { isSealUnauthorized, sealField } from './journey/seal_view';
 
-function puzzleResult(response) {
-  const data = puzzleResponseField(response, 'data');
-  return puzzleResponseField(data, 'success') === true
-    ? { data: puzzleResponseField(data, 'data') }
-    : { error: puzzleResponseField(data, 'message') };
+function dailyReply(response) {
+  const data = sealField(response, 'data');
+  if (sealField(data, 'success') === true)
+    return { __proto__: null, data: sealField(data, 'data') };
+  return { __proto__: null, error: sealField(data, 'message') };
 }
 
 // 每日解谜读写都转发取消信号，换日、换号或卸载即可中止。
@@ -39,10 +36,14 @@ export const dailyPuzzleApi = {
         ...config,
         skipErrorHandler: true,
       });
-      return puzzleResult(response);
+      return dailyReply(response);
     } catch (error) {
-      if (isPuzzleUnauthorized(error)) return { auth: true };
-      return { network: true, error: t('加载失败，请刷新重试') };
+      if (isSealUnauthorized(error)) return { __proto__: null, auth: true };
+      return {
+        __proto__: null,
+        network: true,
+        error: t('加载失败，请刷新重试'),
+      };
     }
   },
   async post(url, body, config) {
@@ -50,6 +51,6 @@ export const dailyPuzzleApi = {
       ...config,
       skipErrorHandler: true,
     });
-    return puzzleResult(response);
+    return dailyReply(response);
   },
 };

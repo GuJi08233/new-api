@@ -16,11 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import React, { useContext, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Bell, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../context/User';
-import { useDailySeal } from '../wendao/journey/useDailySeal';
+import {
+  useDailySeal,
+  useSealUserId,
+  useSealPanel,
+} from '../wendao/journey/useDailySeal';
 import {
   bellChimeRequest,
   bellChimeTier,
@@ -201,10 +204,16 @@ function BellChimeBoard({ view, locked, submit }) {
   );
 }
 
-function BellChimeReport({ view }) {
+function BellChimeReport({ recover, view }) {
   const { t } = useTranslation();
   return (
-    <div className='sc-bell-chime-result' role='status'>
+    <div
+      className='sc-bell-chime-result'
+      role='status'
+      tabIndex={-1}
+      data-recover={recover || undefined}
+    >
+      <time dateTime={view.day}>{view.day} UTC</time>
       <strong>{t(`games.wendao.bellChime.tier.${view.tier}`)}</strong>
       <span>
         {t('games.wendao.bellChime.score', { n: view.steps, par: view.par })}
@@ -220,26 +229,23 @@ function BellChimeReport({ view }) {
   );
 }
 
-function BellChimeSession({
-  get,
-  post,
-  onRefresh,
-  busy,
-  userId,
-  pending,
-  confirmed,
-  firstOpenEpoch,
-}) {
+function BellChimeSession(props) {
+  const { busy, confirmed } = props;
   const { t } = useTranslation();
   const retry = t('games.wendao.bellChime.retry');
-  const { view, loading, error, expired, session } = useDailySeal(
-    { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch },
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
+    props,
     puzzle,
     retry,
   );
-  if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
+  if (expired)
+    return (
+      <p role='alert' tabIndex={-1} {...focusProps}>
+        {t('登录已过期，请重新登录')}
+      </p>
+    );
   return (
-    <div className='sc-bell-chime-session' aria-busy={loading}>
+    <div className='sc-bell-chime-session' aria-busy={loading} {...focusProps}>
       {view && !view.done && !view.full && (
         <BellChimeBoard
           key={`${view.day}-${view.initial.join('')}`}
@@ -251,15 +257,21 @@ function BellChimeSession({
           }}
         />
       )}
-      {loading && <p role='status'>{t('games.wendao.bellChime.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} data-recover>
+          {t('games.wendao.bellChime.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.bellChime.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('games.wendao.bellChime.refresh')}
         </button>
       )}
-      {view?.done && <BellChimeReport view={view} />}
+      {view?.done && (
+        <BellChimeReport recover={!loading && !error} view={view} />
+      )}
       {view && (
         <div className='sc-bell-chime-marks'>
           {t('games.wendao.bellChime.marks', { n: view.solves })}
@@ -276,32 +288,28 @@ function BellChimeSession({
 }
 
 function BellChimePanel({
-  sect,
+  userId,
   busy,
   get = defaultGet,
   post = defaultPost,
   onRefresh,
 }) {
   const { t } = useTranslation();
-  const account = useContext(UserContext)?.[0];
-  const userId = account?.user?.id;
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  const confirmed = useRef(null);
-  const firstOpenEpoch = useRef(null);
-  if ((account && !userId) || sect?.founded === false) return null;
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
     <section
+      ref={panel}
       className='sc-bell-chime'
       aria-label={t('games.wendao.bellChime.title')}
     >
       <button
+        ref={toggle}
         type='button'
         className='sc-bell-chime-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((current) => !current)}
+        onClick={onToggle}
       >
         <Bell size={20} aria-hidden='true' />
         <strong>{t('games.wendao.bellChime.title')}</strong>
@@ -317,9 +325,7 @@ function BellChimePanel({
               onRefresh,
               busy,
               userId,
-              pending,
-              confirmed,
-              firstOpenEpoch,
+              ...sessionProps,
             }}
           />
         )}
@@ -330,8 +336,9 @@ function BellChimePanel({
 
 const BellChimeCard = React.memo(
   function BellChimeCard(props) {
-    const account = useContext(UserContext)?.[0];
-    return <BellChimePanel key={account?.user?.id} {...props} />;
+    const userId = useSealUserId();
+    if (userId === null || props.sect?.founded === false) return null;
+    return <BellChimePanel key={userId} {...props} userId={userId} />;
   },
   (previous, next) =>
     previous.busy === next.busy &&

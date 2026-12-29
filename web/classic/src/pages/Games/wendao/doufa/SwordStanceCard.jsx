@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   Check,
   Droplet,
@@ -29,8 +29,11 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { useDailySeal } from '../journey/useDailySeal';
+import {
+  useDailySeal,
+  useSealUserId,
+  useSealPanel,
+} from '../journey/useDailySeal';
 import { STANCE_TARGETS, swordStancePuzzle } from './sword_stance';
 import './sword_stance.css';
 
@@ -167,14 +170,19 @@ function SwordStanceBoard({ view, locked, submit, showFeedback }) {
 
 function SwordStanceSession(props) {
   const { t } = useTranslation();
-  const { view, loading, error, expired, session } = useDailySeal(
+  const { view, loading, error, expired, session, focusProps } = useDailySeal(
     props,
     swordStancePuzzle,
     t('games.wendao.swordStance.retry'),
   );
-  if (expired) return <p role='alert'>{t('登录已过期，请重新登录')}</p>;
+  if (expired)
+    return (
+      <p role='alert' tabIndex={-1} {...focusProps}>
+        {t('登录已过期，请重新登录')}
+      </p>
+    );
   return (
-    <div className='df-sword-session' aria-busy={loading}>
+    <div className='df-sword-session' aria-busy={loading} {...focusProps}>
       {view && !view.done && !view.full && (
         <SwordStanceBoard
           key={view.day}
@@ -186,18 +194,29 @@ function SwordStanceSession(props) {
           }}
         />
       )}
-      {loading && <p role='status'>{t('games.wendao.swordStance.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} data-recover>
+          {t('games.wendao.swordStance.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.swordStance.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (
-        <button type='button' onClick={() => session.current?.()}>
+        <button type='button' data-recover onClick={() => session.current?.()}>
           {t('games.wendao.swordStance.refresh')}
         </button>
       )}
       {view?.done && (
-        <strong role='status' className='df-sword-hit'>
-          {t('games.wendao.swordStance.won', view.reward)}
-        </strong>
+        <div
+          role='status'
+          tabIndex={-1}
+          data-recover={(!loading && !error) || undefined}
+        >
+          <time dateTime={view.day}>{view.day} UTC</time>{' '}
+          <strong className='df-sword-hit'>
+            {t('games.wendao.swordStance.won', view.reward)}
+          </strong>
+        </div>
       )}
       {view?.history && (
         <p>{t('games.wendao.swordStance.history', view.history.reward)}</p>
@@ -216,21 +235,20 @@ function SwordStancePanel({
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const pending = useRef('');
-  const confirmed = useRef(null);
-  const firstOpenEpoch = useRef(null);
+  const { open, panel, toggle, onToggle, sessionProps } = useSealPanel();
   return (
     <section
+      ref={panel}
       className='df-sword'
       aria-label={t('games.wendao.swordStance.title')}
     >
       <button
+        ref={toggle}
         type='button'
         className='df-sword-toggle'
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((v) => !v)}
+        onClick={onToggle}
       >
         <Swords size={22} aria-hidden='true' />
         <strong>{t('games.wendao.swordStance.title')}</strong>
@@ -246,9 +264,7 @@ function SwordStancePanel({
               post,
               onRefresh,
               busy,
-              pending,
-              confirmed,
-              firstOpenEpoch,
+              ...sessionProps,
             }}
           />
         )}
@@ -258,9 +274,8 @@ function SwordStancePanel({
 }
 
 const SwordStanceCard = React.memo(function SwordStanceCard(props) {
-  const account = useContext(UserContext)?.[0];
-  const userId = account?.user?.id;
-  if (account && !userId) return null;
+  const userId = useSealUserId();
+  if (userId === null) return null;
   return <SwordStancePanel key={userId} {...props} userId={userId} />;
 });
 

@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, {
-  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -27,9 +26,11 @@ import React, {
 } from 'react';
 import { ChevronDown, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { gameContextUserId } from '../../common/gameStorage';
-import { useDailySeal } from '../journey/useDailySeal';
+import {
+  useDailySeal,
+  sealFocusProps,
+  useSealUserId,
+} from '../journey/useDailySeal';
 import {
   dailyPuzzleTransport,
   qiSlideAdjacent,
@@ -269,12 +270,7 @@ function QiSlideSession(props) {
       className='cv-qi-slide-session'
       aria-busy={loading}
       ref={root}
-      onFocusCapture={(event) => {
-        focused.current = event.target;
-      }}
-      onBlurCapture={(event) => {
-        if (event.relatedTarget) focused.current = null;
-      }}
+      {...sealFocusProps(focused)}
     >
       {view && !view.done && !view.full && (
         <QiSlideBoard
@@ -357,14 +353,13 @@ function QiSlidePanel(props) {
 }
 
 const QiSlideCard = React.memo(function QiSlideCard(props) {
-  const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
+  const userId = useSealUserId();
+  if (userId === null) return null;
   return (
     <QiSlidePanel
       key={userId}
       {...props}
-      userId={userId ?? undefined}
+      userId={userId}
       get={props.get || defaultGet}
       post={props.post || defaultPost}
     />
