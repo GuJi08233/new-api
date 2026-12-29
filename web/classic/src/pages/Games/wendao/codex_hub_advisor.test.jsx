@@ -220,9 +220,20 @@ test('空、缺馆、重复、稀疏、越界及进度矛盾的总汇均不产�
 
 test('无明细、记录矛盾或缺失时不推测可领状态，独立保留已核实的分馆', () => {
   for (const change of [
+    (a) => (a.partial = true),
+    (a) => delete a.total,
+    (a) => delete a.done,
+    (a) => delete a.claimed,
+    (a) => delete a.unclaimed,
     (a) => delete a.items,
     (a) => delete a.items[1],
     (a) => (a.items[2] = a.items[1]),
+    (a) => delete a.items[1].done,
+    (a) => delete a.items[1].claimed,
+    (a) => {
+      delete a.items[1].progress;
+      delete a.items[1].target;
+    },
     (a) => (a.items[1].done = false),
     (a) => (a.items[1].claimed = 'false'),
     (a) => (a.items[1].claimed_at = 111),
@@ -243,6 +254,42 @@ test('无明细、记录矛盾或缺失时不推测可领状态，独立保留�
   }
 });
 
+test('汇总自身混入明细时不二次读取状态，也不把计数误当成可领标记', () => {
+  const done = mock(() => 1).mockReturnValueOnce(true);
+  const claimed = mock(() => 0).mockReturnValueOnce(false);
+  const data = Object.defineProperties(
+    { ...achievements().items[1], total: 1, unclaimed: 1 },
+    { done: { get: done }, claimed: { get: claimed } },
+  );
+  data.items = [data];
+  const report = advise(hub(), data);
+  expect(done.mock.calls.length).toBeLessThanOrEqual(1);
+  expect(claimed.mock.calls.length).toBeLessThanOrEqual(1);
+  expect(report.milestones).toBeNull();
+});
+
+test('冻结的无原型快照只认显式未领且进度达标的明细，忽略奖励字段', () => {
+  const record = (row) => Object.assign(Object.create(null), row);
+  const data = achievements();
+  const trap = mock(() => {
+    throw new Error('reward');
+  });
+  data.items = Object.freeze(
+    data.items.map((row) =>
+      Object.freeze(
+        Object.defineProperty(record(row), 'reward', { get: trap }),
+      ),
+    ),
+  );
+  const dimensions = hub().dimensions.map((row) => Object.freeze(record(row)));
+  const source = Object.freeze(
+    record({ dimensions: Object.freeze(dimensions) }),
+  );
+  const report = advise(source, Object.freeze(record(data)));
+  expect(report.milestones.ready).toEqual(['j_first_win']);
+  expect(trap).not.toHaveBeenCalled();
+});
+
 test('不从原型补齐字段和稀疏槽位，也不执行继承的 getter', () => {
   const trap = mock(() => {
     throw new Error('private');
@@ -254,7 +301,9 @@ test('不从原型补齐字段和稀疏槽位，也不执行继承的 getter', (
     (h) => [h.dimensions[2], 'total'],
     (h) => [h.dimensions[3], 'collected'],
     (_, a) => [a, 'items'],
+    (_, a) => [a, 'unclaimed'],
     (_, a) => [a.items, 1],
+    (_, a) => [a.items[1], 'done'],
     (_, a) => [a.items[1], 'claimed'],
   ]) {
     const data = hub();
@@ -278,8 +327,16 @@ test('异常 getter、撤销代理与自有属性检查失败均安全降级，�
     [data.dimensions[0], 'key'],
     [data.dimensions[0], 'collected'],
     [data.dimensions[0], 'total'],
+    [a, 'total'],
+    [a, 'done'],
+    [a, 'claimed'],
+    [a, 'unclaimed'],
     [a, 'items'],
     [a.items, 1],
+    [a.items[1], 'id'],
+    [a.items[1], 'category'],
+    [a.items[1], 'target'],
+    [a.items[1], 'progress'],
     [a.items[1], 'done'],
     [a.items[1], 'claimed'],
   ];

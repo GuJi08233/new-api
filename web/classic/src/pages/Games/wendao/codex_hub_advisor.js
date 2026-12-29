@@ -111,8 +111,15 @@ export function readCodexHub(source, withNavigation = false) {
 // Ranks have no rewards. Only verified AchieveView rows can be claimable.
 // Reject a partial list or contradictory counters without losing hub progress.
 function codexMilestones(achieves) {
-  const snapshot = readCodexItems(codexHubField(achieves, 'items'), false);
-  if (!snapshot?.items.length || snapshot.partial) return null;
+  if (!matches(codexHubField(achieves, 'partial'), false)) return null;
+  const items = codexHubField(achieves, 'items');
+  const snapshot = readCodexItems(items, false, achieves);
+  if (
+    !snapshot?.items.length ||
+    snapshot.partial ||
+    codexHubField(achieves, 'total') !== snapshot.items.length
+  )
+    return null;
   const ready = [];
   let claimed = 0;
   let nearest = null;
@@ -120,6 +127,8 @@ function codexMilestones(achieves) {
     if (item.claimed) {
       claimed++;
     } else if (item.done) {
+      // Legacy flag-only rows cannot verify that the goal was reached.
+      if (item.target === undefined) return null;
       ready.push(item.id);
     } else if (item.target !== undefined) {
       const { id, target, progress } = item;
@@ -133,10 +142,9 @@ function codexMilestones(achieves) {
     }
   }
   if (
-    !matches(codexHubField(achieves, 'total'), snapshot.items.length) ||
-    !matches(codexHubField(achieves, 'done'), claimed + ready.length) ||
-    !matches(codexHubField(achieves, 'claimed'), claimed) ||
-    !matches(codexHubField(achieves, 'unclaimed'), ready.length)
+    codexHubField(achieves, 'done') !== claimed + ready.length ||
+    codexHubField(achieves, 'claimed') !== claimed ||
+    codexHubField(achieves, 'unclaimed') !== ready.length
   )
     return null;
   return { ready, nearest };

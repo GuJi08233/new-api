@@ -8143,8 +8143,19 @@ test('R34-GE 图鉴总汇折叠零派生，同日心跳不重绘，跨日或更�
     toggle();
     expect(derive).toHaveBeenCalledTimes(2);
     const achieves = {
+      total: 1,
+      done: 1,
+      claimed: 0,
+      unclaimed: 1,
       items: [
-        { category: 'journey', id: 'j_first_win', done: true, claimed: false },
+        {
+          category: 'journey',
+          id: 'j_first_win',
+          done: true,
+          claimed: false,
+          progress: 1,
+          target: 1,
+        },
       ],
     };
     act(() => tree.update(page(hub, achieves)));
