@@ -236,7 +236,7 @@ func parseSave(data string) (*Save, error) {
 			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
 			if strings.Contains(data, "tribulation_ward") || hasTowerSealKey(data) || hasArrayAlignKey(data) ||
 				hasDailySealKey(data, "bell_chime") || hasDailySealKey(data, "sword_stance") || hasDailySealKey(data, "four_palace") || hasDailySealKey(data, "yin_yang_flip") || hasDailySealKey(data, "jade_sort") || hasDailySealKey(data, "qi_slide") || hasDailySealKey(data, "pill_balance") ||
-				hasDailySealKey(data, "rune_nonogram") || hasDailySealKey(data, "lantern_hall") || hasDailySealKey(data, "peak_sight") {
+				hasDailySealKey(data, "rune_nonogram") || hasDailySealKey(data, "lantern_hall") || hasPeakSightKey(data) {
 				return nil, ErrStaleState
 			}
 			var fieldErr *json.UnmarshalTypeError
@@ -327,7 +327,7 @@ func parseSave(data string) (*Save, error) {
 	if (save.LanternHall != nil || save.LanternHallArchive != nil || hasDailySealKey(data, "lantern_hall")) && !save.lanternHallLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.PeakSight != nil || save.PeakSightArchive != nil || hasDailySealKey(data, "peak_sight")) && !save.peakSightLedger().validEnvelope(data) {
+	if (save.PeakSight != nil || save.PeakSightArchive != nil || hasPeakSightKey(data)) && !save.peakSightLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

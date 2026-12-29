@@ -23,6 +23,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -194,6 +195,12 @@ func (v *PeakSightView) clues() [16]int {
 	copy(clues[8:12], v.Left[:])
 	copy(clues[12:], v.Right[:])
 	return clues
+}
+
+// JSON 解码会把 K 和 k 折叠为同一字母，而通用预筛按字节长度截取字段名。
+// 仅在预筛时统一宽度，validEnvelope 仍检查原始字段名和数字。
+func hasPeakSightKey(data string) bool {
+	return hasDailySealKey(strings.ReplaceAll(data, "K", "k"), "peak_sight")
 }
 
 func (r Receipt) peakSightPayload() (string, error) {

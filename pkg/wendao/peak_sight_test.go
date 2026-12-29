@@ -334,3 +334,18 @@ func TestPeakSightRotationAndCorruption(t *testing.T) {
 	t.Setenv("WENDAO_PEAK_SIGHT_PREVIOUS_KEYS", `["peak-sight-test", ""]`)
 	assert.Nil(t, relicFixture(t).PeakSightViewForDay(42, relicNow, relicDay))
 }
+
+func TestPeakSightRejectsNoncanonicalSaveKeys(t *testing.T) {
+	// Go 的 JSON 解码把 Kelvin 符号与 ASCII k 视为同一字段。
+	for _, raw := range []string{
+		`{"schema":23,"peaK_sight":null}`,
+		`{"schema":23,"PEAK_SIGHT_ARCHIVE":null}`,
+		`{"schema":23,"receipts":[{"peaK_sight":null}]}`,
+		`{"schema":23,"peaK_sight":{"solves":18446744073709551616}}`,
+		`{"schema":23,"receipts":[{"peaK_sight":{"initial":[1e999]}}]}`,
+	} {
+		save, err := ParseSave(raw)
+		assert.ErrorIs(t, err, ErrStaleState, raw)
+		assert.Nil(t, save, raw)
+	}
+}
