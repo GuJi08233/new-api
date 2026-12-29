@@ -2437,7 +2437,12 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
         .findByType('button')
         .props.onClick(),
     );
-    expect(ctx.go).toHaveBeenCalledWith({ part: 'journey', tab: 'doufa' });
+    expect(ctx.go).toHaveBeenCalledWith({
+      part: 'journey',
+      tab: 'doufa',
+      sheetId: 'journey-practice',
+      sheetAnchor: 'df-sword',
+    });
     expect(hub.props['aria-expanded']).toBe(false);
     expect(
       rendered.root.findAllByProps({

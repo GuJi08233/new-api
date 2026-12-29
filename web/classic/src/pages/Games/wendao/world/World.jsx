@@ -319,7 +319,8 @@ const WorldPage = () => {
     if (focused.view && WORLD_VIEWS.has(focused.view)) {
       setActiveView(focused.view);
     }
-    clearFocus?.();
+    // 等目标抽屉挂载并滚动到指定卡片后，再由 PhoneSheet 清除跳转。
+    if (!focused.sheetAnchor) clearFocus?.();
   }, [focused, clearFocus, book]);
 
   const giveUp = async () => {

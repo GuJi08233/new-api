@@ -26,6 +26,7 @@ import { I18nextProvider } from 'react-i18next';
 import zh from '../../../i18n/locales/zh-CN.json';
 import { WendaoClockContext, WendaoContext } from './context';
 import DailyGamesHubPanel from './DailyGamesHubPanel';
+import PhoneSheet from './Sheet';
 import { dailyGames, deriveDailyGamesHub, hubUtcDay } from './daily_games_hub';
 
 const i18n = i18next.createInstance();
@@ -75,8 +76,8 @@ test('27 张卡片逐项对应 dailyReceiptArchives、收据 JSON 字段、实�
       'utf8',
     );
     expect(card, name).toContain(`t('${entry.title}')`);
-    if (entry.target.anchor)
-      expect(card, name).toContain(`className='${entry.target.anchor}'`);
+    const anchor = entry.target.anchor ?? entry.target.sheetAnchor;
+    expect(card, name).toContain(`className='${anchor}'`);
   }
 });
 
@@ -508,9 +509,21 @@ test('每项只关闭并调用一次 go，保留洞府子页、宗门页签、�
     expect(go).toHaveBeenLastCalledWith(game.target);
     expect(tree.root.findAllByProps({ role: 'dialog' })).toHaveLength(0);
   }
-  expect(go).toHaveBeenCalledWith({ part: 'journey', tab: 'doufa' });
-  expect(go).toHaveBeenCalledWith({ part: 'world', view: 'arms' });
-  expect(go).toHaveBeenCalledWith({ part: 'world', view: 'meditation' });
+  for (const [part, page, sheetId, sheetAnchor] of [
+    ['world', 'meditation', 'world-meditation', 'wd-lamp'],
+    ['world', 'meditation', 'world-meditation', 'wd-breath'],
+    ['world', 'arms', 'world-arms', 'wd-seal'],
+    ['journey', 'tower', 'journey-tower', 'wd-tseal'],
+    ['journey', 'hero', 'hero', 'wd-ward'],
+    ['journey', 'doufa', 'journey-practice', 'df-sword'],
+  ]) {
+    expect(go).toHaveBeenCalledWith({
+      part,
+      [part === 'world' ? 'view' : 'tab']: page,
+      sheetId,
+      sheetAnchor,
+    });
+  }
   expect(go).toHaveBeenCalledWith({
     part: 'sect',
     tab: 'market',
@@ -522,6 +535,58 @@ test('每项只关闭并调用一次 go，保留洞府子页、宗门页签、�
     anchor: 'wd-flow',
   });
   expect(write).not.toHaveBeenCalled();
+});
+
+test('同一打坐抽屉按目标分别滚动至心灯与引气，不在其他抽屉消费跳转', () => {
+  const original = globalThis.document;
+  const clearFocus = mock();
+  const lamp = { scrollIntoView: mock() };
+  const breath = { scrollIntoView: mock() };
+  const layer = { parentElement: null };
+  const dialog = {
+    closest: () => layer,
+    querySelectorAll: () => [],
+    getElementsByClassName: (key) =>
+      ({ 'wd-lamp': [lamp], 'wd-breath': [breath] })[key] || [],
+    focus: mock(),
+  };
+  const sheet = (id, sheetId) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoContext.Provider
+        value={{
+          clearFocus,
+          focus: dailyGames.find((g) => g.id === id).target,
+        }}
+      >
+        <PhoneSheet open sheetId={sheetId} />
+      </WendaoContext.Provider>
+    </I18nextProvider>
+  );
+  try {
+    globalThis.document = {
+      addEventListener: mock(),
+      removeEventListener: mock(),
+    };
+    act(() => {
+      tree = create(sheet('heart_lamp', 'world-arms'), {
+        createNodeMock: ({ props }) =>
+          props.role === 'dialog' ? dialog : null,
+      });
+    });
+    expect(clearFocus).not.toHaveBeenCalled();
+    act(() => tree.update(sheet('heart_lamp', 'world-meditation')));
+    expect(lamp.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(breath.scrollIntoView).not.toHaveBeenCalled();
+    act(() => tree.update(sheet('vein_breath', 'world-meditation')));
+    expect(breath.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(lamp.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(clearFocus).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    tree = null;
+    if (original === undefined) delete globalThis.document;
+    else globalThis.document = original;
+  }
 });
 
 test('UTC 换日与前往时经 PhoneSheet 释放背景并将焦点交还入口，新一天不沿用旧进度', () => {

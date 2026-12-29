@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 // 目录按入口归类，id 与 Receipt 的 JSON 标识一致。斗法练习由历练打开。
-// 抽屉内的卡片挂在 Portal，只有舞台内的卡片才使用 KeepAliveStage 的 anchor。
+// Portal 内由目标 PhoneSheet 定位 sheetAnchor，舞台内由 KeepAliveStage 定位 anchor。
 function game(id, title, target, source = null) {
   return Object.freeze({
     id,
@@ -53,14 +53,20 @@ export const dailyGames = Object.freeze([
   game('heart_lamp', 'games.wendao.heartLamp.title', {
     part: 'world',
     view: 'meditation',
+    sheetId: 'world-meditation',
+    sheetAnchor: 'wd-lamp',
   }),
   game('vein_breath', 'games.wendao.veinBreath.title', {
     part: 'world',
     view: 'meditation',
+    sheetId: 'world-meditation',
+    sheetAnchor: 'wd-breath',
   }),
   game('talisman_seal', 'games.wendao.talismanSeal.title', {
     part: 'world',
     view: 'arms',
+    sheetId: 'world-arms',
+    sheetAnchor: 'wd-seal',
   }),
 
   game('jade_sort', 'games.wendao.jadeSort.title', {
@@ -159,14 +165,20 @@ export const dailyGames = Object.freeze([
   game('tower_seal', 'games.wendao.towerSeal.title', {
     part: 'journey',
     tab: 'tower',
+    sheetId: 'journey-tower',
+    sheetAnchor: 'wd-tseal',
   }),
   game('tribulation_ward', 'games.wendao.tribulationWard.title', {
     part: 'journey',
     tab: 'hero',
+    sheetId: 'hero',
+    sheetAnchor: 'wd-ward',
   }),
   game('sword_stance', 'games.wendao.swordStance.title', {
     part: 'journey',
     tab: 'doufa',
+    sheetId: 'journey-practice',
+    sheetAnchor: 'df-sword',
   }),
 ]);
 
