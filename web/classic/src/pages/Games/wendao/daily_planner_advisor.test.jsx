@@ -168,7 +168,7 @@ test('服务器已跨周时仍按 UTC 周考和当地星渊分别核对，拒绝
       tide: { day: '2027-01-04' },
       tower: {
         week: '2027-W01',
-        ends: weekEnd + 6 * 86400,
+        ends: weekEnd + 7 * 86400 - 8 * 3600,
         milestones: [{ ...ready, exp: 25 }],
       },
       fortune_tree: { day: '2027-01-04', remaining: 1 },
@@ -182,6 +182,7 @@ test('服务器已跨周时仍按 UTC 周考和当地星渊分别核对，拒绝
   });
   expect(result.order.claimable[0]).toMatchObject({
     key: 'tower',
+    left: 7 * 86400 - 8 * 3600 + 1800,
     rewards: [
       ['stone', 20],
       ['exp', 25],
@@ -207,6 +208,25 @@ test('没有当地重置时刻不套用 UTC 零点，日期冲突或非法重置
     { day, reset_at: now },
   ]) {
     expect(advise({ hero: local, sect: { daily } }).daily.total).toBe(0);
+  }
+});
+
+test('拒绝与 UTC 日界、周界或当地周一零点不符的倒计时，保留独立日课', () => {
+  const midnight = Date.parse('2026-12-30') / 1000;
+  for (const reset_at of [now + 1, midnight + 1, weekEnd - 1, weekEnd + 1]) {
+    const report = advise({
+      hero: {
+        now,
+        spirit_tree_dew: hero.spirit_tree_dew,
+        fortune_tree: { day, remaining: 1, reset_at },
+        tower: { week, ends: reset_at, milestones: [ready] },
+      },
+      sect: { weekly_exam: { week, reset_at, tiers: [ready] } },
+    });
+    expect(report.daily).toMatchObject({ total: 1, done: 1 });
+    expect(report.weekly.total).toBe(0);
+    expect(report.ready).toBe(0);
+    expect(Object.values(report.order).flat()).toEqual([]);
   }
 });
 
@@ -331,6 +351,42 @@ test('拒绝原型字段、稀疏或别名数组、冲突的领取状态与伪�
   expect(Object.values(report.order).flat()).toEqual([]);
 });
 
+test('冻结的无原型快照不读取全局原型上的字段或伪造待领进度', () => {
+  const gazette = Object.freeze(
+    Object.assign(Object.create(null), { day, read_today: false }),
+  );
+  const input = Object.freeze({
+    hero: Object.freeze(Object.assign(Object.create(null), { now, gazette })),
+    todos: Object.freeze([Object.freeze({ key: 'alliance_boss' })]),
+  });
+  const trap = mock(() => {
+    throw Error('inherited planner field');
+  });
+  const fields = ['travel', 'gazette', 'read_today', 'claimable', 'progress'];
+  const original = Object.getOwnPropertyDescriptors(Object.prototype);
+  let report;
+  try {
+    for (const field of fields)
+      Object.defineProperty(Object.prototype, field, {
+        configurable: true,
+        get: trap,
+      });
+    report = advise(input);
+  } finally {
+    for (const field of fields) {
+      if (Object.hasOwn(original, field))
+        Object.defineProperty(Object.prototype, field, original[field]);
+      else delete Object.prototype[field];
+    }
+  }
+  expect(trap).not.toHaveBeenCalled();
+  expect(report.order.daily.map((row) => row.key)).toEqual(['gazette']);
+  expect(report.order.optional.map((row) => row.key)).toEqual([
+    'alliance_boss',
+  ]);
+  expect(report.order.claimable).toEqual([]);
+});
+
 test('收益逐资源安全求和，非法或不可读预览不伪造金额，未达到的档位不读奖励', () => {
   const unused = mock(() => {
     throw new Error('unearned');
@@ -404,6 +460,8 @@ test('卡片、清单与反复展开共用一次安全读取，抛错字段不�
     throw new Error('missing');
   });
   const getReady = mock(() => true);
+  const getTier = mock(() => 0);
+  const getFull = mock(() => false);
   const gain = mock(() => 10);
   const reward = {
     get stone() {
@@ -413,6 +471,12 @@ test('卡片、清单与反复展开共用一次安全读取，抛错字段不�
   const tiers = [
     {
       claimed: false,
+      get tier() {
+        return getTier();
+      },
+      get pill_full() {
+        return getFull();
+      },
       get claimable() {
         return getReady();
       },
@@ -434,6 +498,8 @@ test('卡片、清单与反复展开共用一次安全读取，抛错字段不�
   const ui = mount(shell, <DailyPlannerCard />);
   try {
     act(() => ui.find('daily-planner-card').props.onClick());
+    expect(getTier).not.toHaveBeenCalled();
+    expect(getFull).not.toHaveBeenCalled();
     expect(gain).not.toHaveBeenCalled();
     ui.toggle();
     ui.toggle();
@@ -443,6 +509,8 @@ test('卡片、清单与反复展开共用一次安全读取，抛错字段不�
     );
     expect(fail).toHaveBeenCalledTimes(1);
     expect(getReady).toHaveBeenCalledTimes(1);
+    expect(getTier).toHaveBeenCalledTimes(1);
+    expect(getFull).toHaveBeenCalledTimes(1);
     expect(gain).toHaveBeenCalledTimes(1);
   } finally {
     ui.close();
@@ -465,6 +533,7 @@ test('折叠按钮可访问且只读，筛选保持不变，同日快照更新�
   const report = () => ui.find('daily-planner-advisor-report');
   try {
     const panel = ui.find('daily-planner-advisor-panel');
+    const button = toggle();
     expect(panel.findAllByType('button')).toHaveLength(1);
     expect(toggle().props['aria-expanded']).toBe(false);
     expect(
@@ -491,9 +560,12 @@ test('折叠按钮可访问且只读，筛选保持不变，同日快照更新�
       },
     });
     expect(toggle().props['aria-expanded']).toBe(false);
+    expect(toggle() === button).toBe(true);
     expect(ui.find('daily-planner-filter-weekly').props['aria-pressed']).toBe(
       true,
     );
+    ui.update(shell);
+    expect(toggle().props['aria-expanded']).toBe(false);
     for (const fn of [
       shell.go,
       shell.patchState,

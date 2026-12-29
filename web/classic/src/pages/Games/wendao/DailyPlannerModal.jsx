@@ -171,7 +171,7 @@ const PlannerList = React.memo(function PlannerList({ onClose }) {
       <PlannerProgress planner={planner} />
       <p className='wd-planner-caption'>{t('wendao.dailyPlanner.scope')}</p>
       <DailyPlannerAdvisorPanel
-        key={planner.utcDay + '/' + planner.localDay}
+        dayKey={planner.utcDay + '/' + planner.localDay}
         planner={planner}
       />
       <div className='wd-planner-filters'>

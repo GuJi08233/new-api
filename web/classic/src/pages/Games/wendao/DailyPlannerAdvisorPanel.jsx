@@ -123,10 +123,14 @@ function PlannerReport({ report, t }) {
 
 const DailyPlannerAdvisorPanel = React.memo(function DailyPlannerAdvisorPanel({
   planner,
+  dayKey = '',
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const [expanded, setExpanded] = useState(false);
+  // Keep the focused button mounted and discard the old day before deriving.
+  const [expandedDay, setExpandedDay] = useState(null);
+  const expanded = expandedDay === dayKey;
+  if (expandedDay !== null && !expanded) setExpandedDay(null);
   const getReport = useMemo(() => {
     let report;
     return () => {
@@ -146,7 +150,7 @@ const DailyPlannerAdvisorPanel = React.memo(function DailyPlannerAdvisorPanel({
         data-testid='daily-planner-advisor-toggle'
         aria-expanded={expanded}
         aria-controls={id}
-        onClick={() => setExpanded((open) => !open)}
+        onClick={() => setExpandedDay(expanded ? null : dayKey)}
       >
         <ListOrdered size={18} aria-hidden />
         <strong id={id + '-title'}>

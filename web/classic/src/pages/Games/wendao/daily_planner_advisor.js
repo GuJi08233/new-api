@@ -105,6 +105,7 @@ const commonFields = {
   ends: timestamp,
 };
 const taskFields = {
+  __proto__: null,
   fortune_tree: { limit: count, remaining: count },
   beast_hunt: { limit: count, remaining: count },
   beast_care: { limit: count, remaining: count },
@@ -114,6 +115,7 @@ const taskFields = {
   tome_study: { total_level: count },
 };
 const chestFields = {
+  __proto__: null,
   tower: 'milestones',
   weekly_exam: 'tiers',
   activity_chests: 'tiers',
@@ -121,10 +123,10 @@ const chestFields = {
 
 // Project just the fields the original checklist consumes. A bad field makes
 // its activity unknown, without discarding independent, valid activities.
-function activityView(key, source, boxes) {
+function activityView(key, source) {
   if (!record(source)) return null;
   const view = Object.create(null);
-  const fields = { ...commonFields, ...taskFields[key] };
+  const fields = { __proto__: null, ...commonFields, ...taskFields[key] };
   if (completionFlags[key]) fields[completionFlags[key]] = flag;
   for (const [name, valid] of Object.entries(fields)) {
     const value = plannerField(source, name);
@@ -179,9 +181,22 @@ function activityView(key, source, boxes) {
   const tiers = slots(plannerField(source, field), 3);
   if (!tiers?.length) return view;
   view[field] = [];
+  for (const tier of tiers) {
+    const claimed = plannerField(tier, 'claimed');
+    const claimable = plannerField(tier, 'claimable');
+    if (!flag(claimed) || !flag(claimable) || (claimed && claimable))
+      return null;
+    view[field].push({ claimed, claimable, tier });
+  }
+  return view;
+}
+
+// The checklist needs only the claim flags. Validate the extra tier metadata
+// on expansion, before including the activity in either totals or previews.
+function readyTiers(key, tiers) {
   const ready = [];
   const seen = new Set();
-  for (const tier of tiers) {
+  for (const { claimed, claimable, tier } of tiers) {
     const index = plannerField(tier, 'tier');
     if (index !== undefined) {
       // Tower rewards are numbered 1–3. Chest and exam tiers start at zero.
@@ -195,10 +210,6 @@ function activityView(key, source, boxes) {
         return null;
       seen.add(index);
     }
-    const claimed = plannerField(tier, 'claimed');
-    const claimable = plannerField(tier, 'claimable');
-    if (!flag(claimed) || !flag(claimable) || (claimed && claimable))
-      return null;
     const full = plannerField(
       tier,
       key === 'activity_chests' ? 'pill_full' : 'full',
@@ -206,10 +217,8 @@ function activityView(key, source, boxes) {
     if (full !== undefined && (!flag(full) || (full && (claimed || claimable))))
       return null;
     if (claimable) ready.push(tier);
-    view[field].push({ claimed, claimable });
   }
-  boxes.set(key, ready);
-  return view;
+  return ready;
 }
 
 function petList(value, id) {
@@ -244,7 +253,6 @@ export function dailyPlannerSnapshot(input) {
     daily,
   ].map((source) => plannerField(source, 'day'));
   const founded = plannerField(sect, 'founded');
-  const boxes = new Map();
   const player = Object.create(null);
   const guild = Object.create(null);
   player.now = Math.max(0, ...times.filter(timestamp));
@@ -262,7 +270,7 @@ export function dailyPlannerSnapshot(input) {
       const field = key === 'cave_incense' ? 'incense' : key;
       const view = plannerField(isSect ? sect : hero, field);
       const target = isSect ? guild : player;
-      target[field] = activityView(key, view, boxes);
+      target[field] = activityView(key, view);
     }
   }
   if (player.beast_care) {
@@ -281,7 +289,7 @@ export function dailyPlannerSnapshot(input) {
   const planner = buildDailyPlanner({
     hero: player,
     sect: guild,
-    world: { duelBook: { day: dates[1] } },
+    world: { __proto__: null, duelBook: { day: dates[1] } },
     todos: todos?.map((todo) => ({ key: plannerField(todo, 'key') })),
   });
   // The advisor trusts only these generated rows. Lock their shape before
@@ -298,7 +306,6 @@ export function dailyPlannerSnapshot(input) {
   snapshots.set(planner, {
     player,
     guild,
-    boxes,
     clockValid: times.every((time) => time === undefined || timestamp(time)),
     calendarValid: dates.every((date) => date === undefined || day(date)),
     daily,
@@ -329,12 +336,12 @@ function resetWindow(key, view, planner, snapshot) {
   )
     return invalid;
   let reset = view.reset_at ?? view.ends;
+  let boundary = midnight;
   if (weekly) {
     if (view.week !== undefined && view.week !== isoWeekFor(date))
       return invalid;
     if (reset === undefined && !view.week) return invalid;
-    if (!local && reset === undefined)
-      reset = midnight + ((7 - new Date(date).getUTCDay()) % 7) * DAY;
+    boundary += ((7 - new Date(date).getUTCDay()) % 7) * DAY;
   } else {
     if (view.day !== date) return invalid;
     if (local) {
@@ -346,17 +353,18 @@ function resetWindow(key, view, planner, snapshot) {
       )
         return invalid;
       reset ??= localReset;
-      if (reset !== undefined) {
-        if (!timestamp(reset)) return invalid;
-        const offset = midnight - reset;
-        if (offset < -12 * HOUR || offset > 14 * HOUR || offset % 60 !== 0)
-          return invalid;
-      }
-    } else {
-      reset ??= midnight;
     }
   }
-  if (reset === undefined) return null;
+  if (local) {
+    if (reset === undefined) return null;
+    if (!timestamp(reset)) return invalid;
+    const offset = boundary - reset;
+    if (offset < -12 * HOUR || offset > 14 * HOUR || offset % 60 !== 0)
+      return invalid;
+  } else {
+    if (reset !== undefined && reset !== boundary) return invalid;
+    reset = boundary;
+  }
   if (reset <= now || reset - now > (weekly ? 7 : 1) * DAY + HOUR)
     return invalid;
   return reset - now;
@@ -391,8 +399,8 @@ export function deriveDailyPlannerAdvisor(input) {
   const planner = snapshots.has(input) ? input : dailyPlannerSnapshot(input);
   const snapshot = snapshots.get(planner);
   if (!snapshot.clockValid || !timestamp(planner.now)) return null;
-  const { player, guild, boxes } = snapshot;
-  const daily = { done: 0, total: 0 };
+  const { player, guild } = snapshot;
+  const daily = { done: 0, total: 0, missing: 0, percent: null };
   const weekly = { ...daily };
   const order = { expiring: [], claimable: [], daily: [], optional: [] };
   let unknown = 0;
@@ -404,7 +412,11 @@ export function deriveDailyPlannerAdvisor(input) {
       // Alliance shortcuts have no receipt, deadline or completion denominator.
       if (group.key === 'alliance') {
         if (status === 'available')
-          order[claimable ? 'claimable' : 'optional'].push({ key, claimable });
+          order[claimable ? 'claimable' : 'optional'].push({
+            __proto__: null,
+            key,
+            claimable,
+          });
         continue;
       }
       if (status === 'unknown') {
@@ -414,7 +426,9 @@ export function deriveDailyPlannerAdvisor(input) {
       const source = group.key === 'sect' ? guild : player;
       const view = source[key === 'cave_incense' ? 'incense' : key];
       const left = resetWindow(key, view, planner, snapshot);
-      if (left === invalid) {
+      const field = chestFields[key];
+      const tiers = field && readyTiers(key, view[field]);
+      if (left === invalid || tiers === null) {
         unknown++;
         continue;
       }
@@ -424,8 +438,13 @@ export function deriveDailyPlannerAdvisor(input) {
         summary.done++;
         continue;
       }
-      const row = { key, period, left, claimable: claimable === true };
-      const tiers = boxes.get(key);
+      const row = {
+        __proto__: null,
+        key,
+        period,
+        left,
+        claimable: claimable === true,
+      };
       if (tiers) {
         row.unclaimed = progress.total - progress.done;
         row.ready = tiers.length;

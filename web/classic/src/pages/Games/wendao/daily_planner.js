@@ -63,6 +63,7 @@ export const activities = {
 };
 
 export const completionFlags = {
+  __proto__: null,
   spirit_tree_dew: 'claimed_today',
   array_tuning: 'solved',
   leyline_gather: 'claimed',
@@ -199,6 +200,7 @@ function allianceShortcuts(targets, sect, todos) {
     for (const key of ['alliance_reward', 'alliance_boss']) {
       if (!todos.some((todo) => todo?.key === key)) continue;
       items.push({
+        __proto__: null,
         key,
         target: targets[key],
         status: 'available',
@@ -210,6 +212,7 @@ function allianceShortcuts(targets, sect, todos) {
   if (items.length) return items;
   return [
     {
+      __proto__: null,
       key: 'alliance',
       target: targets.alliance,
       status: locked ? 'locked' : 'unknown',
@@ -265,7 +268,7 @@ export function buildDailyPlanner({ hero, sect, world, todos } = {}) {
         key === 'tower' || key === 'weekly_exam' ? 'weekly' : 'daily';
       const serverDay = localDayKeys.has(key) ? localDay : utcDay;
       const reset = finiteNumber(view?.reset_at || view?.ends);
-      const item = { key, period, target, status: 'unknown' };
+      const item = { __proto__: null, key, period, target, status: 'unknown' };
       items.push(item);
 
       if (
