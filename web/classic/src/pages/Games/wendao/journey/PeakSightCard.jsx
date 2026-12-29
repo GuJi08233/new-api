@@ -303,12 +303,15 @@ function PeakSightSession(props) {
       lastFocus.current = null;
       return;
     }
-    if (root.contains(target) && !target.disabled) return;
+    if (root.contains(target) && !target.disabled) {
+      if (activeElement === body && target.disabled === false) target.focus();
+      return;
+    }
     const next =
       root.querySelector('[data-recover]') ??
       root.querySelector('[data-cell][tabindex="0"]');
     // 换日时旧盘可能先卸载，等加载提示或新盘挂载后再接续焦点。
-    if (!next) return;
+    if (!next || next.disabled) return;
     lastFocus.current = next;
     next.focus();
   }, [loading, expired, view, error, props.busy]);
@@ -321,6 +324,11 @@ function PeakSightSession(props) {
       aria-busy={loading && !expired}
       onFocusCapture={(event) => {
         lastFocus.current = event.target;
+      }}
+      onBlurCapture={({ target }) => {
+        // 点击卡外空白也会回到 body。只有禁用导致的失焦需要稍后接续。
+        if (lastFocus.current === target && !target.disabled)
+          lastFocus.current = null;
       }}
     >
       {expired ? (

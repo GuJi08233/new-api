@@ -768,3 +768,55 @@ test('断线后从次日战报确认昨日实收，只通知原日期一次', as
   expect(setItem).toHaveBeenCalledTimes(1);
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+test.each([true, false])(
+  '禁用结束时接续焦点，主动移开后重连不夺回（主动移开 %s）',
+  async (left) => {
+    const get = mock(async () => ({ data: start }));
+    const body = {};
+    const ownerDocument = { body, activeElement: body };
+    const cell = {
+      ownerDocument,
+      get disabled() {
+        return cells()[0].props.disabled;
+      },
+      focus: mock(),
+    };
+    const waiting = { ownerDocument, focus: mock() };
+    const win = new EventTarget();
+    override('window', win);
+    renderCard({ get }, undefined, ({ props }) => {
+      if (props.className !== 'jn-peak-session') return null;
+      return {
+        contains: (target) => target === cell,
+        querySelector: () => (all('loading').length ? waiting : cell),
+      };
+    });
+    await toggle();
+    ownerDocument.activeElement = cell;
+    find('session').props.onFocusCapture({ target: cell });
+    ownerDocument.activeElement = body;
+    const blur = () =>
+      find('session').props.onBlurCapture?.({
+        target: cell,
+        relatedTarget: null,
+      });
+    if (left) {
+      blur();
+      const pending = Promise.withResolvers();
+      get.mockReturnValueOnce(pending.promise);
+      act(() => {
+        win.dispatchEvent(new Event('online'));
+      });
+      await act(async () => pending.resolve({ data: start }));
+      expect(waiting.focus).not.toHaveBeenCalled();
+      expect(cell.focus).not.toHaveBeenCalled();
+    } else {
+      renderCard({ get, busy: true });
+      expect(cell.focus).not.toHaveBeenCalled();
+      blur();
+      renderCard({ get, busy: false });
+      expect(cell.focus).toHaveBeenCalledTimes(1);
+    }
+  },
+);
