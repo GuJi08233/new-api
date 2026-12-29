@@ -19,11 +19,19 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { gearRows, gearSnapshotReader, ownGearField } from '../cave/text';
+import {
+  gearInteger,
+  gearRows,
+  gearSnapshotReader,
+  ownGearField,
+} from '../cave/text';
 import GearRatingAdvisorPanel from './GearRatingAdvisorPanel';
 import './gear_rating.css';
 
 const BUILD_KEYS = ['burst', 'ward', 'flow'];
+// Snapshot identity is stable across StrictMode renders and build toggles.
+// The weak reader caches failed reads too, without retaining old snapshots.
+const readRating = gearSnapshotReader(null);
 const RECOMMENDATION_KEYS = [
   'equip_empty_slot',
   'complete_2pc_set',
@@ -33,8 +41,7 @@ const RECOMMENDATION_KEYS = [
 ];
 
 function meterValue(value, cap = 100) {
-  if (typeof value !== 'number' && typeof value !== 'string') return 0;
-  return Math.max(0, Math.min(cap, Number(value) || 0));
+  return Math.max(0, Math.min(cap, gearInteger(value)));
 }
 
 const GearRatingCard = React.memo(function GearRatingCard(props) {
@@ -46,12 +53,12 @@ const GearRatingCard = React.memo(function GearRatingCard(props) {
   const value = useMemo(
     () =>
       Object.freeze({
-        score: ownGearField(rating, 'score'),
-        grade: ownGearField(rating, 'grade'),
-        equipped_slots: ownGearField(rating, 'equipped_slots'),
-        best_set_pieces: ownGearField(rating, 'best_set_pieces'),
-        affix_coverage: ownGearField(rating, 'affix_coverage'),
-        recommendation: ownGearField(rating, 'recommendation'),
+        score: readRating(rating, 'score'),
+        grade: readRating(rating, 'grade'),
+        equipped_slots: readRating(rating, 'equipped_slots'),
+        best_set_pieces: readRating(rating, 'best_set_pieces'),
+        affix_coverage: readRating(rating, 'affix_coverage'),
+        recommendation: readRating(rating, 'recommendation'),
       }),
     [rating],
   );
@@ -64,13 +71,16 @@ const GearRatingCard = React.memo(function GearRatingCard(props) {
     : 'equip_empty_slot';
   const buildsByKey = useMemo(() => {
     if (!expanded) return null;
-    const read = gearSnapshotReader();
-    const rows = gearRows(read(rating, 'builds'), BUILD_KEYS.length, read);
+    const rows = gearRows(
+      readRating(rating, 'builds'),
+      BUILD_KEYS.length,
+      readRating,
+    );
     const fits = Object.create(null);
     for (const row of rows ?? []) {
-      const key = read(row, 'key');
+      const key = readRating(row, 'key');
       if (BUILD_KEYS.includes(key))
-        fits[key] = meterValue(read(row, 'fit_pct'));
+        fits[key] = meterValue(readRating(row, 'fit_pct'));
     }
     return Object.freeze(fits);
   }, [expanded, rating]);

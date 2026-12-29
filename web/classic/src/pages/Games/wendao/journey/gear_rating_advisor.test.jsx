@@ -155,6 +155,7 @@ test('缺失、继承、越界或无法同时满足评分和覆盖率的数据�
     { ...rating, score: { valueOf: read } },
     { ...rating, score: '86' },
     { ...rating, score: NaN },
+    { ...rating, score: Number.MAX_SAFE_INTEGER + 1 },
     { ...rating, score: 101 },
     { ...rating, equipped_slots: 5 },
     { ...rating, equipped_slots: 3 },
@@ -168,6 +169,34 @@ test('缺失、继承、越界或无法同时满足评分和覆盖率的数据�
     expect(advise(input)).toBeNull();
   }
   expect(read).not.toHaveBeenCalled();
+});
+
+test('冻结的无原型评分与普通评分一致，全局原型不能补全缺失字段', () => {
+  const snapshot = Object.freeze(Object.assign(Object.create(null), rating));
+  const trap = mock(() => {
+    throw Error('inherited coverage');
+  });
+  const original = Object.getOwnPropertyDescriptor(
+    Object.prototype,
+    'affix_coverage',
+  );
+  let report;
+  let incomplete;
+  try {
+    Object.defineProperty(Object.prototype, 'affix_coverage', {
+      configurable: true,
+      get: trap,
+    });
+    report = advise(snapshot);
+    incomplete = advise({ score: 86, equipped_slots: 4, best_set_pieces: 4 });
+  } finally {
+    if (original)
+      Object.defineProperty(Object.prototype, 'affix_coverage', original);
+    else delete Object.prototype.affix_coverage;
+  }
+  expect(trap).not.toHaveBeenCalled();
+  expect(incomplete).toBeNull();
+  expect(report).toEqual(advise(rating));
 });
 
 const i18n = createInstance();
@@ -290,6 +319,7 @@ test('异常读取只尝试一次，换快照时清除旧报告并等到展开�
   );
   expect(tree.root.findAllByType('ol')).toHaveLength(0);
   render(<GearRatingAdvisorPanel rating={second} />);
+  expect(find('advisor-toggle')).toBe(toggle);
   expect(toggle.props['aria-expanded']).toBe(false);
   expect(read).not.toHaveBeenCalled();
   click(toggle);
@@ -330,6 +360,59 @@ test('评分卡与顾问共享原始读数，流派对照独立展开，显示�
     i18n.t(prefix + 'unavailable'),
   );
   expect(tree.root.findAllByType('dl')).toHaveLength(0);
+});
+
+test('重开流派对照不重试坏读数，稀疏数组不使用原型行', () => {
+  const inherited = mock(() => ({ key: 'ward', fit_pct: 99 }));
+  const broken = mock(() => {
+    throw Error('missing fit');
+  });
+  const row = Object.freeze(
+    Object.defineProperty({ key: 'burst' }, 'fit_pct', { get: broken }),
+  );
+  const rows = [row, , row];
+  Object.setPrototypeOf(rows, Object.defineProperty([], 1, { get: inherited }));
+  Object.freeze(rows);
+  const builds = mock(() => rows);
+  const source = Object.freeze(
+    Object.defineProperty({ ...rating }, 'builds', { get: builds }),
+  );
+  render(<GearRatingCard rating={source} />);
+  const toggle = find('toggle');
+  click(toggle);
+  click(toggle);
+  click(toggle);
+  expect(find('builds').findAllByType('strong').map(text)).toEqual([
+    '0%',
+    '0%',
+    '0%',
+  ]);
+  expect(inherited).not.toHaveBeenCalled();
+  expect(builds).toHaveBeenCalledTimes(1);
+  expect(broken).toHaveBeenCalledTimes(1);
+});
+
+test('非法评分与流派数值不会在评分卡上显示为满分', () => {
+  render(
+    <GearRatingCard
+      rating={{
+        ...rating,
+        score: Infinity,
+        builds: [
+          { key: 'burst', fit_pct: Number.MAX_SAFE_INTEGER + 1 },
+          { key: 'ward', fit_pct: NaN },
+          { key: 'flow', fit_pct: -1 },
+        ],
+      }}
+    />,
+  );
+  expect(text(find('score'))).toBe('0');
+  click(find('toggle'));
+  expect(find('builds').findAllByType('strong').map(text)).toEqual([
+    '0%',
+    '0%',
+    '0%',
+  ]);
 });
 
 test.each(languages)(
