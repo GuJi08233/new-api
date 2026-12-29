@@ -1,0 +1,251 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-lotus {
+  --lotus-paper: #f7fbf6;
+  --lotus-wash: #e6ede8;
+  --lotus-ink: #172e29;
+  --lotus-muted: #475e56;
+  --lotus-accent: #17594a;
+  --lotus-line: #708980;
+  --lotus-yin: #264468;
+  --lotus-mist: #dceafa;
+  --lotus-yang: #733b0b;
+  --lotus-gold: #ffebba;
+  --lotus-fixed: #234940;
+  --lotus-seed: #e7fbed;
+  --lotus-warning: #942221;
+  --lotus-blush: #ffe2dc;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--lotus-line);
+  border-radius: 14px;
+  color: var(--lotus-ink);
+  background: var(--lotus-paper);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+:is(html.dark, body.dark, body[theme-mode='dark']) .sc-lotus {
+  --lotus-paper: #142522;
+  --lotus-wash: #263b36;
+  --lotus-ink: #f5fff4;
+  --lotus-muted: #c5dad1;
+  --lotus-accent: #8be3bc;
+  --lotus-line: #78988c;
+  --lotus-yin: #d5e9ff;
+  --lotus-mist: #233d60;
+  --lotus-yang: #ffe8a4;
+  --lotus-gold: #573816;
+  --lotus-fixed: #a2dfc1;
+  --lotus-seed: #153d31;
+  --lotus-warning: #ffbcaf;
+  --lotus-blush: #5b2024;
+}
+
+.sc-lotus button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--lotus-line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--lotus-ink);
+  background: var(--lotus-paper);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: none;
+}
+
+.sc-lotus button:enabled:not([aria-disabled='true']):hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.sc-lotus button:focus-visible,
+.sc-lotus [data-recover]:focus-visible {
+  outline: 3px solid var(--lotus-accent);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.sc-lotus button:disabled,
+.sc-lotus button[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--lotus-muted);
+  background: var(--lotus-wash);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.sc-lotus .sc-lotus-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+}
+
+.sc-lotus-toggle > svg {
+  grid-row: 1 / 3;
+  color: var(--lotus-accent);
+}
+
+.sc-lotus-toggle > svg:last-child {
+  grid-column: 3;
+}
+
+.sc-lotus-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-lotus-toggle > span,
+.sc-lotus-keys {
+  font-size: 0.875rem;
+  color: var(--lotus-muted);
+}
+
+.sc-lotus-session,
+.sc-lotus-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sc-lotus-session {
+  box-sizing: border-box;
+  max-width: 410px;
+  margin: auto;
+  padding: 6px 3% 14px;
+  text-align: center;
+}
+
+.sc-lotus-session p {
+  margin: 0;
+}
+
+.sc-lotus-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  grid-template-rows: repeat(4, minmax(44px, 1fr));
+  gap: 5px;
+  width: min(100%, 308px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.sc-lotus .sc-lotus-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 0 0;
+  border-radius: 12px 4px;
+  font:
+    bold 1.25rem/1 system-ui,
+    sans-serif;
+}
+
+.sc-lotus .sc-lotus-cell[data-value='0'] {
+  color: var(--lotus-yin);
+  background: var(--lotus-mist);
+}
+
+.sc-lotus .sc-lotus-cell[data-value='1'] {
+  color: var(--lotus-yang);
+  background: var(--lotus-gold);
+}
+
+.sc-lotus .sc-lotus-cell[data-fixed='true'] {
+  color: var(--lotus-seed);
+  background: var(--lotus-fixed);
+  border-style: solid;
+  cursor: default;
+}
+
+.sc-lotus .sc-lotus-cell[data-conflict='true'] {
+  color: var(--lotus-warning);
+  background: var(--lotus-blush);
+  border-color: currentColor;
+}
+
+.sc-lotus-lock {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+}
+
+.sc-lotus-grid b {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 14px;
+}
+
+.sc-lotus-progress,
+.sc-lotus-receipt {
+  color: var(--lotus-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-lotus-progress span {
+  display: block;
+}
+
+.sc-lotus-progress[data-conflict='true'],
+.sc-lotus [role='alert'] {
+  color: var(--lotus-warning);
+}
+
+.sc-lotus-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sc-lotus-actions svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+
+.sc-lotus .sc-lotus-submit:enabled {
+  color: var(--lotus-paper);
+  background: var(--lotus-accent);
+  border-color: var(--lotus-accent);
+  font-weight: bold;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-lotus * {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -43,6 +43,7 @@ import { gardenBoard, sectGardenAdvisorView } from './sect_garden_advisor';
 import GardenAlmanacPanel from './GardenAlmanacPanel';
 import GardenWardCard from './GardenWardCard';
 import GardenBrewCard from './GardenBrewCard';
+import LotusBalanceCard from './LotusBalanceCard';
 import {
   Bar,
   CostChips,
@@ -414,6 +415,7 @@ const Neighbors = ({ now, busy, post, onEvents, onSync }) => {
 const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const syncTravelHero = useWendao()?.syncTravelHero;
   const view = sectGardenAdvisorView(sect);
   const source = view.founded ? (sect.garden ?? sect) : undefined;
   const garden = useMemo(() => gardenBoard(source), [source]);
@@ -483,6 +485,7 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
       <SectGardenAdvisorPanel {...view} />
       <GardenWardCard sect={sect} now={now} busy={busy} act={act} />
       <GardenBrewCard sect={sect} now={now} busy={busy} act={act} />
+      <LotusBalanceCard busy={busy} onRefresh={syncTravelHero} />
       <GardenAlmanacPanel
         sect={sect}
         utcDayIndex={Number.isFinite(now) ? Math.floor(now / 86400) : undefined}

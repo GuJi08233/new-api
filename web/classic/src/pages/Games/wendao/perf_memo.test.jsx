@@ -200,6 +200,8 @@ import BellChimeCard from '../sect/BellChimeCard';
 import * as bellChime from '../sect/bell_chime';
 import RuneNonogramCard from '../sect/RuneNonogramCard';
 import { runeNonogramPuzzle } from '../sect/rune_nonogram';
+import LotusBalanceCard from '../sect/LotusBalanceCard';
+import { lotusBalancePuzzle } from '../sect/lotus_balance';
 import { UserContext } from '../../../context/User';
 import * as arrayAlign from '../sect/array_align';
 import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
@@ -8956,5 +8958,23 @@ test('R35-GS 灵灯照殿折叠零读盘零校验，展开后每秒心跳零重�
     { initial: [-2, -2, 1, -2, -2, -2, -2, -2, -2, -2, 1, -2, -2, -2, -1, -1] },
     'wd-lantern',
     'wd-lantern-grid',
+  );
+});
+
+test('R36-GU 灵畦阴阳折叠零读盘零校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '灵畦阴阳',
+    LotusBalanceCard,
+    lotusBalancePuzzle,
+    {
+      initial: [
+        [-1, -1, 1, -1],
+        [-1, 1, 0, 0],
+        [-1, -1, -1, -1],
+        [0, -1, -1, 1],
+      ],
+    },
+    'sc-lotus',
+    'sc-lotus-grid',
   );
 });

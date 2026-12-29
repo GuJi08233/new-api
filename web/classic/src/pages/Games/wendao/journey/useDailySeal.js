@@ -21,6 +21,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { USER_DATA_EVENT } from '../../../../helpers/data';
 import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
+import {
+  isPuzzleUnauthorized,
+  puzzleResponseField,
+} from '../dailyPuzzleResponse';
 
 const dayMs = 86400000;
 
@@ -93,7 +97,7 @@ export function useDailySeal(
         return false;
       }
       // 休眠时旧请求的 401 可能先于换日定时器到达，只让当日请求判定登录失效。
-      if (response?.auth) {
+      if (puzzleResponseField(response, 'auth') === true) {
         expire();
         return false;
       }
@@ -143,7 +147,7 @@ export function useDailySeal(
             }
           } catch (error) {
             if (!active()) return;
-            if (error?.response?.status === 401) return expire();
+            if (isPuzzleUnauthorized(error)) return expire();
             // 读回服务端已签收的战报。
           }
         }
@@ -168,11 +172,15 @@ export function useDailySeal(
         }
         confirmed.current = next;
         setView(next);
-        // 回包和首次读回都丢失时，重连后首次确认本页待结算的提交也要通知其他页。
+        // 跨日重连时实收在昨日战报中。只在待结算的原盘首次确认时通知，重试主角同步不再通知。
+        const receipt = next.done ? next : next.history;
         const recovered =
-          !start?.done && pending.current === next.day && next.done;
+          !start?.done &&
+          start?.day === pending.current &&
+          receipt?.done &&
+          receipt.day === pending.current;
         if (userId && (moves || recovered)) {
-          if (next.done) writeGameStorage(channel, next.day);
+          if (next.done || recovered) writeGameStorage(channel, receipt.day);
           else if (
             probing &&
             next.day === start.day &&
@@ -195,7 +203,7 @@ export function useDailySeal(
         }
       } catch (error) {
         if (!active()) return;
-        if (error?.response?.status === 401) return expire();
+        if (isPuzzleUnauthorized(error)) return expire();
         setError('retry');
       } finally {
         if (!signal.aborted) {

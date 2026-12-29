@@ -6120,6 +6120,66 @@ test('仙盟传道顾问使用 UTC 传功墙，局部回包显示实收，换日
   }
 });
 
+test('药圃灵畦阴阳默认读盘只认自有的响应数据和 401 状态', async () => {
+  const { value } = makeShell();
+  const read = mock(() => 401);
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(
+        wrap(
+          <UserContext.Provider value={[]}>
+            <Garden
+              sect={makeSect()}
+              now={BASE_NOW}
+              busy={false}
+              act={mock()}
+            />
+          </UserContext.Provider>,
+          value,
+        ),
+      );
+    });
+    const panel = tree.root.findByProps({ className: 'sc-lotus' });
+    const alert = () => textOf(panel.findByProps({ role: 'alert' }));
+    const view = {
+      day: '2026-12-29',
+      initial: [
+        [-1, -1, 1, -1],
+        [-1, 1, 0, 0],
+        [-1, -1, -1, -1],
+        [0, -1, -1, 1],
+      ],
+      done: false,
+      solves: 0,
+    };
+    const failures = [
+      { response: Object.create({ status: 401 }) },
+      Object.create({ response: { status: 401 } }),
+      { response: Object.defineProperty({}, 'status', { get: read }) },
+      { response: { status: 401 } },
+    ];
+    getSpy
+      .mockResolvedValueOnce({
+        data: Object.assign(Object.create({ data: view }), { success: true }),
+      })
+      .mockImplementation(async () => {
+        throw failures.shift();
+      });
+    await act(async () => panel.findByType('button').props.onClick());
+    for (let i = 0; i < 4; i++) {
+      expect(alert()).toBe('games.wendao.lotusBalance.retry');
+      await act(async () =>
+        panel.findByProps({ 'data-recover': true }).props.onClick(),
+      );
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(alert()).toBe('登录已过期，请重新登录');
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
 test('药圃黄历顾问随 UTC 换日停用旧建议，不影响收获和图鉴原参数', async () => {
   const { value } = makeShell();
   const language = i18next.createInstance();

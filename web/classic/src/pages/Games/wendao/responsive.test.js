@@ -2348,3 +2348,58 @@ test('灵灯照殿四列触控、明暗主题亮格、冲突及提交首帧的�
     }
   }
 });
+
+test('R36-GU 灵畦阴阳 320px 四列触控、明暗主题提示、阴阳、冲突及提交首帧的对比度达标', () => {
+  const css = breakpointStyles('../sect/lotus_balance.css');
+  expect(css['.sc-lotus']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.sc-lotus-grid']).toMatchObject({
+    'grid-template-columns': 'repeat(4, minmax(44px, 1fr))',
+    gap: '5px',
+    width: 'min(100%, 308px)',
+  });
+  // 320px 屏幕扣除宿主两侧各 40px 与卡片两条边框。
+  const inner = 320 - 80 - 2;
+  const padding = css['.sc-lotus-session'].padding.split(' ')[1];
+  expect(padding).toBe('3%');
+  expect(
+    4 * 44 + 3 * parseFloat(css['.sc-lotus-grid'].gap),
+  ).toBeLessThanOrEqual(inner * (1 - (2 * parseFloat(padding)) / 100));
+  expect(css['.sc-lotus button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    transition: 'none',
+  });
+  expect(css['.sc-lotus button:focus-visible'].outline).toContain('solid');
+  expect(css['.sc-lotus button:disabled'].opacity).toBe('1');
+  const palettes = Object.values(css).filter((s) => s['--lotus-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    for (const fg of ['ink', 'muted', 'accent', 'warning']) {
+      expectTextContrast(
+        rgbChannels(palette['--lotus-' + fg]),
+        rgbChannels(palette['--lotus-paper']),
+      );
+    }
+    for (const selector of [
+      '.sc-lotus button',
+      '.sc-lotus button:disabled',
+      ".sc-lotus button[aria-disabled='true']",
+      ".sc-lotus .sc-lotus-cell[data-fixed='true']",
+      ".sc-lotus .sc-lotus-cell[data-value='0']",
+      ".sc-lotus .sc-lotus-cell[data-value='1']",
+      ".sc-lotus .sc-lotus-cell[data-conflict='true']",
+      '.sc-lotus .sc-lotus-submit:enabled',
+    ]) {
+      const { color, background } = css[selector];
+      expectTextContrast(
+        rgbChannels(palette[color.slice(4, -1)]),
+        rgbChannels(palette[background.slice(4, -1)]),
+      );
+    }
+  }
+});
