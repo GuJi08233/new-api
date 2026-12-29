@@ -2385,6 +2385,9 @@ export const DoubleBackIcon = createGameIcon('DoubleBackIcon', (id) => (
     </g>
     <path d='M22 3L23 6L26 7L23 8L22 11L21 8L18 7L21 6Z' fill='#fff9da' />
 // 日月同辉
+  </>
+));
+
 export const MoonsunIcon = createGameIcon('MoonsunIcon', (id) => (
   <>
     <defs>
@@ -5583,6 +5586,9 @@ export const NurimazeIcon = createGameIcon('NurimazeIcon', () => (
     <circle cx='7' cy='6' r='3' fill='#ffc768' stroke='#153d3b' />
     <circle cx='25' cy='16' r='3' fill='#f3fff0' stroke='#25594f' strokeWidth='1.5' />
     <path d='M13 16l3 6h-6z' fill='#ffc768' stroke='#153d3b' />
+  </>
+));
+
 export const FivecellsIcon = createGameIcon('FivecellsIcon', () => (
   <>
     <rect x='1' y='1' width='30' height='30' rx='7' fill='#143e45' />
@@ -5591,6 +5597,17 @@ export const FivecellsIcon = createGameIcon('FivecellsIcon', () => (
     <path d='M4 12h24M4 20h24M12 4v24M20 4v24' stroke='#23766e' opacity='.5' />
     <path d='M4 12h8V4m8 0v8h8M4 20h8v8m8 0v-8h8' stroke='#143e45' strokeWidth='2.3' fill='none' />
     <ellipse cx='16' cy='16' rx='1.7' ry='2.45' stroke='#143e45' strokeWidth='1.2' fill='none' />
+  </>
+));
+
+export const SashiganeIcon = createGameIcon('SashiganeIcon', () => (
+  <>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#103956' />
+    <path d='M5 5H27V12H12V27H5Z' fill='#8ce6ca' />
+    <path d='M20 14H27V27H14V20H20Z' fill='#ffcd70' />
+    <circle cx='8.5' cy='8.5' r='2.2' stroke='#163949' strokeWidth='1.4' />
+    <path d='M24 8.5H16m2.5-2.5-2.5 2.5 2.5 2.5M8.5 24v-8M6 18.5 8.5 16l2.5 2.5'
+      stroke='#143849' strokeWidth='1.5' strokeLinecap='round' strokeLinejoin='round' />
   </>
 ));
 
@@ -5644,6 +5661,7 @@ export const BESPOKE_GAME_ICONS = {
   aqre: AqreIcon,
   nurimaze: NurimazeIcon,
   fivecells: FivecellsIcon,
+  sashigane: SashiganeIcon,
   mochikoro: MochikoroIcon,
   chocobanana: ChocobananaIcon,
   galaxies: GalaxiesIcon,

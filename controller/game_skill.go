@@ -145,8 +145,8 @@ func loadSkillSession(c *gin.Context, game string, rule operation_setting.SkillR
 	return session
 }
 
-// respondGameFinishRetry 回应一次没有提交的结算(数据库暂时出错)：对局还在进行中，原样重交就能结算。用 503 而不是
-// 普通的失败回应，浏览器据此保留整局记录、让玩家重新提交，而不是当成这局被拒绝、开下一局时把它作废。
+// respondGameFinishRetry 用 503 表示结算或读取回执时数据库暂时出错。
+// 浏览器据此保留原提交，重试时可以完成结算或取回已结算的回执。
 func respondGameFinishRetry(c *gin.Context) {
 	c.JSON(http.StatusServiceUnavailable, gin.H{
 		"success": false,
@@ -208,17 +208,27 @@ func settleSkillSession(c *gin.Context, name string, rule operation_setting.Skil
 	case errors.Is(err, model.ErrGameSessionClosed):
 		// 同一局的另一次提交刚结算完、另一步刚保存了新局面，或者这局已被新开的一局作废：重新读取对局再回应。
 		current, readErr := model.GetUserGameSession(userId, session.Game, session.Id)
-		if readErr == nil && current.Status == model.GameSessionStatusFinished {
+		if readErr != nil {
+			if errors.Is(readErr, model.ErrGameSessionNotFound) {
+				common.ApiErrorI18n(c, i18n.MsgGameSessionNotFound)
+			} else {
+				respondGameFinishRetry(c)
+			}
+			return nil
+		}
+		if current.Status == model.GameSessionStatusFinished {
 			if outcome.RequireSameState && current.State != outcome.State {
 				common.ApiErrorI18n(c, i18n.MsgGameReplayInvalid)
 				return nil
 			}
 			view, viewErr := skillSettledView(c, current, rule)
-			if viewErr == nil {
-				return view
+			if viewErr != nil {
+				respondGameFinishRetry(c)
+				return nil
 			}
+			return view
 		}
-		if readErr == nil && current.Status == model.GameSessionStatusPlaying {
+		if current.Status == model.GameSessionStatusPlaying {
 			common.ApiErrorI18n(c, i18n.MsgGameRoundChanged)
 			return nil
 		}

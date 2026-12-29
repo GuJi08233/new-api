@@ -118,6 +118,7 @@ type GameSetting struct {
 	Aqre         SkillRule `json:"aqre"`
 	Moonsun      SkillRule `json:"moonsun"`
 	Fivecells    SkillRule `json:"fivecells"`
+	Sashigane    SkillRule `json:"sashigane"`
 	Nurimaze     SkillRule `json:"nurimaze"`
 	Mochikoro    SkillRule `json:"mochikoro"`
 	Chocobanana  SkillRule `json:"chocobanana"`
@@ -421,6 +422,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"aqre":         {Kind: GameKindSkill, MaxTierScore: 3},
 	"moonsun":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"fivecells":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"sashigane":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"nurimaze":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"mochikoro":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"chocobanana":  {Kind: GameKindSkill, MaxTierScore: 3},
@@ -909,6 +911,7 @@ func DefaultGameSetting() *GameSetting {
 		Aqre:         dailyCoinRule(2, 180),
 		Moonsun:      dailyCoinRule(2, 180),
 		Fivecells:    dailyCoinRule(2, 180),
+		Sashigane:    dailyCoinRule(2, 180),
 		Nurimaze:     dailyCoinRule(2, 180),
 		Mochikoro:    dailyCoinRule(2, 180),
 		Chocobanana:  dailyCoinRule(2, 180),
@@ -1138,6 +1141,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Moonsun, true
 	case "fivecells":
 		return s.Fivecells, true
+	case "sashigane":
+		return s.Sashigane, true
 	case "nurimaze":
 		return s.Nurimaze, true
 	case "mochikoro":

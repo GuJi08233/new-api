@@ -1,0 +1,489 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sashigane-page {
+  --ink: #142f45;
+  --surface: #ffffff;
+  --selected: #d3f3ed;
+  --gold: #845111;
+  --wash: #e5eef2;
+  min-width: 0;
+  contain: layout style;
+  --accent: #075f61;
+  --faded: #405a6b;
+  --line: #23567340;
+  --paper: #f9fcfc;
+  --red: #9f2039;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #25649016, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #5edac52b, transparent 55%),
+    var(--wash);
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+html.dark .sashigane-page,
+body[theme-mode='dark'] .sashigane-page {
+  --accent: #87ebd5;
+  --ink: #edfafb;
+  --faded: #bed5e3;
+  --paper: #142a3c;
+  --wash: #0a1929;
+  --surface: #19374c;
+  --selected: #194749;
+  --line: #a1cdd551;
+  --gold: #ffdb90;
+  --red: #ffb4bd;
+  color-scheme: dark;
+}
+.is-game-viewport .sashigane-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sashigane-page *,
+.sashigane-page *::before,
+.sashigane-page *::after {
+  box-sizing: border-box;
+}
+.sashigane-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.sashigane-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sashigane-page button,
+.sashigane-bar a {
+  min-height: 44px;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: border-color 120ms;
+}
+.sashigane-page svg {
+  flex-shrink: 0;
+}
+.sashigane-page button:disabled {
+  color: var(--faded);
+  background: var(--wash);
+  border-style: dashed;
+  cursor: default;
+}
+.sashigane-page :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.sashigane-page [role='alert'] {
+  color: var(--red);
+}
+.sashigane-page > p,
+.sashigane-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.sashigane-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.sashigane-bar a,
+.sashigane-bar button,
+.sashigane-page .sashigane-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 6px;
+}
+.sashigane-brand,
+.sashigane-bar > span,
+.sashigane-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sashigane-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.08em;
+}
+.sashigane-bar > span,
+.sashigane-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.sashigane-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.sashigane-content main {
+  min-width: 0;
+}
+.sashigane-stage,
+.sashigane-side section,
+.sashigane-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #09375819,
+    0 2px 2px #065b6c10;
+}
+.sashigane-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.sashigane-stage > * {
+  max-width: 100%;
+}
+.sashigane-stage.sashigane-intro {
+  padding: 0 0 2rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.sashigane-art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 80%, #235777, #0a263e 83%);
+  border-bottom: 2px solid #57b9ab;
+}
+.sashigane-intro > :not(.sashigane-art) {
+  max-width: min(29rem, calc(100% - 28px));
+}
+.sashigane-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.05em;
+  padding-left: 0.14em;
+}
+.sashigane-intro > p {
+  color: var(--faded);
+  text-wrap: balance;
+}
+.sashigane-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.sashigane-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.sashigane-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.sashigane-levels [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.sashigane-actions,
+.sashigane-toolbar,
+.sashigane-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.sashigane-actions p {
+  width: 100%;
+}
+.sashigane-page .sashigane-primary {
+  background: #075859;
+  color: #fffef8;
+  border-color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #033b4730;
+}
+.sashigane-page .sashigane-primary:disabled {
+  color: var(--faded);
+  background: var(--wash);
+  box-shadow: none;
+}
+.sashigane-actions .sashigane-primary {
+  min-width: min(196px, 100%);
+  max-width: 100%;
+  padding: 12px 24px;
+}
+.sashigane-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.sashigane-side section,
+.sashigane-pending {
+  padding: 1.15rem 1.2rem;
+}
+.sashigane-pending {
+  margin-bottom: 1rem;
+}
+.sashigane-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.sashigane-side svg {
+  color: var(--accent);
+}
+.sashigane-side p + p {
+  margin-top: 0.5rem;
+}
+.sashigane-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.sashigane-tip {
+  margin-top: 0.9rem;
+  background: #eea33b26;
+  border-left: 2px solid #d58a35;
+  padding: 0 0.65rem;
+}
+.sashigane-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.sashigane-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.sashigane-round-head {
+  display: flex;
+  width: min(100%, 560px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.sashigane-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.sashigane-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.sashigane-round-head span {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.sashigane-message {
+  color: var(--accent);
+}
+.sashigane-board {
+  contain: layout style;
+  display: block;
+  width: min(100%, 490px);
+  aspect-ratio: 1;
+  background: #fffef7;
+  box-shadow:
+    0 0 0 3px #173a50,
+    0 0 0 5px #82b9b0,
+    0 6px 16px #10384c30;
+  margin: 6px auto;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+.sashigane-board:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+.sashigane-board[aria-disabled='true'] {
+  cursor: default;
+}
+.sashigane-board * {
+  pointer-events: none;
+}
+.sashigane-cell {
+  fill: #fffef7;
+  stroke: #465d69;
+  stroke-width: 1;
+}
+.sashigane-cell[data-active='true'] {
+  fill: #d5ebfa;
+}
+.sashigane-cell[data-status='invalid'] {
+  fill: #fff2ef;
+}
+.sashigane-cell[data-status='conflict'] {
+  fill: #ffdbde;
+}
+.sashigane-cell[data-status='invalid'][data-active='true'],
+.sashigane-cell[data-status='conflict'][data-active='true'] {
+  fill: #ffccce;
+}
+.sashigane-cell[data-status='valid'] {
+  fill: #dbf8e9;
+}
+.sashigane-cell[data-status='valid'][data-active='true'] {
+  fill: #9be9ca;
+}
+.sashigane-clue {
+  color: #103449;
+  font:
+    700 20px/1 system-ui,
+    sans-serif;
+}
+.sashigane-clue[data-invalid='true'] {
+  color: #9a0a28;
+}
+.sashigane-wall {
+  stroke: #0b324b;
+  stroke-width: 4.5;
+  stroke-linecap: square;
+}
+.sashigane-wall[data-preview='true'] {
+  stroke: #05635d;
+  stroke-width: 6;
+}
+.sashigane-wall[data-loose='true'] {
+  stroke: #b01734;
+}
+.sashigane-cursor {
+  stroke: #145c87;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  fill: none;
+}
+.sashigane-inspector {
+  display: flex;
+  gap: 0.25rem 0.7rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  background: var(--selected);
+  color: var(--accent);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.sashigane-inspector[data-invalid='true'] {
+  color: var(--red);
+  background: var(--surface);
+}
+.sashigane-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.sashigane-play {
+  gap: 0.8rem;
+}
+.sashigane-play .sashigane-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .sashigane-page button:enabled:hover,
+  .sashigane-bar a:hover {
+    border-color: #25ac9d;
+  }
+  .sashigane-page .sashigane-primary:enabled:hover {
+    background: #054244;
+  }
+}
+@media (max-width: 815px) {
+  .sashigane-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .sashigane-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .sashigane-side {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1rem;
+  }
+  .sashigane-toolbar {
+    gap: 0.4rem;
+  }
+  .sashigane-toolbar button {
+    padding: 6px 9px;
+  }
+  .sashigane-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .sashigane-brand {
+    display: none;
+  }
+  .sashigane-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .sashigane-bar > span {
+    margin-left: auto;
+  }
+  .sashigane-levels {
+    gap: 0.35rem;
+  }
+  .sashigane-levels strong {
+    font-size: 1.1rem;
+  }
+  .sashigane-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sashigane-page button,
+  .sashigane-bar a {
+    transition: none;
+  }
+}

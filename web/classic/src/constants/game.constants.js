@@ -192,10 +192,16 @@ export const getGameLevelNames = (t) => ({
     t('games.nurimaze.easy'),
     t('games.nurimaze.medium'),
     t('games.nurimaze.hard'),
+  ],
   fivecells: [
     t('games.fivecells.easy'),
     t('games.fivecells.medium'),
     t('games.fivecells.hard'),
+  ],
+  sashigane: [
+    t('games.sashigane.easy'),
+    t('games.sashigane.medium'),
+    t('games.sashigane.hard'),
   ],
   mochikoro: [
     t('games.mochikoro.easy'),
@@ -341,6 +347,7 @@ export const getGameLevelNames = (t) => ({
     t('games.doubleback.easy'),
     t('games.doubleback.medium'),
     t('games.doubleback.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -526,6 +533,7 @@ export const GAME_ORDER = [
   'aqre',
   'nurimaze',
   'fivecells',
+  'sashigane',
   'mochikoro',
   'chocobanana',
   'galaxies',
@@ -681,6 +689,7 @@ export const GAME_SECTIONS = [
       'aqre',
       'nurimaze',
       'fivecells',
+      'sashigane',
       'mochikoro',
       'chocobanana',
       'galaxies',
@@ -1190,12 +1199,22 @@ export const getGameMetaMap = (t) => ({
     description: t('games.nurimaze.description'),
     score: 'level',
     scoreName: t('games.nurimaze.score'),
+    isNew: true,
+  },
   fivecells: {
     kind: 'skill',
     name: t('games.fivecells.name'),
     description: t('games.fivecells.description'),
     score: 'level',
     scoreName: t('games.fivecells.score'),
+    isNew: true,
+  },
+  sashigane: {
+    kind: 'skill',
+    name: t('games.sashigane.name'),
+    description: t('games.sashigane.description'),
+    score: 'level',
+    scoreName: t('games.sashigane.score'),
     isNew: true,
   },
   mochikoro: {
@@ -1428,6 +1447,8 @@ export const getGameMetaMap = (t) => ({
     description: t('games.doubleback.description'),
     score: 'level',
     scoreName: t('games.doubleback.score'),
+    isNew: true,
+  },
   moonsun: {
     kind: 'skill',
     name: t('games.moonsun.name'),
