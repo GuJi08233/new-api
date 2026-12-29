@@ -657,6 +657,25 @@ test('当日提交 401 清空棋盘、阻止后续读回和主角刷新', async 
   expect(onRefresh).not.toHaveBeenCalled();
 });
 
+test('主角同步收到继承的 401 或登录标志时保留已核实战报', async () => {
+  const get = mock(async () => ({ data: done })).mockResolvedValueOnce({
+    data: start,
+  });
+  const onRefresh = mock(async ({ isCurrent }) =>
+    isCurrent(Object.create({ auth: true })),
+  ).mockImplementationOnce(async () => {
+    throw { response: Object.create({ status: 401 }) };
+  });
+  renderCard({ get, post: async () => success, onRefresh });
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(all('receipt')).toHaveLength(1);
+  await click(find('session').findByType('button'));
+  expect(all('receipt')).toHaveLength(1);
+  expect(tree.root.findAllByProps({ role: 'alert' })).toHaveLength(0);
+});
+
 test('只认自有盘面字段，拒绝继承的战报、稀疏槽位、抛错属性和撤销代理', () => {
   const trap = mock(() => {
     throw Error('unreadable');
