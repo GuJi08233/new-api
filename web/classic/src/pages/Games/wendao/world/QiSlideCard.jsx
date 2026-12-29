@@ -21,6 +21,7 @@ import React, {
   useContext,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -30,6 +31,7 @@ import { UserContext } from '../../../../context/User';
 import { gameContextUserId } from '../../common/gameStorage';
 import { useDailySeal } from '../journey/useDailySeal';
 import {
+  dailyPuzzleTransport,
   qiSlideAdjacent,
   qiSlideDistance,
   qiSlidePuzzle,
@@ -132,6 +134,7 @@ function QiSlideBoard({ view, locked, submit }) {
                 const row = Math.floor(blank / 3);
                 const col = blank % 3;
                 const delta = {
+                  __proto__: null,
                   ArrowUp: [-1, 0],
                   ArrowDown: [1, 0],
                   ArrowLeft: [0, -1],
@@ -198,20 +201,61 @@ function QiSlideBoard({ view, locked, submit }) {
 function QiSlideSession(props) {
   const { t } = useTranslation();
   const submitter = useRef(null);
+  const focused = useRef(null);
+  const waiting = useRef(null);
+  const root = useRef(null);
   const result = useRef(null);
+  const { get, post } = props;
+  const transport = useMemo(
+    () => dailyPuzzleTransport(get, post, qiSlidePuzzle.result),
+    [get, post],
+  );
   const { view, loading, error, expired, session } = useDailySeal(
-    props,
+    { ...props, ...transport },
     qiSlidePuzzle,
     t('games.wendao.qiSlide.retry'),
   );
   useLayoutEffect(() => {
-    const button = submitter.current;
-    if (!button || (loading && !expired)) return;
+    const submitted = submitter.current;
+    const button = submitted ?? focused.current;
+    if (!button) return;
+    const { body, activeElement } = button.ownerDocument;
+    // At rollover the seal can show yesterday's receipt before GET starts.
+    // It is historical context, not the result of the pending submission.
+    const awaitingBoard = !view || view === props.confirmed.current?.history;
+    if (!expired && (loading || props.busy || (awaitingBoard && !error))) {
+      if (
+        awaitingBoard &&
+        loading &&
+        waiting.current &&
+        activeElement === body &&
+        !button.isConnected
+      ) {
+        submitter.current = null;
+        focused.current = waiting.current;
+        waiting.current.focus();
+      }
+      return;
+    }
     submitter.current = null;
-    const { activeElement, body } = button.ownerDocument;
-    if (activeElement === body || activeElement === button)
-      result.current?.focus();
-  }, [loading, expired, view, error]);
+    if (activeElement !== body && activeElement !== button) {
+      focused.current = null;
+      return;
+    }
+    if (!submitted && button.isConnected && !button.disabled) {
+      if (activeElement === body) button.focus();
+      return;
+    }
+    const next =
+      result.current ??
+      root.current?.querySelector(
+        '[data-cell][tabindex="0"]:enabled, .cv-qi-slide-undo:enabled',
+      );
+    if (next) {
+      focused.current = next;
+      next.focus();
+    }
+  }, [loading, expired, view, error, props.busy, props.confirmed]);
 
   if (expired)
     return (
@@ -221,7 +265,17 @@ function QiSlideSession(props) {
     );
   const report = view?.done ? view : view?.history;
   return (
-    <div className='cv-qi-slide-session' aria-busy={loading}>
+    <div
+      className='cv-qi-slide-session'
+      aria-busy={loading}
+      ref={root}
+      onFocusCapture={(event) => {
+        focused.current = event.target;
+      }}
+      onBlurCapture={(event) => {
+        if (event.relatedTarget) focused.current = null;
+      }}
+    >
       {view && !view.done && !view.full && (
         <QiSlideBoard
           key={view.day}
@@ -234,7 +288,11 @@ function QiSlideSession(props) {
           }}
         />
       )}
-      {loading && <p role='status'>{t('games.wendao.qiSlide.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} ref={waiting}>
+          {t('games.wendao.qiSlide.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.qiSlide.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (error || view?.full) && (

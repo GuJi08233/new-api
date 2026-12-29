@@ -22,7 +22,10 @@ import { ChevronDown, ListOrdered } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatLeft } from '../sect/format';
 import { getResourceNames } from '../sect/text';
-import { deriveDailyPlannerAdvisor } from './daily_planner_advisor';
+import {
+  deriveDailyPlannerAdvisor,
+  plannerField,
+} from './daily_planner_advisor';
 import './daily_planner_advisor.css';
 
 function PlannerReport({ report, t }) {
@@ -121,58 +124,64 @@ function PlannerReport({ report, t }) {
   );
 }
 
-const DailyPlannerAdvisorPanel = React.memo(function DailyPlannerAdvisorPanel({
-  planner,
-  dayKey = '',
-}) {
-  const { t } = useTranslation();
-  const id = useId();
-  // Keep the focused button mounted and discard the old day before deriving.
-  const [expandedDay, setExpandedDay] = useState(null);
-  const expanded = expandedDay === dayKey;
-  if (expandedDay !== null && !expanded) setExpandedDay(null);
-  const getReport = useMemo(() => {
-    let report;
-    return () => {
-      if (report === undefined) report = deriveDailyPlannerAdvisor(planner);
-      return report;
-    };
-  }, [planner]);
+const DailyPlannerAdvisorPanel = React.memo(
+  function DailyPlannerAdvisorPanel(props) {
+    const { t } = useTranslation();
+    const id = useId();
+    // Keep the focused button mounted and discard the old day before deriving.
+    const [expandedDay, setExpandedDay] = useState(null);
+    const expanded =
+      expandedDay !== null &&
+      Object.is(expandedDay.key, plannerField(props, 'dayKey') ?? '');
+    if (expandedDay !== null && !expanded) setExpandedDay(null);
+    const getReport = useMemo(() => {
+      let report;
+      return () => {
+        if (report === undefined)
+          report = deriveDailyPlannerAdvisor(plannerField(props, 'planner'));
+        return report;
+      };
+    }, [props]);
 
-  return (
-    <section
-      className='wd-daily-planner-advisor'
-      data-testid='daily-planner-advisor-panel'
-      aria-labelledby={id + '-title'}
-    >
-      <button
-        type='button'
-        data-testid='daily-planner-advisor-toggle'
-        aria-expanded={expanded}
-        aria-controls={id}
-        onClick={() => setExpandedDay(expanded ? null : dayKey)}
+    return (
+      <section
+        className='wd-daily-planner-advisor'
+        data-testid='daily-planner-advisor-panel'
+        aria-labelledby={id + '-title'}
       >
-        <ListOrdered size={18} aria-hidden />
-        <strong id={id + '-title'}>
-          {t('games.wendao.dailyPlannerAdvisor.title')}
-        </strong>
-        <ChevronDown size={18} aria-hidden />
-      </button>
-      <div id={id} hidden={!expanded}>
-        {expanded && (
-          <div
-            className='wd-dpa-report'
-            data-testid='daily-planner-advisor-report'
-          >
-            <PlannerReport report={getReport()} t={t} />
-            <p className='wd-dpa-note'>
-              {t('games.wendao.dailyPlannerAdvisor.readOnly')}
-            </p>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-});
+        <button
+          type='button'
+          data-testid='daily-planner-advisor-toggle'
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() =>
+            setExpandedDay(
+              expanded ? null : { key: plannerField(props, 'dayKey') ?? '' },
+            )
+          }
+        >
+          <ListOrdered size={18} aria-hidden />
+          <strong id={id + '-title'}>
+            {t('games.wendao.dailyPlannerAdvisor.title')}
+          </strong>
+          <ChevronDown size={18} aria-hidden />
+        </button>
+        <div id={id} hidden={!expanded}>
+          {expanded && (
+            <div
+              className='wd-dpa-report'
+              data-testid='daily-planner-advisor-report'
+            >
+              <PlannerReport report={getReport()} t={t} />
+              <p className='wd-dpa-note'>
+                {t('games.wendao.dailyPlannerAdvisor.readOnly')}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  },
+);
 
 export default DailyPlannerAdvisorPanel;

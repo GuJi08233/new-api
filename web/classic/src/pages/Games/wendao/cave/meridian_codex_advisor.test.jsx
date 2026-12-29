@@ -702,3 +702,8 @@ for (const [lng, { translation }] of Object.entries(languages)) {
     },
   );
 }
+
+test.each(['en', 'fr'])('%s 不把经脉加成排除的秘境误称为另一处裂隙', (lang) => {
+  const { translation } = languages[lang];
+  expect(translation[prefix + 'readOnly']).toContain(translation['九幽秘境']);
+});

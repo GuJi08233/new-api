@@ -666,3 +666,33 @@ test.each(['zh-CN', 'zh-TW', 'ja', 'en', 'fr', 'ru', 'vi'])(
     );
   },
 );
+
+test('折叠不解构兽苑，外来快照不能执行 activeIds 或伪造永久激活', async () => {
+  const i18n = await language('en');
+  const read = mock(() => ({ beasts: pair }));
+  const activeIds = mock(() => ['fox_aura']);
+  const input = Object.create({
+    get hero() {
+      return read();
+    },
+  });
+  function Panel() {
+    return BeastBondsAdvisorPanel.type(input);
+  }
+  render(i18n, <Panel />);
+  expect(read).not.toHaveBeenCalled();
+  toggle();
+  expect(read).not.toHaveBeenCalled();
+  expect(text(find('report'))).toContain(i18n.t(prefix + 'unavailable'));
+  expect(advise(null, null, { valid: true, activeIds })).toBeNull();
+  expect(activeIds).not.toHaveBeenCalled();
+});
+
+test.each(['en', 'fr'])(
+  '%s 顾问的秘境与兽苑名称和实际入口一致',
+  async (lang) => {
+    const i18n = await language(lang);
+    expect(i18n.t(prefix + 'scope')).toContain(i18n.t('九幽秘境'));
+    expect(i18n.t(prefix + 'limit')).toContain(i18n.t('兽苑'));
+  },
+);

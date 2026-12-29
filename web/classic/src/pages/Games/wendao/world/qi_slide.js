@@ -17,7 +17,128 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+// The three daily games keep validated replies across renders and offline
+// retries. Copy only JSON data properties, including dense array slots. Never
+// carry getters, prototype defaults or mutable network objects into React.
+const snapshots = new WeakSet();
+export function dailyPuzzleSnapshot(source) {
+  if (!source || typeof source !== 'object') return null;
+  if (snapshots.has(source)) return source;
+  // Largest board is 9 tiles. The deepest path is probes[i].left[j] or
+  // history.rowClues[i][j]. Bound the whole tree before copying any values.
+  let budget = 96;
+  const copies = new WeakMap();
+  function copy(value, depth) {
+    if (
+      value === null ||
+      ['string', 'number', 'boolean'].includes(typeof value)
+    )
+      return value;
+    if (typeof value !== 'object' || depth > 3)
+      throw Error('Invalid puzzle field');
+    if (copies.has(value)) {
+      const previous = copies.get(value);
+      if (!previous) throw Error('Circular puzzle data');
+      return previous;
+    }
+    copies.set(value, null);
+    const list = Array.isArray(value);
+    const keys = Reflect.ownKeys(value);
+    budget -= keys.length;
+    if (budget < 0 || keys.length > 10) throw Error('Oversized puzzle');
+    const result = list ? [] : Object.create(null);
+    if (list) {
+      const length = Object.getOwnPropertyDescriptor(value, 'length');
+      if (
+        !length ||
+        !Object.hasOwn(length, 'value') ||
+        length.value !== keys.length - 1
+      )
+        throw Error('Sparse board');
+    }
+    for (let i = 0; i < keys.length - Number(list); i++) {
+      const key = list ? String(i) : keys[i];
+      const field = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== 'string' ||
+        !field?.enumerable ||
+        !Object.hasOwn(field, 'value')
+      )
+        throw Error('Invalid puzzle property');
+      result[key] = copy(field.value, depth + 1);
+    }
+    copies.set(value, result);
+    snapshots.add(result);
+    return Object.freeze(result);
+  }
+  try {
+    return copy(source, 0);
+  } catch {
+    return null;
+  }
+}
+
+// Only normalized records have fields. Arrays and scalars still inherit
+// properties from Object.prototype, even after the JSON copy.
+export const isPuzzleRecord = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// Keep the shared seal's request lock, abort signal, 401 handling and GET
+// reconciliation. Only the result and replay flag belong to these games.
+export function dailyPuzzleTransport(get, post, result) {
+  const unreadable = Symbol('unreadable');
+  function field(source, key) {
+    if (!source || typeof source !== 'object') return undefined;
+    try {
+      const descriptor = Object.getOwnPropertyDescriptor(source, key);
+      if (!descriptor) return undefined;
+      return Object.hasOwn(descriptor, 'value') ? descriptor.value : unreadable;
+    } catch {
+      return unreadable;
+    }
+  }
+  async function request(submitting, url, payload, config, active) {
+    if (submitting && !payload) return null;
+    let response;
+    try {
+      const send = submitting ? post : get;
+      response = await send(url, payload, config, active);
+    } catch (error) {
+      if (config.signal.aborted) return;
+      // Only a confirmed HTTP 401 expires the session. Unknown POST
+      // outcomes must still reach the shared seal's GET reconciliation.
+      return field(field(error, 'response'), 'status') === 401
+        ? { __proto__: null, auth: true }
+        : null;
+    }
+    if (config.signal.aborted) return;
+    const auth = field(response, 'auth');
+    if (auth === true) return { __proto__: null, auth: true };
+    if (auth !== undefined && auth !== false) return null;
+    const data = field(response, 'data');
+    if (!submitting)
+      return { __proto__: null, data: dailyPuzzleSnapshot(data) };
+    const replayed = field(data, 'replayed');
+    if (replayed !== undefined && typeof replayed !== 'boolean') return null;
+    return {
+      __proto__: null,
+      data: {
+        __proto__: null,
+        replayed,
+        [result]: dailyPuzzleSnapshot(field(data, result)),
+      },
+    };
+  }
+  return {
+    get: (url, t, config, active) => request(false, url, t, config, active),
+    post: (url, body, config, active) =>
+      request(true, url, body, config, active),
+  };
+}
+
 const goal = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+const isTileIndex = (n) =>
+  Number.isInteger(n) && n >= 0 && n <= 8 && !Object.is(n, -0);
 export const qiSlideAdjacent = [
   [1, 3],
   [0, 2, 4],
@@ -31,6 +152,7 @@ export const qiSlideAdjacent = [
 ];
 
 export function qiSlideSolved(board) {
+  board = dailyPuzzleSnapshot(board);
   return (
     Array.isArray(board) &&
     board.length === goal.length &&
@@ -42,11 +164,13 @@ export function qiSlideSolved(board) {
 // 无解、超出步数的盘面也无需遍历整个状态空间。
 let distances;
 export function qiSlideDistance(initial) {
-  if (!Array.isArray(initial) || initial.length !== goal.length) return -1;
-  for (const tile of initial) {
-    if (!Number.isInteger(tile) || tile < 0 || tile > 8 || Object.is(tile, -0))
-      return -1;
-  }
+  initial = dailyPuzzleSnapshot(initial);
+  if (
+    !Array.isArray(initial) ||
+    initial.length !== goal.length ||
+    !initial.every(isTileIndex)
+  )
+    return -1;
   if (!distances) {
     distances = new Map([[goal.join(''), 0]]);
     const queue = [goal];
@@ -68,18 +192,14 @@ export function qiSlideDistance(initial) {
 }
 
 export function replayQiSlide(initial, moves) {
+  initial = dailyPuzzleSnapshot(initial);
+  moves = dailyPuzzleSnapshot(moves);
   if (!Array.isArray(moves) || moves.length > 8 || qiSlideDistance(initial) < 4)
     return null;
   const board = initial.slice();
   let blank = board.indexOf(0);
   for (const move of moves) {
-    if (
-      !Number.isInteger(move) ||
-      Object.is(move, -0) ||
-      move < 0 ||
-      move > 8 ||
-      !qiSlideAdjacent[blank].includes(move)
-    )
+    if (!isTileIndex(move) || !qiSlideAdjacent[blank].includes(move))
       return null;
     [board[blank], board[move]] = [board[move], board[blank]];
     blank = move;
@@ -101,8 +221,14 @@ const fields = new Set([
 ]);
 
 export function validQiSlideView(view, previous, moves) {
+  view = dailyPuzzleSnapshot(view);
+  if (previous != null) {
+    previous = dailyPuzzleSnapshot(previous);
+    if (!validQiSlideView(previous)) return false;
+  }
   if (
-    typeof view?.day !== 'string' ||
+    !isPuzzleRecord(view) ||
+    typeof view.day !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
     Object.keys(view).some((key) => !fields.has(key))
   )
@@ -156,6 +282,7 @@ export function validQiSlideView(view, previous, moves) {
       return false;
   }
   if (moves !== undefined) {
+    moves = dailyPuzzleSnapshot(moves);
     const board = replayQiSlide(initial, moves);
     if (
       elapsed !== 0 ||
@@ -176,7 +303,8 @@ export function validQiSlideView(view, previous, moves) {
       history === undefined &&
       steps === par &&
       qiSlideSolved(final) &&
-      reward?.exp === 10 &&
+      isPuzzleRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -190,7 +318,8 @@ export function validQiSlideView(view, previous, moves) {
     );
   }
   return (
-    history?.done === true &&
+    isPuzzleRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validQiSlideView(history, elapsed === 0 ? previous.history : previous) &&
     date - Date.parse(history.day) === 86400000
@@ -198,6 +327,14 @@ export function validQiSlideView(view, previous, moves) {
 }
 
 export function qiSlideRequest(day, moves) {
+  moves = dailyPuzzleSnapshot(moves);
+  if (
+    !Array.isArray(moves) ||
+    moves.length < 4 ||
+    moves.length > 8 ||
+    !moves.every(isTileIndex)
+  )
+    return null;
   return {
     request_id: `qi-slide:${day}:${moves.join('')}`,
     expected_day: day,

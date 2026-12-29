@@ -493,3 +493,161 @@ test('跨日 POST 401 只重读新盘，折叠后离线重开保留战报的 UTC
   expect(all('board')).toHaveLength(0);
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+test('只认自有盘面字段，拒绝继承的战报、稀疏槽位、抛错属性和撤销代理', () => {
+  const trap = mock(() => {
+    throw Error('unreadable');
+  });
+  const revoked = Proxy.revocable(done, {});
+  revoked.revoke();
+  const list = [...done.rowClues];
+  delete list[0];
+  Object.setPrototypeOf(
+    list,
+    Object.create(Array.prototype, { 0: { get: trap } }),
+  );
+  const inherited = Object.create(done);
+  const badReward = Object.create(done.reward);
+  for (const key of Object.keys(done.reward)) badReward['fake_' + key] = 0;
+  for (const view of [
+    inherited,
+    { ...done, reward: badReward },
+    { ...done, rowClues: list },
+    Object.defineProperty({ ...done }, 'day', { get: trap }),
+    revoked.proxy,
+  ])
+    expect(validRuneNonogramView(view)).toBe(false);
+  expect(validRuneNonogramView(start, revoked.proxy)).toBe(false);
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('不信任继承的登录失效、读盘或结算字段，未核实的重放只读回一次', async () => {
+  const get = mock(async () => ({ data: start })).mockResolvedValueOnce(
+    Object.assign(Object.create({ auth: true }), { data: start }),
+  );
+  const onRefresh = mock(async () => true);
+  const post = mock(async () => ({
+    data: Object.create({ rune_nonogram_result: done, replayed: true }),
+  }));
+  renderCard({ get, post, onRefresh });
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(onRefresh).not.toHaveBeenCalled();
+  expect(tree.root.findAllByProps({ role: 'alert' })).toHaveLength(1);
+  expect(find('submit').props.disabled).toBe(false);
+});
+
+test('接收时固定盘面，之后的属性变化不影响画面或提交锁', async () => {
+  const view = structuredClone(start);
+  const props = { get: async () => ({ data: view }) };
+  renderCard(props);
+  await toggle();
+  const trap = mock(() => {
+    throw Error('late mutation');
+  });
+  Object.defineProperty(view, 'done', { get: trap });
+  renderCard({ ...props, busy: true });
+  expect(find('submit').props.disabled).toBe(true);
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('320px 视口扣除两侧各 40px 后四列仍能容纳 44px 触控区和提示', async () => {
+  const { parse } = await import('postcss');
+  const sheet = parse(
+    await Bun.file(new URL('./rune_nonogram.css', import.meta.url)).text(),
+  );
+  const styles = {};
+  sheet.walkRules((rule) => {
+    if (!['.sc-rune-grid', '.sc-rune-session'].includes(rule.selector)) return;
+    rule.walkDecls((d) => {
+      styles[d.prop] = d.value;
+    });
+  });
+  const inner = 320 - 80 - 2;
+  const padding = styles['padding-inline'] ?? styles.padding.split(' ')[1];
+  const side = parseFloat(padding) * (padding.endsWith('%') ? inner / 100 : 1);
+  const clue = Number(
+    styles['grid-template-columns'].match(/minmax\((\d+)px/)[1],
+  );
+  expect(
+    4 * 44 + clue + 4 * parseFloat(styles.gap) + 2 * side,
+  ).toBeLessThanOrEqual(inner);
+});
+
+test('数组或标量不能从原型取得日期、历史和奖励', () => {
+  const trap = mock(() => {
+    throw Error('inherited');
+  });
+  const keys = ['day', 'exp', 'done'];
+  const before = Object.getOwnPropertyDescriptors(Object.prototype);
+  let results;
+  try {
+    for (const key of keys)
+      Object.defineProperty(Object.prototype, key, {
+        configurable: true,
+        get: trap,
+      });
+    results = [
+      [],
+      { ...start, history: 'fake' },
+      { ...done, reward: [10] },
+    ].map((view) => validRuneNonogramView(view));
+  } finally {
+    for (const key of keys) {
+      if (Object.hasOwn(before, key))
+        Object.defineProperty(Object.prototype, key, before[key]);
+      else delete Object.prototype[key];
+    }
+  }
+  expect(trap).not.toHaveBeenCalled();
+  expect(results).toEqual([false, false, false]);
+});
+
+test('数织请求编号与实际格子共用提交时的值', () => {
+  const draft = structuredClone(grid);
+  const request = runeNonogramPuzzle.request(day, draft);
+  draft[0][0] = 0;
+  expect(request.grid).toEqual(grid);
+  expect(request.request_id).toBe('rune-nonogram:' + day + ':1000001000010111');
+  for (const bad of [-1, NaN, Infinity]) {
+    draft[0][0] = bad;
+    expect(runeNonogramPuzzle.request(day, draft)).toBeNull();
+  }
+});
+
+test('昨日回执跨日保留时只让加载提示接续棋盘焦点', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(
+    Date.parse(tomorrow.day + 'T23:59:50Z'),
+  );
+  const doc = new EventTarget();
+  override('document', doc);
+  const pending = Promise.withResolvers();
+  const get = mock(() => pending.promise).mockResolvedValueOnce({
+    data: tomorrow,
+  });
+  const body = {};
+  const ownerDocument = { body, activeElement: body };
+  const receipt = { ownerDocument, focus: mock() };
+  const waiting = { ownerDocument, focus: mock() };
+  renderCard({ get }, undefined, ({ props }) => {
+    if (props.className !== 'sc-rune-session') return null;
+    return {
+      contains: () => false,
+      querySelector: (selector) => {
+        if (selector !== '[data-recover]') return null;
+        if (all('loading').length) return waiting;
+        return find('receipt').props['data-recover'] ? receipt : null;
+      },
+    };
+  });
+  await toggle();
+  find('session').props.onFocusCapture({ target: { ownerDocument } });
+  clock.mockReturnValue(Date.parse('2026-12-31T00:00:01Z'));
+  await act(async () => doc.dispatchEvent(new Event('visibilitychange')));
+  expect(find('receipt').children[0]).toContain(day + ' UTC');
+  expect(receipt.focus).not.toHaveBeenCalled();
+  expect(waiting.focus).toHaveBeenCalledTimes(1);
+});

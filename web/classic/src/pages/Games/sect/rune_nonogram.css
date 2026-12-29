@@ -26,6 +26,7 @@ For commercial licensing, please contact support@quantumnous.com
   --rune-seal: #983c27;
   --rune-line: #79897b;
   contain: layout style;
+  container: rune / inline-size;
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
@@ -144,6 +145,17 @@ For commercial licensing, please contact support@quantumnous.com
   margin: 0 auto;
   aspect-ratio: 1;
   font-variant-numeric: tabular-nums;
+}
+
+@container rune (max-width: 260px) {
+  .sc-rune-session {
+    padding-inline: 2px;
+  }
+
+  .sc-rune-grid {
+    gap: 2px;
+    min-height: 228px;
+  }
 }
 
 .sc-rune-count,

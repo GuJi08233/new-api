@@ -51,7 +51,7 @@ function record(value) {
 // Card, modal and report can share a snapshot, even across a StrictMode remount.
 // Remember only accessors (including failures). Never follow the prototype or
 // turn a failed read into the default for an omitted field.
-function plannerField(source, key, array = false) {
+export function plannerField(source, key, array = false) {
   if (source == null) return undefined;
   if (typeof source !== 'object') return invalid;
   let cache = accessors.get(source);

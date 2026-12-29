@@ -668,3 +668,31 @@ test.each(['zh-CN', 'zh-TW', 'ja', 'en', 'fr', 'ru', 'vi'])(
     );
   },
 );
+
+test('宗门标识描述符读取失败时收起，保留按钮且不读取新图鉴', () => {
+  function Panel({ input }) {
+    return GardenAlmanacAdvisorPanel.type(input);
+  }
+  const root = render(<Panel input={snapshot()} />);
+  const button = root.findByType('button');
+  click(button);
+  const read = mock(() => snapshot().almanac);
+  const input = new Proxy(
+    {
+      ...snapshot(),
+      get almanac() {
+        return read();
+      },
+    },
+    {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'targetKey') throw Error('invalid scope');
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    },
+  );
+  render(<Panel input={input} />);
+  expect(root.findByType('button')).toBe(button);
+  expect(button.props['aria-expanded']).toBe(false);
+  expect(read).not.toHaveBeenCalled();
+});

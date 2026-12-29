@@ -365,3 +365,30 @@ describe('R34-GJ build guide advisor', () => {
     },
   );
 });
+
+test('省略的词条数值、经脉和规则门槛不受全局原型影响', () => {
+  const input = {
+    meridians: {},
+    gear_bag: [{ id: 1, affixes: [{ stat: 'haste' }] }],
+    equip: { robe: 1 },
+  };
+  const expected = deriveBuildGuideAdvisor(input);
+  expect(expected).not.toBeNull();
+  for (const key of ['val', 'chong', 'target']) {
+    const trap = mock(() => 99);
+    const old = Object.getOwnPropertyDescriptor(Object.prototype, key);
+    let result;
+    try {
+      Object.defineProperty(Object.prototype, key, {
+        configurable: true,
+        get: trap,
+      });
+      result = deriveBuildGuideAdvisor(input);
+    } finally {
+      if (old) Object.defineProperty(Object.prototype, key, old);
+      else delete Object.prototype[key];
+    }
+    expect(trap, key).not.toHaveBeenCalled();
+    expect(result).toEqual(expected);
+  }
+});

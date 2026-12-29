@@ -641,3 +641,48 @@ test('七语键位于保护区之后，插值和字形一致，展开内容随�
     await i18n.changeLanguage('zh-CN');
   }
 });
+
+test('折叠时不读日期，非法日期不能被当作状态更新函数执行', () => {
+  const invalidDay = mock(() => 'unexpected');
+  const read = mock(() => invalidDay);
+  const input = Object.defineProperty({}, 'dayKey', { get: read });
+  function Panel() {
+    return DailyPlannerAdvisorPanel.type(input);
+  }
+  const ui = mount({}, <Panel />);
+  try {
+    expect(read).not.toHaveBeenCalled();
+    ui.toggle();
+    expect(invalidDay).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
+  } finally {
+    ui.close();
+  }
+});
+
+test('未知日期不视为已展开，顶层清单抛错时只在主动展开后降级', () => {
+  const read = mock(() => {
+    throw Error('bad planner');
+  });
+  function Panel() {
+    return DailyPlannerAdvisorPanel.type({
+      dayKey: null,
+      get planner() {
+        return read();
+      },
+    });
+  }
+  const ui = mount({}, <Panel />);
+  try {
+    expect(read).not.toHaveBeenCalled();
+    expect(ui.find('daily-planner-advisor-toggle').props['aria-expanded']).toBe(
+      false,
+    );
+    ui.toggle();
+    expect(textOf(ui.find('daily-planner-advisor-report'))).toContain(
+      i18n.t(prefix + 'invalid'),
+    );
+  } finally {
+    ui.close();
+  }
+});

@@ -20,7 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, PawPrint } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { deriveBeastBondsAdvisor } from './beast_bonds_advisor';
+import { deriveBeastBondsAdvisor, snapshotReader } from './beast_bonds_advisor';
 import { formatGearModDelta, getBeastText } from './text';
 import './beast_bonds_advisor.css';
 
@@ -150,53 +150,60 @@ function BondsReport({ report, t }) {
   );
 }
 
-const BeastBondsAdvisorPanel = React.memo(function BeastBondsAdvisorPanel({
-  hero,
-  info,
-  snapshot,
-}) {
-  const { t } = useTranslation();
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const getReport = useMemo(() => {
-    let report;
-    return () => {
-      if (report === undefined)
-        report = deriveBeastBondsAdvisor(hero, info, snapshot);
-      return report;
-    };
-  }, [hero, info, snapshot]);
+const BeastBondsAdvisorPanel = React.memo(
+  function BeastBondsAdvisorPanel(props) {
+    const { t } = useTranslation();
+    const id = useId();
+    const [open, setOpen] = useState(false);
+    const getReport = useMemo(() => {
+      let report;
+      return () => {
+        if (report === undefined) {
+          const read = snapshotReader();
+          const snapshot = read(props, 'snapshot');
+          report =
+            snapshot === undefined
+              ? deriveBeastBondsAdvisor(
+                  read(props, 'hero'),
+                  read(props, 'info'),
+                )
+              : deriveBeastBondsAdvisor(undefined, undefined, snapshot);
+        }
+        return report;
+      };
+    }, [props]);
 
-  return (
-    <section
-      className='wd-bba-panel'
-      data-testid='beast-bonds-advisor-panel'
-      aria-labelledby={id}
-    >
-      <button
-        id={id}
-        type='button'
-        data-testid='beast-bonds-advisor-toggle'
-        aria-expanded={open}
-        aria-controls={id + '-report'}
-        onClick={() => setOpen((value) => !value)}
+    return (
+      <section
+        className='wd-bba-panel'
+        data-testid='beast-bonds-advisor-panel'
+        aria-labelledby={id}
       >
-        <PawPrint size={17} aria-hidden />
-        <strong>{t('games.wendao.beastBondsAdvisor.title')}</strong>
-        <ChevronDown size={16} aria-hidden />
-      </button>
-      <div id={id + '-report'} hidden={!open}>
-        {open && (
-          <div
-            className='wd-bba-report'
-            data-testid='beast-bonds-advisor-report'
-          >
-            <BondsReport t={t} report={getReport()} />
-          </div>
-        )}
-      </div>
-    </section>
-  );
-});
+        <button
+          id={id}
+          type='button'
+          data-testid='beast-bonds-advisor-toggle'
+          aria-expanded={open}
+          aria-controls={id + '-report'}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <PawPrint size={17} aria-hidden />
+          <strong>{t('games.wendao.beastBondsAdvisor.title')}</strong>
+          <ChevronDown size={16} aria-hidden />
+        </button>
+        <div id={id + '-report'} hidden={!open}>
+          {open && (
+            <div
+              className='wd-bba-report'
+              data-testid='beast-bonds-advisor-report'
+            >
+              <BondsReport t={t} report={getReport()} />
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  },
+);
 
 export default BeastBondsAdvisorPanel;

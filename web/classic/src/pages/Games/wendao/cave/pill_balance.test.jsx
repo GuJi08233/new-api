@@ -25,6 +25,7 @@ import { I18nextProvider } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
 import en from '../../../../i18n/locales/en.json';
 import PillBalanceCard from './PillBalanceCard';
+import { dailyPuzzleTransport } from '../world/qi_slide';
 import {
   canWeigh,
   pillBalanceRequest,
@@ -443,4 +444,229 @@ test('UTC 午夜中止旧请求，拒绝旧日读盘，刷新新日清空选择'
   expect(find('submit').props.disabled).toBe(true);
   await toggle();
   expect(get.mock.calls[2][2].signal.aborted).toBe(true);
+});
+
+test('只认自有盘面字段，拒绝继承的战报、稀疏槽位、抛错属性和撤销代理', () => {
+  const trap = mock(() => {
+    throw Error('unreadable');
+  });
+  const revoked = Proxy.revocable(done, {});
+  revoked.revoke();
+  const list = [...done.probes];
+  delete list[0];
+  Object.setPrototypeOf(
+    list,
+    Object.create(Array.prototype, { 0: { get: trap } }),
+  );
+  const inherited = Object.create(done);
+  const badReward = Object.create(done.reward);
+  for (const key of Object.keys(done.reward)) badReward['fake_' + key] = 0;
+  for (const view of [
+    inherited,
+    { ...done, reward: badReward },
+    { ...done, probes: list },
+    Object.defineProperty({ ...done }, 'day', { get: trap }),
+    revoked.proxy,
+  ])
+    expect(validPillBalanceView(view)).toBe(false);
+  expect(validPillBalanceView(initial, revoked.proxy)).toBe(false);
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('不信任继承的登录失效、读盘或结算字段，未核实的重放只读回一次', async () => {
+  const get = mock(async () => ({ data: initial })).mockResolvedValueOnce(
+    Object.assign(Object.create({ auth: true }), { data: initial }),
+  );
+  const onRefresh = mock(async () => true);
+  const post = mock(async () => ({
+    data: Object.create({ pill_balance_result: done, replayed: true }),
+  }));
+  render({ get, post, onRefresh });
+  await toggle();
+  mode(2);
+  select(7);
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(onRefresh).not.toHaveBeenCalled();
+  expect(tree.root.findAllByProps({ role: 'alert' })).toHaveLength(1);
+  expect(find('submit').props.disabled).toBe(false);
+});
+
+test('接收时固定盘面，之后的属性变化不影响画面或提交锁', async () => {
+  const view = structuredClone(initial);
+  const props = { get: async () => ({ data: view }) };
+  render(props);
+  await toggle();
+  const trap = mock(() => {
+    throw Error('late mutation');
+  });
+  Object.defineProperty(view, 'done', { get: trap });
+  render({ ...props, busy: true });
+  expect(find('submit').props.disabled).toBe(true);
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('原型上的 pick 不会把称量误发为最终选丹', async () => {
+  const post = mock(async () => reply(one));
+  render({ get: async () => ({ data: initial }), post });
+  await toggle();
+  loadPans(first);
+  const old = Object.getOwnPropertyDescriptor(Object.prototype, 'pick');
+  const trap = mock(() => 4);
+  try {
+    Object.defineProperty(Object.prototype, 'pick', {
+      get: trap,
+      configurable: true,
+    });
+    await submit();
+  } finally {
+    if (old) Object.defineProperty(Object.prototype, 'pick', old);
+    else delete Object.prototype.pick;
+  }
+  expect(trap).not.toHaveBeenCalled();
+  expect(post.mock.calls[0][0]).toBe(path + '/probe');
+  expect(post.mock.calls[0][1]).toEqual(pillBalanceRequest(day, first));
+  expect(find('notes').findAllByType('li')).toHaveLength(1);
+});
+
+test('换日校准失败时焦点回到刷新按钮，401 后不再显示旧盘', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:55Z'));
+  const next = Promise.withResolvers();
+  const get = mock(() => next.promise).mockResolvedValueOnce({ data: initial });
+  const body = {};
+  const waiting = {
+    ownerDocument: { body, activeElement: body },
+    focus: mock(),
+  };
+  const pending = Promise.withResolvers();
+  const post = mock(() => pending.promise);
+  const focus = mock();
+  render({ get, post }, ({ type, props }) =>
+    props.role === 'status' && props.tabIndex === -1
+      ? waiting
+      : type === 'button' && !props['aria-label'] && !props.className
+        ? { focus }
+        : null,
+  );
+  await toggle();
+  loadPans(first);
+  const target = {
+    ownerDocument: { body, activeElement: body },
+    isConnected: false,
+  };
+  find('session').props.onFocusCapture({ target });
+  await submit();
+  clock.mockReturnValue(Date.parse('2026-12-30T00:00:01Z'));
+  await act(async () => pending.resolve(reply(one)));
+  expect(waiting.focus).toHaveBeenCalledTimes(1);
+  waiting.ownerDocument.activeElement = waiting;
+  await act(async () => next.resolve({ data: initial }));
+  expect(focus).toHaveBeenCalledTimes(1);
+  get.mockResolvedValueOnce({ auth: true });
+  await click(find('session').findByType('button'));
+  expect(tree.root.findAllByType('button')).toHaveLength(1);
+  expect(tree.root.findByProps({ role: 'alert' }).children[0]).toBe(
+    i18n.t('登录已过期，请重新登录'),
+  );
+});
+
+test('法语揭晓明确区分所选丹号与偏重丹号，剩余次数兼容一或两次', async () => {
+  const { default: fr } = await import('../../../../i18n/locales/fr.json');
+  const locale = i18next.createInstance();
+  const t = await locale.init({
+    lng: 'fr',
+    resources: { fr },
+    fallbackLng: false,
+  });
+  const report = t('games.wendao.pillBalance.reveal', {
+    day,
+    pick: 1,
+    target: 3,
+  });
+  expect(report).toContain('pilule n° 1');
+  expect(report).toContain('pilule n° 3');
+  expect(t('games.wendao.pillBalance.probe', { n: 2 })).not.toContain(
+    'reste 2',
+  );
+});
+
+test('左右盘共用同一数组时只取一次槽位，变化的描述符无法伪造两枚丹', () => {
+  const read = mock(() => 1).mockReturnValueOnce(0);
+  const pan = new Proxy([0], {
+    getOwnPropertyDescriptor(object, key) {
+      const field = Reflect.getOwnPropertyDescriptor(object, key);
+      if (key === '0') field.value = read();
+      return field;
+    },
+  });
+  expect(
+    validPillBalanceView({
+      ...initial,
+      probes: [{ left: pan, right: pan, result: 'balanced' }],
+    }),
+  ).toBe(false);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+test('键盘导航忽略原型上的 Tab，不阻断移出棋盘', async () => {
+  render({ get: async () => ({ data: initial }) });
+  await toggle();
+  const trap = mock(() => {
+    throw Error('inherited Tab');
+  });
+  const old = Object.getOwnPropertyDescriptor(Object.prototype, 'Tab');
+  const preventDefault = mock();
+  const target = {};
+  const node = find('pills');
+  try {
+    Object.defineProperty(Object.prototype, 'Tab', {
+      get: trap,
+      configurable: true,
+    });
+    node.props.onKeyDown({
+      key: 'Tab',
+      preventDefault,
+      target,
+      currentTarget: { querySelectorAll: () => [target] },
+    });
+  } finally {
+    if (old) Object.defineProperty(Object.prototype, 'Tab', old);
+    else delete Object.prototype.Tab;
+  }
+  expect(preventDefault).not.toHaveBeenCalled();
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('称量请求固定左右盘，选丹保留零值且拒绝不稳定的编号', () => {
+  const draft = structuredClone(first);
+  const request = pillBalanceRequest(day, draft);
+  draft.left[0] = 8;
+  expect(request.left).toEqual(first.left);
+  expect(request.request_id).toBe('pill-balance:' + day + ':probe:012:345');
+  expect(pillBalanceRequest(day, { pick: 0 })).toEqual({
+    expected_day: day,
+    request_id: 'pill-balance:' + day + ':settle:0',
+    pick: 0,
+  });
+  for (const pick of [-1, NaN, Infinity])
+    expect(pillBalanceRequest(day, { pick })).toBeNull();
+});
+
+test('丹号 getter 不能让编号和发送值不一致', () => {
+  const read = mock(() => 7).mockReturnValueOnce(0);
+  const move = Object.defineProperty({}, 'pick', {
+    enumerable: true,
+    get: read,
+  });
+  expect(pillBalanceRequest(day, move)).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('非法动作不发送空请求', async () => {
+  const post = mock();
+  const transport = dailyPuzzleTransport(null, post, 'pill_balance_result');
+  const config = { signal: new AbortController().signal };
+  await transport.post(path + '/settle', null, config);
+  expect(post).not.toHaveBeenCalled();
 });

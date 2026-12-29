@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { dailyPuzzleSnapshot, isPuzzleRecord } from '../wendao/world/qi_slide';
+
 const indices = [0, 1, 2, 3];
 const fields = new Set([
   'day',
@@ -68,6 +70,9 @@ function four(values, valid) {
   );
 }
 
+const validGrid = (grid) =>
+  four(grid, (row) => four(row, (cell) => Object.is(cell, 0) || cell === 1));
+
 // 每行最多四种排法。只确认有可行解，不保留或显示答案。
 function validClues(rows, cols) {
   const valid = (line) =>
@@ -106,8 +111,15 @@ function validClues(rows, cols) {
 }
 
 export function validRuneNonogramView(view, previous, grid) {
+  view = dailyPuzzleSnapshot(view);
+  if (previous != null) {
+    previous = dailyPuzzleSnapshot(previous);
+    if (!validRuneNonogramView(previous)) return false;
+  }
+  if (grid !== undefined) grid = dailyPuzzleSnapshot(grid);
   if (
-    typeof view?.day !== 'string' ||
+    !isPuzzleRecord(view) ||
+    typeof view.day !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
     Object.keys(view).some((key) => !fields.has(key))
   )
@@ -153,9 +165,7 @@ export function validRuneNonogramView(view, previous, grid) {
       previous.done ||
       previous.full ||
       !done ||
-      !four(grid, (row) =>
-        four(row, (cell) => Object.is(cell, 0) || cell === 1),
-      ) ||
+      !validGrid(grid) ||
       !runeNonogramProgress(view, grid).solved
     )
       return false;
@@ -165,7 +175,8 @@ export function validRuneNonogramView(view, previous, grid) {
       !full &&
       solves > 0 &&
       history === undefined &&
-      reward?.exp === 10 &&
+      isPuzzleRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -178,7 +189,8 @@ export function validRuneNonogramView(view, previous, grid) {
     );
   }
   return (
-    history?.done === true &&
+    isPuzzleRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validRuneNonogramView(
       history,
@@ -193,6 +205,8 @@ export const runeNonogramPuzzle = {
   submitPath: '/solve',
   result: 'rune_nonogram_result',
   request(day, grid) {
+    grid = dailyPuzzleSnapshot(grid);
+    if (!validGrid(grid)) return null;
     return {
       request_id: `rune-nonogram:${day}:${grid.flat().join('')}`,
       expected_day: day,
