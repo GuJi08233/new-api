@@ -714,9 +714,9 @@
 
 ## 每日玩法与周考
 
-Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进度，**零游戏币、零九幽秘境改动**。每日玩法按 UTC 日开放，提交时将盘面日期填入 `expected_day`，每个新操作使用独立的 `request_id`，网络重试沿用原编号与参数。周考领取改传 `expected_week`。主角动作走 `POST /api/game/wendao/hero/action`，宗门动作走 `POST /api/game/wendao/sect/action`，其余专用接口见[接口速查](#接口速查)。
+Round 20–36 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进度，**零游戏币、零九幽秘境改动**。每日玩法按 UTC 日开放，提交时将盘面日期填入 `expected_day`，每个新操作使用独立的 `request_id`，网络重试沿用原编号与参数。周考领取改传 `expected_week`。主角动作走 `POST /api/game/wendao/hero/action`，宗门动作走 `POST /api/game/wendao/sect/action`，其余专用接口见[接口速查](#接口速查)。
 
-下表自古碑起的 27 项有[每日收据归档](../../docs/game-center.md#每日小玩法收据归档)，灵脉采集、周考、同门传功和灵兽演阵单独记录进度。各档奖励与签名密钥配置见[每日玩法的判定与密钥轮换](#每日玩法的判定与密钥轮换)。
+Wave 36 新增群峰观澜、灵畦阴阳和玉算归元。下表自古碑起的 **30 款每日小游戏**均有[收据归档](../../docs/game-center.md#每日小玩法收据归档)，灵脉采集、周考、同门传功和灵兽演阵单独记录进度。各档奖励与签名密钥配置见[每日玩法的判定与密钥轮换](#每日玩法的判定与密钥轮换)。
 
 | 轮次与入口 | 提交内容 | 判定与结算 |
 | --- | --- | --- |
@@ -751,8 +751,17 @@ Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | R34-GC 洞府丹室 · [丹秤鉴真](pill_balance.go) | 称量传 `left`、`right`，揭晓传 `pick` | 九枚灵丹中仅伪丹偏重。最多称两次，揭晓一次，按是否猜中发修为和灵草 |
 | R34-GD 宗门概览 · [灵符数织](rune_nonogram.go) | 按 `rowClues`、`colClues` 提交 4×4 矩阵 `grid` | 行列亮格段长全部匹配即可，每日首次通过得 10 修为 |
 | R35-GS 世界 · [灵灯照殿](lantern_hall.go) | 根据 `initial` 摆灯，提交 4×4 矩阵 `grid` | 照亮全部空格、灯不互照且数字墙的邻灯数全部相符，任一合法解均可。每日首次通过得 10 修为 |
+| R36-GT 历练 · [群峰观澜](peak_sight.go) | 按四边的可见峰数提交 4×4 高度矩阵 `grid` | 每行每列各填一次 1–4。从线索一侧看去，高峰会挡住后方的矮峰。每日首次通过得 10 修为 |
+| R36-GU 宗门灵田 · [灵畦阴阳](lotus_balance.go) | 开宗后保留 `initial` 中的固定符，提交 4×4 阴阳矩阵 `grid` | 每行每列各两阴两阳，行与行、列与列的排列均不能重复。每日首次通过得 10 修为 |
+| R36-GV 洞府 · [玉算归元](rune_sum.go) | 按 `cages` 的算笼线索提交 4×4 数字矩阵 `grid` | 每行每列各填一次 1–4，按算笼标记核对定值、总和或绝对差。每日首次通过得 10 修为 |
 
 古碑、罗盘和灵酿在第 1/2/3/4 次解开时，分别按各自基础奖的 170%/170%/135%/100% 计算，未解开按 50% 计算。罗盘另计灵泉加成。古碑和罗盘逐项四舍五入，灵酿按整数除法取值。奖励能否入账还受[容量检查](#零泄密视图与均匀容量检查)约束。
+
+### 问道游艺录
+
+**R36-GW** 在[顶栏](../../web/classic/src/pages/Games/wendao/TopHud.jsx)的日程罗盘旁提供「游艺录」按钮。[问道游艺录](../../web/classic/src/pages/Games/wendao/DailyGamesHubPanel.jsx)是每日小游戏目录的只读汇总入口。玩家可按世界、洞府、宗门、历练或斗法筛选，点「前往」打开对应玩法。查看目录不会逐项读盘、写档或领奖。
+
+[进度统计](../../web/classic/src/pages/Games/wendao/daily_games_hub.js)按共享时钟的 UTC 日核对主角和宗门快照。仅当日期与进度一致且 `done` 为布尔值时，才计入已核实项。「仅看今日未完成」只保留其中 `done` 为假的项目。缺少快照、需单独读盘或记录矛盾的玩法均标为「待查看」，不计入分母。UTC 换日时面板自动收起。
 
 ## 图鉴与策略顾问
 
@@ -789,7 +798,7 @@ Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 
 ### 接口速查
 
-[API 路由](../../router/api-router.go)将 `/api/game` 交给[游戏注册表](../../controller/game_registry.go)的 `RegisterGameRoutes`，由[问道控制器](../../controller/game_wendao.go)注册各组子路由。下表列出全部 131 个方法与路径组合（42 个 GET、89 个 POST），除根接口外均省略 `/api/game/wendao`。主角和宗门的共用动作接口按请求体中的 `action` 分派。[每日玩法与周考](#每日玩法与周考)列出选择与次数，表中每日玩法的提交还须带上 `request_id` 和 `expected_day`。
+[API 路由](../../router/api-router.go)将 `/api/game` 交给[游戏注册表](../../controller/game_registry.go)的 `RegisterGameRoutes`，由[问道控制器](../../controller/game_wendao.go)注册各组子路由。下表列出全部 **140 个方法与路径组合**（45 个 GET、95 个 POST），除根接口外均省略 `/api/game/wendao`。主角和宗门的共用动作接口按请求体中的 `action` 分派。[每日玩法与周考](#每日玩法与周考)列出选择与次数，表中每日玩法的提交还须带上 `request_id` 和 `expected_day`。
 
 | 方法与路径 | 用途 |
 | --- | --- |
@@ -822,6 +831,9 @@ Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | `GET /pill-balance`、`POST /pill-balance/probe`、`POST /pill-balance/settle` | [丹秤鉴真](pill_balance.go)每日可称两次、揭晓一次。两种操作均带 `expected_day` 和 `request_id`。称量提交 `left`、`right` 两个等长且互不重叠的数组，各含 1–4 个不同的索引（0–8）。揭晓只另传 `pick`（0–8）。成功返回 `pill_balance_result`、`events`、`replayed`。 |
 | `GET /rune-nonogram`、`POST /rune-nonogram/solve`（也接受 `POST /rune-nonogram`） | [宗门概览·灵符数织](rune_nonogram.go)返回四行 `rowClues` 和四列 `colClues` 的连续亮格段长。提交 `request_id`、取自 `day` 的 `expected_day` 和 4×4 整数矩阵 `grid`（0 空、1 亮）。成功返回 `rune_nonogram_result`、`events`、`replayed`。 |
 | `GET /lantern-hall`、`POST /lantern-hall/solve`（也接受 `POST /lantern-hall`） | [世界·灵灯照殿](../../controller/game_wendao_lantern_hall.go)按行返回长度为 16 的 `initial` 数组（−2 空格、−1 无字墙、0–4 数字墙）。只提交 `request_id`、取自 `day` 的 `expected_day` 和 4×4 整数矩阵 `grid`（1 放灯，其余含墙均填 0）。成功返回 `lantern_hall_result`、`events`、`replayed`。 |
+| `GET /peak-sight`、`POST /peak-sight/solve`（也接受 `POST /peak-sight`） | [历练·群峰观澜](../../controller/game_wendao_peak_sight.go)返回 `top`、`bottom`、`left`、`right` 四组线索，0 表示无约束。提交 `request_id`、取自 `day` 的 `expected_day` 和 4×4 整数矩阵 `grid`（1–4）。成功返回 `peak_sight_result`、`events`、`replayed`。 |
+| `GET /lotus-balance`、`POST /lotus-balance/solve`（也接受 `POST /lotus-balance`） | [宗门灵田·灵畦阴阳](../../controller/game_wendao_lotus_balance.go)返回初盘 `initial`（−1 空格、0 阴、1 阳）。提交 `request_id`、取自 `day` 的 `expected_day` 和填满的 4×4 整数矩阵 `grid`（0 或 1）。成功返回 `lotus_balance_result`、`events`、`replayed`。 |
+| `GET /rune-sum`、`POST /rune-sum/solve`（也接受 `POST /rune-sum`） | [洞府·玉算归元](../../controller/game_wendao_rune_sum.go)的 `cages` 逐笼给出格号 `cells`（按行编号 0–15）、运算符 `op` 和目标值 `target`。提交 `request_id`、取自 `day` 的 `expected_day` 和 4×4 整数矩阵 `grid`（1–4）。成功返回 `rune_sum_result`、`events`、`replayed`。 |
 | `GET /travel`、`POST /travel/action`、`GET /meditation`、`POST /meditation/action` | [游历](../../controller/game_travel.go)接受 `start`、`finish`，[打坐](../../controller/game_meditation.go)接受 `start`、`leave`。全量读取含 `atlas`，两条 GET 路径均支持 `?summary=1` 或 `?view=summary` |
 | `GET /duel/state`、`POST /duel/start`、`POST /duel/spar`、`POST /duel/clear`、`POST /duel/giveup`、`POST /duel/arms` | [世界斗法](../../controller/game_duel.go)状态、接契约、切磋、结算、放弃、配置法宝与法术 |
 | `GET /rift`、`GET /rift/state`、`POST /rift/start`、`POST /rift/act`、`POST /rift/talent`、`POST /rift/shop/buy` | [九幽秘境](../../controller/game_rift.go)的两个 GET 路径均读取当前轮次，POST 分别用于开局、操作、天赋和商店 |
@@ -850,8 +862,10 @@ Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 - [`ParseSave`](save.go) 将空字符串视为新档，缺少 `schema` 的旧档按 0 版处理。合法的 0–23 版存档读入后在内存中归一化为 23，后续成功保存时写回。遇到 `schema > 23` 直接返回 `ErrNewerSave`，拒绝改写，防止旧程序丢弃未知进度。
 - 旧档按原版本迁移。8 版切换斗法时保留周天试炼进度，重算旧试炼的敌方生命和伤害。17 版前已通过 `gx_warden`、22 版前已通过 `gx_throne` 的存档，如果尚未突破对应境界且缺少机缘，分别补发归墟星核、天外星玉。
 - 23 版增加灵兽觉醒、两项觉醒里程碑和[秘卷快照](#round-8b-藏经楼秘卷快照)。旧灵兽默认 0 阶。迁移低于 23 版的存档时，按当时已解锁的秘卷为在途派遣和未收取的丹炉补齐快照。升级后即使快照值为 0，也不会随新研习的秘卷重算。
-- Round 13–35 沿用 23 版。旧档缺少九幽战记、每日记录等可选字段时按空状态处理。羁绊谱、博物总览、渡劫预演等视图根据已有数据生成，查看不会消耗领取次数。
-- Round 34 的 `qi_slide`、`pill_balance`、`rune_nonogram` 和 Round 35 的 `lantern_hall` 分别保存各自的长期进度。旧档可省略这些字段及对应的 `qi_slide_archive`、`pill_balance_archive`、`rune_nonogram_archive`、`lantern_hall_archive`。已有记录须通过[存档结构校验](save.go)，读盘与重放还要核验签名和收据，校验失败不能按空盘重开。同为 23 版的旧程序也可能在写回时丢弃这些字段，部署时须确保所有写入节点都能保留它们。
+- Round 13–36 沿用 23 版。旧档缺少九幽战记、每日记录等可选字段时按空状态处理。羁绊谱、博物总览、渡劫预演等视图根据已有数据生成，查看不会消耗领取次数。
+- Round 34 的 `qi_slide`、`pill_balance`、`rune_nonogram` 和 Round 35 的 `lantern_hall` 分别保存各自的长期进度。旧档可省略这些字段及对应的 `qi_slide_archive`、`pill_balance_archive`、`rune_nonogram_archive`、`lantern_hall_archive`。
+- Round 36 的 `peak_sight`、`lotus_balance`、`rune_sum` 及对应的 `peak_sight_archive`、`lotus_balance_archive`、`rune_sum_archive` 同样可在旧档中省略。已有记录须通过[存档结构校验](save.go)，读盘与重放还要核验签名和收据，校验失败不能按空盘重开。同为 23 版的旧程序也可能在写回时丢弃这些字段，部署时须确保所有写入节点都能保留它们。
+- Go 的 JSON 解码器会把 Kelvin 符号 `K` 与 `k` 折叠为同一字母。为识别**群峰观澜的字段别名**，[`hasPeakSightKey`](peak_sight.go) 只在预筛时把 `K` 换成 `k`，随后由 `validEnvelope` 校验原文。进度、归档或收据中使用 `peaK_sight` 等[非规范键名](peak_sight_test.go)时，即使值为 `null` 或含越界数字，解析也返回 `ErrStaleState`，避免暴露原始数值和字段路径。
 
 ### `request_id`、`expected_day` 与时钟回拨
 
@@ -862,9 +876,10 @@ Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 - **周期校验**使用客户端回传的 `expected_day`（`YYYY-MM-DD`）或 `expected_week`。每日功课与星渊周箱使用游戏中心日及其 ISO 周，护园、演武、仙盟祈愿与礼盒以及上表的每日玩法按 UTC 日，仙盟星盘按 UTC 日及其 ISO 周，宗门周考按 UTC ISO 周。必填字段缺失或格式错误会被拒绝，日期、周次或步骤过期时通常返回 `ErrStaleState`，需刷新页面。未通过校验的请求不会提交资源变动。
 - **防时钟回拨**由日期与时间戳两层校验共同完成。[`dailyAheadOf`](daily.go) 检查宗门功课日与契约日，阻止日期倒退时清空任务和契约。待办心跳及护园等操作还核对 `Save.Seen`、`Hero.Last` 与 `Sect.Last`，同日回拨也会触发 `ErrStaleState`。[每日盘面](element_picks.go)还核对 `latestReceiptAt()`，取通用窗口和所有每日归档中最大的 `at`，避免只写收据的试投或称量在移出窗口后被时钟回拨绕过。护园和功德碑可返回 `clock_stale`，演武在时钟落后时隐藏挑战，仙盟礼盒不提前展示未来礼池。
 - **19BG 与 19BH** 首次提交和重试都必须传 `request_id` 和 `expected_day`。护园将 `bed`、`ward` 纳入摘要，重试可从宗门视图核对当日实收。演武将三项 `moves` 一并校验，命中有效收据时按原战报返回 `spar_bounty_result`，跨日重试也不按新对手或当前库存重新结算。
-- **每日收据**与当前视图分开。[归档目录](receipt.go)包含 [27 项每日小玩法](../../docs/game-center.md#每日小玩法收据归档)。收据因窗口已满或满 24 小时而移出时，服务端按原时间归档当日和前一 UTC 日的记录，直到操作次日结束仍检查编号与摘要。重放旧步时用原步骤的反馈和实收，不能用当前终局补写旧步骤，也不能拿旧步覆盖当前盘面。
-- **Round 34–35 重试**沿用原编号、日期和原输入顺序。玉盘归位、丹秤鉴真、灵符数织和灵灯照殿的 `request_id` 均须为非空的有效 UTF-8 字符串，最多 64 字节，不得含控制字符、替换字符或首尾空白。四项玩法的 POST 成功响应均区分本步结果、`events` 与 `replayed`。重放称量只返回当步可见的称量记录，不能提前看到伪丹。跨日重放得到原日结果，当日盘面另发 GET 获取。
+- **每日收据**与当前视图分开。[归档目录](receipt.go)包含 [30 款每日小游戏](../../docs/game-center.md#每日小玩法收据归档)。收据因窗口已满或满 24 小时而移出时，服务端按原时间归档当日和前一 UTC 日的记录，直到操作次日结束仍检查编号与摘要。重放旧步时用原步骤的反馈和实收，不能用当前终局补写旧步骤，也不能拿旧步覆盖当前盘面。
+- **Round 34–36 的七款每日小游戏**重试时沿用原编号、日期和输入顺序。玉盘归位、丹秤鉴真、灵符数织、灵灯照殿、群峰观澜、灵畦阴阳和玉算归元的 `request_id` 均须为非空的有效 UTF-8 字符串，最多 64 字节，不得含控制字符、替换字符或首尾空白。POST 成功响应均区分本步结果、`events` 与 `replayed`。重放称量只返回当步可见的称量记录，不能提前看到伪丹。跨日重放得到原日结果，当日盘面另发 GET 获取。
 - [**灵灯照殿重试**](lantern_hall_test.go)须保持原灯阵，同号换成另一组合法解也会被拒绝。普通收据满 24 小时即释放编号，每日玩法收据仍可重放至次日 UTC 结束。今日尚未通关时，读盘可在 `history` 中看到昨日战报。[前端](../../web/classic/src/pages/Games/wendao/world/lantern_hall.test.jsx)断线后通过 GET 核对实收，确认后通知其他标签页，避免重复提交。UTC 换日时卡片自动收起，焦点仍在卡片内时移回展开按钮。
+- **R36-GX** 加固了原有 12 个 [`useDailySeal`](../../web/classic/src/pages/Games/wendao/journey/useDailySeal.js) 调用方。请求编号、提交与回执重放共用一份冻结的输入快照。读取账号和[响应字段](../../web/classic/src/pages/Games/wendao/dailyPuzzleResponse.js)时，只接受对象自身的数据属性。切换账号后旧响应失效。[断线重连](../../web/classic/src/pages/Games/wendao/journey/useDailySeal.test.jsx)时，若次日从 `history` 确认昨日待结算的实收，只通知其他标签页一次。控件临时禁用后可恢复焦点，玩家主动移开焦点后不会被拉回。
 
 ### 每日玩法的判定与密钥轮换
 
@@ -885,6 +900,10 @@ Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 - **丹秤密钥轮换**时，各节点使用相同且持久的 `CRYPTO_SECRET`，缺省回退到 `SESSION_SECRET`。将仍需验签的旧密钥作为 JSON 字符串数组或逗号分隔列表注入 `WENDAO_PILL_BALANCE_PREVIOUS_KEYS`。每日首张收据的签名密钥、账号与 UTC 日期共同固定重丹，新收据和进度用当前密钥签名。待旧收据过期且相关账号进度已重签后再移除旧密钥。
 - **灵符数织（R34-GD）**按账号和 UTC 日期出题。每盘点亮 6–10 格，每行每列点亮 1–3 格。线索从左到右、从上到下读取，段与段之间至少留一格。符合全部线索的任意解均可通关，每个 UTC 日首次通关获得 10 点修为。密钥轮换沿用晨钟规则，独立配置 `WENDAO_RUNE_NONOGRAM_PREVIOUS_KEYS`。原编号配原矩阵可重放至次日 UTC 结束。同号换解会被拒绝，换号也不能重复领奖。
 - **灵灯照殿**（R35-GS）按账号和 UTC 日生成 4×4 灯盘，4–6 面黑墙中至少两面标有数字。灯只放在空格上，照亮自身和上下左右直至遇墙。两盏灯不能互照，未放灯的空格可以被多盏灯照亮。数字墙只数上下左右紧邻的灯。服务端按公开题面验解，不下发生成时的灯位。进度和两日收据沿用[晨钟的签名规则](sect_seal.go)，独立配置 `WENDAO_LANTERN_HALL_PREVIOUS_KEYS`。轮换时保留列表末项用于当天出题，新收据和进度用当前密钥签名。
+- **群峰观澜（R36-GT）**每侧给两条线索。上下两侧按列从左到右读取，左右两侧按行从上到下读取。从指定方向看，只有高于此前所有峰的山峰才计数。题面有一解或两解，均可通过。独立配置 `WENDAO_PEAK_SIGHT_PREVIOUS_KEYS`。
+- **灵畦阴阳（R36-GU）**初盘固定三阴三阳。每行每列各两阴两阳，自然不会连出三枚相同的符。服务端分别检查四行和四列是否有重复排列。独立配置 `WENDAO_LOTUS_BALANCE_PREVIOUS_KEYS`。
+- **玉算归元（R36-GV）**每个算笼由一至三格沿上下左右相连。`=` 固定单格数字，`+` 求笼内总和，`-` 取两格之差的绝对值。独立配置 `WENDAO_RUNE_SUM_PREVIOUS_KEYS`。
+- **Wave 36 三款新题**均按账号和 UTC 日出题，接受符合公开规则的任意解。闭关结算后修为余量不足 10 点时不消耗次数。重试须保留原矩阵，同号换解会被拒绝。轮换沿用晨钟规则，旧密钥列表非空时用末项出题，进度和新收据用当前密钥签名。
 - **御兽引契密钥轮换**。各节点应配置相同且持久的 `CRYPTO_SECRET`（未设置时使用 `SESSION_SECRET`）。轮换时通过密钥管理系统将仍需验证的旧密钥以 JSON 字符串数组注入 `WENDAO_BEAST_LURE_PREVIOUS_KEYS`。首张收据固定当天食谱，新收据和进度用当前密钥签名。永久印记可能比收据保留得更久，确认相关存档已用新密钥重签且旧收据已清理后再移除对应旧密钥。找不到可信签名时拒绝读盘和发奖。
 
 ### 零泄密视图与均匀容量检查
@@ -912,7 +931,7 @@ Round 20–35 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
   ```
 
 - **布局与动效**按组件优化。局部卡片使用 `contain: layout style`，部分长列表配合 `content-visibility: auto` 与 `contain-intrinsic-size` 为屏外内容预留空间。轻量动效偏好保存在本机，系统 `prefers-reduced-motion: reduce` 优先。`data-motion="lite"` 关闭循环动画与毛玻璃，保留单次反馈。斗法 Canvas 复用特效池，轻量档粒子上限从 192 降至 64，拖尾从 16 降至 8。
-- [**CI 卫生守卫**](../../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)只读本地源码。`components` 清单有 426 条记录，去重后检查 424 个文件是否直接引入 Semi UI，包含[灵灯照殿](../../web/classic/src/pages/Games/wendao/world/LanternHallCard.jsx)的卡片、逻辑和测试。切磋顾问另有独立检查，限制直接发请求、读写浏览器存储和创建定时器。守卫还追踪无 DOM 测试和仙途手札的静态导入与再导出链，避免提前加载 `lottie-web`。问道与宗门的无限动画逐项检查减弱动效覆盖或轻量档开关，经脉星图、经济总览和藏宝库顾问的交互动效另检查减弱动效下的过渡。
+- [**CI 卫生守卫**](../../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)只读本地源码。`components` 清单有 435 条记录，去重后检查 433 个文件是否直接引入 Semi UI，包含[灵灯照殿](../../web/classic/src/pages/Games/wendao/world/LanternHallCard.jsx)及 Wave 36 三款新题的卡片、逻辑和测试。游艺录另有只读检查，禁止直接请求接口、轮询和写入游戏状态。切磋顾问另有独立检查，限制直接发请求、读写浏览器存储和创建定时器。守卫还追踪无 DOM 测试和仙途手札的静态导入与再导出链，避免提前加载 `lottie-web`。问道与宗门的无限动画逐项检查减弱动效覆盖或轻量档开关，经脉星图、经济总览和藏宝库顾问的交互动效另检查减弱动效下的过渡。
 - [**117 款小游戏**](../../docs/game-center.md#小游戏卫生守卫)均须有测试和 CSS 文件，无 DOM 测试的静态依赖链不得引入 Semi UI，无限动画须响应系统减弱动效设置。其中 `lightweightGames` 的 111 款还检查非测试 JS/JSX 不直接引入 Semi UI。
 
 ### 服务端性能
