@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -949,7 +950,11 @@ func actSectDuel(c *gin.Context, game string) {
 		if !arena {
 			return s.RecordTournament(tournament, day, now), nil
 		}
-		// 零胜、满仓或超过每日奖励次数都可合法零收益，只有战绩实际增加才允许记分。
+		// 零胜、满仓或超过每日奖励次数都可合法零收益，靠场次变化判断规则层是否接受结算。
+		// 总场次已饱和时只在副本里预留一次增量，成功即恢复上限，拒绝则丢弃副本。
+		if s.Arena.Battles == math.MaxInt {
+			s.Arena.Battles--
+		}
 		battles := s.Arena.Battles
 		reward := s.RecordArena(tournament, day, now)
 		if s.Arena.Battles <= battles {

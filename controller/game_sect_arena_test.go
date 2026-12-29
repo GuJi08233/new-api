@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"testing"
 
@@ -183,9 +184,11 @@ func TestSectArenaRecordRollback(t *testing.T) {
 	for _, tc := range []struct {
 		name              string
 		staleAfterPreview bool
+		before, after     int
 	}{
-		{"clock behind save", false},
-		{"save advances after preview", true},
+		{"clock behind save", false, 0, 1},
+		{"save advances after preview", true, 0, 1},
+		{"saturated battle count", true, math.MaxInt, math.MaxInt},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := newGameTestEnv(t, sectSettings())
@@ -197,6 +200,9 @@ func TestSectArenaRecordRollback(t *testing.T) {
 			first := saveOf(t, attacker).Sect.Disciples[0].Id
 			round := attacker.ok(http.MethodPost, path+"/start", map[string]any{"opponent": defender.user.Id, "team": []int{first}})
 			request := puzzleAction(round, map[string]any{"action": "abandon"})
+			if tc.before != 0 {
+				editSect(t, attacker, func(s *wendao.Sect) { s.Arena.Battles = tc.before })
+			}
 			original := wendaoSaveRow(t, attacker)
 			editSect(t, attacker, func(s *wendao.Sect) { s.Last += 3600 })
 			before := wendaoSaveRow(t, attacker)
@@ -242,7 +248,8 @@ func TestSectArenaRecordRollback(t *testing.T) {
 			assert.Zero(t, detail["stone"])
 			assert.Zero(t, detail["rep"])
 			s := saveOf(t, attacker).Sect
-			assert.Equal(t, 1, s.Arena.Battles)
+			assert.Equal(t, tc.after, s.Arena.Battles)
+			assert.Equal(t, 1, s.Arena.SeasonBattles)
 			assert.Equal(t, 1, s.Arena.DayRuns)
 			assert.Equal(t, 2, s.Pills[wendao.PillHeal])
 			battles, err = model.ListSectArenaBattles(attacker.user.Id, 10)
