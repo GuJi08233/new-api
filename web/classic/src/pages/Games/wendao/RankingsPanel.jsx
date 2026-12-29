@@ -378,7 +378,10 @@ const RankingsPanel = ({ visible, onClose }) => {
   const { data, loading = false, error } = boards[tab] || {};
   const [sparTarget, setSparTarget] = useState(null);
   const [daoTarget, setDaoTarget] = useState(null);
-  const [daoResponse, setDaoResponse] = useState(null);
+  const [daoResult, setDaoResult] = useState(null);
+  // A previous projection must never be interpreted under a new viewer scope.
+  const daoResponse =
+    daoResult?.target === daoTarget ? daoResult.response : null;
 
   useEffect(() => {
     if (!visible || daoTarget === null) return;
@@ -388,7 +391,7 @@ const RankingsPanel = ({ visible, onClose }) => {
         ? '/api/game/wendao/dao-card'
         : `/api/game/wendao/dao-card?user_id=${encodeURIComponent(daoTarget)}`;
     gameGet(url, t).then((response) => {
-      if (active) setDaoResponse(response);
+      if (active) setDaoResult({ target: daoTarget, response });
     });
     return () => {
       active = false;
@@ -434,7 +437,7 @@ const RankingsPanel = ({ visible, onClose }) => {
   useEffect(() => {
     if (!visible) {
       setDaoTarget(null);
-      setDaoResponse(null);
+      setDaoResult(null);
       return;
     }
     if (!data && !loading && !error) load();
@@ -1016,10 +1019,11 @@ const RankingsPanel = ({ visible, onClose }) => {
           target={daoTarget}
           card={daoResponse?.data}
           loading={!daoResponse}
+          switching={!!daoResult && !daoResponse}
           error={daoResponse?.error}
           onClose={() => {
             setDaoTarget(null);
-            setDaoResponse(null);
+            setDaoResult(null);
           }}
         />
       )}

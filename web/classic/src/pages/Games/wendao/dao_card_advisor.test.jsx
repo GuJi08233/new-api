@@ -130,6 +130,28 @@ test('active set zero is valid, and progress goals follow the smallest remaining
   ]);
 });
 
+test('null-prototype snapshots and inherited priorities cannot change gap order', () => {
+  const card = Object.freeze(
+    Object.assign(Object.create(null), full, { realm: 0, seals: 5 }),
+  );
+  const probe = mock(() => {
+    throw new Error('inherited priority');
+  });
+  Object.defineProperty(Object.prototype, 'realm', {
+    configurable: true,
+    get: probe,
+  });
+  try {
+    expect(deriveDaoCardAdvisor(card).priority).toEqual([
+      { id: 'seals', remaining: 1 },
+      { id: 'realm', remaining: 54 },
+    ]);
+    expect(probe).not.toHaveBeenCalled();
+  } finally {
+    delete Object.prototype.realm;
+  }
+});
+
 test('invalid, inherited and sparse fields cannot earn credit or create a gap', () => {
   const inherited = Object.create(full);
   const { seals, ...other } = full;
@@ -209,6 +231,44 @@ test('a throwing getter is read once and never replaced by a display default', (
   expect(read).toHaveBeenCalledTimes(1);
 });
 
+test('the disclosure ignores inherited props and defers own getters until expansion', () => {
+  // Pass props directly so JSX cannot flatten getters before the panel runs.
+  const inherited = mock(() => true);
+  const read = mock(() => start);
+  const prototype = Object.defineProperties(
+    {},
+    {
+      card: { get: inherited },
+      isSelf: { get: inherited },
+      target: { get: inherited },
+    },
+  );
+  const props = Object.create(prototype);
+  function Panel({ input }) {
+    return DaoCardAdvisorPanel.type(input);
+  }
+  render(<Panel input={props} />);
+  expect(inherited).not.toHaveBeenCalled();
+  toggle();
+  expect(content()).toContain(text('unavailable'));
+  toggle();
+  const ownCard = Object.freeze(
+    Object.create(prototype, { card: { get: read } }),
+  );
+  render(<Panel input={ownCard} />);
+  expect(read).not.toHaveBeenCalled();
+  toggle();
+  expect(content()).toContain('public Dao Card · 0/6');
+  expect(inherited).not.toHaveBeenCalled();
+  expect(read).toHaveBeenCalledTimes(1);
+  const broken = mock(() => {
+    throw new Error('unavailable card');
+  });
+  render(<Panel input={Object.create(null, { card: { get: broken } })} />);
+  expect(content()).toContain(text('unavailable'));
+  expect(broken).toHaveBeenCalledTimes(1);
+});
+
 test('the collapsed control reads nothing and exposes one labelled, keyboard-operable disclosure', () => {
   const read = mock(() => '');
   const card = Object.freeze(
@@ -244,7 +304,50 @@ test('the collapsed control reads nothing and exposes one labelled, keyboard-ope
   expect(tree.root.findAllByType('li')).toHaveLength(0);
 });
 
-test('the modal excludes private data from public views and resets between all targets', () => {
+test('only an explicit owner target can read affiliation in the modal or share text', () => {
+  const read = mock(() => 'Private River');
+  const card = Object.freeze(
+    Object.defineProperties(
+      { ...start, sect_name: 'taixu', isSelf: true, target: 'self' },
+      {
+        alliance_name: { enumerable: true, get: read },
+        alliance_contribution: { enumerable: true, get: read },
+      },
+    ),
+  );
+  render(<DaoCardModal open card={card} />);
+  toggle();
+  expect(content()).toContain('public Dao Card · 0/6');
+  expect(content()).not.toMatch(/Private River|alliance|contribution/i);
+  const share = buildDaoCardText(card, i18n.t);
+  expect(share).toContain('Great Void Temple');
+  expect(share).not.toMatch(/Private River|alliance|contribution/i);
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('unknown title keys and inherited owner scope stay out of the card and clipboard', () => {
+  const inherited = mock(() => 'self');
+  const card = Object.freeze({
+    ...start,
+    title: 'games.wendao.daoCardAdvisor.title',
+    alliance_name: 'Private River',
+  });
+  const prototype = Object.defineProperty({}, 'target', { get: inherited });
+  const props = Object.assign(Object.create(prototype), { open: true, card });
+  function Modal() {
+    return DaoCardModal(props);
+  }
+  render(<Modal />);
+  toggle();
+  expect(content()).toContain(text('unavailable'));
+  expect(content()).not.toMatch(/games\.wendao|Private River/);
+  expect(tree.root.findByType('textarea').props.value).toContain(
+    'Title: No title',
+  );
+  expect(inherited).not.toHaveBeenCalled();
+});
+
+test('the modal excludes private data and resets without replacing the focused toggle', () => {
   const onClose = mock(() => {});
   const owner = Object.freeze({
     ...full,
@@ -269,7 +372,8 @@ test('the modal excludes private data from public views and resets between all t
     <DaoCardModal open target={target} card={card} onClose={onClose} />
   );
   render(modal('self', owner));
-  const share = buildDaoCardText(owner, i18n.t);
+  const button = find('toggle');
+  const share = buildDaoCardText(owner, i18n.t, 'self');
   expect(share).toContain('Private River');
   toggle();
   expect(content()).toContain('Your Dao Card · 5/6');
@@ -278,6 +382,7 @@ test('the modal excludes private data from public views and resets between all t
   expect(tree.root.findByType('textarea').props.value).toBe(share);
   expect(find('panel').findAllByType('button')).toHaveLength(1);
   render(modal(5, owner));
+  expect(find('toggle')).toBe(button);
   expect(find('toggle').props['aria-expanded']).toBe(false);
   toggle();
   expect(content()).not.toMatch(/Private River|12345|alliance|contribution/i);
@@ -286,6 +391,7 @@ test('the modal excludes private data from public views and resets between all t
   );
   for (const target of [7, 9]) {
     render(modal(target, publicCard));
+    expect(find('toggle')).toBe(button);
     expect(find('toggle').props['aria-expanded']).toBe(false);
     toggle();
     expect(content()).toContain('public Dao Card · 0/6');
@@ -297,6 +403,9 @@ test('the modal excludes private data from public views and resets between all t
     expect(forbidden).not.toHaveBeenCalled();
   }
   render(modal('self', full));
+  expect(find('toggle')).toBe(button);
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  render(modal(9, publicCard));
   expect(find('toggle').props['aria-expanded']).toBe(false);
   expect(onClose).not.toHaveBeenCalled();
   act(() =>

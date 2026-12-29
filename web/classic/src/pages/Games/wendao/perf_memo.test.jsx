@@ -116,6 +116,7 @@ import * as treasureAdvisor from './world/treasure_pavilion_advisor';
 import WorldMapSvg from './world/WorldMapSvg';
 import DaoTitlePanel from './DaoTitlePanel';
 import DaoCardAdvisorPanel from './DaoCardAdvisorPanel';
+import DaoCardModal from './DaoCardModal';
 import * as daoCardAdvisor from './dao_card_advisor';
 import DaoTitleAdvisorPanel from './DaoTitleAdvisorPanel';
 import * as daoTitleAdvisor from './dao_title_advisor';
@@ -6389,15 +6390,34 @@ test('R33-EZ 套装顾问折叠不推演，展开后隔离心跳和无关的材�
 });
 
 test('R34-GG 道牒顾问折叠不计算，同一投影跳过父级重绘', () => {
+  const clock = testClock();
   const render = spyOn(DaoCardAdvisorPanel, 'type');
   const derive = spyOn(daoCardAdvisor, 'deriveDaoCardAdvisor');
-  const card = {
-    realm: 1, layer: 2, seals: 0, gear_score: 0, active_set: -1,
-    beast_kind: '', codex_done: 1, codex_total: 50, title: '',
-  };
+  const card = Object.freeze({
+    realm: 1,
+    layer: 2,
+    seals: 0,
+    gear_score: 0,
+    active_set: -1,
+    beast_kind: '',
+    codex_done: 1,
+    codex_total: 50,
+    title: '',
+  });
+  function Parent({ snapshot }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <DaoCardModal open target={7} card={snapshot} />
+      </>
+    );
+  }
   const page = (snapshot) => (
     <I18nextProvider i18n={i18n}>
-      <DaoCardAdvisorPanel card={snapshot} />
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
     </I18nextProvider>
   );
   let tree;
@@ -6405,10 +6425,17 @@ test('R34-GG 道牒顾问折叠不计算，同一投影跳过父级重绘', () =
     act(() => {
       tree = create(page(card));
     });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
     expect(derive).not.toHaveBeenCalled();
-    const toggle = tree.root.findByType('button');
+    const toggle = tree.root.findByProps({
+      'data-testid': 'dao-card-advisor-toggle',
+    });
     act(() => toggle.props.onClick());
     render.mockClear();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000002']);
     act(() => tree.update(page(card)));
     expect(render).not.toHaveBeenCalled();
     expect(derive).toHaveBeenCalledTimes(1);
@@ -6422,6 +6449,7 @@ test('R34-GG 道牒顾问折叠不计算，同一投影跳过父级重绘', () =
     derive.mockRestore();
     render.mockRestore();
   }
+  expect(clock.listeners.size).toBe(0);
 });
 
 test('R33-FC 道号顾问折叠零派生，展开后忽略逐秒心跳和佩戴请求的忙碌状态', () => {

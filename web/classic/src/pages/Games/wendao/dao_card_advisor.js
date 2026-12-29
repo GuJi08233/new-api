@@ -100,7 +100,7 @@ export function deriveDaoCardAdvisor(card, isSelf = false) {
 
   // Start with display choices, then the fewest remaining milestones.
   // The projection cannot establish ownership, costs or readiness.
-  const choices = { title: 0, beast: 1, gear: 2 };
+  const choices = { __proto__: null, title: 0, beast: 1, gear: 2 };
   const gaps = dimensions
     .filter((item) => item.done < item.total)
     .map((item) => ({ id: item.id, remaining: item.total - item.done }))

@@ -20,7 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, ListChecks } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { deriveDaoCardAdvisor } from './dao_card_advisor';
+import { deriveDaoCardAdvisor, readDaoCardField } from './dao_card_advisor';
 import './dao_card_advisor.css';
 
 function DaoCardReport({ report, t }) {
@@ -101,20 +101,30 @@ function DaoCardTip({ id, remaining, t }) {
   }
 }
 
-const DaoCardAdvisorPanel = React.memo(function DaoCardAdvisorPanel({
-  card,
-  isSelf = false,
-}) {
+const DaoCardAdvisorPanel = React.memo(function DaoCardAdvisorPanel(props) {
   const { t } = useTranslation();
   const id = useId();
-  const [expanded, setExpanded] = useState(false);
+  // Reset the disclosure on a target change without remounting its button.
+  const [openFor, setOpenFor] = useState(null);
+  const pending = readDaoCardField(props, 'pending') === true;
+  const expanded =
+    openFor !== null &&
+    !pending &&
+    Object.is(openFor.target, readDaoCardField(props, 'target'));
+  if (openFor && !expanded) setOpenFor(null);
+
   const getReport = useMemo(() => {
     let report;
     return () => {
-      if (report === undefined) report = deriveDaoCardAdvisor(card, isSelf);
+      if (report === undefined) {
+        report = deriveDaoCardAdvisor(
+          readDaoCardField(props, 'card'),
+          readDaoCardField(props, 'isSelf'),
+        );
+      }
       return report;
     };
-  }, [card, isSelf]);
+  }, [props]);
 
   return (
     <section
@@ -127,7 +137,13 @@ const DaoCardAdvisorPanel = React.memo(function DaoCardAdvisorPanel({
         data-testid='dao-card-advisor-toggle'
         aria-expanded={expanded}
         aria-controls={id}
-        onClick={() => setExpanded((open) => !open)}
+        aria-disabled={pending || undefined}
+        onClick={() => {
+          if (pending) return;
+          setOpenFor(
+            expanded ? null : { target: readDaoCardField(props, 'target') },
+          );
+        }}
       >
         <ListChecks size={18} aria-hidden />
         <strong id={id + '-title'}>

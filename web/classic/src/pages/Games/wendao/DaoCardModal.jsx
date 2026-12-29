@@ -24,7 +24,7 @@ import { getClassText } from '../dungeon/text';
 import { getElementNames, getPathText, getRealmNames } from '../sect/text';
 import { getBeastStageNames } from './cave/text';
 import { getBeastNames } from './doufa/text';
-import { getHeroTitle } from './journey/text';
+import { getTitleNames } from './journey/text';
 import { TransmogBadge, transmogName } from './journey/TransmogCodexPanel';
 import { DaoTitleSeal, isDaoTitle } from './DaoTitlePanel';
 import DaoCardAdvisorPanel from './DaoCardAdvisorPanel';
@@ -72,8 +72,6 @@ function daoCardView(card, isSelf) {
       (!Number.isSafeInteger(field) || field < (key === 'active_set' ? -1 : 0))
     )
       continue;
-    if (typeof field === 'string' && Object.hasOwn(Object.prototype, field))
-      continue;
     snapshot[key] = field;
   }
   const value = { ...EMPTY_CARD, ...snapshot };
@@ -87,24 +85,29 @@ function daoCardView(card, isSelf) {
   return { snapshot, value };
 }
 
+const labelAt = (labels, id) =>
+  Object.hasOwn(labels, id) ? labels[id] : undefined;
+
 const daoCardLabels = (value, t) => ({
-  className: getClassText(t)[value.class]?.name || t('wendao.daoCard.unknown'),
-  realm: getRealmNames(t)[value.realm] || t('wendao.daoCard.unknown'),
-  title: getHeroTitle(t, value) || t('wendao.daoCard.noTitle'),
-  sect: getPathText(t).sects[value.sect_name]?.name || '',
+  className:
+    labelAt(getClassText(t), value.class)?.name || t('wendao.daoCard.unknown'),
+  realm: labelAt(getRealmNames(t), value.realm) || t('wendao.daoCard.unknown'),
+  title: labelAt(getTitleNames(t), value.title) || t('wendao.daoCard.noTitle'),
+  sect: labelAt(getPathText(t).sects, value.sect_name)?.name || '',
   skin: transmogName(t, value.transmog),
-  beast: getBeastNames(t)[value.beast_kind] || t('wendao.daoCard.none'),
+  beast:
+    labelAt(getBeastNames(t), value.beast_kind) || t('wendao.daoCard.none'),
   stage:
-    getBeastStageNames(t)[value.beast_stage] ||
+    labelAt(getBeastStageNames(t), value.beast_stage) ||
     t('wendao.daoCard.stage', { n: value.beast_stage }),
 });
 
-export const buildDaoCardText = (
-  card,
-  t,
-  labels = daoCardLabels(card || EMPTY_CARD, t),
-) => {
-  const value = { ...EMPTY_CARD, ...card };
+export const buildDaoCardText = (card, t, target) => {
+  const { value } = daoCardView(card, target === 'self');
+  return formatDaoCardText(value, t, daoCardLabels(value, t));
+};
+
+const formatDaoCardText = (value, t, labels) => {
   const lines = [
     t('wendao.daoCard.shareTitle'),
     t('wendao.daoCard.shareRealm', { realm: labels.realm, layer: value.layer }),
@@ -131,38 +134,39 @@ export const buildDaoCardText = (
   ];
   if (labels.skin)
     lines.push(t('wendao.transmog.share', { skin: labels.skin }));
-  const affiliation = [labels.sect, value.alliance_name]
-    .filter(Boolean)
-    .join(' · ');
-  if (affiliation) {
+  if (value.alliance_name) {
+    const affiliation = [labels.sect, value.alliance_name]
+      .filter(Boolean)
+      .join(' · ');
     lines.push(t('wendao.daoCard.shareAffiliation', { affiliation }));
+  } else if (labels.sect) {
+    lines.push(`${t('宗门')} · ${labels.sect}`);
   }
   return lines.join('\n');
 };
 
-export const DaoCardModal = ({
-  open,
-  onClose,
-  card,
-  target = 'self',
-  loading = false,
-  error,
-}) => {
+export const DaoCardModal = (props) => {
+  const open = readDaoCardField(props, 'open');
+  const onClose = readDaoCardField(props, 'onClose');
+  const loading = readDaoCardField(props, 'loading');
+  const error = readDaoCardField(props, 'error');
+  const switching = readDaoCardField(props, 'switching') === true;
+  const target = readDaoCardField(props, 'target');
+  const card = open && !loading && !error && readDaoCardField(props, 'card');
   const { t } = useTranslation();
   const [copyState, setCopyState] = useState('');
   const fallbackRef = useRef(null);
   const isSelf = target === 'self';
   const view = useMemo(
-    () =>
-      open && card && !loading && !error ? daoCardView(card, isSelf) : null,
-    [open, card, loading, error, isSelf],
+    () => (card ? daoCardView(card, isSelf) : null),
+    [card, isSelf],
   );
   if (!open) return null;
 
   const value = view?.value ?? EMPTY_CARD;
   const labels = daoCardLabels(value, t);
   const hasSeal = isDaoTitle(value.title);
-  const text = buildDaoCardText(value, t, labels);
+  const text = formatDaoCardText(value, t, labels);
   const elements = getElementNames(t);
 
   const copy = async () => {
@@ -272,7 +276,8 @@ export const DaoCardModal = ({
                     {value.active_set >= 0
                       ? t('wendao.daoCard.set', {
                           element:
-                            elements[value.active_set] || value.active_set,
+                            labelAt(elements, value.active_set) ||
+                            value.active_set,
                         })
                       : t('wendao.daoCard.noSet')}
                   </span>
@@ -329,11 +334,18 @@ export const DaoCardModal = ({
                     .join(' · ')}
                 </p>
               )}
-              <DaoCardAdvisorPanel
-                key={target}
-                card={view.snapshot}
-                isSelf={isSelf}
-              />
+            </>
+          )}
+          {(view || switching) && (
+            <DaoCardAdvisorPanel
+              target={target}
+              pending={!view}
+              card={view?.snapshot}
+              isSelf={isSelf}
+            />
+          )}
+          {view && (
+            <>
               <textarea
                 ref={fallbackRef}
                 className={`wd-dao-card-copy-text${copyState === 'manual' ? ' is-manual' : ''}`}

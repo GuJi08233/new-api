@@ -79,7 +79,7 @@ describe('DaoCardModal', () => {
       value: { clipboard: { writeText } },
     });
     const renderer = create(
-      wrap(<DaoCardModal open card={card} onClose={() => {}} />),
+      wrap(<DaoCardModal open target='self' card={card} onClose={() => {}} />),
     );
     await act(async () => {
       await renderer.root

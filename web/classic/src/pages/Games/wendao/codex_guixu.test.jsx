@@ -1228,6 +1228,60 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     act(() => renderer.unmount());
   });
 
+  test('切换到本人道牒时不读取上一张公开道牒的仙盟字段，等待新响应时保留顾问按钮', async () => {
+    const privateRead = mock(() => 'Other alliance');
+    const other = Object.defineProperty({ gear_score: 1234 }, 'alliance_name', {
+      get: privateRead,
+    });
+    let resolveSelf;
+    const self = new Promise((resolve) => {
+      resolveSelf = resolve;
+    });
+    gameGetSpy = mock(async (url) => {
+      if (url.startsWith('/api/game/wendao/rankings')) {
+        return {
+          data: {
+            self: 42,
+            realm: [{ rank: 1, user_id: 99, class: 'mage', name: '玄剑道友' }],
+          },
+        };
+      }
+      return url.endsWith('?user_id=99') ? { data: other } : self;
+    });
+    let renderer;
+    await act(async () => {
+      renderer = create(
+        wrap(makeContext(), <RankingsPanel visible onClose={() => {}} />),
+      );
+    });
+    const find = (id) => renderer.root.findByProps({ 'data-testid': id });
+    try {
+      await act(async () => find('rankings-dao-card-99').props.onClick());
+      const toggle = find('dao-card-advisor-toggle');
+      act(() => toggle.props.onClick());
+      await act(async () => find('rankings-dao-card-button').props.onClick());
+      expect(privateRead).not.toHaveBeenCalled();
+      expect(find('dao-card-modal').findAllByType('textarea')).toHaveLength(0);
+      expect(find('dao-card-advisor-toggle')).toBe(toggle);
+      expect(toggle.props['aria-disabled']).toBe(true);
+      act(() => toggle.props.onClick());
+      expect(toggle.props['aria-expanded']).toBe(false);
+      await act(async () =>
+        resolveSelf({ data: { alliance_name: 'My alliance' } }),
+      );
+      expect(find('dao-card-advisor-toggle')).toBe(toggle);
+      expect(toggle.props['aria-disabled']).toBeUndefined();
+      expect(
+        find('dao-card-modal').findByProps({
+          className: 'wd-dao-card-affiliation',
+        }).children,
+      ).toEqual(['My alliance']);
+      expect(privateRead).not.toHaveBeenCalled();
+    } finally {
+      act(() => renderer.unmount());
+    }
+  });
+
   test('RankingsPanel 渲染法器榜、星渊榜与渡劫榜页签、套装/层数/劫数徽章与对手切磋按钮', async () => {
     gameGetSpy = mock(async () => ({
       data: {
