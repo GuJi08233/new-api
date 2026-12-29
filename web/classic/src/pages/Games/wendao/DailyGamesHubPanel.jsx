@@ -17,21 +17,36 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Check, ChevronRight, Dices, Filter } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import PhoneSheet from './Sheet';
-import { useWendaoNow, useWendaoState } from './context';
+import { WendaoClockContext, useWendaoState } from './context';
 import { deriveDailyGamesHub, hubUtcDay } from './daily_games_hub';
 import './daily_games_hub.css';
 
 const prefix = 'games.wendao.dailyGamesHub.';
 const sections = ['all', 'world', 'cave', 'sect', 'journey', 'doufa'];
+const noSubscription = () => () => {};
 
 function GamesSheet({ onClose }) {
   const { t } = useTranslation();
   const shell = useWendaoState();
-  const day = useWendaoNow(hubUtcDay);
+  // 只信任外壳的共享时钟。缺少时钟时，不用快照自己的 now 证明它仍是今日。
+  const clock = useContext(WendaoClockContext);
+  const getDay = () => hubUtcDay(clock?.getSnapshot());
+  const day = useSyncExternalStore(
+    clock?.subscribe ?? noSubscription,
+    getDay,
+    getDay,
+  );
   const [openedDay] = useState(day);
   const [section, setSection] = useState('all');
   const [pendingOnly, setPendingOnly] = useState(false);

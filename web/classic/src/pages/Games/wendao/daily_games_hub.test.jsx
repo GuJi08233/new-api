@@ -409,6 +409,28 @@ const label = (key) =>
     .find((button) => button.children.includes(i18n.t(prefix + key)));
 const body = () => JSON.stringify(tree.toJSON());
 
+test('没有共享时钟时不执行外壳的 now 访问器，也不沿用日盘进度', () => {
+  const readNow = mock(() => {
+    throw new Error('no trusted clock');
+  });
+  const state = Object.defineProperty(snapshot({ relic_dig: board }), 'now', {
+    get: readNow,
+  });
+  act(() => {
+    tree = create(
+      <I18nextProvider i18n={i18n}>
+        <WendaoContext.Provider value={state}>
+          <DailyGamesHubPanel />
+        </WendaoContext.Provider>
+      </I18nextProvider>,
+    );
+  });
+  click(trigger());
+  expect(readNow).not.toHaveBeenCalled();
+  expect(body()).toContain('今日进度数据暂缺');
+  expect(body()).toContain('共 27 项 · 27 项待查看');
+});
+
 test('无快照时完整展示五个板块和 UTC 说明，不将待查看混入未完成', () => {
   renderHub({});
   expect(cards()).toHaveLength(0);
