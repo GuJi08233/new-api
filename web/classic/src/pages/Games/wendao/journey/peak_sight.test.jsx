@@ -603,7 +603,9 @@ test('跨日 POST 401 收起后重开只读新盘，折叠后离线重开保留�
   expect(all('board')).toHaveLength(1);
   await toggle();
   clock.mockReturnValue(Date.parse('2027-01-02T10:00:00Z'));
-  get.mockRejectedValueOnce(new Error('offline'));
+  get.mockImplementationOnce(async () => {
+    throw new Error('offline');
+  });
   await toggle();
   expect(find('receipt').children[0]).toContain(day + ' UTC');
   expect(all('board')).toHaveLength(0);
@@ -720,3 +722,49 @@ test.each(['status', 'auth'])(
     expect(post).toHaveBeenCalledTimes(1);
   },
 );
+
+test('断线后从次日战报确认昨日实收，只通知原日期一次', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:55Z'));
+  const win = new EventTarget();
+  const doc = new EventTarget();
+  const setItem = mock();
+  override('window', win);
+  override('document', doc);
+  override('localStorage', {
+    getItem: () => JSON.stringify({ id: 41 }),
+    setItem,
+  });
+  const get = mock(async () => ({ data: tomorrow }))
+    .mockResolvedValueOnce({ data: start })
+    .mockImplementationOnce(async () => {
+      throw new Error('offline');
+    });
+  const post = mock().mockImplementationOnce(async () => {
+    throw new Error('offline');
+  });
+  const onRefresh = mock(async () => true).mockResolvedValueOnce(false);
+  renderCard({ get, post, onRefresh }, 41);
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(setItem).not.toHaveBeenCalled();
+  clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:02Z'));
+  act(() => {
+    doc.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  await toggle();
+  expect(find('receipt').children[0]).toContain(day + ' UTC');
+  expect(cells()).toHaveLength(16);
+  expect(setItem.mock.calls).toEqual([
+    ['wendao:peak-sight:41', JSON.stringify(day)],
+  ]);
+  for (let i = 0; i < 2; i++) {
+    await act(async () => {
+      win.dispatchEvent(new Event('online'));
+    });
+  }
+  expect(onRefresh).toHaveBeenCalledTimes(2);
+  expect(setItem).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledTimes(1);
+});
