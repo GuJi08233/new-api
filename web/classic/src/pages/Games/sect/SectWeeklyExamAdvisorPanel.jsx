@@ -98,8 +98,14 @@ const SectWeeklyExamAdvisorPanel = React.memo(
     const id = useId();
     // The card supplies the week separately so the summary keeps focus and
     // changing weeks closes the report before touching the new snapshot.
-    const key = Object.hasOwn(props, 'weekKey') ? props.weekKey : undefined;
-    const weekKey = key === undefined || typeof key === 'string' ? key : '';
+    const weekKey = useMemo(() => {
+      try {
+        const key = Object.hasOwn(props, 'weekKey') ? props.weekKey : undefined;
+        return key === undefined || typeof key === 'string' ? key : '';
+      } catch {
+        return '';
+      }
+    }, [props]);
     const [expandedWeek, setExpandedWeek] = useState(null);
     const expanded = expandedWeek !== null && expandedWeek === weekKey;
     if (expandedWeek !== null && !expanded) setExpandedWeek(null);
@@ -108,8 +114,12 @@ const SectWeeklyExamAdvisorPanel = React.memo(
       let report;
       return () => {
         if (report === undefined) {
-          const exam = Object.hasOwn(props, 'exam') ? props.exam : null;
-          report = deriveSectWeeklyExamAdvisor(exam, weekKey);
+          try {
+            const exam = Object.hasOwn(props, 'exam') ? props.exam : null;
+            report = deriveSectWeeklyExamAdvisor(exam, weekKey);
+          } catch {
+            report = null;
+          }
         }
         return report;
       };

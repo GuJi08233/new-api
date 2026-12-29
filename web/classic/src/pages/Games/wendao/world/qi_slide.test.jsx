@@ -441,3 +441,181 @@ test('折叠后排队的旧 storage 事件不会清除已签收的离线战报',
     listen.mockRestore();
   }
 });
+
+test('只认自有盘面字段，拒绝继承的战报、稀疏槽位、抛错属性和撤销代理', () => {
+  const trap = mock(() => {
+    throw Error('unreadable');
+  });
+  const revoked = Proxy.revocable(done, {});
+  revoked.revoke();
+  const list = [...done.initial];
+  delete list[0];
+  Object.setPrototypeOf(
+    list,
+    Object.create(Array.prototype, { 0: { get: trap } }),
+  );
+  const inherited = Object.create(done);
+  const badReward = Object.create(done.reward);
+  for (const key of Object.keys(done.reward)) badReward['fake_' + key] = 0;
+  for (const view of [
+    inherited,
+    { ...done, reward: badReward },
+    { ...done, initial: list },
+    Object.defineProperty({ ...done }, 'day', { get: trap }),
+    revoked.proxy,
+  ])
+    expect(validQiSlideView(view)).toBe(false);
+  expect(validQiSlideView(start, revoked.proxy)).toBe(false);
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('不信任继承的登录失效、读盘或结算字段，未核实的重放只读回一次', async () => {
+  const get = mock(async () => ({ data: start })).mockResolvedValueOnce(
+    Object.assign(Object.create({ auth: true }), { data: start }),
+  );
+  const onRefresh = mock(async () => true);
+  const post = mock(async () => ({
+    data: Object.create({ qi_slide_result: done, replayed: true }),
+  }));
+  renderCard({ get, post, onRefresh });
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(onRefresh).not.toHaveBeenCalled();
+  expect(tree.root.findAllByProps({ role: 'alert' })).toHaveLength(1);
+  expect(find('submit').props.disabled).toBe(false);
+});
+
+test('接收时固定盘面，之后的属性变化不影响画面或提交锁', async () => {
+  const view = structuredClone(start);
+  const props = { get: async () => ({ data: view }) };
+  renderCard(props);
+  await toggle();
+  const trap = mock(() => {
+    throw Error('late mutation');
+  });
+  Object.defineProperty(view, 'done', { get: trap });
+  renderCard({ ...props, busy: true });
+  expect(find('submit').props.disabled).toBe(true);
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('UTC 换日后接续棋盘焦点，刷新时不抢卡片外的焦点', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:55Z'));
+  const doc = new EventTarget();
+  override('document', doc);
+  const body = {};
+  const ownerDocument = { body, activeElement: body };
+  const first = { ownerDocument, focus: mock() };
+  const waiting = { ownerDocument, focus: mock() };
+  const pending = Promise.withResolvers();
+  const get = mock(() => pending.promise).mockResolvedValueOnce({
+    data: start,
+  });
+  renderCard({ get }, undefined, ({ props }) => {
+    if (props.role === 'status' && props.tabIndex === -1) return waiting;
+    if (props.className === 'cv-qi-slide-session')
+      return { querySelector: () => first };
+    return null;
+  });
+  await toggle();
+  find('session').props.onFocusCapture({
+    target: { ownerDocument, isConnected: false },
+  });
+  clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
+  await act(async () => doc.dispatchEvent(new Event('visibilitychange')));
+  expect(waiting.focus).toHaveBeenCalledTimes(1);
+  ownerDocument.activeElement = waiting;
+  await act(async () =>
+    pending.resolve({ data: { ...start, day: tomorrow.day } }),
+  );
+  expect(first.focus).toHaveBeenCalledTimes(1);
+  ownerDocument.activeElement = {};
+  renderCard({ get, busy: true });
+  renderCard({ get });
+  expect(first.focus).toHaveBeenCalledTimes(1);
+});
+
+test('窄屏长标题与每日徽章各占一行，不让标题挤掉奖励文本', async () => {
+  const css = await Bun.file(new URL('./qi_slide.css', import.meta.url)).text();
+  const { parse } = await import('postcss');
+  const sheet = parse(css);
+  const layout = {};
+  sheet.walkRules((rule) => {
+    if (
+      rule.selector.endsWith('.cv-qi-slide-toggle') ||
+      rule.selector === '.cv-qi-slide-toggle span'
+    )
+      rule.walkDecls((d) => {
+        layout[d.prop] = d.value;
+      });
+  });
+  expect(layout['grid-template-columns']).toBe('minmax(0, 1fr) auto');
+  expect(layout['grid-column']).toBe('1');
+});
+
+test('三款每日谜题法语修为单位与实收一致，不误译成文化', async () => {
+  const { default: fr } = await import('../../../../i18n/locales/fr.json');
+  const words = fr.translation;
+  for (const puzzle of ['qiSlide', 'runeNonogram']) {
+    for (const field of ['daily', 'full', 'won']) {
+      expect(words['games.wendao.' + puzzle + '.' + field]).toMatch(
+        /\bcultivation\b/i,
+      );
+    }
+  }
+  expect(words['games.wendao.pillBalance.reward']).toMatch(/\bcultivation\b/i);
+});
+
+test.each(['get', 'post'])(
+  '折叠后忽略迟到的 %s，不再取回包字段',
+  async (method) => {
+    const pending = Promise.withResolvers();
+    const read = mock(Reflect.getOwnPropertyDescriptor);
+    const get = mock(async () => ({ data: start }));
+    if (method === 'get') get.mockReturnValueOnce(pending.promise);
+    renderCard({ get, post: () => pending.promise });
+    await toggle();
+    if (method === 'post') {
+      solve();
+      await click(find('submit'));
+    }
+    await toggle();
+    await act(async () =>
+      pending.resolve(new Proxy(success, { getOwnPropertyDescriptor: read })),
+    );
+    expect(read).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('键盘导航忽略原型上的 Tab，不阻断移出棋盘', async () => {
+  renderCard({ get: async () => ({ data: start }) });
+  await toggle();
+  const trap = mock(() => {
+    throw Error('inherited Tab');
+  });
+  const old = Object.getOwnPropertyDescriptor(Object.prototype, 'Tab');
+  const preventDefault = mock();
+  const target = {};
+  const node = cells()[1];
+  try {
+    Object.defineProperty(Object.prototype, 'Tab', {
+      get: trap,
+      configurable: true,
+    });
+    node.props.onKeyDown({
+      key: 'Tab',
+      preventDefault,
+      target,
+      currentTarget: { querySelectorAll: () => [target] },
+    });
+  } finally {
+    if (old) Object.defineProperty(Object.prototype, 'Tab', old);
+    else delete Object.prototype.Tab;
+  }
+  expect(preventDefault).not.toHaveBeenCalled();
+  expect(trap).not.toHaveBeenCalled();
+});

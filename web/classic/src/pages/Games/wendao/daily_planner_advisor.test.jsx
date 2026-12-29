@@ -641,3 +641,30 @@ test('七语键位于保护区之后，插值和字形一致，展开内容随�
     await i18n.changeLanguage('zh-CN');
   }
 });
+
+test('未知日期不视为已展开，顶层清单抛错时只在主动展开后降级', () => {
+  const read = mock(() => {
+    throw Error('bad planner');
+  });
+  function Panel() {
+    return DailyPlannerAdvisorPanel.type({
+      dayKey: null,
+      get planner() {
+        return read();
+      },
+    });
+  }
+  const ui = mount({}, <Panel />);
+  try {
+    expect(read).not.toHaveBeenCalled();
+    expect(ui.find('daily-planner-advisor-toggle').props['aria-expanded']).toBe(
+      false,
+    );
+    ui.toggle();
+    expect(textOf(ui.find('daily-planner-advisor-report'))).toContain(
+      i18n.t(prefix + 'invalid'),
+    );
+  } finally {
+    ui.close();
+  }
+});

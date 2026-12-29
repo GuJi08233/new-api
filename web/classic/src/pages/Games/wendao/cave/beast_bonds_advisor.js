@@ -29,6 +29,7 @@ import {
 const CULTIVATION_EFFECTS = ['cultivate_pct', 'travel_pct', 'feed_exp_pct'];
 // BeastSlots(MaxRoomLevel) = 1 + floor(14 / 4).
 const MAX_SLOTS = 4;
+const activeIdReaders = new WeakMap();
 const within = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
 
 function isRecord(value) {
@@ -41,7 +42,7 @@ function isRecord(value) {
 
 // Share reads across the scroll, disclosure and aliased rows. Only absent
 // fields may use legacy defaults. An unreadable hatch must never mean hatched.
-function snapshotReader() {
+export function snapshotReader() {
   const cache = new WeakMap();
   return (source, key) => {
     if (!source || typeof source !== 'object') return;
@@ -287,7 +288,7 @@ export function readBeastBondsSnapshot(hero, info) {
     }
     data = beastBondsView(beasts, dex, { bonds: specs });
   }
-  return {
+  const snapshot = {
     data,
     beasts,
     dex,
@@ -295,13 +296,15 @@ export function readBeastBondsSnapshot(hero, info) {
     valid,
     hasRoster: !!entries,
     hasDex: !!history,
-    activeIds() {
-      const ids = read(view, 'active_ids');
-      return ids === undefined
-        ? []
-        : denseList(ids, read, BEAST_BATTLE_BONDS.length);
-    },
   };
+  // Only our own projection may supply deferred combat history.
+  activeIdReaders.set(snapshot, () => {
+    const ids = read(view, 'active_ids');
+    return ids === undefined
+      ? []
+      : denseList(ids, read, BEAST_BATTLE_BONDS.length);
+  });
+  return Object.freeze(snapshot);
 }
 
 function summarize(rows, count) {
@@ -343,9 +346,11 @@ export function deriveBeastBondsAdvisor(
   info,
   snapshot = readBeastBondsSnapshot(hero, info),
 ) {
+  const activeIds = activeIdReaders.get(snapshot);
+  if (!activeIds) return null;
   const { valid, beasts, dex, bonds, data, hasDex, hasRoster } = snapshot;
   if (!valid) return null;
-  const ids = snapshot.activeIds();
+  const ids = activeIds();
   if (
     !ids?.every((id) => BEAST_BATTLE_BONDS.some((rule) => rule.id === id)) ||
     new Set(ids).size !== ids.length ||

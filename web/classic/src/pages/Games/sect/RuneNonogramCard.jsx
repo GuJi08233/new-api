@@ -21,6 +21,7 @@ import React, {
   useContext,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -28,6 +29,7 @@ import { Check, ChevronDown, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../context/User';
 import { gameContextUserId } from '../common/gameStorage';
+import { dailyPuzzleTransport } from '../wendao/world/qi_slide';
 import { useDailySeal } from '../wendao/journey/useDailySeal';
 import { runeNonogramProgress, runeNonogramPuzzle } from './rune_nonogram';
 import './rune_nonogram.css';
@@ -218,8 +220,13 @@ function RuneNonogramBoard({ view, locked, submit }) {
 
 function RuneNonogramSession(props) {
   const { t } = useTranslation();
+  const { get, post } = props;
+  const transport = useMemo(
+    () => dailyPuzzleTransport(get, post, runeNonogramPuzzle.result),
+    [get, post],
+  );
   const { view, loading, error, expired, session } = useDailySeal(
-    props,
+    { ...props, ...transport },
     runeNonogramPuzzle,
     t('games.wendao.runeNonogram.retry'),
   );

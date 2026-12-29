@@ -17,6 +17,114 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+// The three daily games keep validated replies across renders and offline
+// retries. Copy only JSON data properties, including dense array slots. Never
+// carry getters, prototype defaults or mutable network objects into React.
+const snapshots = new WeakSet();
+export function dailyPuzzleSnapshot(source) {
+  if (!source || typeof source !== 'object') return null;
+  if (snapshots.has(source)) return source;
+  // Largest board is 9 tiles. The deepest path is probes[i].left[j] or
+  // history.rowClues[i][j]. Bound the whole tree before copying any values.
+  let budget = 96;
+  const copies = new WeakMap();
+  function copy(value, depth) {
+    if (
+      value === null ||
+      ['string', 'number', 'boolean'].includes(typeof value)
+    )
+      return value;
+    if (typeof value !== 'object' || depth > 3)
+      throw Error('Invalid puzzle field');
+    if (copies.has(value)) {
+      const previous = copies.get(value);
+      if (!previous) throw Error('Circular puzzle data');
+      return previous;
+    }
+    copies.set(value, null);
+    const list = Array.isArray(value);
+    const keys = Reflect.ownKeys(value);
+    budget -= keys.length;
+    if (budget < 0 || keys.length > 10) throw Error('Oversized puzzle');
+    const result = list ? [] : Object.create(null);
+    if (list) {
+      const length = Object.getOwnPropertyDescriptor(value, 'length');
+      if (
+        !length ||
+        !Object.hasOwn(length, 'value') ||
+        length.value !== keys.length - 1
+      )
+        throw Error('Sparse board');
+    }
+    for (let i = 0; i < keys.length - Number(list); i++) {
+      const key = list ? String(i) : keys[i];
+      const field = Object.getOwnPropertyDescriptor(value, key);
+      if (
+        typeof key !== 'string' ||
+        !field?.enumerable ||
+        !Object.hasOwn(field, 'value')
+      )
+        throw Error('Invalid puzzle property');
+      result[key] = copy(field.value, depth + 1);
+    }
+    copies.set(value, result);
+    snapshots.add(result);
+    return Object.freeze(result);
+  }
+  try {
+    return copy(source, 0);
+  } catch {
+    return null;
+  }
+}
+
+// Only normalized records have fields. Arrays and scalars still inherit
+// properties from Object.prototype, even after the JSON copy.
+export const isPuzzleRecord = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// Keep the shared seal's request lock, abort signal, 401 handling and GET
+// reconciliation. Only the result and replay flag belong to these games.
+export function dailyPuzzleTransport(get, post, result) {
+  function field(source, key) {
+    if (!source || typeof source !== 'object') return undefined;
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (!descriptor) return undefined;
+    if (!Object.hasOwn(descriptor, 'value'))
+      throw Error('Invalid puzzle response');
+    return descriptor.value;
+  }
+  return {
+    async get(url, t, config, active) {
+      const response = await get(url, t, config, active);
+      if (config.signal.aborted) return;
+      if (field(response, 'auth') === true)
+        return { __proto__: null, auth: true };
+      return {
+        __proto__: null,
+        data: dailyPuzzleSnapshot(field(response, 'data')),
+      };
+    },
+    async post(url, body, config, active) {
+      const response = await post(url, body, config, active);
+      if (config.signal.aborted) return;
+      if (field(response, 'auth') === true)
+        return { __proto__: null, auth: true };
+      const data = field(response, 'data');
+      const replayed = field(data, 'replayed');
+      if (replayed !== undefined && typeof replayed !== 'boolean') return null;
+      return {
+        __proto__: null,
+        data: {
+          __proto__: null,
+          replayed,
+          [result]: dailyPuzzleSnapshot(field(data, result)),
+        },
+      };
+    },
+  };
+}
+
 const goal = [1, 2, 3, 4, 5, 6, 7, 8, 0];
 export const qiSlideAdjacent = [
   [1, 3],
@@ -31,6 +139,7 @@ export const qiSlideAdjacent = [
 ];
 
 export function qiSlideSolved(board) {
+  board = dailyPuzzleSnapshot(board);
   return (
     Array.isArray(board) &&
     board.length === goal.length &&
@@ -42,6 +151,7 @@ export function qiSlideSolved(board) {
 // 无解、超出步数的盘面也无需遍历整个状态空间。
 let distances;
 export function qiSlideDistance(initial) {
+  initial = dailyPuzzleSnapshot(initial);
   if (!Array.isArray(initial) || initial.length !== goal.length) return -1;
   for (const tile of initial) {
     if (!Number.isInteger(tile) || tile < 0 || tile > 8 || Object.is(tile, -0))
@@ -68,6 +178,8 @@ export function qiSlideDistance(initial) {
 }
 
 export function replayQiSlide(initial, moves) {
+  initial = dailyPuzzleSnapshot(initial);
+  moves = dailyPuzzleSnapshot(moves);
   if (!Array.isArray(moves) || moves.length > 8 || qiSlideDistance(initial) < 4)
     return null;
   const board = initial.slice();
@@ -101,8 +213,14 @@ const fields = new Set([
 ]);
 
 export function validQiSlideView(view, previous, moves) {
+  view = dailyPuzzleSnapshot(view);
+  if (previous != null) {
+    previous = dailyPuzzleSnapshot(previous);
+    if (!validQiSlideView(previous)) return false;
+  }
   if (
-    typeof view?.day !== 'string' ||
+    !isPuzzleRecord(view) ||
+    typeof view.day !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
     Object.keys(view).some((key) => !fields.has(key))
   )
@@ -176,7 +294,8 @@ export function validQiSlideView(view, previous, moves) {
       history === undefined &&
       steps === par &&
       qiSlideSolved(final) &&
-      reward?.exp === 10 &&
+      isPuzzleRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -190,7 +309,8 @@ export function validQiSlideView(view, previous, moves) {
     );
   }
   return (
-    history?.done === true &&
+    isPuzzleRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validQiSlideView(history, elapsed === 0 ? previous.history : previous) &&
     date - Date.parse(history.day) === 86400000

@@ -625,3 +625,28 @@ test('损坏分馆不会使宿主崩溃或使顾问误报全收集', async () =>
     i18n.t('games.wendao.codexHubAdvisor.incomplete'),
   ]);
 });
+
+test('折叠时不取顶层图鉴或继承的里程碑，日期回拨也不自动重开', async () => {
+  const inherited = mock(() => achievements());
+  const read = mock(() => hub());
+  const input = Object.create(
+    {
+      get achieves() {
+        return inherited();
+      },
+    },
+    { hub: { get: read }, day: { value: 1 } },
+  );
+  function Panel({ input }) {
+    return CodexHubAdvisorPanel.type(input);
+  }
+  const ui = await mount(<Panel input={input} />);
+  expect(read).not.toHaveBeenCalled();
+  ui.toggle();
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(inherited).not.toHaveBeenCalled();
+  ui.update(<Panel input={{ day: 2 }} />);
+  ui.update(<Panel input={input} />);
+  expect(ui.button.props['aria-expanded']).toBe(false);
+  expect(read).toHaveBeenCalledTimes(1);
+});

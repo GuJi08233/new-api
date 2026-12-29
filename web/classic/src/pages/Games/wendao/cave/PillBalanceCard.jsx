@@ -21,6 +21,7 @@ import React, {
   useContext,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -28,6 +29,7 @@ import { ChevronDown, Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
 import { gameContextUserId } from '../../common/gameStorage';
+import { dailyPuzzleTransport } from '../world/qi_slide';
 import { useDailySeal } from '../journey/useDailySeal';
 import {
   canWeigh,
@@ -137,7 +139,7 @@ function BalanceBoard({ view, locked, submit, focusTarget }) {
   const labels = {
     left: t('games.wendao.pillBalance.left'),
     right: t('games.wendao.pillBalance.right'),
-    pick: t('games.wendao.pillBalance.pick'),
+    pick: t('games.wendao.pillBalance.pick', { keySeparator: false }),
     tray: t('games.wendao.pillBalance.tray'),
   };
 
@@ -161,6 +163,7 @@ function BalanceBoard({ view, locked, submit, focusTarget }) {
     const buttons = event.currentTarget.querySelectorAll('button');
     const i = Array.from(buttons).indexOf(event.target);
     const next = {
+      __proto__: null,
       ArrowLeft: i - 1,
       ArrowRight: i + 1,
       ArrowUp: i - 3,
@@ -304,18 +307,39 @@ function BalanceSession(props) {
   const { t } = useTranslation();
   const submitter = useRef(null);
   const focused = useRef(null);
+  const waiting = useRef(null);
   const focusTarget = useRef(null);
+  const { get, post } = props;
+  const transport = useMemo(
+    () => dailyPuzzleTransport(get, post, pillBalancePuzzle.result),
+    [get, post],
+  );
   const { view, loading, error, expired, session } = useDailySeal(
-    props,
+    { ...props, ...transport },
     pillBalancePuzzle,
     t('games.wendao.pillBalance.retry'),
   );
   useLayoutEffect(() => {
     const submitted = submitter.current;
     const button = submitted ?? focused.current;
-    if (!button || ((loading || props.busy) && !expired)) return;
-    submitter.current = null;
+    if (!button) return;
     const { body, activeElement } = button.ownerDocument;
+    // UTC rollover may remove the board before the next GET settles.
+    if (!expired && (loading || props.busy || (!view && !error))) {
+      if (
+        !view &&
+        loading &&
+        waiting.current &&
+        activeElement === body &&
+        !button.isConnected
+      ) {
+        submitter.current = null;
+        focused.current = waiting.current;
+        waiting.current.focus();
+      }
+      return;
+    }
+    submitter.current = null;
     if (activeElement !== body && activeElement !== button) {
       focused.current = null;
       return;
@@ -347,7 +371,7 @@ function BalanceSession(props) {
       }}
       onBlurCapture={(event) => {
         // 后台读盘会暂时禁用控件。只有主动离开时才放弃恢复焦点。
-        if (!event.target.disabled) focused.current = null;
+        if (event.relatedTarget) focused.current = null;
       }}
     >
       {view && !view.done && <p>{t('games.wendao.pillBalance.rules')}</p>}
@@ -412,7 +436,11 @@ function BalanceSession(props) {
           </>
         )}
       </div>
-      {loading && <p role='status'>{t('games.wendao.pillBalance.loading')}</p>}
+      {loading && (
+        <p role='status' tabIndex={-1} ref={waiting}>
+          {t('games.wendao.pillBalance.loading')}
+        </p>
+      )}
       {view?.full && <p role='alert'>{t('games.wendao.pillBalance.full')}</p>}
       {error && <p role='alert'>{error}</p>}
       {!loading && (view?.full || error) && (

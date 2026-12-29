@@ -17,7 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { BUILD_GUIDE_SLOTS, evaluateBuildArchetypes } from './build_guide';
+import {
+  BUILD_GUIDE_RULES,
+  BUILD_GUIDE_SLOTS,
+  evaluateBuildArchetypes,
+} from './build_guide';
 
 const NO_VALUE = Symbol('missing build guide field');
 const MAX_LIST = 128;
@@ -125,7 +129,7 @@ function normalizeAffix(read, value) {
   if (stat === NO_VALUE || typeof stat !== 'string') return null;
   const val = read(value, 'val');
   if (val !== NO_VALUE && !safeInteger(val, 0)) return null;
-  return val === NO_VALUE ? { stat } : { stat, val };
+  return { stat, val: val === NO_VALUE ? 0 : val };
 }
 
 function normalizeGear(read, value) {
@@ -359,7 +363,19 @@ export function deriveBuildGuideAdvisor(snapshot) {
     );
     if (normalized === null) return null;
 
-    const evaluations = evaluateBuildArchetypes(normalized);
+    // The guide evaluator reads optional targets and indexes a plain object
+    // for meridians. Only offer it IDs present in the verified projection.
+    const levels = normalized.meridian_summary.levels;
+    const rules = BUILD_GUIDE_RULES.map((rule) => ({
+      ...rule,
+      checks: rule.checks.map((check) => {
+        const own = { __proto__: null, ...check };
+        if (own.type === 'meridianAny')
+          own.ids = own.ids.filter((id) => Object.hasOwn(levels, id));
+        return own;
+      }),
+    }));
+    const evaluations = evaluateBuildArchetypes(normalized, rules);
     // Multiple individually safe rolls can still produce an unsafe total.
     if (
       evaluations.some((row) =>

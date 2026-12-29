@@ -150,17 +150,37 @@ function GardenAlmanacReport({ report, t }) {
 // Only these scalar props identify the day and sect. A fresh snapshot for
 // the same garden should update the open report without replacing the button.
 const scopeKeys = ['utcDayIndex', 'day', 'dayKey', 'targetKey'];
-const scopeValue = (props, key) =>
-  Object.getOwnPropertyDescriptor(props, key)?.value;
+function gardenScope(props) {
+  const scope = [];
+  try {
+    for (const key of scopeKeys) {
+      const field = Object.getOwnPropertyDescriptor(props, key);
+      if (field && !Object.hasOwn(field, 'value')) return null;
+      scope.push(field?.value);
+    }
+    return scope;
+  } catch {
+    // A failed identity check must close the previous sect's report.
+    return null;
+  }
+}
 
 const GardenAlmanacAdvisorPanel = React.memo(
   function GardenAlmanacAdvisorPanel(props) {
     const { t } = useTranslation();
     const id = useId();
     const [scope, setScope] = useState(null);
+    const getScope = useMemo(() => {
+      let value;
+      return () => {
+        if (value === undefined) value = gardenScope(props);
+        return value;
+      };
+    }, [props]);
+    const current = scope && getScope();
     const expanded =
-      scope !== null &&
-      scopeKeys.every((key, i) => Object.is(scope[i], scopeValue(props, key)));
+      current !== null &&
+      current.every((value, i) => Object.is(value, scope[i]));
     if (scope !== null && !expanded) setScope(null);
     const getReport = useMemo(() => {
       let report;
@@ -182,11 +202,7 @@ const GardenAlmanacAdvisorPanel = React.memo(
           data-testid='garden-almanac-advisor-toggle'
           aria-expanded={expanded}
           aria-controls={id}
-          onClick={() =>
-            setScope(
-              expanded ? null : scopeKeys.map((key) => scopeValue(props, key)),
-            )
-          }
+          onClick={() => setScope(expanded ? null : getScope())}
         >
           <BookOpen size={18} aria-hidden />
           <strong id={id + '-title'}>

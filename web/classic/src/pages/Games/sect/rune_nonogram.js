@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { dailyPuzzleSnapshot, isPuzzleRecord } from '../wendao/world/qi_slide';
+
 const indices = [0, 1, 2, 3];
 const fields = new Set([
   'day',
@@ -106,8 +108,15 @@ function validClues(rows, cols) {
 }
 
 export function validRuneNonogramView(view, previous, grid) {
+  view = dailyPuzzleSnapshot(view);
+  if (previous != null) {
+    previous = dailyPuzzleSnapshot(previous);
+    if (!validRuneNonogramView(previous)) return false;
+  }
+  if (grid !== undefined) grid = dailyPuzzleSnapshot(grid);
   if (
-    typeof view?.day !== 'string' ||
+    !isPuzzleRecord(view) ||
+    typeof view.day !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
     Object.keys(view).some((key) => !fields.has(key))
   )
@@ -165,7 +174,8 @@ export function validRuneNonogramView(view, previous, grid) {
       !full &&
       solves > 0 &&
       history === undefined &&
-      reward?.exp === 10 &&
+      isPuzzleRecord(reward) &&
+      reward.exp === 10 &&
       Object.keys(reward).length === 1
     );
   }
@@ -178,7 +188,8 @@ export function validRuneNonogramView(view, previous, grid) {
     );
   }
   return (
-    history?.done === true &&
+    isPuzzleRecord(history) &&
+    history.done === true &&
     history.solves === solves &&
     validRuneNonogramView(
       history,

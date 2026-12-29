@@ -107,12 +107,21 @@ const TransmogCodexAdvisorPanel = React.memo(
     const id = useId();
     // Discard the old selection before deriving, keeping the focused button mounted.
     const [expandedFor, setExpandedFor] = useState(null);
-    const active = expandedFor && readGearField(props, 'isActive');
+    const getScope = useMemo(() => {
+      let scope;
+      return () =>
+        (scope ??= {
+          active: readGearField(props, 'isActive'),
+          pageKey: readGearField(props, 'pageKey'),
+          skinId: readGearField(props, 'skinId'),
+        });
+    }, [props]);
+    const scope = expandedFor && getScope();
     const expanded =
       expandedFor !== null &&
-      (active === undefined || active === true) &&
-      expandedFor.pageKey === readGearField(props, 'pageKey') &&
-      expandedFor.skinId === readGearField(props, 'skinId');
+      (scope.active === undefined || scope.active === true) &&
+      expandedFor.pageKey === scope.pageKey &&
+      expandedFor.skinId === scope.skinId;
     if (expandedFor && !expanded) setExpandedFor(null);
 
     const getReport = useMemo(() => {
@@ -135,16 +144,7 @@ const TransmogCodexAdvisorPanel = React.memo(
           data-testid='transmog-codex-advisor-toggle'
           aria-expanded={expanded}
           aria-controls={id}
-          onClick={() =>
-            setExpandedFor(
-              expanded
-                ? null
-                : {
-                    pageKey: readGearField(props, 'pageKey'),
-                    skinId: readGearField(props, 'skinId'),
-                  },
-            )
-          }
+          onClick={() => setExpandedFor(expanded ? null : getScope())}
         >
           <BookOpenCheck size={18} aria-hidden />
           <strong id={id + '-title'}>

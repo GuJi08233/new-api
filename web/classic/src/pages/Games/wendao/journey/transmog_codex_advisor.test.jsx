@@ -643,3 +643,16 @@ test.each(['zh-CN', 'zh-TW', 'en', 'fr', 'ja', 'ru', 'vi'])(
       expect(body).not.toMatch(/\p{Script=Han}/u);
   },
 );
+
+test('一次展开只读取一次预览标识，变化的 getter 不会立即关掉面板', () => {
+  const read = mock(() => 'star_river').mockReturnValueOnce('azure_frost');
+  const input = Object.defineProperty(snapshot(), 'skinId', { get: read });
+  function Panel() {
+    return TransmogCodexAdvisorPanel.type(input);
+  }
+  const button = render(<Panel />).findByType('button');
+  expect(read).not.toHaveBeenCalled();
+  click(button);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(button.props['aria-expanded']).toBe(true);
+});

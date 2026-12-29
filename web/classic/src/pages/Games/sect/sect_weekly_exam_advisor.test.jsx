@@ -540,3 +540,27 @@ test.each(['zh-CN', 'zh-TW', 'ja', 'en', 'fr', 'ru', 'vi'])(
     expect(text).not.toMatch(/wendao\.|[{}]|NaN|Infinity|undefined/);
   },
 );
+
+test('周考顶层读取失败不崩溃，重复展开不重试', () => {
+  const read = mock(() => {
+    throw Error('bad exam');
+  });
+  const input = {
+    weekKey: '2026-W53',
+    get exam() {
+      return read();
+    },
+  };
+  function Panel() {
+    return SectWeeklyExamAdvisorPanel.type(input);
+  }
+  const panel = render(<Panel />);
+  expect(read).not.toHaveBeenCalled();
+  toggle(panel, true);
+  expect(textOf(panel)).toContain(
+    i18n.t('games.wendao.sectWeeklyExamAdvisor.unavailable'),
+  );
+  toggle(panel, false);
+  toggle(panel, true);
+  expect(read).toHaveBeenCalledTimes(1);
+});

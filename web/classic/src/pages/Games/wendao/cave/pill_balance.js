@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { dailyPuzzleSnapshot, isPuzzleRecord } from '../world/qi_slide';
+
 export const pills = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 const isPill = (n) =>
@@ -24,8 +26,11 @@ const isPill = (n) =>
 const samePan = (a, b) =>
   a.length === b.length && a.every((n) => b.includes(n));
 
-export function canWeigh({ left, right }, probes) {
+export function canWeigh(placement, probes) {
+  const { left, right } = dailyPuzzleSnapshot(placement) ?? Object.create(null);
+  probes = dailyPuzzleSnapshot(probes);
   if (
+    !Array.isArray(probes) ||
     probes.length >= 2 ||
     !Array.isArray(left) ||
     !Array.isArray(right) ||
@@ -40,6 +45,9 @@ export function canWeigh({ left, right }, probes) {
     new Set(placed).size === placed.length &&
     !probes.some(
       (p) =>
+        !isPuzzleRecord(p) ||
+        !Array.isArray(p.left) ||
+        !Array.isArray(p.right) ||
         (samePan(left, p.left) && samePan(right, p.right)) ||
         (samePan(left, p.right) && samePan(right, p.left)),
     )
@@ -68,7 +76,12 @@ function samePlacement(a, b) {
 }
 
 export function validPillBalanceView(view, previous) {
-  if (typeof view?.day !== 'string') return false;
+  view = dailyPuzzleSnapshot(view);
+  if (previous != null) {
+    previous = dailyPuzzleSnapshot(previous);
+    if (!validPillBalanceView(previous)) return false;
+  }
+  if (!isPuzzleRecord(view) || typeof view.day !== 'string') return false;
   const { day, done, full, solves, probes, target, pick, reward } = view;
   const date = Date.parse(day);
   const allowed = done ? reportKeys : viewKeys;
@@ -89,7 +102,7 @@ export function validPillBalanceView(view, previous) {
   for (let i = 0; i < probes.length; i++) {
     const probe = probes[i];
     if (
-      !probe ||
+      !isPuzzleRecord(probe) ||
       Object.keys(probe).length !== 3 ||
       !canWeigh(probe, probes.slice(0, i)) ||
       !['left', 'right', 'balanced'].includes(probe.result)
@@ -104,7 +117,8 @@ export function validPillBalanceView(view, previous) {
       !isPill(pick) ||
       !candidates.includes(target) ||
       !isPill(target) ||
-      reward?.exp !== (pick === target ? 10 : 2) ||
+      !isPuzzleRecord(reward) ||
+      reward.exp !== (pick === target ? 10 : 2) ||
       reward.herb !== (pick === target ? 6 : 1) ||
       Object.keys(reward).length !== 2)
   )
@@ -133,10 +147,10 @@ export function validPillBalanceView(view, previous) {
 }
 
 export function pillBalanceRequest(day, move) {
-  const { left, right, pick } = move;
+  const pick = Object.hasOwn(move, 'pick') ? move.pick : undefined;
   const step =
     pick === undefined
-      ? 'probe:' + left.join('') + ':' + right.join('')
+      ? 'probe:' + move.left.join('') + ':' + move.right.join('')
       : 'settle:' + pick;
   return {
     expected_day: day,
@@ -148,7 +162,7 @@ export function pillBalanceRequest(day, move) {
 export const pillBalancePuzzle = {
   slug: 'pill-balance',
   result: 'pill_balance_result',
-  isProbe: (move) => move.pick === undefined,
+  isProbe: (move) => !Object.hasOwn(move, 'pick'),
   request: pillBalanceRequest,
   validate: validPillBalanceView,
   // 读回时另一标签页可能已经称过第二次。只在新增的公开记录中核对原操作。
@@ -158,10 +172,21 @@ export const pillBalancePuzzle = {
       .some((probe) => samePlacement(probe, move));
   },
   validateSubmission(next, start, move) {
-    if (!validPillBalanceView(next, start) || next.day !== start.day)
+    next = dailyPuzzleSnapshot(next);
+    start = dailyPuzzleSnapshot(start);
+    move = dailyPuzzleSnapshot(move);
+    if (
+      !isPuzzleRecord(move) ||
+      !isPuzzleRecord(start) ||
+      start.done ||
+      start.full ||
+      !validPillBalanceView(next, start) ||
+      next.day !== start.day
+    )
       return false;
     if (move.pick !== undefined) return next.done && next.pick === move.pick;
     return (
+      canWeigh(move, start.probes) &&
       !next.done &&
       next.probes.length === start.probes.length + 1 &&
       samePlacement(next.probes.at(-1), move)
