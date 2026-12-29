@@ -298,6 +298,8 @@ import PillBalanceCard from './cave/PillBalanceCard';
 import { pillBalancePuzzle } from './cave/pill_balance';
 import QiSlideCard from './world/QiSlideCard';
 import { qiSlidePuzzle } from './world/qi_slide';
+import LanternHallCard from './world/LanternHallCard';
+import { lanternHallPuzzle } from './world/lantern_hall';
 import CodexHubAdvisorPanel from './CodexHubAdvisorPanel';
 import * as codexHub from './codex_hub_advisor';
 import * as contractsAdvisor from './duel/contracts_advisor';
@@ -8944,4 +8946,15 @@ test('R35-GP 镜像顾问折叠不读快照与时钟，同日心跳零重绘，�
     time.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
+});
+
+test('R35-GS 灵灯照殿折叠零读盘零校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '灵灯照殿',
+    LanternHallCard,
+    lanternHallPuzzle,
+    { initial: [-2, -2, 1, -2, -2, -2, -2, -2, -2, -2, 1, -2, -2, -2, -1, -1] },
+    'wd-lantern',
+    'wd-lantern-grid',
+  );
 });

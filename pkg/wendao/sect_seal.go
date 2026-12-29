@@ -176,7 +176,7 @@ func (ledger sectSealLedger[A, B]) validReceipts(raw gjson.Result, list []Receip
 	switch ledger.name {
 	case "sword_stance":
 		choices = "picks"
-	case "four_palace", "rune_nonogram":
+	case "four_palace", "rune_nonogram", "lantern_hall":
 		choices = "grid"
 	case "jade_sort":
 		choices = "swaps"

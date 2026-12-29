@@ -2299,3 +2299,52 @@ test('R35-GP 镜像顾问在 320px 下单列折行，焦点和双主题文字对
     return [colors['--spar-accent'], colors['--spar-risk']];
   });
 });
+
+test('灵灯照殿四列触控、明暗主题亮格、冲突及提交首帧的对比度达标', () => {
+  const css = breakpointStyles('./world/lantern_hall.css');
+  expect(css['.wd-lantern']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.wd-lantern-grid']).toMatchObject({
+    'grid-template-columns': 'repeat(4, minmax(44px, 1fr))',
+    gap: '5px',
+    width: 'min(100%, 308px)',
+  });
+  expect(css['.wd-lantern button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    transition: 'none',
+  });
+  expect(css['.wd-lantern button:focus-visible'].outline).toContain('solid');
+  expect(css['.wd-lantern button:disabled'].opacity).toBe('1');
+  const palettes = Object.values(css).filter((s) => s['--lh-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    for (const fg of ['ink', 'muted', 'accent', 'warning']) {
+      expectTextContrast(
+        rgbChannels(palette['--lh-' + fg]),
+        rgbChannels(palette['--lh-paper']),
+      );
+    }
+    for (const selector of [
+      '.wd-lantern button',
+      '.wd-lantern button:disabled',
+      ".wd-lantern button[aria-disabled='true']",
+      '.wd-lantern-wall',
+      ".wd-lantern .wd-lantern-cell[data-lit='true']",
+      ".wd-lantern .wd-lantern-cell[aria-pressed='true']",
+      ".wd-lantern .wd-lantern-cell[data-conflict='true']",
+      ".wd-lantern .wd-lantern-wall[data-conflict='true']",
+      '.wd-lantern .wd-lantern-submit:enabled',
+    ]) {
+      const { color, background } = css[selector];
+      expectTextContrast(
+        rgbChannels(palette[color.slice(4, -1)]),
+        rgbChannels(palette[background.slice(4, -1)]),
+      );
+    }
+  }
+});
