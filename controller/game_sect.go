@@ -148,15 +148,27 @@ func newSectSeed() (uint64, error) {
 	return uint64(high)<<32 | uint64(low), err
 }
 
-// 存档解码错误可能包含私有字段路径、原始数值或出错位置的字符。
-func isWendaoSaveDecodeError(err error) bool {
+// 存档解码和校验错误可能包含字段路径或原值，总览和各玩法只返回公开提示。
+func wendaoSaveErrorMessage(err error) string {
 	var field *json.UnmarshalTypeError
 	var syntax *json.SyntaxError
-	return errors.As(err, &field) || errors.As(err, &syntax)
+	switch {
+	case errors.Is(err, wendao.ErrNewerSave):
+		return i18n.MsgGameWendaoNewerSave
+	case errors.Is(err, wendao.ErrStaleState):
+		return i18n.MsgGameWendaoStaleState
+	case errors.Is(err, wendao.ErrInvalidSave), errors.As(err, &field), errors.As(err, &syntax):
+		return i18n.MsgGamePlayFailed
+	}
+	return ""
 }
 
 // respondSectError 把规则包的错误写成响应。
 func respondSectError(c *gin.Context, err error) {
+	if message := wendaoSaveErrorMessage(err); message != "" {
+		common.ApiErrorI18n(c, message)
+		return
+	}
 	switch {
 	case errors.Is(err, wendao.ErrCost):
 		common.ApiErrorI18n(c, i18n.MsgGameSectResources)
@@ -172,18 +184,12 @@ func respondSectError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgGameShopNoItem)
 	case errors.Is(err, wendao.ErrItemLimit):
 		common.ApiErrorI18n(c, i18n.MsgGameShopItemLimit)
-	case errors.Is(err, wendao.ErrNewerSave):
-		common.ApiErrorI18n(c, i18n.MsgGameWendaoNewerSave)
 	case errors.Is(err, wendao.ErrRequestReused):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoRequestReused)
 	case errors.Is(err, wendao.ErrTideChanged):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoTideChanged)
-	case errors.Is(err, wendao.ErrStaleState):
-		common.ApiErrorI18n(c, i18n.MsgGameWendaoStaleState)
 	case errors.Is(err, wendao.ErrBattleMoved):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoBattleMoved)
-	case isWendaoSaveDecodeError(err):
-		common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
 	default:
 		common.ApiError(c, err)
 	}

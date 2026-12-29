@@ -257,13 +257,10 @@ func init() {
 	registerGame(&gameDefinition{Key: wendaoGame, Kind: operation_setting.GameKindSkill,
 		Info: func(ctx *gameContext) (gin.H, error) {
 			abyss, err := riftInfo(ctx)
-			if errors.Is(err, wendao.ErrNewerSave) {
-				return nil, errors.New(i18n.T(ctx.Context, i18n.MsgGameWendaoNewerSave))
-			}
-			if isWendaoSaveDecodeError(err) {
-				return nil, errors.New(i18n.T(ctx.Context, i18n.MsgGamePlayFailed))
-			}
 			if err != nil {
+				if message := wendaoSaveErrorMessage(err); message != "" {
+					return nil, errors.New(i18n.T(ctx.Context, message))
+				}
 				return nil, err
 			}
 			sect, err := sectInfo(ctx)

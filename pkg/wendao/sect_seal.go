@@ -285,10 +285,7 @@ func (ledger sectSealLedger[A, B]) receipts() ([]*Receipt, bool) {
 	}
 	// 仅在存档时间确已跨过保留窗口时，才允许缺少道印指向的收据或前驱。
 	if state != nil {
-		asOf := max(sv.Seen, sv.Hero.Last, sv.Sect.Last)
-		for i := range sv.Receipts {
-			asOf = max(asOf, sv.Receipts[i].At)
-		}
+		asOf := max(sv.Seen, sv.Hero.Last, sv.Sect.Last, sv.latestReceiptAt())
 		day, err := time.Parse(time.DateOnly, state.Day)
 		if err != nil || day.Unix() > sv.Hero.Last || int64(state.Solves) > day.Unix()/86400-sv.Sect.Created/86400+1 ||
 			(len(chain) == 0 && asOf/86400 <= day.Unix()/86400+1) ||

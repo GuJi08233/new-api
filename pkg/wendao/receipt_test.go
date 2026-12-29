@@ -167,6 +167,8 @@ func TestArchivedProbePreservesSaveAfterDailyReceiptExpiry(t *testing.T) {
 			require.Len(t, loaded.BeastLureArchive, 1)
 			assert.Nil(t, loaded.ArrayAlignViewForDay(42, midnight-1, "2024-01-02"))
 			assert.Nil(t, loaded.TowerSealViewForDay(42, midnight-1, "2024-01-02"))
+			require.NotNil(t, loaded.ArrayAlignViewForDay(42, midnight, day))
+			require.NotNil(t, loaded.TowerSealViewForDay(42, midnight, day))
 			_, _, err = loaded.ApplyBeastLure(probe, false, 42, midnight, day)
 			assert.ErrorIs(t, err, ErrReplayed)
 			assert.Equal(t, s.Sect.Res, loaded.Sect.Res)

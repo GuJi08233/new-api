@@ -131,20 +131,32 @@ func TestWendaoSaveValidationErrorsStayPrivate(t *testing.T) {
 	owner := newRelicPlayer(t)
 	visitor := owner.env.player(0, gameTestIpB)
 	const visit = "/api/game/wendao/sect/garden/visit"
+	const arena = "/api/game/wendao/sect/arena"
+	_, err := model.SetSectArenaDefense(owner.user.Id, "[1]", 100)
+	require.NoError(t, err)
+	alliance := &model.SectAlliance{Name: "青云盟", Level: 1}
+	require.NoError(t, owner.env.db.Create(alliance).Error)
+	require.NoError(t, owner.env.db.Create(&model.SectAllianceMember{UserId: owner.user.Id, AllianceId: alliance.Id}).Error)
 	for _, tc := range []struct {
 		raw, message string
 	}{
+		{`{"schema":23,"hero":{"exp":1e999}}`, i18n.MsgGamePlayFailed},
 		{`{"schema":23,"hero":{"beasts":[{"id":1,"kind":"private-kind"}]}}`, i18n.MsgGamePlayFailed},
 		{`{"schema":23,"sect":{"disciples":[{"id":4711},{"id":4711}]}}`, i18n.MsgGamePlayFailed},
 		{`{"schema":23,"array_align":{}}`, i18n.MsgGameWendaoStaleState},
+		{`{"schema":24}`, i18n.MsgGameWendaoNewerSave},
 	} {
 		require.NoError(t, owner.env.db.Model(&model.GameSave{}).
 			Where("user_id = ? AND game = ?", owner.user.Id, wendao.SaveKey).Update("data", tc.raw).Error)
 		want := map[string]any{"success": false, "message": i18n.Translate(i18n.LangEn, tc.message)}
-		assert.Equal(t, want, owner.call(http.MethodGet, "/api/game/wendao", nil))
+		for _, path := range []string{"/api/game/wendao", "/api/game/wendao/sect/market", "/api/game/wendao/sect/alliance", arena} {
+			assert.Equal(t, want, owner.call(http.MethodGet, path, nil), path)
+		}
 		assert.Equal(t, want, owner.call(http.MethodPost, lampProbePath, map[string]any{"request_id": "probe", "expected_day": relicUTC}))
 		assert.Equal(t, want, visitor.call(http.MethodGet, visit+"?user_id="+strconv.Itoa(owner.user.Id), nil))
 		assert.Equal(t, want, visitor.call(http.MethodPost, visit, map[string]any{"user_id": owner.user.Id, "kind": "water", "index": 0}))
+		assert.Equal(t, want, visitor.call(http.MethodGet, arena, nil))
+		assert.Equal(t, want, visitor.call(http.MethodPost, arena+"/start", map[string]any{"opponent": owner.user.Id, "team": []int{1}}))
 		saved, err := model.GetGameSave(owner.user.Id, wendao.SaveKey)
 		require.NoError(t, err)
 		assert.Equal(t, tc.raw, saved)

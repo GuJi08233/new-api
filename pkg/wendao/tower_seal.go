@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package wendao
 
 import (
@@ -529,10 +548,7 @@ func (sv *Save) towerSealReceipts() ([]*Receipt, bool) {
 	}
 	// 存档中可见的最新收据给出清理窗口的下界。前驱仍在窗口时不允许单独删掉它。
 	if state != nil {
-		asOf := max(sv.Seen, sv.Hero.Last, sv.Sect.Last)
-		for i := range sv.Receipts {
-			asOf = max(asOf, sv.Receipts[i].At)
-		}
+		asOf := max(sv.Seen, sv.Hero.Last, sv.Sect.Last, sv.latestReceiptAt())
 		day, err := time.Parse(time.DateOnly, state.Day)
 		if err != nil || day.Unix() > sv.Hero.Last || int64(state.Solves) > day.Unix()/86400-sv.Sect.Created/86400+1 ||
 			(len(chain) == 0 && asOf/86400 <= day.Unix()/86400+1) ||

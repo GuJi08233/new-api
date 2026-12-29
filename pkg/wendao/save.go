@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 // Package wendao 是问道的规则包：宗门经营、主角历练与世界共用的存档。秘境与历练的即时斗法规则在 pkg/doufa；
 // pkg/dungeon 只用于兼容历史功法、法宝与旧存档。
 // 世界设定、名词对照与发游戏币的规则见同目录的 world.md。
@@ -6,6 +25,7 @@ package wendao
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"unsafe"
 
@@ -55,6 +75,9 @@ const SaveSchema = 23
 
 // ErrNewerSave 表示存档是更新版本的程序写的，这个程序不认识其中的一部分，不能读也不能改写。
 var ErrNewerSave = errors.New("wendao: the save was written by a newer version")
+
+// ErrInvalidSave 标记解码或校验失败，保留内部诊断供排查，不能直接返回给玩家。
+var ErrInvalidSave = errors.New("wendao: invalid save")
 
 // Save 是玩家在问道里的全部局外进度。Sect 在开宗立派之前为 nil；Hero 是历练的主角，创建之前为 nil；Rift 是秘境斗法的
 // 局外成长(道韵、天赋、战绩、道具背包)。
@@ -184,6 +207,14 @@ func (s *Save) GrantRiftLoot(r *doufa.Run, day string) Cost {
 
 // ParseSave 读出存档，空字符串是一份新存档；更新版本的程序写的存档返回 ErrNewerSave。
 func ParseSave(data string) (*Save, error) {
+	save, err := parseSave(data)
+	if err == nil || errors.Is(err, ErrNewerSave) || errors.Is(err, ErrStaleState) {
+		return save, err
+	}
+	return nil, fmt.Errorf("%w: %w", ErrInvalidSave, err)
+}
+
+func parseSave(data string) (*Save, error) {
 	save := &Save{}
 	if strings.TrimSpace(data) != "" {
 		if err := common.UnmarshalJsonStr(data, save); err != nil {

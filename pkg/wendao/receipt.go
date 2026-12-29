@@ -252,6 +252,17 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 	}
 }
 
+// 试投等操作只推进收据时间。即使回拨后的普通操作挤出了试投，归档仍能证明清理窗口曾推进到哪一天。
+func (s *Save) latestReceiptAt() int64 {
+	var latest int64
+	for _, list := range append(s.dailyReceiptArchives(), &s.Receipts) {
+		for i := range *list {
+			latest = max(latest, (*list)[i].At)
+		}
+	}
+	return latest
+}
+
 func (s *Save) archivedReceipt(id string) *Receipt {
 	for _, archive := range s.dailyReceiptArchives() {
 		for i := range *archive {

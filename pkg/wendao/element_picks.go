@@ -87,12 +87,8 @@ func (sv *Save) elementBoardDay(userID int, now int64, lastDay string) string {
 		return ""
 	}
 	// 有些操作只记收据，不推进 Seen、Hero.Last 或 Sect.Last。回拨时不能补领旧盘或重放过期奖励。
-	for _, list := range append(sv.dailyReceiptArchives(), &sv.Receipts) {
-		for i := range *list {
-			if (*list)[i].At > now {
-				return ""
-			}
-		}
+	if sv.latestReceiptAt() > now {
+		return ""
 	}
 	day := time.Unix(now, 0).UTC().Format(time.DateOnly)
 	if len(day) != len(time.DateOnly) || lastDay > day {
