@@ -25,6 +25,7 @@ import { I18nextProvider } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
 import en from '../../../../i18n/locales/en.json';
 import PillBalanceCard from './PillBalanceCard';
+import { dailyPuzzleTransport } from '../world/qi_slide';
 import {
   canWeigh,
   pillBalanceRequest,
@@ -635,4 +636,37 @@ test('键盘导航忽略原型上的 Tab，不阻断移出棋盘', async () => {
   }
   expect(preventDefault).not.toHaveBeenCalled();
   expect(trap).not.toHaveBeenCalled();
+});
+
+test('称量请求固定左右盘，选丹保留零值且拒绝不稳定的编号', () => {
+  const draft = structuredClone(first);
+  const request = pillBalanceRequest(day, draft);
+  draft.left[0] = 8;
+  expect(request.left).toEqual(first.left);
+  expect(request.request_id).toBe('pill-balance:' + day + ':probe:012:345');
+  expect(pillBalanceRequest(day, { pick: 0 })).toEqual({
+    expected_day: day,
+    request_id: 'pill-balance:' + day + ':settle:0',
+    pick: 0,
+  });
+  for (const pick of [-1, NaN, Infinity])
+    expect(pillBalanceRequest(day, { pick })).toBeNull();
+});
+
+test('丹号 getter 不能让编号和发送值不一致', () => {
+  const read = mock(() => 7).mockReturnValueOnce(0);
+  const move = Object.defineProperty({}, 'pick', {
+    enumerable: true,
+    get: read,
+  });
+  expect(pillBalanceRequest(day, move)).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('非法动作不发送空请求', async () => {
+  const post = mock();
+  const transport = dailyPuzzleTransport(null, post, 'pill_balance_result');
+  const config = { signal: new AbortController().signal };
+  await transport.post(path + '/settle', null, config);
+  expect(post).not.toHaveBeenCalled();
 });

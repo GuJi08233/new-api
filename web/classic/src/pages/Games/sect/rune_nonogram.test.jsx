@@ -605,3 +605,15 @@ test('数组或标量不能从原型取得日期、历史和奖励', () => {
   expect(trap).not.toHaveBeenCalled();
   expect(results).toEqual([false, false, false]);
 });
+
+test('数织请求编号与实际格子共用提交时的值', () => {
+  const draft = structuredClone(grid);
+  const request = runeNonogramPuzzle.request(day, draft);
+  draft[0][0] = 0;
+  expect(request.grid).toEqual(grid);
+  expect(request.request_id).toBe('rune-nonogram:' + day + ':1000001000010111');
+  for (const bad of [-1, NaN, Infinity]) {
+    draft[0][0] = bad;
+    expect(runeNonogramPuzzle.request(day, draft)).toBeNull();
+  }
+});

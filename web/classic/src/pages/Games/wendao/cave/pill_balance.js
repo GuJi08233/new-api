@@ -27,7 +27,9 @@ const samePan = (a, b) =>
   a.length === b.length && a.every((n) => b.includes(n));
 
 export function canWeigh(placement, probes) {
-  const { left, right } = dailyPuzzleSnapshot(placement) ?? Object.create(null);
+  placement = dailyPuzzleSnapshot(placement);
+  if (!isPuzzleRecord(placement)) return false;
+  const { left, right } = placement;
   probes = dailyPuzzleSnapshot(probes);
   if (
     !Array.isArray(probes) ||
@@ -147,7 +149,13 @@ export function validPillBalanceView(view, previous) {
 }
 
 export function pillBalanceRequest(day, move) {
-  const pick = Object.hasOwn(move, 'pick') ? move.pick : undefined;
+  move = dailyPuzzleSnapshot(move);
+  if (!isPuzzleRecord(move)) return null;
+  const { pick } = move;
+  const fields = Object.keys(move).length;
+  if (pick === undefined) {
+    if (fields !== 2 || !canWeigh(move, [])) return null;
+  } else if (fields !== 1 || !isPill(pick)) return null;
   const step =
     pick === undefined
       ? 'probe:' + move.left.join('') + ':' + move.right.join('')

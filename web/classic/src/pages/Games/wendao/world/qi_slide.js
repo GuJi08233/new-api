@@ -106,6 +106,7 @@ export function dailyPuzzleTransport(get, post, result) {
       };
     },
     async post(url, body, config, active) {
+      if (!body) return null;
       const response = await post(url, body, config, active);
       if (config.signal.aborted) return;
       if (field(response, 'auth') === true)
@@ -126,6 +127,8 @@ export function dailyPuzzleTransport(get, post, result) {
 }
 
 const goal = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+const isTileIndex = (n) =>
+  Number.isInteger(n) && n >= 0 && n <= 8 && !Object.is(n, -0);
 export const qiSlideAdjacent = [
   [1, 3],
   [0, 2, 4],
@@ -152,11 +155,12 @@ export function qiSlideSolved(board) {
 let distances;
 export function qiSlideDistance(initial) {
   initial = dailyPuzzleSnapshot(initial);
-  if (!Array.isArray(initial) || initial.length !== goal.length) return -1;
-  for (const tile of initial) {
-    if (!Number.isInteger(tile) || tile < 0 || tile > 8 || Object.is(tile, -0))
-      return -1;
-  }
+  if (
+    !Array.isArray(initial) ||
+    initial.length !== goal.length ||
+    !initial.every(isTileIndex)
+  )
+    return -1;
   if (!distances) {
     distances = new Map([[goal.join(''), 0]]);
     const queue = [goal];
@@ -185,13 +189,7 @@ export function replayQiSlide(initial, moves) {
   const board = initial.slice();
   let blank = board.indexOf(0);
   for (const move of moves) {
-    if (
-      !Number.isInteger(move) ||
-      Object.is(move, -0) ||
-      move < 0 ||
-      move > 8 ||
-      !qiSlideAdjacent[blank].includes(move)
-    )
+    if (!isTileIndex(move) || !qiSlideAdjacent[blank].includes(move))
       return null;
     [board[blank], board[move]] = [board[move], board[blank]];
     blank = move;
@@ -274,6 +272,7 @@ export function validQiSlideView(view, previous, moves) {
       return false;
   }
   if (moves !== undefined) {
+    moves = dailyPuzzleSnapshot(moves);
     const board = replayQiSlide(initial, moves);
     if (
       elapsed !== 0 ||
@@ -318,6 +317,14 @@ export function validQiSlideView(view, previous, moves) {
 }
 
 export function qiSlideRequest(day, moves) {
+  moves = dailyPuzzleSnapshot(moves);
+  if (
+    !Array.isArray(moves) ||
+    moves.length < 4 ||
+    moves.length > 8 ||
+    !moves.every(isTileIndex)
+  )
+    return null;
   return {
     request_id: `qi-slide:${day}:${moves.join('')}`,
     expected_day: day,

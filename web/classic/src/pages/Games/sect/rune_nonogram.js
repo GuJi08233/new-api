@@ -70,6 +70,9 @@ function four(values, valid) {
   );
 }
 
+const validGrid = (grid) =>
+  four(grid, (row) => four(row, (cell) => Object.is(cell, 0) || cell === 1));
+
 // 每行最多四种排法。只确认有可行解，不保留或显示答案。
 function validClues(rows, cols) {
   const valid = (line) =>
@@ -162,9 +165,7 @@ export function validRuneNonogramView(view, previous, grid) {
       previous.done ||
       previous.full ||
       !done ||
-      !four(grid, (row) =>
-        four(row, (cell) => Object.is(cell, 0) || cell === 1),
-      ) ||
+      !validGrid(grid) ||
       !runeNonogramProgress(view, grid).solved
     )
       return false;
@@ -204,6 +205,8 @@ export const runeNonogramPuzzle = {
   submitPath: '/solve',
   result: 'rune_nonogram_result',
   request(day, grid) {
+    grid = dailyPuzzleSnapshot(grid);
+    if (!validGrid(grid)) return null;
     return {
       request_id: `rune-nonogram:${day}:${grid.flat().join('')}`,
       expected_day: day,

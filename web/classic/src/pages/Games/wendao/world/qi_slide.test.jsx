@@ -619,3 +619,29 @@ test('键盘导航忽略原型上的 Tab，不阻断移出棋盘', async () => {
   expect(preventDefault).not.toHaveBeenCalled();
   expect(trap).not.toHaveBeenCalled();
 });
+
+test('提交校验只使用手顺快照，失效的手顺不能使回执校验抛错', () => {
+  const source = Proxy.revocable(moves, {});
+  source.revoke();
+  expect(validQiSlideView(done, start, source.proxy)).toBe(false);
+  const read = mock(() => {
+    throw Error('unexpected second read');
+  });
+  const steps = new Proxy(moves, {
+    get(target, key) {
+      return key === 'length' ? read() : target[key];
+    },
+  });
+  expect(validQiSlideView(done, start, steps)).toBe(true);
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('玉盘请求编号与实际手顺共用提交时的值', () => {
+  const draft = [...moves];
+  const request = qiSlideRequest(day, draft);
+  draft[0] = 8;
+  expect(request.moves).toEqual(moves);
+  expect(request.request_id).toBe('qi-slide:' + day + ':1478');
+  for (const bad of [-1, NaN, Infinity])
+    expect(qiSlideRequest(day, [bad, ...moves.slice(1)])).toBeNull();
+});
