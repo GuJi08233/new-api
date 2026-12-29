@@ -1637,6 +1637,35 @@ test('R33-FW 日常漏项、长标题和时间可折行，双主题正文与风�
   });
 });
 
+test('R34-GO 宗门周考顾问窄屏单列，保留键盘焦点、减弱动效和双主题 4.5:1 对比度', () => {
+  const file = '../sect/sect_weekly_exam_advisor.css';
+  const styles = breakpointStyles(file);
+  const root = '.sc-exam-advisor';
+  expect(styles[root]).toMatchObject({
+    'container-type': 'inline-size',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' summary']).toMatchObject({
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' summary:focus-visible'].outline).toContain('solid');
+  expect(styles[root + ' li']['flex-wrap']).toBe('wrap');
+  expect(styles[root + ' dl']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  const reduced = breakpointStyles(file, 'media', '(prefers-reduced-motion: reduce)');
+  expect(reduced[root + ' summary svg'].transition).toBe('none');
+  for (const { color, background } of Object.values(styles)) {
+    if (color) expect(['var(--wd-ink)', 'var(--wd-ink-2)']).toContain(color);
+    if (background)
+      expect(['var(--wd-paper)', 'var(--wd-paper-2)']).toContain(background);
+  }
+  expectPaperContrast(() => []);
+});
+
 test('R33-FZ 契约比较卡允许窄屏换行，双主题的优先级和风险提示均可读', () => {
   const styles = breakpointStyles('./duel/contracts_advisor.css');
   const root = '.wd-contracts-advisor';

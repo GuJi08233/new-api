@@ -17,33 +17,52 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getResourceNames } from './text';
+import { dailyField, dailySlots } from './daily';
+import {
+  readWeeklyExamProgress,
+  readWeeklyExamTier,
+} from './sect_weekly_exam_advisor';
+import SectWeeklyExamAdvisorPanel from './SectWeeklyExamAdvisorPanel';
 import './sect_weekly_exam.css';
 
-const subjects = ['garden', 'study', 'patrol', 'alchemy', 'affairs'];
 const resources = ['stone', 'herb', 'ore', 'rep', 'essence'];
 const positiveInteger = (value) => Number.isSafeInteger(value) && value > 0;
 
-function validExamTier(tier, index) {
+function readExamCard(raw, resetAt) {
+  const progress = readWeeklyExamProgress(raw, resetAt);
+  if (!progress) return null;
+  const perfect = dailyField(raw, 'perfect_weeks');
+  const milestones = dailySlots(dailyField(raw, 'milestones'), 3);
+  const rows = dailySlots(dailyField(raw, 'tiers'), 3);
   if (
-    tier?.tier !== index ||
-    !positiveInteger(tier.threshold) ||
-    tier.threshold > 100 ||
-    typeof tier.claimed !== 'boolean' ||
-    typeof tier.claimable !== 'boolean' ||
-    !tier.reward
+    !Number.isSafeInteger(perfect) ||
+    perfect < 0 ||
+    milestones?.length !== 3 ||
+    !milestones.every(positiveInteger) ||
+    rows?.length !== 3
   ) {
-    return false;
+    return null;
   }
-  return (
-    resources.some((key) => positiveInteger(tier.reward[key])) &&
-    resources.every((key) => {
-      const amount = tier.reward[key];
-      return amount === undefined || amount === 0 || positiveInteger(amount);
-    })
-  );
+
+  const tiers = [];
+  for (const [index, row] of rows.entries()) {
+    const tier = readWeeklyExamTier(row, index);
+    if (!tier) return null;
+    const cost = dailyField(row, 'reward');
+    const reward = Object.create(null);
+    for (const key of resources) {
+      const amount = dailyField(cost, key, 0);
+      if (amount === 0) continue;
+      if (!positiveInteger(amount)) return null;
+      reward[key] = amount;
+    }
+    if (!Object.keys(reward).length) return null;
+    tiers.push({ ...tier, reward });
+  }
+  return { ...progress, tiers, perfect_weeks: perfect, milestones };
 }
 
 const mountainGate = (
@@ -65,42 +84,24 @@ const mountainGate = (
   </svg>
 );
 
-const SectWeeklyExamCard = React.memo(function SectWeeklyExamCard({
-  exam,
-  busy,
-  act,
-}) {
+const SectWeeklyExamCard = React.memo(function SectWeeklyExamCard(props) {
   const { t, i18n } = useTranslation();
-  if (
-    typeof exam?.week !== 'string' ||
-    !/^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(exam.week) ||
-    !positiveInteger(exam.reset_at) ||
-    exam.clock_stale ||
-    !Number.isSafeInteger(exam.perfect_weeks) ||
-    exam.perfect_weeks < 0 ||
-    !Number.isInteger(exam.score) ||
-    exam.score < 0 ||
-    exam.score > 100 ||
-    !Array.isArray(exam.sources) ||
-    exam.sources.length !== subjects.length ||
-    !exam.sources.every(
-      (source, i) =>
-        source?.key === subjects[i] &&
-        positiveInteger(source.each) &&
-        positiveInteger(source.max_points) &&
-        Number.isSafeInteger(source.points) &&
-        source.points >= 0 &&
-        source.points <= source.max_points,
-    ) ||
-    !Array.isArray(exam.tiers) ||
-    exam.tiers.length !== 3 ||
-    !exam.tiers.every(validExamTier) ||
-    !Array.isArray(exam.milestones) ||
-    exam.milestones.length !== 3 ||
-    !exam.milestones.every(positiveInteger)
-  ) {
-    return null;
+  const expired = dailyField(props, 'expired') === true;
+  const raw = expired ? null : dailyField(props, 'exam');
+  const resetAt = dailyField(props, 'resetAt');
+  const exam = useMemo(() => readExamCard(raw, resetAt), [raw, resetAt]);
+  // Remove expired scores and controls while the Monday refresh is pending.
+  // Keep the keyed summary mounted so keyboard focus survives the round trip.
+  if (expired) {
+    return (
+      <section className='sc-exam-refresh' aria-busy='true'>
+        <SectWeeklyExamAdvisorPanel key='advisor' exam={null} weekKey='' />
+      </section>
+    );
   }
+  if (!exam) return null;
+  const busy = dailyField(props, 'busy');
+  const act = dailyField(props, 'act');
   const {
     week,
     score,
@@ -157,13 +158,16 @@ const SectWeeklyExamCard = React.memo(function SectWeeklyExamCard({
       <div className='sc-exam-tiers'>
         {tiers.map(({ tier, threshold, reward, claimed, claimable, full }) => {
           const locked = score < threshold;
-          const disabled = busy || claimed || locked || full || !claimable;
+          // A larger reward cannot fit when even a smaller one is blocked.
+          const blocked =
+            full || tiers.some((row) => row.tier < tier && row.full);
+          const disabled = busy || claimed || locked || blocked || !claimable;
           const points = t('wendao.sectWeeklyExam.points', { n: threshold });
           const label = claimed
             ? t('wendao.sectWeeklyExam.claimed')
             : locked
               ? t('wendao.sectWeeklyExam.short', { n: threshold - score })
-              : full
+              : blocked
                 ? t('wendao.sectWeeklyExam.full')
                 : t('wendao.sectWeeklyExam.claim');
           return (
@@ -216,6 +220,7 @@ const SectWeeklyExamCard = React.memo(function SectWeeklyExamCard({
           );
         })}
       </footer>
+      <SectWeeklyExamAdvisorPanel key='advisor' exam={exam} weekKey={week} />
     </section>
   );
 });

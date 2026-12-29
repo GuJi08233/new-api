@@ -98,6 +98,7 @@ import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
 import SectStewardAdvisorPanel from '../sect/SectStewardAdvisorPanel';
 import * as stewardAdvisor from '../sect/sect_steward_advisor';
 import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
+import SectWeeklyExamAdvisorPanel from '../sect/SectWeeklyExamAdvisorPanel';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
 import TribulationAdvisorPanel from './journey/TribulationAdvisorPanel';
@@ -1083,6 +1084,11 @@ test.each([
       info: emptyInfo,
       team: emptyHistory,
     }),
+  ],
+  [
+    'R34-GO 宗门周考冲分与缺项顾问',
+    SectWeeklyExamAdvisorPanel,
+    (watch) => ({ exam: watch(exam, 'sources'), weekKey: exam.week }),
   ],
   [
     '宗门晨报',
