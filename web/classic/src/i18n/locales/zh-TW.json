@@ -21800,6 +21800,20 @@
     "games.doubleback.vertical": "第 {{row}} 列第 {{col}} 欄下方直邊，{{state}}",
     "games.doubleback.violation": "紅色宮區的跨界次數有誤",
     "games.doubleback.visits": "粗線圍出宮區。迴路要進入每一宮兩次、離開兩次，也就是恰好穿越宮界四次。",
-    "games.doubleback.won": "雙進雙出完成！"
+    "games.doubleback.won": "雙進雙出完成！",
+    "games.wendao.transmogAdvisor.title": "幻形收集與解鎖顧問",
+    "games.wendao.transmogAdvisor.pending": "未達標",
+    "games.wendao.transmogAdvisor.unavailable": "目前沒有可核實的外觀紀錄。",
+    "games.wendao.transmogAdvisor.incomplete": "部分紀錄缺失，僅統計已核實的外觀。",
+    "games.wendao.transmogAdvisor.complete": "外觀已全部解鎖，可免費切換，不影響戰力。",
+    "games.wendao.transmogAdvisor.claim": "先免費解鎖「{{name}}」，省下 {{n}} 靈石。",
+    "games.wendao.transmogAdvisor.also": "還可免費解鎖",
+    "games.wendao.transmogAdvisor.protect": "建議在洗煉或熔煉前領取，以免圖鑑進度倒退。",
+    "games.wendao.transmogAdvisor.near": "下個免費目標 · {{name}}",
+    "games.wendao.transmogAdvisor.gear": "只統計放入行囊的鍛造和掉落法器。行囊已滿時自動熔煉的不計入，入袋後熔煉不減少累計件數。",
+    "games.wendao.transmogAdvisor.missing": "可優先收集「{{name}}」。",
+    "games.wendao.transmogAdvisor.save": "還差 {{remaining}}，達標可省 {{n}} 靈石。",
+    "games.wendao.transmogAdvisor.cost": "已核實的提前解鎖最低價 · 「{{name}}」需 {{n}} 靈石。",
+    "games.wendao.transmogAdvisor.afford": "已核實的外觀中，最便宜的「{{name}}」需 {{n}} 靈石，餘額足夠。"
   }
 }

@@ -213,6 +213,45 @@ test('手机导航、页签、弹窗和高频面板的触控高度至少 40px', 
   );
 });
 
+test('衣橱和幻形顾问按钮至少 44px，处理中和余额不足时文字对比度至少 4.5', () => {
+  const wardrobe = breakpointStyles('./journey/transmog_codex.css');
+  const advisor = breakpointStyles('./journey/transmog_advisor.css');
+  const gallery = wardrobe['.wd-tm-gallery button'];
+  const apply = wardrobe['.wd-tm .wd-tm-apply:disabled'];
+  for (const button of [
+    gallery,
+    wardrobe['.wd-tm .wd-tm-toggle'],
+    wardrobe['.wd-tm .wd-tm-apply'],
+    advisor['.jn-transmog-advisor button'],
+  ]) {
+    expect(button['min-height']).toBe('44px');
+  }
+  const luminance = (hex) => {
+    expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
+    const [r, g, b] = hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => {
+        const value = parseInt(pair, 16) / 255;
+        return value <= 0.04045
+          ? value / 12.92
+          : ((value + 0.055) / 1.055) ** 2.4;
+      });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const pressed = wardrobe[".wd-tm-gallery button[aria-pressed='true']"];
+  for (const [fg, bg] of [
+    [apply.color, apply.background],
+    ...[gallery, pressed].flatMap(({ background }) => [
+      [wardrobe['.wd-tm'].color, background],
+      [wardrobe['.wd-tm-gallery small'].color, background],
+    ]),
+  ]) {
+    const [low, high] = [luminance(fg), luminance(bg)].sort((a, b) => a - b);
+    expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 test('Dock 和弹窗避开手势区，横屏短视口仍能滚动到最后一个操作', () => {
   const base = breakpointStyles('./wendao.css');
   const bottom = 'env(safe-area-inset-bottom, 0px)';

@@ -1612,6 +1612,67 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(action).toHaveBeenCalledWith('equip_gear', { index: 42 });
   });
 
+  test('装备页的衣橱和顾问只读一次幻形与余额，损坏图鉴或余额不阻断预览', () => {
+    const store = makeStore();
+    const action = mock();
+    const view = mock(() => ({
+      skins: [{ id: 'crimson_flame', progress: 4, stone: 60, unlocked: false }],
+    }));
+    const broken = mock(() => {
+      throw Error('unavailable');
+    });
+    const hero = {
+      gear_bag: [null],
+      get transmog() {
+        return view();
+      },
+      get affix_codex() {
+        return broken();
+      },
+    };
+    const balance = mock(() => (balance.mock.calls.length === 1 ? 59 : 60));
+    const res = {
+      get stone() {
+        return balance();
+      },
+    };
+    const page = (resources) =>
+      wrap(store, <Gear hero={hero} res={resources} act={action} />);
+    act(() => {
+      rendered = create(page(res));
+    });
+    const find = (props) => rendered.root.findByProps(props);
+    act(() => find({ className: 'wd-tm-toggle' }).props.onClick());
+    act(() =>
+      find({ 'data-testid': 'transmog-advisor-toggle' }).props.onClick(),
+    );
+    const apply = find({ className: 'wd-tm-apply' });
+    expect(apply.props.disabled).toBe(true);
+    expect(find({ 'data-testid': 'transmog-advisor-report' })).toBeDefined();
+    act(() => rendered.update(page(res)));
+    expect(balance).toHaveBeenCalledTimes(1);
+    expect(broken).toHaveBeenCalledTimes(1);
+    act(() => rendered.update(page({ stone: 60 })));
+    expect(apply.props.disabled).toBe(false);
+    act(() =>
+      rendered.update(
+        page({
+          get stone() {
+            return broken();
+          },
+        }),
+      ),
+    );
+    expect(apply.props.disabled).toBe(true);
+    expect(broken).toHaveBeenCalledTimes(2);
+    const invalid = Proxy.revocable({}, {});
+    invalid.revoke();
+    act(() => rendered.update(page(invalid.proxy)));
+    expect(apply.props.disabled).toBe(true);
+    expect(view).toHaveBeenCalledTimes(1);
+    expect(action).not.toHaveBeenCalled();
+  });
+
   test('配装顾问保留行囊缺行警告，原方案按钮能保存、应用和清除且不提交坏方案', async () => {
     const store = makeStore();
     const action = mock(async () => true);

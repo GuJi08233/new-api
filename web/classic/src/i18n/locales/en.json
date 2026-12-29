@@ -21918,6 +21918,20 @@
     "games.doubleback.vertical": "Row {{row}}, column {{col}}, edge below, {{state}}",
     "games.doubleback.violation": "Check the crossings in red regions",
     "games.doubleback.visits": "Thick lines enclose regions. Enter and leave each region twice, crossing its boundary exactly four times.",
-    "games.doubleback.won": "Double Back solved!"
+    "games.doubleback.won": "Double Back solved!",
+    "games.wendao.transmogAdvisor.title": "Skin collection and unlock guide",
+    "games.wendao.transmogAdvisor.pending": "Goal unmet",
+    "games.wendao.transmogAdvisor.unavailable": "No skin records could be verified.",
+    "games.wendao.transmogAdvisor.incomplete": "Some records are missing. Only verified skins are counted.",
+    "games.wendao.transmogAdvisor.complete": "All skins unlocked. Switch freely without affecting combat power.",
+    "games.wendao.transmogAdvisor.claim": "Unlock {{name}} for free first and save {{n}} spirit stones.",
+    "games.wendao.transmogAdvisor.also": "Also free to unlock",
+    "games.wendao.transmogAdvisor.protect": "Claim before rerolling or smelting gear, as either can reduce codex progress.",
+    "games.wendao.transmogAdvisor.near": "Next free unlock · {{name}}",
+    "games.wendao.transmogAdvisor.gear": "Only forged gear and drops added to your bag count. Auto-smelted drops don’t count. Smelting later won’t reduce the total.",
+    "games.wendao.transmogAdvisor.missing": "Try collecting {{name}} next.",
+    "games.wendao.transmogAdvisor.save": "{{remaining}} to go. Meet the goal to save {{n}} spirit stones.",
+    "games.wendao.transmogAdvisor.cost": "Lowest known early unlock price · {{name}} costs {{n}} spirit stones.",
+    "games.wendao.transmogAdvisor.afford": "You have enough for the cheapest verified early unlock, {{name}}, at {{n}} spirit stones."
   }
 }

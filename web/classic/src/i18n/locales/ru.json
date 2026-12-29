@@ -21824,6 +21824,20 @@
     "games.doubleback.vertical": "Строка {{row}}, столбец {{col}}, отрезок снизу, {{state}}",
     "games.doubleback.violation": "Проверьте пересечения границ красных областей",
     "games.doubleback.visits": "Толстые линии разделяют области. В каждую область нужно дважды войти и дважды выйти, пересекая её границу ровно четыре раза.",
-    "games.doubleback.won": "«Двойной проход» пройден!"
+    "games.doubleback.won": "«Двойной проход» пройден!",
+    "games.wendao.transmogAdvisor.title": "Советы по сбору и открытию обликов",
+    "games.wendao.transmogAdvisor.pending": "Цель не достигнута",
+    "games.wendao.transmogAdvisor.unavailable": "Нет подтверждённых данных об обликах.",
+    "games.wendao.transmogAdvisor.incomplete": "Часть данных отсутствует. Учтены только подтверждённые облики.",
+    "games.wendao.transmogAdvisor.complete": "Все облики открыты. Менять их можно бесплатно, на силу это не влияет.",
+    "games.wendao.transmogAdvisor.claim": "Сначала бесплатно откройте «{{name}}» и сэкономьте {{n}} духовных камней.",
+    "games.wendao.transmogAdvisor.also": "Также можно открыть бесплатно",
+    "games.wendao.transmogAdvisor.protect": "Получите облики до перековки свойств или переплавки снаряжения, иначе прогресс в справочнике может снизиться.",
+    "games.wendao.transmogAdvisor.near": "Следующая бесплатная цель · {{name}}",
+    "games.wendao.transmogAdvisor.gear": "Выкованные и найденные вещи засчитываются при попадании в сумку. Автопереплавка при полной сумке не даёт прогресса. Переплавка позже его не снижает.",
+    "games.wendao.transmogAdvisor.missing": "Начните со сбора «{{name}}».",
+    "games.wendao.transmogAdvisor.save": "До цели осталось {{remaining}}. Достигнув её, вы сэкономите {{n}} духовных камней.",
+    "games.wendao.transmogAdvisor.cost": "Из известных обликов дешевле всего открыть заранее «{{name}}» за {{n}} духовных камней.",
+    "games.wendao.transmogAdvisor.afford": "Дешевле всего открыть заранее «{{name}}» за {{n}} духовных камней. У вас достаточно камней."
   }
 }

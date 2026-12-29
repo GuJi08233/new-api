@@ -303,6 +303,13 @@ test.each([
   ['journey', 'StatAdvisorPanel', 'stat_advisor', '.jn-stat-advisor', 'button'],
   ['journey', 'BuildAdvisorPanel', 'build_advisor', '.jn-build-advisor', 'button'],
   ['journey', 'GearAdvisorPanel', 'gear_advisor', '.jn-gear-advisor', 'button'],
+  [
+    'journey',
+    'TransmogAdvisorPanel',
+    'transmog_advisor',
+    '.jn-transmog-advisor',
+    'button',
+  ],
   ['journey', 'MapAdvisorPanel', 'map_advisor', '.jn-map-advisor', 'button'],
   [
     'journey',
@@ -364,7 +371,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['almanac_advisor', 'haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
+        if (['almanac_advisor', 'haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'collection_advisor', 'transmog_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -470,7 +477,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -755,6 +762,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
     'wendao/journey/gear_advisor.test.jsx',
+    'wendao/journey/TransmogAdvisorPanel.jsx',
+    'wendao/journey/transmog_advisor.js',
+    'wendao/journey/transmog_advisor.test.jsx',
     'wendao/journey/CollectionAdvisorPanel.jsx',
     'wendao/journey/collection_advisor.js',
     'wendao/journey/collection_advisor.test.jsx',
@@ -1195,6 +1205,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/build_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
+    'wendao/journey/TransmogAdvisorPanel.jsx',
+    'wendao/journey/transmog_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',
     'wendao/journey/collection_advisor.js',
     'wendao/journey/ActivityAdvisorPanel.jsx',

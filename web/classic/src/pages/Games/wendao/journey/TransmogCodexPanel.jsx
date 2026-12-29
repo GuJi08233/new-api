@@ -17,9 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getEquipQualityText } from '../cave/text';
+import TransmogAdvisorPanel from './TransmogAdvisorPanel';
+import { readAffixCodex, readTransmogView } from './transmog_advisor';
 import './transmog_codex.css';
 
 // Each motif is one side of the blade, reflected across the fuller.
@@ -38,12 +40,12 @@ const motifs = {
 };
 
 export function transmogName(t, id) {
-  if (!Object.hasOwn(motifs, id)) return '';
+  if (typeof id !== 'string' || !Object.hasOwn(motifs, id)) return '';
   return t(`wendao.transmog.skin.${id}`);
 }
 
 export function TransmogBadge({ id }) {
-  if (!Object.hasOwn(motifs, id)) return null;
+  if (typeof id !== 'string' || !Object.hasOwn(motifs, id)) return null;
   return (
     <span className='wd-tm-badge' data-skin={id} aria-hidden='true'>
       <svg viewBox='0 0 96 96' fill='currentColor'>
@@ -131,9 +133,9 @@ function AffixCodex({ codex, done, total }) {
 }
 
 export default function TransmogCodexPanel({
-  view,
-  codex,
-  stone = 0,
+  view: rawView,
+  codex: rawCodex,
+  stone: balance,
   busy,
   act,
 }) {
@@ -142,17 +144,21 @@ export default function TransmogCodexPanel({
   const [preview, setPreview] = useState(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-  if (!view?.skins?.length || !codex?.families || !codex.qualities) return null;
+  const view = useMemo(() => readTransmogView(rawView), [rawView]);
+  const codex = useMemo(() => readAffixCodex(rawCodex), [rawCodex]);
+  if (!view.skins.length) return null;
 
   const { equipped, skins } = view;
+  const stone = Number.isSafeInteger(balance) && balance >= 0 ? balance : 0;
   const selected =
     skins.find((skin) => skin.id === (preview || equipped)) || skins[0];
   const wearing = selected.id === equipped;
   const paid = !selected.unlocked && selected.stone > 0;
   const short = paid && stone < selected.stone;
-  const blocked = pending || busy || !act || wearing || short;
-  const done = codex.family_count + codex.quality_count;
-  const total = codex.families.length + codex.qualities.length;
+  const blocked =
+    pending || busy || typeof act !== 'function' || wearing || short;
+  const done = codex && codex.family_count + codex.quality_count;
+  const total = codex && codex.families.length + codex.qualities.length;
 
   let label;
   if (pending) label = t('wendao.transmog.pending');
@@ -190,8 +196,13 @@ export default function TransmogCodexPanel({
         <span>
           <strong>{t('wendao.transmog.title')}</strong>
           <span>
-            {transmogName(t, equipped)} · {t('wendao.transmog.codex')} {done}/
-            {total}
+            {transmogName(t, equipped)}
+            {codex && (
+              <>
+                {equipped && ' · '}
+                {t('wendao.transmog.codex')} {done}/{total}
+              </>
+            )}
           </span>
         </span>
         <span aria-hidden='true'>{open ? '▴' : '▾'}</span>
@@ -205,7 +216,7 @@ export default function TransmogCodexPanel({
               {selected.target > 0 ? (
                 <p>
                   {t(`wendao.transmog.goal.${selected.id}`)} ·{' '}
-                  {selected.progress}/{selected.target}
+                  {selected.progress ?? '—'}/{selected.target}
                 </p>
               ) : (
                 <p>{t('wendao.transmog.default')}</p>
@@ -252,7 +263,8 @@ export default function TransmogCodexPanel({
             })}
           </div>
           <p>{t('wendao.transmog.hint')}</p>
-          <AffixCodex codex={codex} done={done} total={total} />
+          <TransmogAdvisorPanel view={view} codex={codex} stone={stone} />
+          {codex && <AffixCodex codex={codex} done={done} total={total} />}
         </div>
       )}
     </section>

@@ -56,6 +56,9 @@ import BuildAdvisorPanel from './journey/BuildAdvisorPanel';
 import * as journeyBuildAdvisor from './journey/build_advisor';
 import GearAdvisorPanel from './journey/GearAdvisorPanel';
 import * as gearAdvisor from './journey/gear_advisor';
+import TransmogCodexPanel from './journey/TransmogCodexPanel';
+import TransmogAdvisorPanel from './journey/TransmogAdvisorPanel';
+import * as transmogAdvisor from './journey/transmog_advisor';
 import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
 import { stepsAdvisorView } from './journey/steps_advisor';
 import TribulationPrepCard from './journey/TribulationPrepCard';
@@ -2798,6 +2801,101 @@ test('炼器顾问折叠零派生，父级心跳零重绘，静态库存、炉�
     act(() => find('toggle').props.onClick());
     act(() => tree.update(page(initial)));
     expect(derive).toHaveBeenCalledTimes(1 + updates.length);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('幻形顾问折叠零派生，展开后忽略衣橱心跳和预览，灵石与解锁变化刷新建议', () => {
+  const clock = testClock();
+  const render = spyOn(TransmogAdvisorPanel, 'type');
+  const derive = spyOn(transmogAdvisor, 'deriveTransmogAdvisor');
+  const view = {
+    equipped: 'azure_frost',
+    skins: [
+      { id: 'azure_frost', unlocked: true },
+      {
+        id: 'crimson_flame',
+        unlocked: false,
+        progress: 3,
+        target: 5,
+        stone: 60,
+      },
+    ],
+  };
+  function Parent({ value, stone }) {
+    const second = useWendaoNow();
+    return (
+      <>
+        <time>{second}</time>
+        <TransmogCodexPanel
+          view={value}
+          stone={stone}
+          busy={second % 2 === 0}
+          act={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (stone, value = view) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent value={value} stone={stone} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(59));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'transmog-advisor-' + id });
+    act(() =>
+      tree.root.findByProps({ className: 'wd-tm-toggle' }).props.onClick(),
+    );
+    expect(byId('toggle').props['aria-expanded']).toBe(false);
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => byId('toggle').props.onClick());
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = byId('report').props;
+    render.mockClear();
+    act(() => {
+      tree.root
+        .findByProps({ role: 'group' })
+        .findAllByType('button')[1]
+        .props.onClick();
+    });
+    for (let sec = 2; sec <= 4; sec++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + sec),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(byId('report').props).toBe(report);
+    }
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(60)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(byId('report').props).not.toBe(report);
+    const unlocked = {
+      ...view,
+      skins: [view.skins[0], { ...view.skins[1], unlocked: true, stone: 0 }],
+    };
+    act(() => tree.update(page(0, unlocked)));
+    expect(derive).toHaveBeenCalledTimes(3);
+    act(() => byId('toggle').props.onClick());
+    act(() => tree.update(page(59)));
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(3);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

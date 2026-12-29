@@ -21804,6 +21804,20 @@
     "games.doubleback.vertical": "Ligne {{row}}, colonne {{col}}, segment en dessous, {{state}}",
     "games.doubleback.violation": "Vérifiez les passages dans les régions rouges",
     "games.doubleback.visits": "Les traits épais délimitent les régions. Entrez et sortez deux fois de chaque région, en franchissant sa frontière exactement quatre fois.",
-    "games.doubleback.won": "Double passage réussi !"
+    "games.doubleback.won": "Double passage réussi !",
+    "games.wendao.transmogAdvisor.title": "Guide de collection et de déblocage des apparences",
+    "games.wendao.transmogAdvisor.pending": "Objectif à atteindre",
+    "games.wendao.transmogAdvisor.unavailable": "Aucune apparence n’a pu être vérifiée.",
+    "games.wendao.transmogAdvisor.incomplete": "Certaines données manquent. Seules les apparences vérifiées sont comptées.",
+    "games.wendao.transmogAdvisor.complete": "Toutes les apparences sont débloquées. Changez-en gratuitement sans modifier votre puissance.",
+    "games.wendao.transmogAdvisor.claim": "Débloquez d’abord {{name}} gratuitement pour économiser {{n}} pierres spirituelles.",
+    "games.wendao.transmogAdvisor.also": "Autres apparences gratuites",
+    "games.wendao.transmogAdvisor.protect": "Récupérez-les avant de modifier les affixes ou de fondre votre équipement, car votre progression peut diminuer.",
+    "games.wendao.transmogAdvisor.near": "Prochain déblocage gratuit · {{name}}",
+    "games.wendao.transmogAdvisor.gear": "Seuls les objets forgés ou trouvés qui entrent dans le sac comptent. Les objets fondus faute de place sont exclus. Les fondre plus tard ne réduit pas le total.",
+    "games.wendao.transmogAdvisor.missing": "Essayez de collectionner « {{name}} » en priorité.",
+    "games.wendao.transmogAdvisor.save": "Encore {{remaining}} pour atteindre l’objectif et économiser {{n}} pierres spirituelles.",
+    "games.wendao.transmogAdvisor.cost": "Prix anticipé le plus bas connu · {{name}} coûte {{n}} pierres spirituelles.",
+    "games.wendao.transmogAdvisor.afford": "Vous avez les {{n}} pierres spirituelles nécessaires pour débloquer {{name}} en avance. C’est le tarif le plus bas vérifié."
   }
 }

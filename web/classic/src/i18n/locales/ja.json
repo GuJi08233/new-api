@@ -21764,6 +21764,20 @@
     "games.doubleback.vertical": "{{row}} 行目、{{col}} 列目から下に伸びる辺、{{state}}",
     "games.doubleback.violation": "赤い部屋の境界を横切る本数を確認しましょう",
     "games.doubleback.visits": "太線で囲まれた部屋には二度入り、二度出ます。つまり、どの部屋も境界を横切る線がちょうど四本になります。",
-    "games.doubleback.won": "ダブルバック完成！"
+    "games.doubleback.won": "ダブルバック完成！",
+    "games.wendao.transmogAdvisor.title": "外観収集と解放の手引き",
+    "games.wendao.transmogAdvisor.pending": "未達成の目標",
+    "games.wendao.transmogAdvisor.unavailable": "確認できる外観の記録がありません。",
+    "games.wendao.transmogAdvisor.incomplete": "一部の記録がないため、確認できた外観のみを集計しています。",
+    "games.wendao.transmogAdvisor.complete": "すべての外観を解放しました。変更は無料で、戦力には影響しません。",
+    "games.wendao.transmogAdvisor.claim": "まず「{{name}}」を無料で解放すると、霊石を{{n}}個節約できます。",
+    "games.wendao.transmogAdvisor.also": "こちらも無料で解放できます",
+    "games.wendao.transmogAdvisor.protect": "効果の再抽選や分解で図鑑の進捗が戻る前に受け取りましょう。",
+    "games.wendao.transmogAdvisor.near": "次の無料解放の目標 · {{name}}",
+    "games.wendao.transmogAdvisor.gear": "鍛造品も戦利品も、袋に入った法器だけが対象です。満杯で自動分解された分は含まず、入手後に分解しても累計は減りません。",
+    "games.wendao.transmogAdvisor.missing": "「{{name}}」から集めてみましょう。",
+    "games.wendao.transmogAdvisor.save": "あと{{remaining}}で達成すると、霊石を{{n}}個節約できます。",
+    "games.wendao.transmogAdvisor.cost": "確認できた中で先に解放する費用が最も安いのは「{{name}}」で、霊石が{{n}}個必要です。",
+    "games.wendao.transmogAdvisor.afford": "確認できた中で最も安い「{{name}}」の先行解放に必要な霊石{{n}}個が足りています。"
   }
 }

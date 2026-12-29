@@ -1,0 +1,142 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-transmog-advisor {
+  --tm-paper: #fff9ec;
+  --tm-inset: #e3f1e9;
+  --tm-ink: #40352a;
+  --tm-jade: #125748;
+  --tm-gold: #79470e;
+  --tm-line: #beaa7a;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--tm-line);
+  border-radius: 10px;
+  color: var(--tm-ink);
+  background: var(--tm-paper);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .jn-transmog-advisor,
+html.dark .jn-transmog-advisor {
+  --tm-paper: #17283a;
+  --tm-inset: #203e44;
+  --tm-ink: #e4eef4;
+  --tm-jade: #9bead6;
+  --tm-gold: #ffda92;
+  --tm-line: #867452;
+}
+
+.jn-transmog-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+  color: var(--tm-jade);
+  background: var(--tm-paper);
+  font: inherit;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.jn-transmog-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  color: inherit;
+  font-size: 15px;
+}
+
+.jn-transmog-advisor button:hover {
+  background: var(--tm-inset);
+}
+
+.jn-transmog-advisor button:focus-visible {
+  outline: 2px solid var(--tm-jade);
+  outline-offset: -3px;
+}
+
+.jn-transmog-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.jn-transmog-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-transmog-report,
+.jn-transmog-next,
+.jn-transmog-price {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
+.jn-transmog-report {
+  padding: 0 10px 10px;
+  gap: 8px;
+}
+
+.jn-transmog-counts {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  border-top: 1px solid var(--tm-line);
+  padding-top: 8px;
+}
+
+.jn-transmog-report b {
+  color: var(--tm-gold);
+}
+
+.jn-transmog-next {
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--tm-jade);
+  border-radius: 6px;
+  background: var(--tm-inset);
+}
+
+.jn-transmog-next b {
+  color: var(--tm-jade);
+  font-size: 14px;
+}
+
+[data-motion='lite'] .jn-transmog-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-transmog-advisor button svg {
+    transition: none;
+  }
+}

@@ -22292,6 +22292,20 @@
     "games.doubleback.vertical": "Hàng {{row}}, cột {{col}}, cạnh bên dưới, {{state}}",
     "games.doubleback.violation": "Kiểm tra số lần qua biên của các vùng màu đỏ",
     "games.doubleback.visits": "Nét đậm bao quanh từng vùng. Đi vào và đi ra mỗi vùng hai lần, tức là cắt đường biên của vùng đó đúng bốn lần.",
-    "games.doubleback.won": "Đã giải xong Hai lượt vào ra!"
+    "games.doubleback.won": "Đã giải xong Hai lượt vào ra!",
+    "games.wendao.transmogAdvisor.title": "Hướng dẫn sưu tầm và mở ngoại hình",
+    "games.wendao.transmogAdvisor.pending": "Chưa đạt mục tiêu",
+    "games.wendao.transmogAdvisor.unavailable": "Chưa có dữ liệu ngoại hình nào có thể xác minh.",
+    "games.wendao.transmogAdvisor.incomplete": "Thiếu một số dữ liệu. Chỉ tính các ngoại hình đã xác minh.",
+    "games.wendao.transmogAdvisor.complete": "Đã mở tất cả ngoại hình. Đổi miễn phí và không ảnh hưởng đến chiến lực.",
+    "games.wendao.transmogAdvisor.claim": "Mở miễn phí {{name}} trước để tiết kiệm {{n}} linh thạch.",
+    "games.wendao.transmogAdvisor.also": "Cũng có thể mở miễn phí",
+    "games.wendao.transmogAdvisor.protect": "Hãy nhận trước khi tẩy luyện hoặc nấu chảy pháp khí vì tiến độ bộ sưu tập có thể giảm.",
+    "games.wendao.transmogAdvisor.near": "Mục tiêu mở miễn phí tiếp theo · {{name}}",
+    "games.wendao.transmogAdvisor.gear": "Chỉ tính pháp khí rèn hoặc nhặt được đã vào túi. Pháp khí tự động bị nấu chảy khi đầy túi không được tính. Nấu chảy sau đó không làm giảm tổng số.",
+    "games.wendao.transmogAdvisor.missing": "Hãy ưu tiên thu thập {{name}}.",
+    "games.wendao.transmogAdvisor.save": "Còn thiếu {{remaining}}. Đạt mục tiêu để tiết kiệm {{n}} linh thạch.",
+    "games.wendao.transmogAdvisor.cost": "Giá mở sớm thấp nhất đã xác minh · {{name}} cần {{n}} linh thạch.",
+    "games.wendao.transmogAdvisor.afford": "Bạn có đủ {{n}} linh thạch để mở sớm {{name}}, lựa chọn rẻ nhất trong số các ngoại hình đã xác minh."
   }
 }

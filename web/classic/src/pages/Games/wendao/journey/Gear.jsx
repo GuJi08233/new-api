@@ -41,6 +41,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useDungeonText } from '../../dungeon/parts';
 import { CostChips, canAfford } from '../../sect/parts';
+import { RESOURCES } from '../../sect/text';
 import {
   EQUIP_SET_RULES,
   EQUIP_SLOTS,
@@ -85,6 +86,7 @@ import GearAdvisorPanel from './GearAdvisorPanel';
 import { gearAdvisorView, gearPageBag, readableGear } from './gear_advisor';
 import GearRatingCard from './GearRatingCard';
 import TransmogCodexPanel from './TransmogCodexPanel';
+import { readGearField } from './transmog_advisor';
 import { getKeyText } from './text';
 
 const SLOT_ICONS = {
@@ -109,7 +111,7 @@ const formatModTags = (mods, t) => {
 const Gear = React.memo(function Gear({
   info: journeyInfo,
   hero: snapshot,
-  res,
+  res: resources,
   rare,
   busy,
   act,
@@ -122,6 +124,25 @@ const Gear = React.memo(function Gear({
   const text = useDungeonText();
   const shell = useContext(WendaoContext);
   const hero = snapshot ?? {};
+  const { view, codex } = useMemo(
+    () => ({
+      view: readGearField(snapshot, 'transmog'),
+      codex: readGearField(snapshot, 'affix_codex'),
+    }),
+    [snapshot],
+  );
+  // The wardrobe and all cost checks on this page share one balance snapshot.
+  const res = useMemo(() => {
+    if (!resources || typeof resources !== 'object') return null;
+    const stock = {};
+    for (const key of RESOURCES) {
+      const amount = readGearField(resources, key);
+      if (amount !== undefined)
+        stock[key] =
+          Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
+    }
+    return stock;
+  }, [resources]);
   const info = journeyInfo ?? {};
   const effectiveRare = rare ?? shell?.heroState?.rare;
   const [workbenchOpen, setWorkbenchOpen] = useState(Boolean(initialSelection));
@@ -152,8 +173,10 @@ const Gear = React.memo(function Gear({
     (refineBonus.hp > 0 || refineBonus.block > 0 || refineBonus.strength > 0);
 
   const gearBag = useMemo(() => gearPageBag(hero.gear_bag), [hero.gear_bag]);
-  const gearHero =
-    gearBag === hero.gear_bag ? hero : { ...hero, gear_bag: gearBag };
+  const gearHero = useMemo(
+    () => ({ gear_bag: gearBag, equip: hero.equip }),
+    [gearBag, hero.equip],
+  );
   const equipMap = hero.equip || {};
   const equipSummary = hero.equip_summary || {
     equipped: {},
@@ -293,8 +316,8 @@ const Gear = React.memo(function Gear({
         />
       )}
       <TransmogCodexPanel
-        view={hero.transmog}
-        codex={hero.affix_codex}
+        view={view}
+        codex={codex}
         stone={res?.stone}
         busy={busy || !!hero.battle}
         act={act}
