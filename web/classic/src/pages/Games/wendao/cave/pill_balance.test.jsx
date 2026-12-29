@@ -203,6 +203,27 @@ test('折叠不读盘，移动、移回、满盘、清空和忙碌时都不会�
   expect(post).not.toHaveBeenCalled();
 });
 
+test('后台刷新恢复原丹药焦点，用户移到卡片外后不抢回焦点', async () => {
+  const body = {};
+  const doc = { body, activeElement: body };
+  const pill = { ownerDocument: doc, isConnected: true, focus: mock() };
+  const props = { get: async () => ({ data: initial }), post: mock() };
+  render(props);
+  await toggle();
+  for (const destination of [body, {}]) {
+    doc.activeElement = pill;
+    find('session').props.onFocusCapture({ target: pill });
+    render({ ...props, busy: true });
+    pill.disabled = pills()[0].props.disabled;
+    find('session').props.onBlurCapture({ target: pill });
+    doc.activeElement = destination;
+    pill.disabled = false;
+    render(props);
+    expect(pill.focus).toHaveBeenCalledTimes(destination === body ? 1 : 0);
+    pill.focus.mockClear();
+  }
+});
+
 test('两次称量后选丹，方向键移动，键盘提交聚焦候选与战报，双击只写一次', async () => {
   const pending = Promise.withResolvers();
   const post = mock(async () => reply(done))

@@ -303,6 +303,7 @@ function BalanceBoard({ view, locked, submit, focusTarget }) {
 function BalanceSession(props) {
   const { t } = useTranslation();
   const submitter = useRef(null);
+  const focused = useRef(null);
   const focusTarget = useRef(null);
   const { view, loading, error, expired, session } = useDailySeal(
     props,
@@ -310,14 +311,21 @@ function BalanceSession(props) {
     t('games.wendao.pillBalance.retry'),
   );
   useLayoutEffect(() => {
-    const button = submitter.current;
-    if (!button || (loading && !expired)) return;
+    const submitted = submitter.current;
+    const button = submitted ?? focused.current;
+    if (!button || ((loading || props.busy) && !expired)) return;
     submitter.current = null;
     const { body, activeElement } = button.ownerDocument;
-    if (activeElement !== body && activeElement !== button) return;
-    if (error && button.isConnected && !button.disabled) button.focus();
-    else focusTarget.current?.focus();
-  }, [view, loading, expired, error]);
+    if (activeElement !== body && activeElement !== button) {
+      focused.current = null;
+      return;
+    }
+    if ((!submitted || error) && button.isConnected && !button.disabled) {
+      button.focus();
+    } else {
+      focusTarget.current?.focus();
+    }
+  }, [view, loading, expired, error, props.busy]);
 
   if (expired)
     return (
@@ -331,7 +339,17 @@ function BalanceSession(props) {
     balanced: t('games.wendao.pillBalance.balanced'),
   };
   return (
-    <div className='cv-balance-session' aria-busy={loading}>
+    <div
+      className='cv-balance-session'
+      aria-busy={loading}
+      onFocusCapture={(event) => {
+        focused.current = event.target;
+      }}
+      onBlurCapture={(event) => {
+        // 后台读盘会暂时禁用控件。只有主动离开时才放弃恢复焦点。
+        if (!event.target.disabled) focused.current = null;
+      }}
+    >
       {view && !view.done && <p>{t('games.wendao.pillBalance.rules')}</p>}
       {view && !view.full && (
         <BalanceBoard
