@@ -1008,6 +1008,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/ArrayAlignCard.jsx',
     'sect/array_align.js',
     'sect/array_align.test.jsx',
+    'wendao/doufa/SwordStanceCard.jsx',
+    'wendao/doufa/sword_stance.js',
+    'wendao/doufa/sword_stance.test.jsx',
     'sect/BellChimeCard.jsx',
     'sect/bell_chime.js',
     'sect/bell_chime.test.jsx',
@@ -1106,6 +1109,7 @@ test.each([
   ['sect', 'MarketAppraiseCard', 'market_appraise', '.sc-appraise'],
   ['sect', 'ArrayAlignCard', 'array_align', '.sc-array-align'],
   ['sect', 'BellChimeCard', 'bell_chime', '.sc-bell-chime'],
+  ['wendao/doufa', 'SwordStanceCard', 'sword_stance', '.df-sword'],
 ])(
   '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
   (dir, component, name, selector) => {
@@ -1122,9 +1126,10 @@ test.each([
       'tower_seal',
       'array_align',
       'bell_chime',
+      'sword_stance',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (name === 'array_align' || name === 'bell_chime')
+    if (['array_align', 'bell_chime', 'sword_stance'].includes(name))
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -1274,6 +1279,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/ArrayAlignCard.jsx',
     'sect/array_align.js',
     'sect/array_align.test.jsx',
+    'wendao/doufa/SwordStanceCard.jsx',
+    'wendao/doufa/sword_stance.js',
+    'wendao/doufa/sword_stance.test.jsx',
     'sect/BellChimeCard.jsx',
     'sect/bell_chime.js',
     'sect/bell_chime.test.jsx',
@@ -1480,6 +1488,7 @@ test.each([
     ['.mr-channel', '.mr-node-disc', '.mr-card'],
   ],
   ['wendao/doufa/spar_bounty', '.df-spar'],
+  ['wendao/doufa/sword_stance', '.df-sword', ['.df-sword button']],
   ['wendao/doufa/build_guide', '.wd-build-guide'],
   ['wendao/doufa/beast_synergy', '.df-synergy'],
   ['wendao/cave/alchemy_codex', '.ac-panel'],

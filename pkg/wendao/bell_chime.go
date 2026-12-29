@@ -1,11 +1,9 @@
 package wendao
 
 import (
-	"crypto/hmac"
 	"encoding/hex"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -61,23 +59,10 @@ func loadBellChimeKeys() bellChimeKeyList {
 	return loadDailySealKeys("WENDAO_BELL_CHIME_PREVIOUS_KEYS")
 }
 
-func bellChimeMAC(key string, userID int, domain, payload string) string {
-	return common.GenerateHMACWithKey([]byte(key), fmt.Sprintf("wendao:bell-chime:v1:%s:%d:%s", domain, userID, payload))
-}
-
-func (keys bellChimeKeyList) verify(userID int, domain, payload, signature string) bool {
-	for _, key := range keys {
-		if hmac.Equal([]byte(signature), []byte(bellChimeMAC(key, userID, domain, payload))) {
-			return true
-		}
-	}
-	return false
-}
-
 func (keys bellChimeKeyList) board(userID int, day string) ([5]int, int) {
 	n := len(bellChimeBoards)
 	for block := 0; ; block++ {
-		digest, _ := hex.DecodeString(bellChimeMAC(keys[len(keys)-1], userID, "board", fmt.Sprintf("%s:%d", day, block)))
+		digest, _ := hex.DecodeString(sectSealMAC("bell_chime", keys[len(keys)-1], userID, "board", fmt.Sprintf("%s:%d", day, block)))
 		for _, sample := range digest {
 			if int(sample) < 256/n*n {
 				initial := bellChimeBoards[int(sample)%n]
@@ -197,26 +182,11 @@ func newBellChimeView(day string, solves int, initial [5]int, opt int) *BellChim
 	return v
 }
 
-func hasBellChimeKey(data string) bool {
-	if strings.Contains(data, `\u`) || strings.Contains(data, "ſ") {
-		return true
-	}
-	for {
-		before, after, ok := strings.Cut(data, "_")
-		if !ok {
-			return false
-		}
-		if len(before) >= 5 && len(after) >= 5 && strings.EqualFold(before[len(before)-5:], `"bell`) && strings.EqualFold(after[:5], "chime") {
-			return true
-		}
-		data = after
-	}
-}
-
 func (sv *Save) bellChimeLedger() sectSealLedger[BellChimeAction, [5]int] {
 	return sectSealLedger[BellChimeAction, [5]int]{
 		save: sv, name: "bell_chime", state: sv.BellChime, archive: &sv.BellChimeArchive,
 		report:       func(r *Receipt) *BellChimeReport { return r.BellChime },
+		payload:      Receipt.bellChimePayload,
 		validReceipt: func(r Receipt) bool { return r.bellChimeView() != nil },
 	}
 }
@@ -263,58 +233,24 @@ func (sv *Save) BellChimeViewForDay(userID int, now int64, gameDay string) *Bell
 }
 
 func (sv *Save) bellChimeViewForDay(userID int, now int64, gameDay string, keys bellChimeKeyList) *BellChimeView {
-	if !sv.CanPlayBellChime() || len(keys) == 0 || !sv.sectSealAvailable(gameDay) {
+	if !sv.CanPlayBellChime() {
 		return nil
 	}
-	state := sv.BellChime
-	last, solves := "", 0
-	if state != nil {
-		last, solves = state.Day, state.Solves
-		if last == "" || solves <= 0 || !keys.verify(userID, "progress", state.payload(), state.MAC) {
-			return nil
-		}
-	}
-	day := sv.elementBoardDay(userID, now, last)
+	day, latest := sv.bellChimeLedger().verifiedDay(userID, now, gameDay, keys)
 	if day == "" {
 		return nil
 	}
-	// 有些操作只记收据，不推进 Seen、Hero.Last 或 Sect.Last。回拨时不能补领旧盘或重放过期奖励。
-	for _, list := range append(sv.dailyReceiptArchives(), &sv.Receipts) {
-		for i := range *list {
-			if (*list)[i].At > now {
-				return nil
-			}
+	solves := 0
+	if state := sv.BellChime; state != nil {
+		if state.Day == day {
+			return latest.bellChimeView()
 		}
-	}
-	chain, ok := sv.bellChimeLedger().receipts()
-	if !ok {
-		return nil
-	}
-	var latest *BellChimeView
-	for _, r := range chain {
-		if last == day && len(chain) == 1 && r.BellChime.Previous != "" {
-			return nil
-		}
-		payload, err := r.bellChimePayload()
-		if err != nil || !keys.verify(userID, "receipt", payload, r.BellChime.MAC) {
-			return nil
-		}
-		latest = r.bellChimeView()
-		if latest == nil {
-			return nil
-		}
-	}
-	yesterday := time.Unix(now-86400, 0).UTC().Format(time.DateOnly)
-	if latest == nil && last >= yesterday {
-		return nil
-	}
-	if last == day {
-		return latest
+		solves = state.Solves
 	}
 	initial, opt := keys.board(userID, day)
 	v := newBellChimeView(day, solves, initial, opt)
-	if last == yesterday {
-		v.History = latest
+	if latest != nil {
+		v.History = latest.bellChimeView()
 	}
 	v.Full = sv.sectSealFull(now)
 	return v
@@ -377,17 +313,10 @@ func (sv *Save) ApplyBellChime(a BellChimeAction, userID int, now int64, gameDay
 	}
 	r = sv.Receipt(a.RequestID)
 	r.BellChime = report
-	payload, err := r.bellChimePayload()
+	state, err := sv.bellChimeLedger().signedState(r, v.Day, userID, keys[0])
 	if err != nil {
 		return nil, nil, err
 	}
-	report.MAC = bellChimeMAC(keys[0], userID, "receipt", payload)
-	head, err := r.sectSealDigest()
-	if err != nil {
-		return nil, nil, err
-	}
-	state := &BellChimeState{Day: v.Day, Solves: report.Solves, Head: head}
-	state.MAC = bellChimeMAC(keys[0], userID, "progress", state.payload())
 	sv.BellChime = state
 	settled := r.bellChimeView()
 	if settled == nil {

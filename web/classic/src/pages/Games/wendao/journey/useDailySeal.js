@@ -24,7 +24,7 @@ import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
 
 const dayMs = 86400000;
 
-// 四象、九宫、八卦与晨钟共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
+// 四象、九宫、八卦、晨钟与剑意辨势共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
 export function useDailySeal(
   { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch },
   puzzle,
@@ -115,14 +115,18 @@ export function useDailySeal(
             );
             if (!active(response)) return;
             const result = response?.data?.[puzzle.result];
-            if (
-              puzzle.validate(result, start) &&
-              result.done &&
-              result.day === start.day &&
-              result.steps === moves.length &&
-              result.final.join() === puzzle.replay(start.initial, moves).join()
-            ) {
+            const accepted = puzzle.validateSubmission
+              ? puzzle.validateSubmission(result, start, moves)
+              : puzzle.validate(result, start) &&
+                result.done &&
+                result.day === start.day &&
+                result.steps === moves.length &&
+                result.final.join() ===
+                  puzzle.replay(start.initial, moves).join();
+            if (accepted) {
               next = result;
+              // 明确未过关时没有待同步的实收，保留逐轮反馈，允许原盘再试。
+              if (next.retryable) pending.current = '';
             }
           } catch (error) {
             if (!active()) return;

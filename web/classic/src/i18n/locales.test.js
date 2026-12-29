@@ -14500,3 +14500,51 @@ test('Tasquare localizes area sums, square and connectivity violations, controls
     }
   }
 });
+
+test('R32-ET 剑意辨势七语覆盖五行、逐轮反馈和结算，保留原游戏区块', () => {
+  const prefix = 'games.wendao.swordStance.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/doufa/SwordStanceCard.jsx'),
+    'utf8',
+  );
+  const expected = [
+    ...new Set(
+      [...source.matchAll(/'games\.wendao\.swordStance\.[\w.]+'/g)].map(
+        ([literal]) => literal.slice(1, -1),
+      ),
+    ),
+  ];
+  expect(expected).toHaveLength(25);
+  const cn = readLocale('zh-CN').data.translation;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((k) => k.startsWith(prefix));
+    expect(keys.toSorted(), lang).toEqual(expected.toSorted());
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(cn[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).toBeTruthy();
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[剑势轮点为选动进谱敌侧还试请后计对认余过]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

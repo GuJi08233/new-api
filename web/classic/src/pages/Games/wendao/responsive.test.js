@@ -414,3 +414,53 @@ test('演武试炼与顾问的触控区域至少 44px，禁用时保留纸墨对
     background: 'var(--wd-paper-2)',
   });
 });
+
+test('剑意辨势窄屏可换行，触控至少 44px，明暗主题所有文字对比度达标', () => {
+  const css = breakpointStyles('./doufa/sword_stance.css');
+  expect(css['.df-sword']).toMatchObject({
+    'overflow-wrap': 'anywhere',
+    'min-width': '0',
+    container: 'sword / inline-size',
+  });
+  expect(css['.df-sword button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.df-sword button:focus-visible'].outline).toContain('solid');
+  expect(css['.df-sword button:disabled'].opacity).toBe('1');
+  expect(css['.df-sword-choices']['grid-template-columns']).toBe(
+    'repeat(6, minmax(0, 1fr))',
+  );
+  expect(css['.df-sword-choices button']['grid-column']).toBe('span 2');
+  expect(css['.df-sword-rounds button']['grid-template-columns']).toBe(
+    '1.5rem minmax(0, 1fr) minmax(0, 1.3fr)',
+  );
+  const palettes = Object.values(css).filter((style) => style['--sword-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    const luminance = (name) => {
+      const hex = palette['--sword-' + name];
+      expect(hex).toMatch(/^#[\da-f]{6}$/i);
+      const [r, g, b] = hex
+        .slice(1)
+        .match(/../g)
+        .map((pair) => {
+          const c = parseInt(pair, 16) / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const background of ['paper', 'wash']) {
+      for (const color of ['ink', 'jade', 'red', 'muted']) {
+        const a = luminance(color);
+        const b = luminance(background);
+        expect(
+          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+          color,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+});

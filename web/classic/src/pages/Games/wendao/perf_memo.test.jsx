@@ -82,6 +82,8 @@ import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
 import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
+import SwordStanceCard from './doufa/SwordStanceCard';
+import { swordStancePuzzle } from './doufa/sword_stance';
 import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
 import * as divinationAdvisor from './world/divination_advisor';
 import TreasurePavilion from './world/TreasurePavilion';
@@ -5870,6 +5872,78 @@ test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换
     act(() => tree?.unmount());
     paint.mockRestore();
     derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+
+test('剑意辨势折叠零读盘与校验，展开后每秒心跳零重绘', async () => {
+  const clock = testClock();
+  const render = spyOn(SwordStanceCard, 'type');
+  const validate = spyOn(swordStancePuzzle, 'validate');
+  let reads = 0;
+  const get = async () => {
+    reads++;
+    return {
+      data: {
+        day: '2026-12-25',
+        enemy_stances: [0, 2, 1, 4, 3],
+        done: false,
+        solves: 0,
+      },
+    };
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <SwordStanceCard get={get} busy={false} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <UserContext.Provider value={[]}>
+              <Parent />
+            </UserContext.Provider>
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(validate).not.toHaveBeenCalled();
+    expect(reads).toBe(0);
+    expect(
+      tree.root.findAllByProps({ className: 'df-sword-board' }),
+    ).toHaveLength(0);
+    const toggle = tree.root.findByProps({ className: 'df-sword-toggle' });
+    await act(async () => toggle.props.onClick());
+    expect(reads).toBe(1);
+    expect(validate).toHaveBeenCalledTimes(1);
+    const board = tree.root.findByProps({ className: 'df-sword-choices' });
+    const before = board.props;
+    validate.mockClear();
+    for (let i = 0; i < 3; i++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000002 + i),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(validate).not.toHaveBeenCalled();
+      expect(board.props).toBe(before);
+      expect(reads).toBe(1);
+    }
+  } finally {
+    act(() => tree?.unmount());
+    validate.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

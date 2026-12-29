@@ -57,6 +57,7 @@ import MasteryTrialsPanel, {
 import DamageBreakdown from './DamageBreakdown';
 import DuelInsightCard from './DuelInsightCard';
 import SparBountyCard from './SparBountyCard';
+import SwordStanceCard from './SwordStanceCard';
 import DoufaButton from './DoufaButton';
 import {
   buildPracticeSetup,
@@ -1041,6 +1042,9 @@ export default function DoufaPractice({
               onRefresh={shell?.syncTravelHero}
             />
           )}
+        {!trialMode && phase === 'pick' && resolvedHero && (
+          <SwordStanceCard busy={busy} onRefresh={shell?.syncTravelHero} />
+        )}
         {!trialMode && phase === 'pick' && resolvedHero?.spar_bounty && act && (
           <SparBountyCard
             view={resolvedHero.spar_bounty}

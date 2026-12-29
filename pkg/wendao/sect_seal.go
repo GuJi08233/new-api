@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -13,7 +14,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// 八卦轮转和晨钟共用道印、实收和两日收据链。字段顺序也是已有签名的一部分。
+// 八卦轮转、晨钟和剑意辨势共用道印、实收和两日收据链。字段顺序也是已有签名的一部分。
 const (
 	sectSealTopStone = 36
 	sectSealTopRep   = 12
@@ -61,6 +62,26 @@ type sectSealLedger[A any, B [3]int | [5]int] struct {
 	archive      *[]Receipt
 	report       func(*Receipt) *sectSealReport[A, B]
 	validReceipt func(Receipt) bool
+	payload      func(Receipt) (string, error)
+}
+
+func hasDailySealKey(data, name string) bool {
+	prefix, suffix, _ := strings.Cut(name, "_")
+	prefix = `"` + prefix
+	if strings.Contains(data, `\u`) || strings.Contains(data, "ſ") {
+		return true
+	}
+	for {
+		before, after, ok := strings.Cut(data, "_")
+		if !ok {
+			return false
+		}
+		if len(before) >= len(prefix) && len(after) >= len(suffix) &&
+			strings.EqualFold(before[len(before)-len(prefix):], prefix) && strings.EqualFold(after[:len(suffix)], suffix) {
+			return true
+		}
+		data = after
+	}
 }
 
 func validSectSealMAC(value string) bool {
@@ -130,8 +151,12 @@ func (ledger sectSealLedger[A, B]) validReceipts(raw gjson.Result, list []Receip
 	if len(items) != len(list) {
 		return false
 	}
-	// 八卦轮转旧档按解码后的修为数值验签。晨钟另要求原文为整数，避免小数舍入后与实收相同。
-	strictExp := ledger.name == "bell_chime"
+	// 八卦轮转旧档按解码后的修为数值验签。晨钟和剑意辨势另要求原文为整数，避免小数舍入后与实收相同。
+	strictExp := ledger.name != "array_align"
+	choices := "moves"
+	if ledger.name == "sword_stance" {
+		choices = "picks"
+	}
 	for i, item := range items {
 		r := &list[i]
 		report := ledger.report(r)
@@ -157,8 +182,9 @@ func (ledger sectSealLedger[A, B]) validReceipts(raw gjson.Result, list []Receip
 		}
 		if ledger.state == nil || !item.Get("at").Exists() || !validRelicFields(item, "id", "sum", "at", ledger.name) ||
 			!validRelicFields(body, "action", "initial", "solves", "previous", "reward", "events", "mac") ||
-			!validRelicFields(body.Get("action"), "request_id", "expected_day", "moves") ||
-			!validRelicFields(reward, "stone", "rep", "exp") || !exp.Exists() || (strictExp && exp.Raw != fmt.Sprint(report.Reward.Exp)) ||
+			!validRelicFields(body.Get("action"), "request_id", "expected_day", choices) ||
+			!validRelicFields(reward, "stone", "rep", "exp") || !reward.Get("stone").Exists() || !reward.Get("rep").Exists() ||
+			!exp.Exists() || (strictExp && exp.Raw != fmt.Sprint(report.Reward.Exp)) ||
 			!validSectSealMAC(report.MAC) ||
 			(report.Previous != "" && !validSectSealMAC(report.Previous)) ||
 			body.Get("previous").Exists() != (report.Previous != "") || !ledger.validReceipt(*r) {
@@ -252,6 +278,86 @@ func (ledger sectSealLedger[A, B]) receipts() ([]*Receipt, bool) {
 	return chain, true
 }
 
+// 维持晨钟已有的签名格式，玩法、账号与签名用途各自隔离。
+func sectSealMAC(name, key string, userID int, domain, payload string) string {
+	slug := strings.ReplaceAll(name, "_", "-")
+	return common.GenerateHMACWithKey([]byte(key), fmt.Sprintf("wendao:%s:v1:%s:%d:%s", slug, domain, userID, payload))
+}
+
+// verifiedDay 校验道印和两日收据链。返回空日期表示不能开盘，latest 只返回今天或昨天可重放的最后一张收据。
+func (ledger sectSealLedger[A, B]) verifiedDay(userID int, now int64, gameDay string, keys []string) (day string, latest *Receipt) {
+	sv := ledger.save
+	if len(keys) == 0 || !sv.sectSealAvailable(gameDay) {
+		return "", nil
+	}
+	verify := func(domain, payload, signature string) bool {
+		for _, key := range keys {
+			if hmac.Equal([]byte(signature), []byte(sectSealMAC(ledger.name, key, userID, domain, payload))) {
+				return true
+			}
+		}
+		return false
+	}
+	last := ""
+	if state := ledger.state; state != nil {
+		last = state.Day
+		if last == "" || state.Solves <= 0 || !verify("progress", state.payload(), state.MAC) {
+			return "", nil
+		}
+	}
+	day = sv.elementBoardDay(userID, now, last)
+	if day == "" {
+		return "", nil
+	}
+	// 有些操作只记收据，不推进 Seen、Hero.Last 或 Sect.Last。回拨时不能补领旧盘或重放过期奖励。
+	for _, list := range append(sv.dailyReceiptArchives(), &sv.Receipts) {
+		for i := range *list {
+			if (*list)[i].At > now {
+				return "", nil
+			}
+		}
+	}
+	chain, ok := ledger.receipts()
+	if !ok {
+		return "", nil
+	}
+	for _, r := range chain {
+		report := ledger.report(r)
+		if last == day && len(chain) == 1 && report.Previous != "" {
+			return "", nil
+		}
+		payload, err := ledger.payload(*r)
+		if err != nil || !verify("receipt", payload, report.MAC) || !ledger.validReceipt(*r) {
+			return "", nil
+		}
+		latest = r
+	}
+	yesterday := time.Unix(now-86400, 0).UTC().Format(time.DateOnly)
+	if last < yesterday {
+		return day, nil
+	}
+	if latest == nil {
+		return "", nil
+	}
+	return day, latest
+}
+
+func (ledger sectSealLedger[A, B]) signedState(r *Receipt, day string, userID int, key string) (*sectSealState, error) {
+	payload, err := ledger.payload(*r)
+	if err != nil {
+		return nil, err
+	}
+	report := ledger.report(r)
+	report.MAC = sectSealMAC(ledger.name, key, userID, "receipt", payload)
+	head, err := r.sectSealDigest()
+	if err != nil {
+		return nil, err
+	}
+	state := &sectSealState{Day: day, Solves: report.Solves, Head: head}
+	state.MAC = sectSealMAC(ledger.name, key, userID, "progress", state.payload())
+	return state, nil
+}
+
 func (sv *Save) sectSealAvailable(gameDay string) bool {
 	h, res := sv.Hero, sv.Sect.Res
 	week, _ := WeekOf(gameDay)
@@ -276,6 +382,9 @@ func (reward sectSealReward) matches(events []Ev) bool {
 		{K: "res", S: "stone", N: reward.Stone},
 		{K: "res", S: "rep", N: reward.Rep},
 		{K: "hero_exp", N: int(reward.Exp), Exp: reward.Exp},
+	}
+	if reward.Stone == 0 && reward.Rep == 0 {
+		gains = gains[2:]
 	}
 	n := len(events) - len(gains)
 	return n >= 0 && validHeroSettlement(events[:n]) && slices.Equal(events[n:], gains)

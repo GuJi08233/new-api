@@ -1,0 +1,203 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.df-sword {
+  --sword-paper: #fffdf6;
+  --sword-ink: #242f39;
+  --sword-jade: #125c50;
+  --sword-red: #922f21;
+  --sword-muted: #545664;
+  --sword-wash: #e2f2e9;
+  --sword-line: #778781;
+  container: sword / inline-size;
+  contain: layout style;
+  min-width: 0;
+  margin: 12px 0;
+  border: 1px solid var(--sword-line);
+  border-radius: 12px;
+  color: var(--sword-ink);
+  background: var(--sword-paper);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:is(html.dark, body.dark, body[theme-mode='dark']) .df-sword {
+  --sword-paper: #18242b;
+  --sword-ink: #fff7de;
+  --sword-jade: #91ead2;
+  --sword-red: #ffb7a6;
+  --sword-muted: #c3cfd5;
+  --sword-wash: #203934;
+  --sword-line: #91a69d;
+}
+.df-sword button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  border: 1px solid var(--sword-line);
+  border-radius: 8px;
+  background: var(--sword-paper);
+  color: var(--sword-ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.df-sword button:enabled:hover {
+  border-color: var(--sword-jade);
+  text-decoration: underline;
+}
+.df-sword button:focus-visible {
+  outline: 3px solid var(--sword-ink);
+  outline-offset: 2px;
+}
+.df-sword button[aria-pressed='true'] {
+  background: var(--sword-wash);
+  border-color: var(--sword-jade);
+  box-shadow: inset 0 0 0 1px var(--sword-jade);
+}
+.df-sword button:disabled {
+  color: var(--sword-muted);
+  cursor: not-allowed;
+  opacity: 1;
+  border-style: dashed;
+}
+.df-sword .df-sword-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+}
+.df-sword-toggle > svg,
+.df-sword-toggle > span:last-child {
+  grid-row: 1 / 3;
+  color: var(--sword-jade);
+}
+.df-sword-toggle > span:last-child {
+  grid-column: 3;
+  font-size: 1.25rem;
+}
+.df-sword-toggle strong + span,
+.df-sword-choices span,
+.df-sword-session > p:last-child {
+  color: var(--sword-muted);
+  font-size: 0.875rem;
+}
+.df-sword-session {
+  padding: 12px;
+  border-top: 1px solid var(--sword-line);
+}
+.df-sword-session p {
+  margin: 0;
+}
+.df-sword-board,
+.df-sword-session,
+.df-sword-rounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.df-sword-rounds {
+  gap: 6px;
+}
+.df-sword-rounds button {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 4px 8px;
+  text-align: start;
+}
+.df-sword-rounds b {
+  color: var(--sword-paper);
+  background: var(--sword-jade);
+  text-align: center;
+  border-radius: 50%;
+  line-height: 1.5rem;
+}
+.df-sword-rounds svg {
+  display: inline-block;
+  vertical-align: middle;
+}
+.df-sword-rounds strong {
+  grid-column: 2 / -1;
+}
+.df-sword-hit,
+.df-sword-choices svg,
+.df-sword-progress strong {
+  color: var(--sword-jade);
+}
+.df-sword-miss {
+  color: var(--sword-red);
+}
+.df-sword-progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+.df-sword-choices {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.df-sword-choices button {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+}
+.df-sword-choices button:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.df-sword-choices button > * {
+  max-width: 100%;
+}
+.df-sword .df-sword-submit:enabled {
+  color: var(--sword-paper);
+  background: var(--sword-jade);
+  font-weight: 700;
+}
+@container sword (min-width: 490px) {
+  .df-sword-rounds button {
+    grid-template-columns: 1.5rem repeat(3, minmax(0, 1fr));
+  }
+  .df-sword-rounds strong {
+    grid-column: 4;
+  }
+  .df-sword-choices {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .df-sword-choices button,
+  .df-sword-choices button:nth-child(n + 4) {
+    grid-column: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .df-sword button {
+    transition: none;
+  }
+}
