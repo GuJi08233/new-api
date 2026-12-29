@@ -2384,6 +2384,26 @@ export const DoubleBackIcon = createGameIcon('DoubleBackIcon', (id) => (
       <path d='M7 7H25V13H13V19H25V25H7Z' stroke='#c1ffff' strokeWidth='1.6' />
     </g>
     <path d='M22 3L23 6L26 7L23 8L22 11L21 8L18 7L21 6Z' fill='#fff9da' />
+// 日月同辉
+export const MoonsunIcon = createGameIcon('MoonsunIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sky'} x2='1' y2='1'>
+        <stop stopColor='#364d96' />
+        <stop offset='.55' stopColor='#182b56' />
+        <stop offset='1' stopColor='#0a1736' />
+      </linearGradient>
+      <linearGradient id={id + 'light'} x2='.3' y2='1'>
+        <stop stopColor='#fff8ae' />
+        <stop offset='1' stopColor='#f69538' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='9' fill={`url(#${id}sky)`} />
+    <path d='M5 15V10Q5 5 10 5H16M27 17V22Q27 27 22 27H16' stroke='#89e6ff' strokeWidth='1.3' strokeLinecap='round' />
+    <path d='M9 9a6.4 6.4 0 1 0 8.5 8.5A7.1 7.1 0 0 1 9 9Z' fill='#d5f3ff' />
+    <circle cx='21' cy='11' r='4.4' fill={`url(#${id}light)`} />
+    <path d='M21 4v1m0 12v1m-7-7h1m12 0h1M16 6l.8.8m8.4 8.4.8.8M26 6l-.8.8m-8.4 8.4-.8.8' stroke='#ffdd84' strokeLinecap='round' />
+    <path d='m9 27 .7-1.8L11.5 24.5l-1.8-.7L9 22l-.7 1.8-1.8.7 1.8.7Z' fill='#ffdd84' />
   </>
 ));
 
@@ -5645,6 +5665,7 @@ export const BESPOKE_GAME_ICONS = {
   balanceloop: BalanceLoopIcon,
   midloop: MidLoopIcon,
   doubleback: DoubleBackIcon,
+  moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,
   easyasabc: EasyAsABCIcon,

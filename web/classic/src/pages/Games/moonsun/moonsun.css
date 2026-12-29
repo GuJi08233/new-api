@@ -1,0 +1,602 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.moonsun-page {
+  --gold: #77460b;
+  --jade: #1c4985;
+  --ink: #142950;
+  --haze: #394969;
+  --border: #24576330;
+  --rose: #931731;
+  --panel: linear-gradient(145deg, #fffefb, #f2f6ff);
+  --accent: #43759116;
+  --paper: #f0f3fc;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #ffc86224, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #829aea26, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .moonsun-page {
+  --gold: #ffda90;
+  --jade: #97e0ff;
+  --ink: #e8f1ff;
+  --haze: #c5d4f3;
+  --border: #a7b8ff38;
+  --rose: #ffacac;
+  --panel: linear-gradient(140deg, #182943, #101a35);
+  --paper: #090e20;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .moonsun-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.moonsun-page *,
+.moonsun-page *::before,
+.moonsun-page *::after {
+  box-sizing: border-box;
+}
+.moonsun-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.moonsun-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.moonsun-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  color: inherit;
+}
+.moonsun-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.moonsun-page button:disabled {
+  border-style: dashed;
+  opacity: 1;
+  cursor: default;
+}
+.moonsun-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.moonsun-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.moonsun-page button.moonsun-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffc563, #ffdc8e 54%, #ffbd58);
+  color: #352006;
+  border-color: #ffcf73;
+  box-shadow: 0 5px 20px #ce90402d;
+  font-weight: 750;
+  font-size: 16px;
+}
+.moonsun-page svg {
+  flex-shrink: 0;
+}
+.moonsun-page [role='alert'] {
+  color: var(--rose);
+}
+.moonsun-page > p,
+.moonsun-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.moonsun-bar,
+.moonsun-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.moonsun-bar,
+.moonsun-brand,
+.moonsun-bar span,
+.moonsun-page h2,
+.moonsun-tools,
+.moonsun-actions,
+.moonsun-nav > div,
+.moonsun-round,
+.moonsun-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.moonsun-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.moonsun-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.moonsun-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.moonsun-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.moonsun-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.moonsun-side {
+  display: grid;
+  gap: 14px;
+}
+.moonsun-content :is(main, aside) {
+  min-width: 0;
+}
+.moonsun-stage,
+.moonsun-side section,
+.moonsun-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.moonsun-side section,
+.moonsun-pending {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+}
+.moonsun-side h2,
+.moonsun-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.moonsun-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.moonsun-best b {
+  color: var(--jade);
+}
+.moonsun-side h3 {
+  font-size: 15px;
+}
+.moonsun-rule {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.moonsun-rule svg {
+  stroke: #98ebff;
+  background: #13213d;
+  border-radius: 8px;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.moonsun-rule circle {
+  stroke-width: 1;
+}
+.moonsun-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.moonsun-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.moonsun-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #808cd91c, transparent 67%), var(--panel);
+}
+.moonsun-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #ffce732d, transparent 43%),
+    radial-gradient(circle, #5866ba33 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.moonsun-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border: 1px solid #ae843f73;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #ca87363d,
+    0 0 60px #e5a44938;
+  margin: 10px auto;
+}
+.moonsun-intro-art::before,
+.moonsun-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.moonsun-intro-art::before {
+  top: 0;
+}
+.moonsun-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.moonsun-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.moonsun-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.moonsun-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.moonsun-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.moonsun-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.moonsun-actions,
+.moonsun-tools,
+.moonsun-nav > div,
+.moonsun-win h2 {
+  justify-content: center;
+}
+.moonsun-actions p {
+  width: 100%;
+}
+.moonsun-round,
+.moonsun-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.moonsun-round strong {
+  color: var(--gold);
+}
+.moonsun-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.moonsun-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+.moonsun-status span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.moonsun-status[data-state='good'],
+.moonsun-win {
+  color: var(--jade);
+}
+.moonsun-status[data-state='bad'] {
+  color: var(--rose);
+}
+.moonsun-win {
+  margin-bottom: 18px;
+}
+.moonsun-win h2 {
+  font-size: 21px;
+}
+.moonsun-nav {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--haze);
+}
+.moonsun-nav button {
+  padding: 0;
+}
+.moonsun-frame {
+  min-width: 0;
+}
+.moonsun-board {
+  contain: layout style;
+  /* Keep the old hit targets inside the board until ResizeObserver runs. */
+  overflow: clip;
+  position: relative;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 10px;
+  --jade: #57ffbf;
+  --gold: #ffcd72;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(ellipse at 55% 48%, #287d815e, transparent 76%),
+    linear-gradient(140deg, #0d3548, #071328 85%);
+  box-shadow:
+    0 0 0 1px #7de9d6aa,
+    0 0 0 5px #0b212d,
+    0 0 0 6px #6cedd344,
+    inset 0 0 32px #04061988;
+}
+.moonsun-board > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.moonsun-board button.moonsun-edge {
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  position: absolute;
+  border: none;
+  border-radius: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  touch-action: none;
+  background: transparent;
+  border-style: none;
+}
+.moonsun-board button.moonsun-edge:focus-visible {
+  outline-offset: -2px;
+  background: #ffce7226;
+}
+.moonsun-guide,
+.moonsun-rails,
+.moonsun-cross {
+  fill: none;
+  stroke-linecap: round;
+}
+.moonsun-guide {
+  stroke: #9cafcc;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+}
+.moonsun-halo,
+.moonsun-cross-outline,
+.moonsun-glint,
+.moonsun-error-line {
+  stroke-linecap: round;
+  fill: none;
+}
+.moonsun-halo {
+  stroke: #071328;
+  stroke-width: 14;
+}
+.moonsun-rails {
+  stroke: #20d4b8;
+  stroke-width: 7;
+}
+.moonsun-glint {
+  stroke: #a2ffe5;
+  stroke-width: 2.5;
+}
+.moonsun-error-line {
+  stroke: #ff827d;
+  stroke-width: 7;
+}
+.moonsun-cross-outline {
+  stroke: #071328;
+  stroke-width: 9;
+}
+.moonsun-cross {
+  stroke: #ff897e;
+  stroke-width: 4;
+}
+.moonsun-brush {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.moonsun-brush span {
+  color: var(--gold);
+  font-size: 20px;
+  line-height: 1;
+}
+.moonsun-brush button:last-child span {
+  color: var(--rose);
+}
+.moonsun-bad,
+.moonsun-good {
+  stroke-width: 3;
+  stroke: currentColor;
+  fill: none;
+}
+.moonsun-bad {
+  color: #ff857c;
+}
+.moonsun-good {
+  color: var(--jade);
+}
+.moonsun-tools {
+  margin: 9px auto 10px;
+}
+.moonsun-stage > .moonsun-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .moonsun-page button:enabled:hover,
+  .moonsun-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .moonsun-page button.moonsun-primary:enabled:hover {
+    box-shadow: 0 0 22px #2de6ca5e;
+    color: #181626;
+    border-color: #ffcf73;
+  }
+  .moonsun-board button.moonsun-edge:enabled:hover {
+    background: #a4f6d621;
+  }
+}
+@media (max-width: 980px) {
+  .moonsun-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .moonsun-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .moonsun-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .moonsun-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .moonsun-brand {
+    display: none;
+  }
+  .moonsun-content,
+  .moonsun-bar {
+    padding-inline: 10px;
+  }
+  .moonsun-bar {
+    min-height: 56px;
+  }
+  .moonsun-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .moonsun-stage {
+    padding: 10px 12px 16px;
+  }
+  .moonsun-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .moonsun-tools,
+  .moonsun-nav > div,
+  .moonsun-levels {
+    gap: 6px;
+  }
+  .moonsun-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .moonsun-levels strong {
+    font-size: 19px;
+  }
+  .moonsun-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moonsun-page button {
+    transition: none;
+  }
+}

@@ -337,6 +337,10 @@ export const getGameLevelNames = (t) => ({
     t('games.doubleback.easy'),
     t('games.doubleback.medium'),
     t('games.doubleback.hard'),
+  moonsun: [
+    t('games.moonsun.easy'),
+    t('games.moonsun.medium'),
+    t('games.moonsun.hard'),
   ],
   nurimisaki: [
     t('games.nurimisaki.easy'),
@@ -546,6 +550,7 @@ export const GAME_ORDER = [
   'balanceloop',
   'midloop',
   'doubleback',
+  'moonsun',
   'nurimisaki',
   'corral',
   'easyasabc',
@@ -699,6 +704,7 @@ export const GAME_SECTIONS = [
       'balanceloop',
       'midloop',
       'doubleback',
+      'moonsun',
       'nurimisaki',
       'corral',
       'easyasabc',
@@ -1410,6 +1416,12 @@ export const getGameMetaMap = (t) => ({
     description: t('games.doubleback.description'),
     score: 'level',
     scoreName: t('games.doubleback.score'),
+  moonsun: {
+    kind: 'skill',
+    name: t('games.moonsun.name'),
+    description: t('games.moonsun.description'),
+    score: 'level',
+    scoreName: t('games.moonsun.score'),
     isNew: true,
   },
   nurimisaki: {
