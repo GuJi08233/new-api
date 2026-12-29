@@ -639,6 +639,48 @@ test('提交和首次读回均断网，重连确认实收后只通知其他标�
   expect(post).toHaveBeenCalledTimes(1);
 });
 
+test('离线跨日后从昨日战报确认实收，只通知昨日一次，重试同步不重复通知', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
+  const win = new EventTarget();
+  const setItem = mock();
+  override('window', win);
+  override('localStorage', {
+    getItem: () => JSON.stringify({ id: 41 }),
+    setItem,
+  });
+  const offline = async () => {
+    throw new Error('offline');
+  };
+  const post = mock(offline);
+  const get = mock(async () => ({ data: tomorrow }))
+    .mockResolvedValueOnce({ data: start })
+    .mockImplementationOnce(offline);
+  const onRefresh = mock(async () => true).mockResolvedValueOnce(false);
+  renderCard({ get, post, onRefresh }, 41);
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(setItem).not.toHaveBeenCalled();
+  clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
+  const reconnect = () =>
+    act(async () => {
+      win.dispatchEvent(new Event('online'));
+    });
+  await reconnect();
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  await toggle();
+  expect(find('receipt').children[0]).toContain(day + ' UTC');
+  expect(cells()).toHaveLength(16);
+  expect(setItem.mock.calls).toEqual([
+    ['wendao:lotus-balance:41', JSON.stringify(day)],
+  ]);
+  await reconnect();
+  await reconnect();
+  expect(setItem).toHaveBeenCalledTimes(1);
+  expect(onRefresh).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
 test('当日提交 401 清空棋盘、阻止后续读回和主角刷新', async () => {
   const get = mock(async () => ({ data: start }));
   const post = mock(async () => {
