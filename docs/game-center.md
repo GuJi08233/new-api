@@ -276,13 +276,14 @@
 | R33-EY | 历练 · [四宫道阵](../pkg/wendao/four_palace.go)（`four_palace`） | `/four-palace/solve`、`/four-palace` | 在 4×4 盘面每行、每列、每个 2×2 宫填入 1 至 4 各一次，固定符印不可更改。 |
 | R33-FF | 洞府 · [阴阳斜翻](../pkg/wendao/yin_yang_flip.go)（`yin_yang_flip`） | `/yin-yang-flip/solve`、`/yin-yang-flip` | 在 4×4 盘面点格翻转自身及斜邻格，使十六格全部翻至阳面。 |
 | R33-FG | 洞府 · [玉简归序](../pkg/wendao/jade_sort.go)（`jade_sort`） | `/jade-sort/solve`、`/jade-sort` | 交换相邻玉简，以最少步数从左到右排成 1 至 5。 |
+| R34-GB | 世界 · [玉盘归位](../pkg/wendao/qi_slide.go)（`qi_slide`） | `/qi-slide/solve`、`/qi-slide` | 在 3×3 九宫格滑动玉片至 `[1..8, 0]`，最短 4 至 8 步，每个 UTC 日限领一次修为。 |
 | R34-GC | 洞府丹室 · [丹秤鉴真](../pkg/wendao/pill_balance.go)（`pill_balance`） | `/pill-balance/probe`、`/pill-balance/settle` | 最多称两次，在九枚灵丹中找出唯一偏重的伪丹，每个 UTC 日可揭晓一次。 |
 
 [器室淬锋](../controller/game_wendao_cave.go)与[观星](../controller/game_wendao_world.go)各有独立路径。主角动作 `forge_temper` 仍用于[温炉共鸣](../pkg/wendao/forge_pity.go)。[八卦轮转](../web/classic/src/pages/Games/sect/ArrayAlignCard.jsx)使用 `/array-align/solve`，服务端也接受 `/array-align`。
 
 #### 问道顾问面板
 
-[问道与宗门](../web/classic/src/pages/Games/)共有 **81 个文件名含 `Advisor` 的面板**，包括 80 个 `*AdvisorPanel.jsx` 和星渊塔的 `TowerClimbAdvisor.jsx`。其中 [Round 29](#round-29-顾问) 新增 15 个，[Round 30](#round-30-顾问) 新增 7 个，[Round 31](#round-31-顾问) 新增 5 个，[Round 32](#round-32-顾问) 新增 4 个，[Round 33](#round-33-顾问) 新增 25 个。顾问使用现有快照提供建议和试算，实际派遣、兑换或领奖仍需另行操作。
+[问道与宗门](../web/classic/src/pages/Games/)共有 **85 个文件名含 `Advisor` 的面板**，包括 84 个 `*AdvisorPanel.jsx` 和星渊塔的 `TowerClimbAdvisor.jsx`。其中 [Round 29](#round-29-顾问) 新增 15 个，[Round 30](#round-30-顾问) 新增 7 个，[Round 31](#round-31-顾问) 新增 5 个，[Round 32](#round-32-顾问) 新增 4 个，[Round 33](#round-33-顾问) 新增 25 个，[Round 34](#round-34-顾问) 新增 4 个。顾问使用现有快照提供建议和试算，实际派遣、兑换或领奖仍需另行操作。
 
 上面的灵兽协同、藏宝库周限兑和经脉冲关规划属于 `Guide` 或 `Codex` 面板，单独列在 Round 20–24 表中。试剑台的[剑诀秘录](../web/classic/src/pages/Games/wendao/doufa/BuildGuidePanel.jsx)可检查流派构筑，R25-CM 九幽秘境的[九幽灾劫推演与祝福图鉴](../web/classic/src/pages/Games/wendao/doufa/RiftCodexPanel.jsx)可试算劫数收益、比较祝福搭配。
 
@@ -401,6 +402,15 @@
 | R33-FX | 星渊无尽塔（只读） | [深渊词缀与攻坚筹备顾问](../web/classic/src/pages/Games/wendao/doufa/AbyssAdvisorPanel.jsx) | 只读查看本周词缀、威胁与攻坚准备 |
 | R33-FY | 仙途日程 | [日程效率与收益归因顾问](../web/classic/src/pages/Games/wendao/AgendaReportAdvisorPanel.jsx) | 评估日程完成效率与各活动收益来源 |
 | R33-FZ | 世界斗法契约 | [契约难度与收益顾问](../web/classic/src/pages/Games/wendao/duel/ContractsAdvisorPanel.jsx) | 比较当日契约难度、奖励与挑战优先级 |
+
+##### Round 34 顾问
+
+| 轮次 | 查看位置 | 面板 | 可查看的内容 |
+| --- | --- | --- | --- |
+| R34-GE | 图鉴总汇弹窗 | [图鉴总汇进度与里程碑顾问](../web/classic/src/pages/Games/wendao/CodexHubAdvisorPanel.jsx) | 汇总八馆收集率、核实后的可领里程碑与下一等阶缺口（最多推荐 3 馆） |
+| R34-GF | 今日规划弹窗 | [今日规划与风险顾问](../web/classic/src/pages/Games/wendao/DailyPlannerAdvisorPanel.jsx) | 按过期/高收益/必做/补充排序今日待办，校验 UTC 与服务器本地重置窗口 |
+| R34-GH | 洞府万灵羁绊 | [万灵羁绊补齐顾问](../web/classic/src/pages/Games/wendao/cave/BeastBondsAdvisorPanel.jsx) | 区分永久图鉴与在场洞府羁绊加成与缺口，明确标注不带入九幽秘境 |
+| R34-GK | 九幽图鉴（只读） | [九幽灾劫推演与协同顾问](../web/classic/src/pages/Games/wendao/doufa/RiftCodexAdvisorPanel.jsx) | 严格只读对比四档劫数倍率与四系祝福 2/3 件协同缺口，零九幽状态改动 |
 
 ### 问道恢复与性能
 
