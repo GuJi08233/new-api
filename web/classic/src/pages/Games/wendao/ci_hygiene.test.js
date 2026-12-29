@@ -412,6 +412,13 @@ test.each([
   ],
   [
     '.',
+    'DailyPlannerAdvisorPanel',
+    'daily_planner_advisor',
+    '.wd-daily-planner-advisor',
+    'button',
+  ],
+  [
+    '.',
     'AgendaReportAdvisorPanel',
     'agenda_report_advisor',
     '.wd-agenda-report-advisor',
@@ -605,6 +612,7 @@ test.each([
           name === 'road_advisor' ||
           name === 'damage_breakdown_advisor' ||
           name === 'newbie_track_advisor' ||
+          name === 'daily_planner_advisor' ||
           name === 'agenda_report_advisor' ||
           name === 'tribulation_advisor' ||
           name === 'dao_title_advisor' ||
@@ -804,6 +812,7 @@ test.each([
       name === 'artifact_compare_advisor' ||
       name === 'road_advisor' ||
       name === 'newbie_track_advisor' ||
+      name === 'daily_planner_advisor' ||
       name === 'agenda_report_advisor' ||
       name === 'weekly_digest_advisor' ||
       name === 'journey_memoir_advisor' ||
@@ -1505,6 +1514,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey_memoir_advisor.js',
     'wendao/journey_memoir_advisor.test.jsx',
     'wendao/CodexHubModal.jsx',
+    'wendao/DailyPlannerAdvisorPanel.jsx',
+    'wendao/daily_planner_advisor.js',
+    'wendao/daily_planner_advisor.test.jsx',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',
     'wendao/world/TravelAtlasPanel.jsx',
@@ -2020,6 +2032,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/MapAdvisorPanel.jsx',
     'wendao/journey/map_advisor.js',
     'wendao/CodexHubModal.jsx',
+    'wendao/DailyPlannerAdvisorPanel.jsx',
+    'wendao/daily_planner_advisor.js',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',
   ]) {

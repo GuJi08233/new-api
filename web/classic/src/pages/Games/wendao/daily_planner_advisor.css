@@ -1,0 +1,160 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-daily-planner-advisor {
+  --dpa-accent: #24583e;
+  --dpa-risk: #903c24;
+  contain: layout style;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 14px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .wd-daily-planner-advisor,
+html.dark .wd-daily-planner-advisor {
+  --dpa-accent: #91d5af;
+  --dpa-risk: #ffb69e;
+}
+
+/* Keep the checklist in the modal's scroll flow when the report fills it. */
+.wd-planner-modal:has(.wd-dpa-report) .wd-planner-list {
+  flex: none;
+  overflow: visible;
+}
+
+.wd-daily-planner-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--dpa-accent);
+  background: var(--wd-paper);
+  font: 700 16px/1.4 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-daily-planner-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-daily-planner-advisor button:focus-visible {
+  outline: 2px solid var(--dpa-accent);
+  outline-offset: -4px;
+}
+
+.wd-daily-planner-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-daily-planner-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-dpa-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.wd-dpa-report :is(h3, p, ol) {
+  margin: 0;
+}
+
+.wd-dpa-summary,
+.wd-dpa-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.wd-dpa-group {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+}
+
+.wd-dpa-group h3 {
+  font-size: 15px;
+  color: var(--dpa-accent);
+}
+
+.wd-dpa-group ol {
+  list-style: decimal;
+  padding-inline-start: 1.65em;
+}
+
+.wd-dpa-group li {
+  padding-block: 5px;
+}
+
+.wd-dpa-group li + li {
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-dpa-group li::marker,
+.wd-dpa-row strong,
+.wd-dpa-rewards {
+  color: var(--dpa-accent);
+  font-weight: 700;
+}
+
+.wd-dpa-reset,
+.wd-dpa-note {
+  color: var(--wd-ink-2);
+}
+
+.wd-dpa-risk,
+.wd-dpa-group[data-priority='expiring'] :is(h3, .wd-dpa-reset) {
+  color: var(--dpa-risk);
+  font-weight: 700;
+}
+
+[data-motion='lite'] .wd-daily-planner-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-daily-planner-advisor button svg {
+    transition: none;
+  }
+}

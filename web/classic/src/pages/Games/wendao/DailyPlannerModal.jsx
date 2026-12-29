@@ -37,8 +37,12 @@ import {
 import { useTranslation } from 'react-i18next';
 import { PhoneOverlay } from './Sheet';
 import { useWendaoState } from './context';
-import { buildDailyPlanner } from './daily_planner';
+import {
+  dailyPlannerInputs,
+  dailyPlannerSnapshot,
+} from './daily_planner_advisor';
 import './daily_planner.css';
+import DailyPlannerAdvisorPanel from './DailyPlannerAdvisorPanel';
 
 const groupIcons = {
   cave: Flame,
@@ -55,12 +59,9 @@ const statusIcons = {
 };
 
 function useDailyPlanner(shell) {
-  const hero = shell?.heroState?.hero;
-  const sect = shell?.sectState?.sect;
-  const world = shell?.worldState;
-  const todos = shell?.agenda?.todos;
+  const { hero, sect, world, todos } = dailyPlannerInputs(shell);
   return useMemo(
-    () => buildDailyPlanner({ hero, sect, world, todos }),
+    () => dailyPlannerSnapshot({ hero, sect, world, todos }),
     [hero, sect, world, todos],
   );
 }
@@ -169,6 +170,10 @@ const PlannerList = React.memo(function PlannerList({ onClose }) {
     <>
       <PlannerProgress planner={planner} />
       <p className='wd-planner-caption'>{t('wendao.dailyPlanner.scope')}</p>
+      <DailyPlannerAdvisorPanel
+        key={planner.utcDay + '/' + planner.localDay}
+        planner={planner}
+      />
       <div className='wd-planner-filters'>
         <div role='group' aria-label={t('wendao.dailyPlanner.period')}>
           {['all', 'daily', 'weekly'].map((key) => (

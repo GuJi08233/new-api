@@ -22,7 +22,7 @@ const rooms = { part: 'cave', view: 'rooms' };
 const beasts = { part: 'cave', view: 'beasts' };
 const overview = { part: 'sect', tab: 'overview' };
 
-const activities = {
+export const activities = {
   cave: {
     spirit_tree_dew: { ...rooms, anchor: 'wd-tree-dew' },
     fortune_tree: { ...rooms, anchor: 'wd-fortune-tree' },
@@ -62,7 +62,7 @@ const activities = {
   },
 };
 
-const completionFlags = {
+export const completionFlags = {
   spirit_tree_dew: 'claimed_today',
   array_tuning: 'solved',
   leyline_gather: 'claimed',
@@ -75,7 +75,7 @@ const completionFlags = {
   duel_insight: 'answered',
 };
 
-const localDayKeys = new Set([
+export const localDayKeys = new Set([
   'divination',
   'activity_chests',
   'spirit_spring',
@@ -103,7 +103,7 @@ function utcDayFor(seconds) {
 
 // ISO week fallback is only used when a malformed/partial snapshot omits its
 // reset timestamp. Real backend weekly views carry reset_at or ends.
-function isoWeekFor(day) {
+export function isoWeekFor(day) {
   if (!validDay(day)) return '';
   const date = new Date(`${day}T00:00:00Z`);
   if (!Number.isFinite(date.getTime())) return '';
@@ -326,5 +326,5 @@ export function buildDailyPlanner({ hero, sect, world, todos } = {}) {
     if (summary.total)
       summary.percent = Math.round((100 * summary.done) / summary.total);
   }
-  return { groups, daily, weekly };
+  return { groups, daily, weekly, now, utcDay, localDay };
 }

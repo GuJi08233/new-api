@@ -1677,3 +1677,39 @@ test('玉简归序在窄屏保留四个触控区和换行，启用、禁用及�
     expectTextContrast(rgbChannels(palette['--jade-paper']), rgbChannels(palette['--jade-accent']));
   }
 });
+
+test('R34-GF 今日规划支持窄屏折行、44px 触控和键盘焦点，双主题文字对比度至少 4.5', () => {
+  const styles = breakpointStyles('./daily_planner_advisor.css');
+  const root = '.wd-daily-planner-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-dpa-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+  expect(styles['.wd-dpa-summary']['flex-wrap']).toBe('wrap');
+  expect(styles['.wd-dpa-row']['flex-wrap']).toBe('wrap');
+  expect(
+    styles['.wd-planner-modal:has(.wd-dpa-report) .wd-planner-list'],
+  ).toMatchObject({
+    overflow: 'visible',
+    flex: 'none',
+  });
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--dpa-accent'], colors['--dpa-risk']];
+  });
+});
