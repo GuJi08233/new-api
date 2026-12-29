@@ -104,6 +104,8 @@ import * as towerSeal from './journey/tower_seal';
 import TribulationPanel from './journey/TribulationPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
+import BeastPatrolAdvisorPanel from './cave/BeastPatrolAdvisorPanel';
+import * as beastPatrolAdvisor from './cave/beast_patrol_advisor';
 import { caveAdvisorView } from './cave/cave_advisor';
 import CaveAdvisorPanel from './cave/CaveAdvisorPanel';
 import { beastAdvisorView } from './cave/beast_advisor';
@@ -6072,6 +6074,90 @@ test('R32-EU 灵符顾问折叠零派生，展开后仅响应收集与祭炼快�
     act(() => find('advisor-toggle').props.onClick());
     act(() => tree.update(page(start)));
     expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R32-EW 灵兽巡游顾问折叠零派生，普通心跳零重绘并只跨到期阈值刷新', () => {
+  const clock = testClock(1700000000);
+  const render = spyOn(BeastPatrolAdvisorPanel, 'type');
+  const derive = spyOn(beastPatrolAdvisor, 'deriveBeastPatrolAdvisor');
+  const heroSnapshot = {
+    now: 1700000000,
+    beast_patrol_slots: 2,
+    beast_out: 0,
+    beasts: [{ id: 1, name: 'Azure', hatch: 0, patrol_bonus_pct: 45 }],
+    beast_patrols: [
+      {
+        id: 7,
+        beast_id: 1,
+        site: 'star_mine',
+        start_at: 1700000000,
+        end_at: 1700000005,
+        bonus_pct: 45,
+      },
+    ],
+  };
+  const info = {
+    beast_patrol: [
+      {
+        site: 'star_mine',
+        duration: 14400,
+        stone: 150,
+        ore: 150,
+        essence: 16,
+      },
+    ],
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <BeastPatrolAdvisorPanel hero={heroSnapshot} info={info} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(derive).not.toHaveBeenCalled();
+    expect(clock.listeners.size).toBe(1);
+    render.mockClear();
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'beast-patrol-advisor-toggle' })
+        .props.onClick(),
+    );
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'beast-patrol-advisor-report',
+    });
+    render.mockClear();
+    clock.tick(3);
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(
+      tree.root.findByProps({ 'data-testid': 'beast-patrol-advisor-report' })
+        .props,
+    );
+    clock.tick(1);
+    expect(derive).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

@@ -1,4 +1,28 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .beast-patrol-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -13,7 +37,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.beast-patrol-panel .cv-room-desc,
+.beast-patrol-panel .jn-muted {
+  color: var(--wd-ink-2);
 }
 .beast-patrol-head .cv-room-desc {
   margin: 2px 0 0;
@@ -28,12 +57,12 @@
 }
 .beast-patrol-tag {
   background: var(--wd-red-soft);
-  color: var(--wd-red);
+  color: var(--wd-ink);
   font-weight: 700;
 }
 .beast-patrol-tag.is-empty {
   background: var(--wd-paper);
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
 }
 .beast-patrol-slots {
   display: grid;
@@ -66,9 +95,9 @@
   font-size: 11px;
 }
 .beast-patrol-field select {
-  min-width: 0;
+  min-width: 44px;
   max-width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   padding: 4px 6px;
   border: 1px solid var(--wd-line-2, #ccc);
   border-radius: 6px;
@@ -77,7 +106,7 @@
 }
 .beast-patrol-countdown {
   margin: 0;
-  color: var(--wd-gold, #9a6614);
+  color: var(--wd-red);
   font-weight: 700;
 }
 .beast-patrol-frozen {
@@ -85,14 +114,18 @@
   flex-wrap: wrap;
   gap: 5px;
   margin: 0;
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
 }
 .beast-patrol-preview {
   color: var(--wd-ink-2);
 }
 .beast-patrol-button {
-  min-height: 40px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-height: 44px;
   padding: 4px 10px;
   border: 1px solid var(--wd-line-2, #ccc);
   border-radius: 6px;
@@ -102,13 +135,22 @@
   font-size: 12px;
 }
 .beast-patrol-button.is-primary {
-  border-color: var(--wd-red);
-  background: var(--wd-red);
-  color: #fff;
+  border-color: var(--wd-red-btn);
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
 }
-.beast-patrol-button:disabled {
+.beast-patrol-panel :is(button, select):focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+.beast-patrol-button:disabled,
+.beast-patrol-field select:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 1;
+  color: var(--wd-ink-2);
+  -webkit-text-fill-color: currentColor;
+  background: var(--wd-paper-2);
+  border: 1px dashed var(--wd-ink-2);
 }
 
 [data-motion='lite'] .beast-patrol-panel *,

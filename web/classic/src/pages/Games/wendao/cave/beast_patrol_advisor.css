@@ -1,0 +1,220 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-bpa-panel {
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--wd-jade) 40%, var(--wd-line-2));
+  border-radius: 13px;
+  background:
+    linear-gradient(115deg, var(--wd-jade-soft), transparent 58%),
+    var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.wd-bpa-panel,
+.wd-bpa-panel * {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.wd-bpa-panel button {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  color: var(--wd-ink);
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-bpa-panel button:focus-visible {
+  outline: 2px solid var(--wd-red);
+  outline-offset: 2px;
+}
+
+.wd-bpa-panel button:disabled {
+  color: var(--wd-ink);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.wd-bpa-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: start;
+}
+
+.wd-bpa-toggle svg {
+  flex: none;
+  color: var(--wd-jade);
+}
+
+.wd-bpa-toggle strong {
+  min-width: 0;
+  font: 700 16px var(--wd-serif);
+}
+
+.wd-bpa-toggle-subtitle {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  color: var(--wd-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.wd-bpa-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-bpa-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  padding: 0 10px 10px;
+}
+
+.wd-bpa-summary,
+.wd-bpa-section,
+.wd-bpa-recommendation {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--wd-line);
+  border-radius: 9px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+}
+
+.wd-bpa-summary,
+.wd-bpa-line,
+.wd-bpa-recommendation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wd-bpa-summary strong,
+.wd-bpa-recommendation strong {
+  font-size: 13px;
+}
+
+.wd-bpa-muted {
+  margin: 0;
+  color: var(--wd-ink-2);
+}
+
+.wd-bpa-section h4 {
+  margin: 0 0 5px;
+  font: 700 14px var(--wd-serif);
+}
+
+.wd-bpa-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-bpa-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 7px;
+  background: var(--wd-paper-2);
+}
+
+.wd-bpa-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wd-bpa-row p,
+.wd-bpa-section p {
+  margin: 0;
+}
+
+.wd-bpa-state {
+  color: var(--wd-ink);
+  font-weight: 700;
+}
+
+.wd-bpa-state.is-ready {
+  color: var(--wd-red);
+}
+
+.wd-bpa-recommendation.is-ready {
+  border-color: color-mix(in srgb, var(--wd-jade) 50%, var(--wd-line));
+}
+
+.wd-bpa-state.is-running {
+  color: var(--wd-ink-2);
+}
+
+.wd-bpa-recommendation {
+  border-inline-start: 3px solid var(--wd-jade);
+  border-radius: 3px 9px 9px 3px;
+}
+
+.wd-bpa-recommendation p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .wd-bpa-summary,
+  .wd-bpa-line,
+  .wd-bpa-recommendation {
+    align-items: flex-start;
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .wd-bpa-recommendation p {
+    flex-basis: auto;
+  }
+  .wd-bpa-toggle-subtitle {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-bpa-panel,
+  .wd-bpa-panel * {
+    transition: none;
+    animation: none;
+  }
+}

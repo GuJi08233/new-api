@@ -562,3 +562,45 @@ test('R32-EV 共鸣顾问窄屏自适应，明暗主题均保留焦点和禁用�
     }
   }
 });
+
+test('灵兽巡游顾问在窄屏可换行，触控区域和布局隔离符合要求', () => {
+  const panel = breakpointStyles('./cave/beast_patrol_advisor.css');
+  expect(panel['.wd-bpa-panel']).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(panel['.wd-bpa-panel button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+  });
+  const mobile = breakpointStyles(
+    './cave/beast_patrol_advisor.css',
+    'media',
+    '(max-width: 520px)',
+  );
+  for (const selector of [
+    '.wd-bpa-summary',
+    '.wd-bpa-line',
+    '.wd-bpa-recommendation',
+  ]) {
+    expect(mobile[selector]).toMatchObject({
+      'flex-direction': 'column',
+      'flex-wrap': 'nowrap',
+    });
+  }
+  expect(mobile['.wd-bpa-recommendation p']['flex-basis']).toBe('auto');
+  const form = breakpointStyles('./cave/beast_patrol.css');
+  for (const selector of ['.beast-patrol-button', '.beast-patrol-field select']) {
+    expect(form[selector]).toMatchObject({
+      'min-height': '44px',
+      'min-width': '44px',
+    });
+    expect(form[selector + ':disabled'].opacity).toBe('1');
+  }
+  expect(panel['.wd-bpa-toggle strong']['min-width']).toBe('0');
+  expect(panel['.wd-bpa-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+});

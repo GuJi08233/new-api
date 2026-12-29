@@ -310,6 +310,13 @@ test.each([
     'button',
   ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
+  [
+    'cave',
+    'BeastPatrolAdvisorPanel',
+    'beast_patrol_advisor',
+    '.wd-bpa-panel',
+    'button',
+  ],
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
   [
     'doufa',
@@ -443,13 +450,17 @@ test.each([
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\s*\(/,
         );
+        if (name === 'beast_patrol_advisor')
+          expect(source, file).not.toMatch(
+            /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
+          );
         if (name === 'steps_advisor') {
           expect(source, file).not.toContain('WendaoClockContext');
         }
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor'].includes(name))
+    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (
@@ -466,7 +477,8 @@ test.each([
       name === 'haggle_advisor' ||
       name === 'sect_market_advisor' ||
       name === 'treasure_pavilion_advisor' ||
-      name === 'bounty_advisor'
+      name === 'bounty_advisor' ||
+      name === 'beast_patrol_advisor'
     ) {
       expect(unguardedAnimations(css)).toEqual([]);
       expect(css.toString()).toMatch(/prefers-reduced-motion:\s*reduce/);
@@ -641,6 +653,47 @@ function relativeLuminance(value) {
     });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+test('灵兽巡游两种主题的正文、禁用项与高亮文字满足 4.5:1', () => {
+  const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
+  const palettes = [];
+  theme.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--wd-(paper|paper-2|ink|ink-2|red|red-btn|on-red)$/, ({ prop, value }) => {
+      colors[`var(${prop})`] = value;
+    });
+    if (colors['var(--wd-paper)']) palettes.push(colors);
+  });
+  expect(palettes).toHaveLength(2);
+  const styles = {};
+  for (const file of ['beast_patrol.css', 'beast_patrol_advisor.css']) {
+    const css = parse(readFileSync(join(games, 'wendao/cave', file), 'utf8'));
+    css.walkRules((rule) => {
+      for (const selector of rule.selectors) {
+        const style = (styles[selector] ??= {});
+        rule.walkDecls(({ prop, value }) => {
+          style[prop] = value;
+        });
+      }
+    });
+  }
+  for (const palette of palettes) {
+    for (const [selector, surface] of [
+      ['.wd-bpa-muted', '.wd-bpa-row'],
+      ['.wd-bpa-state.is-ready', '.wd-bpa-row'],
+      ['.wd-bpa-recommendation'],
+      ['.beast-patrol-countdown', '.beast-patrol-slot'],
+      ['.beast-patrol-button.is-primary'],
+      ['.beast-patrol-button:disabled'],
+      ['.beast-patrol-field select:disabled'],
+    ]) {
+      const fg = relativeLuminance(palette[styles[selector].color]);
+      const bg = relativeLuminance(palette[styles[surface ?? selector].background]);
+      const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      expect(ratio, selector).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
 
 test('仙盟传道顾问在两套主题的纸面与高亮底色上保持 4.5:1 文字对比度', () => {
   const css = parse(
@@ -824,6 +877,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/BeastLureCard.jsx',
     'wendao/cave/beast_lure.test.jsx',
     'wendao/cave/BeastPatrolPanel.jsx',
+    'wendao/cave/BeastPatrolAdvisorPanel.jsx',
+    'wendao/cave/beast_patrol_advisor.js',
+    'wendao/cave/beast_patrol_advisor.test.jsx',
     'wendao/cave/BeastCareCard.jsx',
     'wendao/cave/BeastHuntCard.jsx',
     'wendao/cave/BeastFormationCard.jsx',
@@ -1361,6 +1417,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_market_advisor.js',
     'wendao/cave/FurnaceAdvisorPanel.jsx',
     'wendao/cave/furnace_advisor.js',
+    'wendao/cave/BeastPatrolAdvisorPanel.jsx',
+    'wendao/cave/beast_patrol_advisor.js',
     'wendao/journey/StatSheet.jsx',
     'wendao/journey/StatAdvisorPanel.jsx',
     'wendao/journey/stat_advisor.js',
