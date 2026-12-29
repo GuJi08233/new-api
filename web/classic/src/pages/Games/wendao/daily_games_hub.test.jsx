@@ -505,5 +505,13 @@ for (const lang of ['zh-CN', 'zh-TW', 'en', 'ja', 'fr', 'ru', 'vi']) {
       expect(translation[title]?.trim(), title).toBeTruthy();
       expect(translation[prefix + id]?.trim(), id).toBeTruthy();
     }
+    // 盘面大小不是可探查次数，三枚原石最多探两次，九间石室最多探三次。
+    expect(
+      translation[prefix + 'market_appraise'].match(/\d+/g)?.sort(),
+    ).toEqual(['2', '3']);
+    expect(translation[prefix + 'relic_dig'].match(/\d+/g)?.sort()).toEqual([
+      '3',
+      '9',
+    ]);
   });
 }
