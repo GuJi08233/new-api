@@ -17,9 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getEquipQualityText } from '../cave/text';
+import { WendaoPanelContext } from '../context';
 import TransmogAdvisorPanel from './TransmogAdvisorPanel';
 import TransmogCodexAdvisorPanel from './TransmogCodexAdvisorPanel';
 import {
@@ -144,6 +145,7 @@ export default function TransmogCodexPanel(props) {
   const busy = readGearField(props, 'busy');
   const act = readGearField(props, 'act');
   const { t } = useTranslation();
+  const panel = useContext(WendaoPanelContext);
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [pending, setPending] = useState(false);
@@ -272,6 +274,8 @@ export default function TransmogCodexPanel(props) {
             view={view}
             codex={codex}
             skinId={selected.id}
+            pageKey={panel.panelKey}
+            isActive={panel.isActive}
           />
           {codex && <AffixCodex codex={codex} done={done} total={total} />}
         </div>

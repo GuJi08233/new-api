@@ -23,6 +23,7 @@ import { afterEach, beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import zh from '../../../../i18n/locales/zh-CN.json';
+import { WendaoPanelContext } from '../context';
 import TransmogCodexPanel from './TransmogCodexPanel';
 import TransmogCodexAdvisorPanel from './TransmogCodexAdvisorPanel';
 import { deriveTransmogCodexAdvisor as derive } from './transmog_codex_advisor';
@@ -121,6 +122,24 @@ test('冻结快照按来源列出未收录项，稀有族不重复计数，联�
     { kind: 'quality', items: [1, 4] },
   ]);
   expect(input).toEqual(snapshot());
+});
+
+test('缓存报告逐层冻结，保留调用方快照的可写性', () => {
+  const input = snapshot();
+  const report = derive(input);
+  const pending = [report];
+  while (pending.length) {
+    const value = pending.pop();
+    expect(Object.isFrozen(value)).toBe(true);
+    for (const field of Object.values(value)) {
+      if (field && typeof field === 'object') pending.push(field);
+    }
+  }
+  input.view.skins[4].progress = 2;
+  input.codex.qualities[1] = 1;
+  expect(report.first.progress).toBe(3);
+  expect(report.groups[1].gaps[0].items).toEqual([1, 4]);
+  expect(derive(input).collection.found).toBe(8);
 });
 
 test('已达标优先，仙器成就不要求仍持有仙器；已解锁的剑纹不因图鉴回退重新推荐', () => {
@@ -227,11 +246,15 @@ test('只读取自有字段，支持无原型快照，不读取余额、执行�
   ]) {
     Object.setPrototypeOf(record, null);
   }
-  input.view.skins[Symbol.iterator] = unexpected;
-  input.codex.families.map = unexpected;
   for (const key of ['stone', 'res', 'act', 'onUnlock']) {
     Object.defineProperty(input, key, { get: unexpected });
   }
+  for (const skin of input.view.skins) {
+    Object.defineProperty(skin, 'stone', { get: unexpected });
+  }
+  Object.defineProperty(input.view, 'equipped', { get: unexpected });
+  input.view.skins[Symbol.iterator] = unexpected;
+  input.codex.families.map = unexpected;
   expect(derive(input)).toEqual(expected);
   expect(unexpected).not.toHaveBeenCalled();
   const unreadable = mock(() => {
@@ -270,7 +293,7 @@ const text = (node) =>
 
 test('组件折叠与展开都忽略从原型继承的快照和预览标识', () => {
   const inherited = mock(() => snapshot().view);
-  const keys = ['view', 'codex', 'skinId'];
+  const keys = ['view', 'codex', 'skinId', 'pageKey', 'isActive'];
   const originals = keys.map((key) =>
     Object.getOwnPropertyDescriptor(Object.prototype, key),
   );
@@ -356,6 +379,8 @@ test('达标、外观已集齐和部分缺失互相独立，图鉴缺项跟随�
   const root = show([{ ...view.skins[1], progress: 5, stone: 0 }]);
   click(root.findByType('button'));
   expect(text(root)).toContain('「赤炎流火」已达标，建议优先解锁');
+  expect(text(root)).toContain('5/5');
+  expect(text(root)).not.toContain('免费');
   expect(text(root)).toContain('部分剑纹记录缺失');
   expect(text(root)).toContain('图鉴明细不全');
   const owned = view.skins.map(({ id }) => ({ id, unlocked: true }));
@@ -369,6 +394,64 @@ test('达标、外观已集齐和部分缺失互相独立，图鉴缺项跟随�
   });
   expect(text(root)).toContain('词条图鉴 15/15');
   expect(root.findAllByType('dl')).toHaveLength(0);
+});
+
+test('切换目标或页面先收起再接收新快照，返回时不复开、不更换按钮', () => {
+  const read = mock(() => []);
+  const next = {
+    view: {
+      get skins() {
+        return read();
+      },
+    },
+    codex: {
+      get families() {
+        return read();
+      },
+    },
+  };
+  const show = (input, skinId, pageKey) =>
+    render(
+      <TransmogCodexAdvisorPanel
+        {...input}
+        skinId={skinId}
+        pageKey={pageKey}
+      />,
+    ).findByType('button');
+  const input = snapshot();
+  const toggle = show(input, 'azure_frost', 'journey');
+  for (const [skin, page] of [
+    ['jade_bamboo', 'journey'],
+    ['azure_frost', 'cave'],
+  ]) {
+    click(toggle);
+    expect(toggle.props['aria-expanded']).toBe(true);
+    expect(show(next, skin, page)).toBe(toggle);
+    expect(toggle.props['aria-expanded']).toBe(false);
+    expect(show(input, 'azure_frost', 'journey')).toBe(toggle);
+    expect(toggle.props['aria-expanded']).toBe(false);
+  }
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('衣橱保活页离开即收起图鉴顾问，回到同一剑纹仍保留原按钮', () => {
+  const input = freeze(snapshot());
+  const page = (isActive) =>
+    render(
+      <WendaoPanelContext.Provider value={{ panelKey: 'journey', isActive }}>
+        <TransmogCodexPanel {...input} />
+      </WendaoPanelContext.Provider>,
+    );
+  const root = page(true);
+  click(root.findByProps({ className: 'wd-tm-toggle' }));
+  const props = { 'data-testid': 'transmog-codex-advisor-toggle' };
+  const toggle = root.findByProps(props);
+  click(toggle);
+  expect(toggle.props['aria-expanded']).toBe(true);
+  expect(page(false).findByProps(props)).toBe(toggle);
+  expect(toggle.props['aria-expanded']).toBe(false);
+  expect(page(true).findByProps(props)).toBe(toggle);
+  expect(toggle.props['aria-expanded']).toBe(false);
 });
 
 test('衣橱切换预览时收起顾问并保留按钮实例，切回不复开，不干扰旧顾问或提交', () => {

@@ -65,10 +65,9 @@ function renderCodexReport(report, t) {
           {groups.map(({ source, goals, gaps, shared }) => (
             <div key={source} data-source={source}>
               <dt>{t(`games.wendao.transmogCodexAdvisor.${source}`)}</dt>
-              {goals.map(({ id, progress, target, ready }) => (
+              {goals.map(({ id, progress, target }) => (
                 <dd key={id}>
-                  <b>{t(`wendao.transmog.skin.${id}`)}</b>{' '}
-                  {ready ? t('wendao.transmog.free') : `${progress}/${target}`}
+                  <b>{t(`wendao.transmog.skin.${id}`)}</b> {progress}/{target}
                   <p>{t(`wendao.transmog.goal.${id}`)}</p>
                 </dd>
               ))}
@@ -106,12 +105,14 @@ const TransmogCodexAdvisorPanel = React.memo(
   function TransmogCodexAdvisorPanel(props) {
     const { t } = useTranslation();
     const id = useId();
-    const preview = readGearField(props, 'skinId');
-    const skinId = typeof preview === 'string' ? preview : '';
-    // Keep the toggle mounted across previews, even when returning to a skin.
-    const [expandedSkin, setExpandedSkin] = useState(null);
-    const expanded = expandedSkin === skinId;
-    if (expandedSkin !== null && !expanded) setExpandedSkin(null);
+    // Discard the old selection before deriving, keeping the focused button mounted.
+    const [expandedFor, setExpandedFor] = useState(null);
+    const expanded =
+      expandedFor !== null &&
+      readGearField(props, 'isActive') !== false &&
+      expandedFor.pageKey === readGearField(props, 'pageKey') &&
+      expandedFor.skinId === readGearField(props, 'skinId');
+    if (expandedFor && !expanded) setExpandedFor(null);
 
     const getReport = useMemo(() => {
       let report;
@@ -133,7 +134,16 @@ const TransmogCodexAdvisorPanel = React.memo(
           data-testid='transmog-codex-advisor-toggle'
           aria-expanded={expanded}
           aria-controls={id}
-          onClick={() => setExpandedSkin(expanded ? null : skinId)}
+          onClick={() =>
+            setExpandedFor(
+              expanded
+                ? null
+                : {
+                    pageKey: readGearField(props, 'pageKey'),
+                    skinId: readGearField(props, 'skinId'),
+                  },
+            )
+          }
         >
           <BookOpenCheck size={18} aria-hidden />
           <strong id={id + '-title'}>

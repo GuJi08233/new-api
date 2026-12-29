@@ -20,7 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   readAffixCodex,
   readGearField,
-  readTransmogView,
+  readTransmogProgress,
 } from './transmog_advisor';
 
 // Fixed catalogue order breaks ties independently of the snapshot's row order.
@@ -32,22 +32,29 @@ const sources = [
 ];
 const total = 1 + sources.reduce((sum, [, ids]) => sum + ids.length, 0);
 
+function codexGap(kind, items) {
+  return Object.freeze({ kind, items: Object.freeze(items) });
+}
+
 export function deriveTransmogCodexAdvisor(snapshot) {
-  const { skins } = readTransmogView(readGearField(snapshot, 'view'));
+  const skins = readTransmogProgress(readGearField(snapshot, 'view'));
   if (!skins.length) return null;
 
   const pending = Object.create(null);
   let owned = 0;
   for (const { id, unlocked, progress, target } of skins) {
     if (unlocked) owned++;
-    else pending[id] = { id, progress, target, ready: progress === target };
+    else
+      pending[id] = Object.freeze({
+        id,
+        progress,
+        target,
+        ready: progress === target,
+      });
   }
 
   const codex = readAffixCodex(readGearField(snapshot, 'codex'));
-  const gaps = Object.create(null);
-  gaps.affixes = [];
-  gaps.qualities = [];
-  gaps.gear = [];
+  const gaps = { affixes: [], qualities: [], gear: [] };
   let collection = null;
   if (codex) {
     // Rare families count once in the codex, even though they advance two goals.
@@ -62,15 +69,13 @@ export function deriveTransmogCodexAdvisor(snapshot) {
     codex.qualities.forEach((amount, index) => {
       if (!amount) qualities.push(index);
     });
-    if (ordinary.length)
-      gaps.affixes.push({ kind: 'ordinary', items: ordinary });
-    if (rare.length) gaps.affixes.push({ kind: 'rare', items: rare });
-    if (qualities.length)
-      gaps.qualities.push({ kind: 'quality', items: qualities });
-    collection = {
+    if (ordinary.length) gaps.affixes.push(codexGap('ordinary', ordinary));
+    if (rare.length) gaps.affixes.push(codexGap('rare', rare));
+    if (qualities.length) gaps.qualities.push(codexGap('quality', qualities));
+    collection = Object.freeze({
       found: codex.family_count + codex.quality_count,
       total: codex.families.length + codex.qualities.length,
-    };
+    });
   }
 
   const groups = [];
@@ -91,7 +96,14 @@ export function deriveTransmogCodexAdvisor(snapshot) {
           : pending.jade_bamboo.progress === codex.quality_count &&
             codex.qualities[4] === 0;
     }
-    groups.push({ source, goals, gaps: gaps[source], shared });
+    groups.push(
+      Object.freeze({
+        source,
+        goals: Object.freeze(goals),
+        gaps: Object.freeze(gaps[source]),
+        shared,
+      }),
+    );
     for (const goal of goals) {
       const rank = goal.ready ? 2 : shared ? 1 : 0;
       if (
@@ -105,12 +117,12 @@ export function deriveTransmogCodexAdvisor(snapshot) {
       }
     }
   }
-  return {
+  return Object.freeze({
     owned,
     total,
     incomplete: skins.length < total,
     collection,
-    groups,
+    groups: Object.freeze(groups),
     first,
-  };
+  });
 }

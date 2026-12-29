@@ -63,9 +63,9 @@ function size(list, limit) {
   }
 }
 
-// The wardrobe controls and the report must agree on which rows are safe
-// to show. Never turn a missing or inconsistent price into an unlock.
-export function readTransmogView(view) {
+// Share progress validation without requiring the collection guide to read
+// prices. Only the wardrobe and the purchase advisor need a verified quote.
+function readTransmogSkins(view, withPrices) {
   const rows = readGearField(view, 'skins');
   const length = size(rows, total * 2);
   const seen = new Set();
@@ -78,7 +78,7 @@ export function readTransmogView(view) {
     if (typeof id !== 'string' || !Object.hasOwn(skins, id)) continue;
     const previous = byId.get(id);
     if (previous === null) continue;
-    const { target, price } = skins[id];
+    const { target } = skins[id];
     const unlocked = target === 0 || readGearField(row, 'unlocked');
     const progress = readGearField(row, 'progress');
     const goal = readGearField(row, 'target');
@@ -86,15 +86,15 @@ export function readTransmogView(view) {
       (goal === undefined || goal === target) &&
       count(progress) &&
       progress <= target;
-    const stone = readGearField(row, 'stone');
-    if (unlocked === true) {
-      if (stone !== undefined && stone !== 0) continue;
-    } else if (
-      unlocked !== false ||
-      !known ||
-      stone !== (progress === target ? 0 : price)
-    ) {
-      continue;
+    if (unlocked !== true && (unlocked !== false || !known)) continue;
+    let skin = { id, unlocked, progress: known ? progress : null, target };
+    if (withPrices) {
+      const stone = readGearField(row, 'stone');
+      if (unlocked) {
+        if (stone !== undefined && stone !== 0) continue;
+      } else if (stone !== (progress === target ? 0 : skins[id].price))
+        continue;
+      skin = { ...skin, stone: unlocked ? 0 : stone };
     }
     // Identical duplicates count once. A conflict invalidates this ID for the
     // whole snapshot, even if a later row repeats one of the two versions.
@@ -106,15 +106,17 @@ export function readTransmogView(view) {
         byId.set(id, null);
       continue;
     }
-    byId.set(id, {
-      id,
-      unlocked,
-      progress: known ? progress : null,
-      target,
-      stone: unlocked ? 0 : stone,
-    });
+    byId.set(id, skin);
   }
-  const valid = [...byId.values()].filter(Boolean);
+  return [...byId.values()].filter(Boolean);
+}
+
+export function readTransmogProgress(view) {
+  return readTransmogSkins(view, false);
+}
+
+export function readTransmogView(view) {
+  const valid = readTransmogSkins(view, true);
   const equipped = readGearField(view, 'equipped');
   return {
     skins: valid,
