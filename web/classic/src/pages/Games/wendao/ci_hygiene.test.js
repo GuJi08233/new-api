@@ -1861,6 +1861,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/FourPalaceCard.jsx',
     'wendao/journey/four_palace.js',
     'wendao/journey/four_palace.test.jsx',
+    'wendao/journey/PeakSightCard.jsx',
+    'wendao/journey/peak_sight.js',
+    'wendao/journey/peak_sight.test.jsx',
     'wendao/doufa/sword_stance.js',
     'wendao/doufa/sword_stance.test.jsx',
     'wendao/cave/YinYangFlipCard.jsx',
@@ -1992,6 +1995,7 @@ test.each([
   ['wendao/cave', 'PillBalanceCard', 'pill_balance', '.cv-balance'],
   ['wendao/cave', 'JadeSortCard', 'jade_sort', '.cv-jade'],
   ['wendao/journey', 'FourPalaceCard', 'four_palace', '.jn-palace'],
+  ['wendao/journey', 'PeakSightCard', 'peak_sight', '.jn-peak'],
 ])(
   '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
   (dir, component, name, selector) => {
@@ -2016,6 +2020,7 @@ test.each([
       'jade_sort',
       'pill_balance',
       'four_palace',
+      'peak_sight',
     ].includes(name);
     if (strict) files.push(name + '.css');
     if (
@@ -2024,6 +2029,7 @@ test.each([
         'bell_chime',
         'sword_stance',
         'four_palace',
+        'peak_sight',
         'yin_yang_flip',
         'jade_sort',
         'qi_slide',
@@ -2241,6 +2247,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/FourPalaceCard.jsx',
     'wendao/journey/four_palace.js',
     'wendao/journey/four_palace.test.jsx',
+    'wendao/journey/PeakSightCard.jsx',
+    'wendao/journey/peak_sight.js',
+    'wendao/journey/peak_sight.test.jsx',
     'wendao/doufa/sword_stance.js',
     'wendao/doufa/sword_stance.test.jsx',
     'wendao/cave/YinYangFlipCard.jsx',
@@ -2525,6 +2534,7 @@ test.each([
   ['wendao/world/leyline_gather', '.wd-leyline'],
   ['wendao/world/qi_slide', '.cv-qi-slide', ['.cv-qi-slide button']],
   ['wendao/world/lantern_hall', '.wd-lantern', ['.wd-lantern button']],
+  ['wendao/journey/peak_sight', '.jn-peak', ['.jn-peak button']],
   ['sect/rune_nonogram', '.sc-rune', ['.sc-rune button']],
   ['wendao/daily_planner', '.wd-planner-card'],
   ['wendao/daily_planner', '.wd-planner-modal'],

@@ -113,6 +113,8 @@ import JadeSortCard from './cave/JadeSortCard';
 import { jadeSortPuzzle } from './cave/jade_sort';
 import FourPalaceCard from './journey/FourPalaceCard';
 import { fourPalacePuzzle } from './journey/four_palace';
+import PeakSightCard from './journey/PeakSightCard';
+import { peakSightPuzzle } from './journey/peak_sight';
 import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
 import * as divinationAdvisor from './world/divination_advisor';
 import TreasurePavilion from './world/TreasurePavilion';
@@ -8956,5 +8958,21 @@ test('R35-GS 灵灯照殿折叠零读盘零校验，展开后每秒心跳零重�
     { initial: [-2, -2, 1, -2, -2, -2, -2, -2, -2, -2, 1, -2, -2, -2, -1, -1] },
     'wd-lantern',
     'wd-lantern-grid',
+  );
+});
+
+test('R36-GT 群峰观澜折叠零读盘零校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '群峰观澜',
+    PeakSightCard,
+    peakSightPuzzle,
+    {
+      top: [0, 2, 3, 0],
+      bottom: [4, 0, 2, 0],
+      left: [0, 2, 2, 0],
+      right: [0, 3, 0, 1],
+    },
+    'jn-peak',
+    'jn-peak-grid',
   );
 });

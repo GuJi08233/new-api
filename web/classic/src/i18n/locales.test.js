@@ -17497,3 +17497,53 @@ test('R35-GS 灵灯照殿七语键与插值一致，位于受保护的 63 键之
     }
   }
 });
+
+test('R36-GT 群峰观澜七语键与插值一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.peakSight.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/journey/PeakSightCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.peakSight\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(25);
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    top: ['i', 'n'],
+    bottom: ['i', 'n'],
+    left: ['i', 'n'],
+    right: ['i', 'n'],
+    progress: ['filled', 'matched'],
+    won: ['day', 'exp'],
+    total: ['n'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((k) => k.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const value = translation[key];
+      expect(interpolationMultiset(value), key).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, key).toBeTruthy();
+      expect(text, key).not.toMatch(/[{}]|games\.wendao\./u);
+      if (lang === 'ja') expect(text, key).toMatch(/[ぁ-ゖァ-ヺ]/u);
+      else if (lang === 'zh-TW')
+        expect(text, key).not.toMatch(
+          /[观澜为边侧点数挡后会键动选复带叹号线与条图对结认请试余计从见该几没设]/u,
+        );
+      else if (lang !== 'zh-CN')
+        expect(text, key).not.toMatch(/\p{Script=Han}/u);
+    }
+  }
+});

@@ -52,6 +52,9 @@ func TestWendaoArrayAlignBellChimeSwordStanceFourPalaceRoutesRequireLogin(t *tes
 		{http.MethodGet, "/api/game/wendao/lantern-hall"},
 		{http.MethodPost, "/api/game/wendao/lantern-hall"},
 		{http.MethodPost, "/api/game/wendao/lantern-hall/solve"},
+		{http.MethodGet, "/api/game/wendao/peak-sight"},
+		{http.MethodPost, "/api/game/wendao/peak-sight"},
+		{http.MethodPost, "/api/game/wendao/peak-sight/solve"},
 	} {
 		req := httptest.NewRequest(route.method, route.path, nil)
 		rec := httptest.NewRecorder()

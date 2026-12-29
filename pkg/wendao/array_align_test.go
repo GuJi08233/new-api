@@ -268,6 +268,7 @@ func TestDailyReceiptArchivesRetainAllThroughNextUTCDate(t *testing.T) {
 		{PillBalance: &PillBalanceReport{}},
 		{RuneNonogram: &RuneNonogramReport{}},
 		{LanternHall: &LanternHallReport{}},
+		{PeakSight: &PeakSightReport{}},
 	}
 	for i := range reports {
 		reports[i].Id, reports[i].At, reports[i].Sum = strconv.Itoa(i), relicNow, "original"
@@ -275,7 +276,7 @@ func TestDailyReceiptArchivesRetainAllThroughNextUTCDate(t *testing.T) {
 	s.Receipts = reports
 	require.NoError(t, s.Admit("tomorrow", "new", relicNow+86400))
 	require.Len(t, s.dailyReceiptArchives(), len(reports))
-	require.Len(t, reports, 27)
+	require.Len(t, reports, 28)
 	for _, archive := range s.dailyReceiptArchives() {
 		require.Len(t, *archive, 1)
 	}
