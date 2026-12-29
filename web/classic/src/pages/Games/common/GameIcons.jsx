@@ -5649,6 +5649,31 @@ export const DosunfuwariIcon = createGameIcon('DosunfuwariIcon', (id) => (
 ));
 
 
+export const HotaruIcon = createGameIcon('HotaruIcon', (id) => (
+  <>
+    <defs>
+      <radialGradient id={id + 'glow'}>
+        <stop stopColor='#faff82' />
+        <stop offset='.34' stopColor='#b4e664' stopOpacity='.72' />
+        <stop offset='1' stopColor='#24af8d' stopOpacity='0' />
+      </radialGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill='#073b3a' />
+    <path d='M7 8V20H16V25H25V14' fill='none' stroke='#bcff8c' strokeWidth='1.55' strokeLinejoin='round' />
+    <circle cx='7' cy='8' r='3.6' fill='#fff39d' />
+    <path d='M5 10H9L7 14Z' fill='#ffd65b' />
+    <circle cx='25' cy='25' r='2.4' fill='#fff39d' />
+    <circle cx='18' cy='15' r='12' fill={`url(#${id}glow)`} />
+    <g transform='rotate(37 19 12)' stroke='#082f32' strokeWidth='.85'>
+      <ellipse cx='19' cy='13' rx='3.4' ry='5.2' fill='#fff681' />
+      <path d='M16.4 11H21.6M16 13H22' strokeWidth='1.5' />
+      <path d='M19 9C10 3 6 10 11 13Q16 15 19 9M19 9C28 3 32 10 27 13Q22 15 19 9' fill='#a2f6d7' />
+      <circle cx='19' cy='8' r='2.4' fill='#164246' />
+    </g>
+    <path d='M10 22L11 25L14 26L11 27L10 30L9 27L6 26L9 25Z' fill='#f4ffc5' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5732,6 +5757,7 @@ export const BESPOKE_GAME_ICONS = {
   midloop: MidLoopIcon,
   doubleback: DoubleBackIcon,
   dosunfuwari: DosunfuwariIcon,
+  hotaru: HotaruIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,

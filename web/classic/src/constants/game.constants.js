@@ -358,6 +358,11 @@ export const getGameLevelNames = (t) => ({
     t('games.dosunfuwari.medium'),
     t('games.dosunfuwari.hard'),
   ],
+  hotaru: [
+    t('games.hotaru.easy'),
+    t('games.hotaru.medium'),
+    t('games.hotaru.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -575,6 +580,7 @@ export const GAME_ORDER = [
   'midloop',
   'doubleback',
   'dosunfuwari',
+  'hotaru',
   'moonsun',
   'nurimisaki',
   'corral',
@@ -733,6 +739,7 @@ export const GAME_SECTIONS = [
       'midloop',
       'doubleback',
       'dosunfuwari',
+      'hotaru',
       'moonsun',
       'nurimisaki',
       'corral',
@@ -1477,6 +1484,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.dosunfuwari.description'),
     score: 'level',
     scoreName: t('games.dosunfuwari.score'),
+    isNew: true,
+  },
+  hotaru: {
+    kind: 'skill',
+    name: t('games.hotaru.name'),
+    description: t('games.hotaru.description'),
+    score: 'level',
+    scoreName: t('games.hotaru.score'),
     isNew: true,
   },
   moonsun: {
