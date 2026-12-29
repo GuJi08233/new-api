@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"slices"
 
 	"github.com/QuantumNous/new-api/common"
@@ -55,7 +56,7 @@ func (sv *Save) lastSeen() int64 {
 
 // SettleBeforeActivity 在游历或打坐抢先于心跳时按旧活动记下回流。短间隔只结算宗门，主角仍由活动切换时结清。
 func (sv *Save) SettleBeforeActivity(now int64, allianceLevel int) {
-	if sv.Sect == nil || sv.ActivityClockAhead(now) {
+	if sv.Sect == nil || !sv.canResume(now) || allianceLevel < 0 || allianceLevel > AllianceMaxLevel {
 		return
 	}
 	sv.Sect.AllianceLevel = allianceLevel
@@ -66,11 +67,19 @@ func (sv *Save) SettleBeforeActivity(now int64, allianceLevel int) {
 	sv.Resume(now)
 }
 
+func (sv *Save) canResume(now int64) bool {
+	if sv.Seen < 0 || sv.ActivityClockAhead(now) || (sv.Sect != nil && !sv.Sect.canTick(now)) {
+		return false
+	}
+	h := sv.Hero
+	return h == nil || (h.Last >= 0 && h.validCultivation() && !slices.Contains(h.Beasts, nil))
+}
+
 // Resume 是可见页面的心跳：结清自然修为与宗门产出，并在长时间离开后的第一次心跳记下说明。调用方在存档事务里执行。
 // 普通 GET 只预览，不能调用它生成一份新的回流记录。
 func (sv *Save) Resume(now int64) {
 	since := sv.lastSeen()
-	if sv.ActivityClockAhead(now) || now < since {
+	if !sv.canResume(now) || now < since {
 		return
 	}
 	report := &ReturnReport{Since: since, At: now, CapSeconds: OfflineCap}
@@ -117,20 +126,53 @@ func (sv *Save) AcknowledgeReturn(id string) {
 	}
 }
 
+// 离线结算按建筑与弟子计算产量并写回整数库存。先检查所有参与计算的数据，
+// 包括上次结算保留的零头（Tick 在取整时有 1e-9 的浮点容差）。
+func (s *Sect) validProduction() bool {
+	if s == nil || !s.Res.nonNegative() || s.AllianceLevel < 0 || s.AllianceLevel > AllianceMaxLevel {
+		return false
+	}
+	for _, key := range BuildingOrder {
+		if level := s.Buildings[key]; level < 0 || level > MaxBuildingLevel {
+			return false
+		}
+	}
+	for _, frac := range [...]float64{s.Carry.Stone, s.Carry.Herb, s.Carry.Ore} {
+		if !(frac >= -1e-9 && frac < 1) {
+			return false
+		}
+	}
+	for _, d := range s.Disciples {
+		if !d.validCultivation() {
+			return false
+		}
+	}
+	return true
+}
+
+func (d *Disciple) validCultivation() bool {
+	return d.validCombatStats() && d.Exp >= 0 && d.Exp <= ExpNeed(d.Realm, d.Layer)
+}
+
+func (s *Sect) canTick(now int64) bool {
+	return s.validProduction() && s.Last >= 0 && now >= s.Last &&
+		(!s.IsFounded() || now == s.Last || now < s.RecruitAt || now <= math.MaxInt64-RecruitInterval)
+}
+
 // tickForReward 在隔离的结算副本上检查离线产出后的余量。Tick 会修改弟子、追加日志，
 // 招募和奇遇则会新建对象。拒绝领奖时连时间、日志、随机数和弟子修为都不提交。
 func (s *Sect) tickForReward(now int64, reward Cost, full bool) ([]Ev, Cost, error) {
 	if now < s.Last {
 		return nil, Cost{}, ErrStaleState
 	}
+	if !s.canTick(now) {
+		return nil, Cost{}, ErrUnavailable
+	}
 	next := *s
 	if now > s.Last {
 		next.Log = slices.Clone(s.Log)
 		next.Disciples = slices.Clone(s.Disciples)
 		for i, d := range s.Disciples {
-			if !d.validCombatStats() {
-				return nil, Cost{}, ErrUnavailable
-			}
 			disciple := *d
 			next.Disciples[i] = &disciple
 		}

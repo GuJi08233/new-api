@@ -92,6 +92,9 @@ func (s *Sect) mentorTeach(a Action, now int64) ([]Ev, error) {
 	if a.Style == "body" && now > math.MaxInt64-int64(p.MoraleHours)*3600 {
 		return nil, ErrUnavailable
 	}
+	if !s.canTick(now) {
+		return nil, ErrUnavailable
+	}
 	evs := s.Tick(now)
 	exp := p.Exp
 	switch a.Style {

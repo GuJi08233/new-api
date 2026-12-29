@@ -111,6 +111,9 @@ func (s *Sect) answerDaoRiddle(a Action, now int64) ([]Ev, error) {
 	}
 
 	// 先校验再结算。丹房满时照常作答，避免用容量错误试探正确选项。
+	if !s.canTick(now) {
+		return nil, ErrUnavailable
+	}
 	evs := s.Tick(now)
 	record := &DaoRiddleRecord{Day: day, Choice: a.Choice}
 	stone := 8
@@ -124,7 +127,10 @@ func (s *Sect) answerDaoRiddle(a Action, now int64) ([]Ev, error) {
 		case 7:
 			stone += 35
 		}
-		if s.Pills[PillQi] < MaxItemStack {
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
+		if s.Pills[PillQi] >= 0 && s.Pills[PillQi] < MaxItemStack {
 			s.Pills[PillQi]++
 			record.Gain.Qi = 1
 			evs = append(evs, Ev{K: "pill", S: PillQi, N: 1})

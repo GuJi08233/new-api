@@ -258,6 +258,9 @@ func (s *Sect) AppointOfficer(post string, discipleId int, now int64) ([]Ev, err
 	if err != nil {
 		return nil, err
 	}
+	if !s.canTick(now) {
+		return nil, ErrUnavailable
+	}
 	evs := s.Tick(now)
 	s.Officers = next.Officers
 	s.record(now, more)
@@ -277,6 +280,9 @@ func (s *Sect) VacateOfficer(post string, now int64) ([]Ev, error) {
 	more, err := next.vacateOfficer(post)
 	if err != nil {
 		return nil, err
+	}
+	if !s.canTick(now) {
+		return nil, ErrUnavailable
 	}
 	evs := s.Tick(now)
 	s.Officers = next.Officers

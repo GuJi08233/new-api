@@ -399,3 +399,17 @@ func TestWorldPathCannotBackdateLeaveOrClaimInvalidDay(t *testing.T) {
 	assert.Error(t, sv.LeaveSect(1200))
 	assert.Equal(t, "disciple", sv.Identity())
 }
+
+func TestFoundSectChecksHeartbeatAndRecruitDeadlineBeforePayment(t *testing.T) {
+	for _, now := range []int64{1500, math.MaxInt64 - 3600} {
+		save := looseSave(t)
+		save.Hero.Realm, save.Sect.Res.Stone, save.Seen = FoundRealm, FoundCost, 2000
+		rng := save.Sect.Rng
+		_, err := save.FoundSect(now)
+		assert.Error(t, err)
+		assert.Equal(t, FoundCost, save.Sect.Res.Stone)
+		assert.Equal(t, rng, save.Sect.Rng)
+		assert.Equal(t, int64(1000), save.Sect.Last)
+		assert.False(t, save.Sect.IsFounded())
+	}
+}

@@ -133,7 +133,7 @@ const (
 // NewTournament 让宗门里的 team(一到 TeamSize 名没受伤的弟子)报名大比，带上最多三颗回春丹(调用方从库存里扣掉 Taken 颗)。
 // 有弟子不在宗门或受伤时返回 ErrUnavailable。
 func NewTournament(seed uint64, s *Sect, team []int, now int64) (*Tournament, error) {
-	if s == nil || s.Buildings[BuildingHall] > MaxBuildingLevel {
+	if s == nil || !s.IsFounded() || s.Buildings[BuildingHall] > MaxBuildingLevel || now < s.Last {
 		return nil, ErrUnavailable
 	}
 	fighters, err := s.teamFighters(team, now)
@@ -161,13 +161,17 @@ func (s *Sect) teamFighters(team []int, now int64) ([]*Fighter, error) {
 	var fighters []*Fighter
 	for i, id := range team {
 		d := s.disciple(id)
-		if d == nil || slices.Contains(team[:i], id) {
+		if id <= 0 || d == nil || slices.Contains(team[:i], id) {
 			return nil, ErrAction
 		}
 		if !d.home(now) || !d.validCombatStats() {
 			return nil, ErrUnavailable
 		}
-		fighters = append(fighters, s.fighterAt(d, now))
+		fighter := s.fighterAt(d, now)
+		if fighter.Power <= 0 {
+			return nil, ErrUnavailable
+		}
+		fighters = append(fighters, fighter)
 	}
 	return fighters, nil
 }
@@ -268,13 +272,16 @@ func (t *Tournament) Champion() bool { return t.Wins == t.Rounds() }
 
 // Play 执行一步：pick 选第 index 名弟子上场，或者在斗法里出一招。
 func (t *Tournament) Play(move string, index int) error {
-	if t == nil || t.Round < 0 || t.Round >= t.Rounds() || t.Opponent == nil || t.Opponent.Hp <= 0 ||
+	if t == nil || t.Round < 0 || t.Round >= t.Rounds() || t.Wins != t.Round ||
+		len(t.Fighters) == 0 || len(t.Fighters) > TeamSize || len(t.Arena) > TeamSize ||
+		t.Taken < 0 || t.Taken > PouchPills || t.Pills < 0 || t.Pills > t.Taken ||
+		t.Opponent == nil || t.Opponent.Hp <= 0 ||
 		!(t.Base >= 0 && t.Base < float64(math.MaxInt/hpPerPower)/2) {
 		return ErrAction
 	}
 	for _, group := range [][]*Fighter{t.Fighters, t.Arena, {t.Opponent}} {
 		for _, f := range group {
-			if f == nil || f.Power < 0 || f.Power > math.MaxInt/hpPerPower || f.MaxHp <= 0 || f.Hp < 0 || f.Hp > f.MaxHp ||
+			if f == nil || f.Fought < 0 || f.Fought > t.Round || f.Power < 0 || f.Power > math.MaxInt/hpPerPower || f.MaxHp <= 0 || f.Hp < 0 || f.Hp > f.MaxHp ||
 				f.Element < 0 || f.Element >= Elements || f.Qi < 0 || f.Qi > maxQi {
 				return ErrAction
 			}

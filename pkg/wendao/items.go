@@ -90,9 +90,15 @@ func (s *Sect) useItem(id string, now int64) ([]Ev, error) {
 	if s.Items[id] < 1 {
 		return nil, ErrNoItem
 	}
+	if now < s.Last {
+		return nil, ErrStaleState
+	}
 	var evs []Ev
 	switch id {
 	case ItemSpirit:
+		if !s.validProduction() {
+			return nil, ErrUnavailable
+		}
 		rates := s.Rates(now)
 		for _, rate := range []float64{rates.Stone, rates.Herb, rates.Ore} {
 			if !(rate >= 0 && rate*spiritHours < float64(math.MaxInt)) {
@@ -105,6 +111,9 @@ func (s *Sect) useItem(id string, now int64) ([]Ev, error) {
 			return nil, ErrItemLimit
 		}
 	case ItemRecruit:
+		if now > math.MaxInt64-RecruitInterval {
+			return nil, ErrUnavailable
+		}
 		s.refreshRecruits(now)
 	case ItemSwift:
 		hurried := false

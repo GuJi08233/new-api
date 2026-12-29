@@ -90,7 +90,8 @@ func fightEvent(key string, choice int) bool {
 // EventChoices 返回当前奇遇的两个选项现在能不能选。
 func (s *Sect) EventChoices(now int64) [2]bool {
 	var choices [2]bool
-	if s.Event == nil || !slices.Contains(EventKeys, s.Event.Key) || s.Buildings[BuildingHall] > MaxBuildingLevel || now < s.Event.At || now > math.MaxInt64-eventMaxGap {
+	if s == nil || s.Event == nil || !slices.Contains(EventKeys, s.Event.Key) || !s.IsFounded() ||
+		!s.validProduction() || now < s.Event.At || now > math.MaxInt64-eventMaxGap {
 		return choices
 	}
 	for choice := range choices {
@@ -122,6 +123,10 @@ func (s *Sect) EventThreat(key string) int {
 func (s *Sect) resolveEvent(choice int, now int64) ([]Ev, error) {
 	if s.Event == nil || choice < 0 || choice > 1 {
 		return nil, ErrAction
+	}
+	// 无时间戳的旧档可沿用零时刻。预览始终按事件触发时间计算。
+	if now < s.Last && (now != 0 || s.Created != 0) {
+		return nil, ErrUnavailable
 	}
 	if !s.EventChoices(now)[choice] {
 		return nil, ErrUnavailable
@@ -181,6 +186,9 @@ func (s *Sect) resolveEvent(choice int, now int64) ([]Ev, error) {
 			pill := PillBreak
 			if s.Buildings[BuildingHall] >= 5 && s.Rng.Chance(25) {
 				pill = PillMarrow
+			}
+			if s.Pills == nil {
+				s.Pills = map[string]int{}
 			}
 			if stockGain(s.Pills[pill], 1) > 0 {
 				s.Pills[pill]++

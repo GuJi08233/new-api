@@ -135,6 +135,9 @@ func (s *Sect) applyTomeStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 	if a.ExpectedDay != v.Day || v.StudiedToday || now < s.Last || (hero != nil && (now < hero.Last || !hero.validCultivation())) {
 		return nil, ErrStaleState
 	}
+	if !s.canTick(now) {
+		return nil, ErrUnavailable
+	}
 	evs := s.Tick(now)
 	r.Day, r.Days = v.Day, min(v.Days, math.MaxInt-1)+1
 	r.Stone, r.Exp = stockGain(s.Res.Stone, v.Stone), 0

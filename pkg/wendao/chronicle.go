@@ -233,7 +233,7 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 			if d == nil {
 				// 旧档主角已下山时，优先交给境界高、编号小且尚可修炼的弟子。
 				for _, candidate := range s.Disciples {
-					if candidate == nil || candidate.Bottleneck() {
+					if !candidate.validCultivation() || candidate.Bottleneck() {
 						continue
 					}
 					if d == nil || candidate.Realm > d.Realm || (candidate.Realm == d.Realm && candidate.Id < d.Id) {
@@ -244,6 +244,9 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 					return nil, ErrUnavailable
 				}
 				story.DiscipleId, story.Name = d.Id, d.Name
+			}
+			if !d.validCultivation() {
+				return nil, ErrUnavailable
 			}
 			usedRoad = len(s.Outposts) == 0
 			s.Rare[RareFruit] += 2

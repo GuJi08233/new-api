@@ -63,3 +63,35 @@ func TestWorldTournamentLargeHPComparison(t *testing.T) {
 	assert.Equal(t, 1, tour.Wins)
 	assert.Equal(t, math.MaxInt, me.Hp)
 }
+
+func TestTournamentRejectsInvalidCountersBeforeCombat(t *testing.T) {
+	for _, field := range []string{"wins", "fought", "pills"} {
+		t.Run(field, func(t *testing.T) {
+			_, tour := newTestTournament(t)
+			require.NoError(t, tour.Play("pick", 0))
+			tour.Opponent.Hp, tour.Intent = 1, MoveGuard
+			switch field {
+			case "wins":
+				tour.Wins = math.MaxInt
+			case "fought":
+				tour.Fighters[0].Fought = math.MaxInt
+			case "pills":
+				tour.Pills = math.MaxInt
+			}
+			rng := tour.Rng
+			require.ErrorIs(t, tour.Play(MoveStrike, 0), ErrAction)
+			assert.Equal(t, rng, tour.Rng)
+			assert.Equal(t, 1, tour.Opponent.Hp)
+			assert.Zero(t, tour.Turn)
+		})
+	}
+}
+
+func TestTournamentCannotStartWithZeroPowerOrBackdatedTeam(t *testing.T) {
+	s := NewSect(1, 100)
+	_, err := NewTournament(1, s, []int{1}, 99)
+	assert.Error(t, err)
+	s.Buildings[BuildingLibrary] = math.MaxInt
+	_, err = NewTournament(1, s, []int{1}, 100)
+	assert.Error(t, err)
+}

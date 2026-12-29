@@ -166,3 +166,11 @@ func TestWorldInvalidRiddleKeepsSolutionHidden(t *testing.T) {
 	_, err := s.answerDaoRiddle(Action{Choice: 1, ExpectedDay: "1970-01-01"}, 1)
 	assert.Error(t, err)
 }
+
+func TestRiddleMissingPillStock(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Pills = nil
+	_, err := s.answerDaoRiddle(Action{Choice: daoRiddleForDay(time.Unix(100, 0).UTC()).correct, ExpectedDay: "1970-01-01"}, 100)
+	require.NoError(t, err)
+	assert.Equal(t, 1, s.Pills[PillQi])
+}

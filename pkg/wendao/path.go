@@ -239,7 +239,7 @@ func (sv *Save) FoundSect(now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	s := sv.Sect
-	if now < max(s.Last, sv.Hero.Last) || now > math.MaxInt64-30*60 {
+	if !sv.canResume(now) || now > math.MaxInt64-RecruitInterval {
 		return nil, ErrUnavailable
 	}
 	if !s.afford(Cost{Stone: FoundCost}) {
@@ -251,6 +251,9 @@ func (sv *Save) FoundSect(now int64) ([]Ev, error) {
 	}
 	// 开宗会建起聚灵阵，旧时段仍按开宗前的速度结算。
 	sv.TickHero(now)
+	if s.Buildings == nil {
+		s.Buildings = map[string]int{}
+	}
 	for building, level := range startBuildings {
 		s.Buildings[building] = level
 	}

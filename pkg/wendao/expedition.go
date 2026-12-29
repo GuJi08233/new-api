@@ -331,7 +331,7 @@ func (s *Sect) startExpedition(siteKey string, team []int, now int64) ([]Ev, err
 	members := make([]*Disciple, 0, len(team))
 	for i, id := range team {
 		d := s.disciple(id)
-		if d == nil || slices.Contains(team[:i], id) {
+		if id <= 0 || d == nil || slices.Contains(team[:i], id) {
 			return nil, ErrAction
 		}
 		members = append(members, d)
@@ -339,7 +339,8 @@ func (s *Sect) startExpedition(siteKey string, team []int, now int64) ([]Ev, err
 	if now < s.Last || s.ExpeditionDay > s.expeditionToday(now) {
 		return nil, ErrStaleState
 	}
-	if s.Expedition != nil || s.Buildings[BuildingHall] < spec.MinHall {
+	if s.Expedition != nil || s.Buildings[BuildingHall] < spec.MinHall || s.Buildings[BuildingHall] > MaxBuildingLevel ||
+		s.Buildings[BuildingLibrary] < 0 || s.Buildings[BuildingLibrary] > MaxBuildingLevel {
 		return nil, ErrUnavailable
 	}
 	runs := s.expeditionRunsToday(now)
@@ -549,7 +550,7 @@ func (exp *Expedition) validFor(s *Sect, spec ExpeditionSiteSpec) bool {
 	}
 	for i, id := range exp.Team {
 		d := s.disciple(id)
-		if id <= 0 || slices.Contains(exp.Team[:i], id) || !d.validCombatStats() || d.Mission > 0 || d.Outpost != 0 || d.Injured > exp.Started {
+		if id <= 0 || slices.Contains(exp.Team[:i], id) || !d.validCombatStats() || (d.Mission != 0 && d.Mission != ExpeditionMissionMarker) || d.Outpost != 0 || d.Injured > exp.Started {
 			return false
 		}
 	}

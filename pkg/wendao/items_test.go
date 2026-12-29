@@ -25,3 +25,17 @@ func TestWorldItemStackAndSpiritOverflow(t *testing.T) {
 	assert.Error(t, err)
 	assert.Equal(t, 1, s.Items[ItemSpirit])
 }
+
+func TestItemsRejectBadProductionAndDeadline(t *testing.T) {
+	s := NewSect(1, 100)
+	s.Items[ItemRecruit], s.Items[ItemSpirit] = 1, 1
+	rng := s.Rng
+	_, err := s.useItem(ItemRecruit, math.MaxInt64-1)
+	assert.Error(t, err)
+	assert.Equal(t, rng, s.Rng)
+	assert.Equal(t, 1, s.Items[ItemRecruit])
+	s.Disciples = append(s.Disciples, nil)
+	_, err = s.useItem(ItemSpirit, 100)
+	assert.Error(t, err)
+	assert.Equal(t, 1, s.Items[ItemSpirit])
+}

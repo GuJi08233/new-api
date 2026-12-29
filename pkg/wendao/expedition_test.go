@@ -435,3 +435,15 @@ func TestWorldExpeditionRejectsCorruptProgress(t *testing.T) {
 		assert.Same(t, exp, s.Expedition)
 	}
 }
+
+func TestExpeditionRejectsUnusableTeamBeforeDailyCharge(t *testing.T) {
+	s := NewSect(1, 100)
+	s.Buildings[BuildingHall] = 3
+	s.Disciples[0].Realm, s.Disciples[1].Realm = 1, 1
+	s.Disciples[0].Id = 0
+	_, err := s.startExpedition(ExpeditionSiteEmber, []int{0, 2}, 100)
+	require.Error(t, err)
+	assert.Zero(t, s.ExpeditionRuns)
+	assert.Zero(t, s.Disciples[1].Mission)
+	assert.Nil(t, s.Expedition)
+}
