@@ -1,0 +1,569 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sandwich-page {
+  --ink: #173e39;
+  --muted: #465b57;
+  --paper: #f6f4eb;
+  --panel: #fffef9;
+  --line: #c4d3ca;
+  --accent: #0c6153;
+  --tint: #e3f3eb;
+  --bread: #ffebc5;
+  --toast: #76380b;
+  --error: #9b2131;
+  --warn: #ffe5e4;
+  --focus: #1c508c;
+  color-scheme: light;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at top left, #71c2a321, transparent 50%),
+    var(--paper);
+}
+:is(.dark, [theme-mode='dark']) .sandwich-page {
+  --ink: #effaf4;
+  --muted: #c2d5cd;
+  --paper: #0c1d20;
+  --panel: #132b2c;
+  --line: #486361;
+  --accent: #92efce;
+  --tint: #214441;
+  --bread: #4b3320;
+  --toast: #ffdc9f;
+  --error: #ffbec3;
+  --warn: #51282d;
+  --focus: #b5d6ff;
+  color-scheme: dark;
+}
+.is-game-viewport .sandwich-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sandwich-page *,
+.sandwich-page *::before,
+.sandwich-page *::after {
+  box-sizing: border-box;
+}
+.sandwich-page :is(h1, h2, h3, p) {
+  color: inherit;
+  margin: 0;
+}
+.sandwich-page p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.sandwich-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  font-size: 14px;
+  white-space: normal;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.sandwich-page :is(a, button, h2, h3),
+.sandwich-brand,
+.sandwich-bar span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.sandwich-page svg {
+  flex-shrink: 0;
+}
+.sandwich-page button {
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  transition:
+    background-color 0.14s,
+    border-color 0.14s;
+}
+.sandwich-page button:disabled {
+  color: var(--muted);
+  cursor: default;
+  border-style: dashed;
+  background: var(--paper);
+}
+.sandwich-page button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.sandwich-page :is(button, a):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  z-index: 1;
+}
+.sandwich-page button.sandwich-primary:enabled {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--panel);
+}
+.sandwich-page [role='alert'] {
+  color: var(--error);
+}
+.sandwich-page > p,
+.sandwich-content main > p {
+  margin-block: 12px;
+  text-align: center;
+}
+.sandwich-bar,
+.sandwich-content {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-inline: 22px;
+}
+.sandwich-bar,
+.sandwich-round,
+.sandwich-best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sandwich-bar {
+  min-height: 76px;
+  padding-block: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sandwich-bar button {
+  padding: 0;
+  border-radius: 50%;
+}
+.sandwich-bar span {
+  color: var(--toast);
+}
+.sandwich-brand {
+  margin-right: auto;
+  margin-left: 14px;
+  font-size: 17px;
+}
+.sandwich-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 33%);
+  align-items: start;
+  gap: 20px;
+  padding-bottom: 32px;
+}
+.sandwich-content :is(main, aside) {
+  min-width: 0;
+}
+.sandwich-stage,
+.sandwich-side section,
+.sandwich-pending {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 22px;
+  box-shadow: 0 5px 14px #092e2510;
+}
+.sandwich-side,
+.sandwich-side section,
+.sandwich-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+}
+.sandwich-side {
+  gap: 16px;
+  justify-items: stretch;
+}
+.sandwich-page h2 {
+  font-size: 18px;
+}
+.sandwich-page h3 {
+  font-size: 15px;
+}
+.sandwich-best {
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.sandwich-tip,
+.sandwich-win {
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 12px;
+  padding: 12px;
+  width: 100%;
+}
+.sandwich-tip p,
+.sandwich-win p {
+  color: inherit;
+}
+.sandwich-example {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  width: min(100%, 240px);
+  font-size: 19px;
+  text-align: center;
+  font-weight: 700;
+  justify-self: center;
+}
+.sandwich-example > * {
+  padding-block: 5px;
+  border-block: 1px solid var(--line);
+}
+.sandwich-example > b {
+  color: var(--toast);
+  border-color: transparent;
+}
+.sandwich-example > span {
+  color: var(--ink);
+  background: var(--paper);
+}
+.sandwich-example > strong {
+  color: var(--toast);
+  background: var(--bread);
+  border-color: currentColor;
+}
+.sandwich-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.sandwich-stage > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.sandwich-intro {
+  padding-block: clamp(38px, 8vh, 92px);
+  background:
+    radial-gradient(ellipse at center top, var(--tint), transparent 60%),
+    var(--panel);
+}
+.sandwich-intro-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 14px 0;
+  background: radial-gradient(
+      circle at center,
+      var(--line) 1px,
+      transparent 1.5px
+    )
+    center / 14px 14px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 30%,
+    black 70%,
+    transparent
+  );
+}
+.sandwich-intro-art svg {
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 5px 3px #10271326);
+}
+.sandwich-intro h1 {
+  font-size: clamp(25px, 4vw, 36px);
+  letter-spacing: -0.025em;
+}
+.sandwich-intro > p {
+  max-width: 42ch;
+  font-size: 16px;
+}
+.sandwich-levels {
+  display: grid;
+  width: min(100%, 440px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.sandwich-levels button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 2px;
+}
+.sandwich-levels strong {
+  font-size: 21px;
+}
+.sandwich-actions {
+  display: flex;
+  align-items: center;
+  width: min(100%, 440px);
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sandwich-actions p {
+  flex: 1 0 100%;
+}
+.sandwich-actions button {
+  flex: 1 1 140px;
+  min-height: 50px;
+  font-size: 16px;
+}
+.sandwich-round,
+.sandwich-status,
+.sandwich-tools,
+.sandwich-stage > button.sandwich-primary {
+  width: min(100%, 452px);
+}
+.sandwich-status {
+  color: var(--muted);
+  font-size: 14px;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+}
+.sandwich-status > span {
+  white-space: nowrap;
+}
+.sandwich-hints {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sandwich-hints span {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.sandwich-hints [aria-hidden='true'] {
+  visibility: hidden;
+}
+.sandwich-status[data-state='bad'] {
+  color: var(--error);
+}
+.sandwich-status[data-state='good'] {
+  color: var(--accent);
+}
+.sandwich-play {
+  width: min(100%, calc(32px + var(--size) * 70px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  justify-items: center;
+}
+.sandwich-board {
+  contain: layout style;
+  width: 100%;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.sandwich-line {
+  display: grid;
+  grid-template-columns: clamp(25px, 8.5%, 32px) repeat(
+      var(--size),
+      minmax(44px, 1fr)
+    );
+}
+.sandwich-line:first-child {
+  height: 30px;
+}
+.sandwich-edge,
+.sandwich-corner {
+  display: grid;
+  place-items: center;
+  color: var(--toast);
+  font-size: 16px;
+  font-weight: 750;
+  border-radius: 8px;
+}
+.sandwich-corner {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sandwich-edge[data-active='true'] {
+  background: var(--bread);
+}
+.sandwich-edge[data-status='complete'] {
+  text-decoration: underline;
+  color: var(--accent);
+}
+.sandwich-edge:is([data-status='duplicate'], [data-status='impossible']) {
+  color: var(--error);
+  background: var(--warn);
+  text-decoration: underline wavy;
+}
+.sandwich-page .sandwich-cell {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 0;
+  padding: 0;
+  border-width: 0 1px 1px 0;
+  font-size: clamp(21px, 5.5vw, 30px);
+  line-height: 1;
+  color: var(--accent);
+}
+.sandwich-line:nth-child(2) .sandwich-cell {
+  border-top-width: 1px;
+}
+.sandwich-line .sandwich-cell:nth-child(2) {
+  border-left-width: 1px;
+}
+.sandwich-cell[data-peer='true'] {
+  background: var(--tint);
+}
+.sandwich-cell[data-same='true'] {
+  background: var(--bread);
+  color: var(--toast);
+}
+.sandwich-cell[data-given='true'] {
+  font-weight: 850;
+  color: var(--ink);
+}
+.sandwich-cell[data-given='true']::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.sandwich-cell[aria-invalid='true'] {
+  background: var(--warn);
+  color: var(--error);
+  text-decoration: underline;
+}
+.sandwich-cell[aria-selected='true'] {
+  box-shadow: inset 0 0 0 3px currentColor;
+}
+.sandwich-page .sandwich-cell:focus-visible {
+  outline-offset: -3px;
+}
+.sandwich-notes {
+  display: grid;
+  position: absolute;
+  inset: 2px;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  place-items: center;
+  font-size: clamp(12px, 3.6vw, 16px);
+  color: var(--ink);
+}
+.sandwich-pad {
+  display: grid;
+  grid-template-columns: repeat(var(--size), minmax(44px, 1fr));
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
+}
+.sandwich-pad button {
+  font-size: 20px;
+  padding: 4px;
+}
+.sandwich-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sandwich-tools button {
+  flex: 1 1 84px;
+  padding: 6px 4px;
+}
+.sandwich-stage .game-turnstile {
+  max-width: 100%;
+}
+@media (hover: hover) {
+  .sandwich-page button:enabled:hover {
+    border-color: var(--accent);
+  }
+  .sandwich-page a:hover {
+    text-decoration: underline;
+  }
+}
+@media (max-width: 900px) {
+  .sandwich-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 700px;
+  }
+  .sandwich-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sandwich-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .sandwich-bar,
+  .sandwich-content {
+    padding-inline: 10px;
+  }
+  .sandwich-bar {
+    min-height: 58px;
+  }
+  .sandwich-brand {
+    display: none;
+  }
+  .sandwich-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sandwich-content,
+  .sandwich-side {
+    gap: 12px;
+  }
+  .sandwich-stage {
+    padding: 10px 10px 16px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+  .sandwich-intro {
+    padding-block: 30px;
+  }
+  .sandwich-side section {
+    padding: 16px;
+  }
+}
+@media (max-width: 345px) {
+  .sandwich-bar,
+  .sandwich-content {
+    padding-inline: 4px;
+  }
+  .sandwich-stage {
+    padding-inline: 4px;
+  }
+  .sandwich-pad {
+    gap: 2px;
+  }
+  .sandwich-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sandwich-page button {
+    transition: none;
+  }
+}

@@ -114,6 +114,7 @@ export const GAME_PAGES = {
   pentominous: lazy(() => import('./pentominous')),
   regionalyajilin: lazy(() => import('./regionalyajilin')),
   killer: lazy(() => import('./killer')),
+  sandwich: lazy(() => import('./sandwich')),
   herugolf: lazy(() => import('./herugolf')),
   dosunfuwari: lazy(() => import('./dosunfuwari')),
   hotaru: lazy(() => import('./hotaru')),

@@ -16864,3 +16864,68 @@ test('Killer Sudoku localizes the grid, cage constraints and receipts in all sev
     }
   }
 });
+
+test('Sandwich Sudoku localizes every clue, input and receipt after the protected block', () => {
+  const prefix = 'games.sandwich.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/sandwich/index.jsx',
+    'pages/Games/sandwich/SandwichGame.jsx',
+    'pages/Games/sandwich/Board.jsx',
+    'pages/Games/sandwich/request.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.sandwich\.\w+)['"]/g))
+      used.add(key);
+  }
+  const variables = {
+    board: ['size', 'size'],
+    cell: ['col', 'row', 'state'],
+    column: ['index', 'sum'],
+    given: ['digit'],
+    notes: ['digits'],
+    progress: ['filled', 'total'],
+    recover: ['id'],
+    row: ['index', 'sum'],
+  };
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(61);
+  const names = {
+    'zh-CN': '三明治数独',
+    'zh-TW': '三明治數獨',
+    en: 'Sandwich Sudoku',
+    ja: 'サンドイッチ数独',
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (names[lang]) expect(translation[prefix + 'name']).toBe(names[lang]);
+    for (const marker of ['0', '1', 'N', '–'])
+      expect(translation[prefix + 'edges'], lang).toContain(marker);
+    expect(translation[prefix + 'example'], lang).toContain('3 + 2 = 5');
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[弯号画点个转处长两总从断图实显记续联换对邻红绿标达难盘线侧选关连边页储奖额币规则这过认请题数码键横进简头复开闭环区签读预览设余级门条涂应损坏谜弃确载继满网张试发游戏账圆异让与仅间独笔键输栏]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

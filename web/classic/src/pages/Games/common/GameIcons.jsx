@@ -5902,6 +5902,26 @@ export const KillerIcon = createGameIcon('KillerIcon', (id) => (
   </>
 ));
 
+export const SandwichIcon = createGameIcon('SandwichIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'plate'} x2='1' y2='1'>
+        <stop stopColor='#167b6c' />
+        <stop offset='1' stopColor='#073c42' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}plate)`} />
+    <path d='M5 21H27V22Q27 26 23 26H9Q5 26 5 22Z' fill='#f7b856' />
+    <path d='M5 18H27L24 22H8Z' fill='#ff7b55' />
+    <path d='M5 18Q7 16 10 18T16 18T22 18T27 18' stroke='#b8e581' strokeWidth='2.4' strokeLinecap='round' />
+    <path d='M5 15V13C5 3 27 3 27 13V15Z' fill='#ffda91' />
+    <path d='M12 8L11 11M16 7L15 10M20 8L19 11' stroke='#ae521e' strokeWidth='1.2' strokeLinecap='round' />
+    <rect x='5' y='12' width='22' height='6' rx='1.2' fill='#fff9df' />
+    <path d='M12.4 12V18M19.6 12V18' stroke='#cdab76' />
+    <path d='M8 14L9 13.5V16.5M15 13.5H17L15 16.5H17M23 13.5L22 15.6H24M23.6 14.4V16.5' stroke='#163f3a' strokeWidth='.9' strokeLinecap='round' strokeLinejoin='round' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5996,6 +6016,7 @@ export const BESPOKE_GAME_ICONS = {
   pentominous: PentominousIcon,
   regionalyajilin: RegionalyajilinIcon,
   killer: KillerIcon,
+  sandwich: SandwichIcon,
   herugolf: HerugolfIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
