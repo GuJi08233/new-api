@@ -321,7 +321,7 @@ func (sv *Save) checkedPillBalance(userID int, now int64, gameDay, replayID stri
 	}
 	// 编号跨玩法共享。只记收据的操作也构成不可回拨的时间下界。
 	ids := make(map[string]bool)
-	for _, list := range append(sv.dailyReceiptArchives(), &sv.Receipts) {
+	for _, list := range sv.allReceiptLists() {
 		for i := range *list {
 			r := &(*list)[i]
 			if r.At > now || (r.PillBalance != nil && list != &sv.PillBalanceArchive && list != &sv.Receipts) {

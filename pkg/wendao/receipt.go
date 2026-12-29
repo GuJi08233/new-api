@@ -259,15 +259,12 @@ func (s *Save) retainedReceipt(id string, now int64) *Receipt {
 	return r
 }
 
-// 归档查询、清理和跨玩法收据归属校验共用同一目录。
-func (s *Save) dailyReceiptArchives() []*[]Receipt {
-	// 让调用方在栈上容纳现有目录和追加的通用窗口，玩法增多时 append 仍可扩容。
-	var lists [32]*[]Receipt
-	return s.appendDailyReceiptArchives(lists[:0])
-}
+const dailyReceiptArchiveCount = 30
 
-func (s *Save) appendDailyReceiptArchives(lists []*[]Receipt) []*[]Receipt {
-	return append(lists,
+// 归档查询、清理和跨玩法收据归属校验共用同一目录。按值返回数组，
+// 无需在堆上分配切片，增删归档时由编译器核对目录长度。
+func (s *Save) dailyReceiptArchives() [dailyReceiptArchiveCount]*[]Receipt {
+	return [...]*[]Receipt{
 		&s.ArenaDrillArchive, &s.RelicDigArchive, &s.TalismanSealArchive, &s.PillRefineArchive,
 		&s.VeinBreathArchive, &s.SteleCipherArchive, &s.RealmCompassArchive, &s.GardenBrewArchive,
 		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive,
@@ -283,13 +280,22 @@ func (s *Save) appendDailyReceiptArchives(lists []*[]Receipt) []*[]Receipt {
 		&s.LotusBalanceArchive,
 		&s.RuneSumArchive,
 		&s.PeakSightArchive,
-	)
+	}
+}
+
+// 需要核对所有编号或时间时，通用窗口也参与遍历。
+func (s *Save) allReceiptLists() [dailyReceiptArchiveCount + 1]*[]Receipt {
+	archives := s.dailyReceiptArchives()
+	var lists [dailyReceiptArchiveCount + 1]*[]Receipt
+	copy(lists[:], archives[:])
+	lists[len(archives)] = &s.Receipts
+	return lists
 }
 
 // 试投等操作只推进收据时间。即使回拨后的普通操作挤出了试投，归档仍能证明清理窗口曾推进到哪一天。
 func (s *Save) latestReceiptAt() int64 {
 	var latest int64
-	for _, list := range append(s.dailyReceiptArchives(), &s.Receipts) {
+	for _, list := range s.allReceiptLists() {
 		for i := range *list {
 			latest = max(latest, (*list)[i].At)
 		}
