@@ -601,6 +601,57 @@ test('校验回执不能以已完成或容量不足的盘面为提交起点', ()
     ).toBe(false);
 });
 
+test.each([
+  [
+    '剑意',
+    swordStancePuzzle,
+    { ...sword, retryable: true, matches: [false, true, true, true, true] },
+    swordReport,
+    [3, 0, 4, 2, 1],
+  ],
+  [
+    '四宫',
+    fourPalacePuzzle,
+    {
+      ...palace,
+      retryable: true,
+      conflicts: {
+        rows: [true, false, false, false],
+        columns: [false, false, true, false],
+        boxes: [false, true, false, false],
+      },
+    },
+    { ...palace, done: true, solves: 1, reward: { exp: 10 } },
+    [
+      [1, 2, 3, 4],
+      [3, 4, 1, 2],
+      [2, 3, 4, 1],
+      [4, 1, 2, 3],
+    ],
+  ],
+])(
+  '%s 错招后成功重试不读取原型上的容量标记',
+  (_, puzzle, miss, done, solution) => {
+    const original = Object.getOwnPropertyDescriptor(Object.prototype, 'full');
+    const get = mock(() => {
+      throw Error('inherited full');
+    });
+    let accepted;
+    try {
+      Object.defineProperty(Object.prototype, 'full', {
+        get,
+        configurable: true,
+      });
+      accepted = puzzle.validateSubmission(done, miss, solution);
+    } finally {
+      if (original) Object.defineProperty(Object.prototype, 'full', original);
+      else delete Object.prototype.full;
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(accepted).toBe(true);
+  },
+);
+
 test('原型不能替换封印步数和实收校验', () => {
   const getters = ['validSteps', 'validReward'];
   const descriptors = getters.map((key) =>

@@ -135,8 +135,8 @@ export function validFourPalaceView(view, previous, grid) {
   if (sealRecord(previous) && previous.retryable === true) {
     const { conflicts, retryable, ...board } = previous;
     if (
-      board.done ||
-      board.full ||
+      previous.done ||
+      previous.full ||
       !(
         sealRecord(conflicts) &&
         Object.keys(conflicts).length === 3 &&

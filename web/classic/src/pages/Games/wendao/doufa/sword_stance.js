@@ -60,8 +60,8 @@ export function validSwordStanceView(view, previous, picks) {
   if (sealRecord(previous) && previous.retryable === true) {
     const { matches, retryable, ...board } = previous;
     if (
-      board.done ||
-      board.full ||
+      previous.done ||
+      previous.full ||
       !(five(matches, (v) => typeof v === 'boolean') && !matches.every(Boolean))
     )
       return false;
