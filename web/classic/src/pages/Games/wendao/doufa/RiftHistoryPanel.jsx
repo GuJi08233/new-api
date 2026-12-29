@@ -23,6 +23,8 @@ import { useTranslation } from 'react-i18next';
 import { getClassText } from '../../dungeon/text';
 import { content } from './engine';
 import { getBlessingText, riftEffectText } from './text';
+import RiftHistoryAdvisorPanel from './RiftHistoryAdvisorPanel';
+import { readRiftHistory } from './rift_history_advisor';
 import './rift_history.css';
 
 const schools = content.rift_synergies.map((rule) => ({
@@ -46,7 +48,7 @@ function RiftHistoryEntries({ history }) {
 
   return (
     <ol className='df-history-runs'>
-      {history.slice(0, 5).map((record, index) => {
+      {history.map((record, index) => {
         const active = schools.filter(({ tag }) =>
           record.synergies?.includes(tag),
         );
@@ -132,6 +134,16 @@ function RiftHistoryPanel({ history }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const id = useId();
+  // Keep one read per immutable history, even across StrictMode renders
+  // and reopening the log. Replaced snapshots can be garbage-collected.
+  const snapshots = useMemo(() => new WeakMap(), []);
+  let rows = [];
+  if (open && history && typeof history === 'object') {
+    if (!snapshots.has(history)) {
+      snapshots.set(history, readRiftHistory(history));
+    }
+    rows = snapshots.get(history);
+  }
   return (
     <section className='df-history'>
       <button
@@ -149,13 +161,14 @@ function RiftHistoryPanel({ history }) {
       <div id={id} hidden={!open}>
         {open && (
           <>
-            {history?.length ? (
-              <RiftHistoryEntries history={history} />
+            {rows.length ? (
+              <RiftHistoryEntries history={rows} />
             ) : (
               <p className='df-history-empty'>
                 {t('wendao.riftHistory.empty')}
               </p>
             )}
+            <RiftHistoryAdvisorPanel history={rows} />
             <RiftGuide />
           </>
         )}

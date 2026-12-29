@@ -24,6 +24,8 @@ import { I18nextProvider } from 'react-i18next';
 import { beforeAll, expect, spyOn, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
 import { WendaoClockContext, useWendaoNow } from './context';
+import RankingsAdvisorPanel from './RankingsAdvisorPanel';
+import * as rankingsAdvisor from './rankings_advisor';
 import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
 import AlchemyCodexPanel from './cave/AlchemyCodexPanel';
 import FurnaceAdvisorPanel from './cave/FurnaceAdvisorPanel';
@@ -40,6 +42,8 @@ import * as gearSetAdvisor from './cave/gear_set_advisor';
 import BeastSynergyGuide from './doufa/BeastSynergyGuide';
 import SparBountyCard from './doufa/SparBountyCard';
 import TowerIntelPanel from './journey/TowerIntelPanel';
+import TowerIntelAdvisorPanel from './journey/TowerIntelAdvisorPanel';
+import * as towerIntelAdvisor from './journey/tower_intel_advisor';
 import TowerClimbAdvisor from './journey/TowerClimbAdvisor';
 import MapAdvisorPanel from './journey/MapAdvisorPanel';
 import { mapAdvisorView } from './journey/map_advisor';
@@ -103,6 +107,8 @@ import DaoTitleAdvisorPanel from './DaoTitleAdvisorPanel';
 import * as daoTitleAdvisor from './dao_title_advisor';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
 import RiftHistoryPanel from './doufa/RiftHistoryPanel';
+import RiftHistoryAdvisorPanel from './doufa/RiftHistoryAdvisorPanel';
+import * as riftHistoryAdvisor from './doufa/rift_history_advisor';
 import RiftCodexPanel from './doufa/RiftCodexPanel';
 import * as riftCodex from './doufa/rift_codex';
 import BeastLureCard from './cave/BeastLureCard';
@@ -6450,6 +6456,224 @@ test('R33-FD 收支顾问折叠零派生，秒级心跳零重绘，跨 UTC 日�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FI 折叠不读阶梯也不派生，展开后心跳和领取状态不重绘层情顾问', () => {
+  const clock = testClock();
+  const render = spyOn(TowerIntelAdvisorPanel, 'type');
+  const derive = spyOn(towerIntelAdvisor, 'deriveTowerIntelAdvisor');
+  let previews = 0;
+  let ladders = 0;
+  const snapshot = {
+    ...tower,
+    get next_floor() {
+      previews++;
+      return { floor: 5, hp: 230, dmg: 243, boss: true };
+    },
+    get ladder() {
+      ladders++;
+      return [{ floor: 4, hp: 212, dmg: 226 }];
+    },
+  };
+  function Parent({ data, busy }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <TowerIntelPanel tower={data} act={noOp} busy={busy} />
+      </>
+    );
+  }
+  const page = (data, busy = false) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent data={data} busy={busy} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(snapshot));
+    });
+    const find = (id) =>
+      tree.root.findByProps({ 'data-testid': 'tower-intel-advisor-' + id });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    expect([previews, ladders]).toEqual([0, 0]);
+    act(() => find('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const open = find('report').props;
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(snapshot, true)));
+    clock.tick();
+    expect(clock.listeners.size).toBe(1);
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(render).not.toHaveBeenCalled();
+    expect(find('report').props).toBe(open);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => find('toggle').props.onClick());
+    act(() => find('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect([previews, ladders]).toEqual([1, 1]);
+    act(() => tree.update(page({ ...tower, next_floor: { floor: 5, hp: 300, dmg: 240 } })));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.towerIntelAdvisor.scale', { hp: 300, dmg: 240 }),
+    );
+    act(() => find('toggle').props.onClick());
+    act(() => tree.update(page(snapshot)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect([previews, ladders]).toEqual([1, 1]);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FJ 战史复盘折叠零派生，展开后心跳零重绘，新战报才刷新', () => {
+  const clock = testClock();
+  const render = spyOn(RiftHistoryAdvisorPanel, 'type');
+  const derive = spyOn(riftHistoryAdvisor, 'deriveRiftHistoryAdvisor');
+  const history = [
+    {
+      at: 100,
+      class: 'mage',
+      floor: 1,
+      cleared: 2,
+      crystals: 4,
+      synergies: [],
+      abandoned: false,
+      won: false,
+    },
+  ];
+  function Parent({ rows }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <RiftHistoryAdvisorPanel history={rows} />
+      </>
+    );
+  }
+  const page = (rows) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent rows={rows} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(history));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'rift-history-advisor-toggle',
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'rift-history-advisor-report',
+    });
+    const initial = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(initial);
+    const next = { ...history[0], at: 101, floor: 2, won: true };
+    act(() => tree.update(page([next, ...history])));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(report.findAllByType('dd')[0].children.join('')).toBe('50%');
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(history)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FL 榜单折叠零派生，普通心跳零重绘，仅周窗口边界更新提示', () => {
+  const start = 1700000000;
+  const clock = testClock(start);
+  const render = spyOn(RankingsAdvisorPanel, 'type');
+  const derive = spyOn(rankingsAdvisor, 'deriveRankingsAdvisor');
+  const hero = { now: start, tower: { ends: start + 86404 } };
+  const data = {
+    board: 'arena',
+    me: { user_id: 2, rank: 2 },
+    arena: [
+      { rank: 1, user_id: 1, rating: 1200 },
+      { rank: 2, user_id: 2, rating: 1190 },
+    ],
+  };
+
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <RankingsAdvisorPanel board='arena' data={data} hero={hero} />
+      </>
+    );
+  }
+
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    expect(clock.listeners.size).toBe(1);
+    const toggle = tree.root.findByProps({ 'data-testid': 'rankings-advisor-toggle' });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({ 'data-testid': 'rankings-advisor-report' });
+    const window = report.findByProps({ 'data-testid': 'rankings-advisor-window' });
+    const before = window.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(start + 3)]);
+    expect(window.props).toBe(before);
+    expect(window.children).toEqual([en.translation['games.wendao.rankingsAdvisor.open']]);
+    clock.tick();
+    expect(window.children).toEqual([en.translation['games.wendao.rankingsAdvisor.closing']]);
+    clock.tick(86400);
+    expect(window.children).toEqual([en.translation['games.wendao.rankingsAdvisor.closed']]);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => toggle.props.onClick());
+    expect(clock.listeners.size).toBe(1);
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

@@ -1,0 +1,148 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-rift-history-advisor {
+  --rift-accent: #28614f;
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  margin: 10px 12px 0;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+html.dark .wd-rift-history-advisor,
+body[theme-mode='dark'] .wd-rift-history-advisor {
+  --rift-accent: #91d4ad;
+}
+
+.wd-rift-history-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--rift-accent);
+  background: var(--wd-paper-2);
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-rift-history-advisor button strong {
+  min-width: 0;
+  flex: 1;
+  color: var(--wd-ink);
+  font: 700 14px/1.4 var(--wd-serif);
+}
+
+.wd-rift-history-advisor button:focus-visible {
+  outline: 2px solid var(--rift-accent);
+  outline-offset: -3px;
+}
+
+.wd-rift-history-advisor svg {
+  flex: none;
+}
+
+.wd-rift-history-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-rift-history-advisor > div {
+  padding: 10px;
+}
+
+.wd-rift-history-advisor dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.wd-rift-history-advisor dl > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+}
+
+.wd-rift-history-advisor dd {
+  margin: 0;
+  color: var(--rift-accent);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@container (max-width: 355px) {
+  .wd-rift-history-advisor dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wd-rift-history-advisor dl > div {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .wd-rift-history-advisor dd {
+    max-width: 55%;
+    text-align: end;
+  }
+}
+
+.wd-rift-history-advisor p {
+  margin: 0;
+}
+
+.wd-rift-history-advisor .wd-rift-history-trend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 6px;
+  color: var(--rift-accent);
+  font-weight: 600;
+}
+
+.wd-rift-history-advisor .wd-rift-history-tip {
+  border-top: 1px dashed var(--wd-line-2);
+  padding-top: 7px;
+  color: var(--wd-ink-2);
+}
+
+.wd-rift-history-tip strong {
+  display: block;
+  color: var(--wd-ink);
+}

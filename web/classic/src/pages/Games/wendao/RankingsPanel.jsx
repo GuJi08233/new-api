@@ -46,6 +46,7 @@ import { getBeastNames, getSkillNames, getWeaponNames } from './doufa/text';
 import { getHeroTitle, getTitleNames } from './journey/text';
 import DaoCardModal from './DaoCardModal';
 import DuelRun from './duel/DuelRun';
+import RankingsAdvisorPanel from './RankingsAdvisorPanel';
 import PhoneSheet from './Sheet';
 import { useWendao } from './store';
 
@@ -986,6 +987,9 @@ const RankingsPanel = ({ visible, onClose }) => {
           ) : (
             <>
               {renderMyRank()}
+              {data && (
+                <RankingsAdvisorPanel board={tab} data={data} hero={hero} />
+              )}
               {rows.length === 0 ? (
                 <div className='wd-rank-empty'>
                   {t('榜单虚位以待，静候道友登临')}

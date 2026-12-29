@@ -752,3 +752,91 @@ test('R33-FD 宗门收支的长数字和七语标签可换行，两种主题的�
     return [colors['--sea-jade'], colors['--sea-red']];
   });
 });
+
+test('R33-FI 层情顾问可换行，触控区保留焦点，双主题文字对比度至少 4.5', () => {
+  const styles = breakpointStyles('./journey/tower_intel_advisor.css');
+  const root = '.wd-tower-intel-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-tia-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.wd-tia-report p']['min-width']).toBe('0');
+  expect(styles['.wd-tia-plan'].background).toBe('var(--wd-paper-2)');
+  expect(styles['.wd-tia-gap'].color).toBe('var(--wd-ink-2)');
+  expectPaperContrast(() => []);
+});
+
+test('R33-FJ 战史复盘窄屏可换行，保留触控尺寸、键盘焦点和双主题 4.5:1 对比度', () => {
+  const styles = breakpointStyles('./doufa/rift_history_advisor.css');
+  const root = '.wd-rift-history-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'container-type': 'inline-size',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles[root + ' dl']['grid-template-columns']).toContain('min(100%,');
+  expect(styles[root + ' dl > div']['min-width']).toBe('0');
+  const narrow = breakpointStyles(
+    './doufa/rift_history_advisor.css',
+    'container',
+    '(max-width: 355px)',
+  );
+  expect(narrow[root + ' dl']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expectPaperContrast((prefix) => [styles[prefix + root]['--rift-accent']]);
+});
+
+test('R33-FL 榜单顾问的标题和差距可换行，触控、焦点及双主题文字均可读', () => {
+  const styles = breakpointStyles('./rankings_advisor.css');
+  const root = '.wd-rankings-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    'white-space': 'normal',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--rankings-accent)',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-rankings-report dl']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-rankings-report dl > div']).toMatchObject({
+    'min-width': '0',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles['.wd-rankings-report p:last-child'].color).toBe('var(--wd-ink-2)');
+  expectPaperContrast((prefix) => [styles[prefix + root]['--rankings-accent']]);
+});

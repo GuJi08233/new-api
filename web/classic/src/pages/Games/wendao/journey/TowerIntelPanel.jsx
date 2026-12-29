@@ -17,9 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { towerMilestones } from './tower_advisor';
+import TowerIntelAdvisorPanel from './TowerIntelAdvisorPanel';
+import { readIntelMilestones, readTowerIntel } from './tower_intel_advisor';
 import './tower_intel.css';
 
 const chest = (
@@ -40,29 +41,14 @@ const chest = (
 
 function TowerIntelPanel({ tower, busy, act }) {
   const { t, i18n } = useTranslation();
-  if (
-    tower?.unlocked !== true ||
-    !tower.week ||
-    !Number.isInteger(tower.floor) ||
-    tower.floor < 0 ||
-    (!Number.isSafeInteger(tower.floor) && tower.completed !== true)
-  )
-    return null;
-  const { intel, week } = tower;
-  const showIntel =
-    intel?.floor === tower.floor + 1 &&
-    !tower.completed &&
-    Array.isArray(intel.tags) &&
-    intel.tags.every((tag) =>
-      ['boss', 'shield', 'waves', 'charge', 'barrage', 'ranged'].includes(tag),
-    ) &&
-    ['breakShield', 'burst', 'dodge', 'weave', 'focus'].includes(intel.tip);
-  const milestones = towerMilestones(tower);
-  if (!showIntel && !milestones.length) return null;
+  const view = useMemo(() => readTowerIntel(tower), [tower]);
+  const milestones = useMemo(() => readIntelMilestones(view), [view]);
+  if (!view || (!view.intel && !milestones.length)) return null;
+  const { intel, week, floor: cleared } = view;
 
   return (
     <section className='jn-detail jn-tower-intel' data-testid='tower-intel'>
-      {showIntel && (
+      {intel && (
         <div className='jn-intel-guide'>
           <header>
             <h4>{t('wendao.towerIntel.title', { floor: intel.floor })}</h4>
@@ -73,21 +59,24 @@ function TowerIntelPanel({ tower, busy, act }) {
           <p>{t(`wendao.towerIntel.tip.${intel.tip}`)}</p>
         </div>
       )}
+      {view.hasPreview && <TowerIntelAdvisorPanel key={week} tower={view} />}
       {milestones.length > 0 && (
         <div>
           <h4>{t('wendao.towerIntel.weekly')}</h4>
           <ol aria-live='polite' aria-busy={busy}>
             {milestones.map((box) => {
               const { tier, floor, claimed, claimable, reward, exp } = box;
+              // A missing claimed flag is an untrusted snapshot, not proof that
+              // this reward is still available. Keep the action fail-closed.
               const ready =
-                claimable === true && !claimed && tower.floor >= floor;
+                claimable === true && claimed === false && cleared >= floor;
               const disabled = !ready || busy || !act;
               const label = claimed
                 ? t('wendao.towerIntel.claimed')
                 : ready
                   ? t('wendao.towerIntel.claim')
                   : t('wendao.towerIntel.progress', {
-                      current: Math.min(tower.floor, floor),
+                      current: Math.min(cleared, floor),
                       floor,
                     });
               return (

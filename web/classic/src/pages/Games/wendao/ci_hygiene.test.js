@@ -46,6 +46,13 @@ function importsSemi(file) {
 
 test.each([
   [
+    'journey',
+    'TowerIntelAdvisorPanel',
+    'tower_intel_advisor',
+    '.wd-tower-intel-advisor',
+    'button',
+  ],
+  [
     '.',
     'DaoTitleAdvisorPanel',
     'dao_title_advisor',
@@ -338,7 +345,21 @@ test.each([
     '.wd-bpa-panel',
     'button',
   ],
+  [
+    '.',
+    'RankingsAdvisorPanel',
+    'rankings_advisor',
+    '.wd-rankings-advisor',
+    'button',
+  ],
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
+  [
+    'doufa',
+    'RiftHistoryAdvisorPanel',
+    'rift_history_advisor',
+    '.wd-rift-history-advisor',
+    'button',
+  ],
   [
     'doufa',
     'MasteryAdvisorPanel',
@@ -450,6 +471,8 @@ test.each([
           name === 'divination_advisor' ||
           name === 'tribulation_advisor' ||
           name === 'dao_title_advisor' ||
+          name === 'tower_intel_advisor' ||
+          name === 'rift_history_advisor' ||
           name === 'talisman_codex_advisor' ||
           name === 'gear_set_advisor' ||
           name === 'meridian_resonance_advisor'
@@ -482,6 +505,11 @@ test.each([
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\s*\(/,
         );
+        if (name === 'rankings_advisor') {
+          expect(source, file).not.toMatch(
+            /\b(?:WendaoClockContext|useWendao|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
+          );
+        }
         if (name === 'beast_patrol_advisor' || name === 'gear_set_advisor')
           expect(source, file).not.toMatch(
             /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
@@ -492,9 +520,10 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (['rift_codex', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
+    if (['rift_codex', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
+    if (name === 'rift_history_advisor') expect(unguardedAnimations(css)).toEqual([]);
     if (
       name === 'collection_advisor' ||
       name === 'beast_advisor' ||
@@ -611,6 +640,8 @@ test.each([
       name === 'activity_advisor' ||
       name === 'mastery_advisor' ||
       name === 'dao_title_advisor' ||
+      name === 'tower_intel_advisor' ||
+      name === 'rankings_advisor' ||
       name === 'talisman_codex_advisor' ||
       name === 'gear_set_advisor' ||
       name === 'meridian_resonance_advisor' ||
@@ -999,6 +1030,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/activity_advisor.test.jsx',
     'wendao/journey/ForgePityBar.jsx',
     'wendao/journey/TowerIntelPanel.jsx',
+    'wendao/journey/TowerIntelAdvisorPanel.jsx',
+    'wendao/journey/tower_intel_advisor.js',
+    'wendao/journey/tower_intel_advisor.test.jsx',
     'wendao/journey/TrialsAdvisorPanel.jsx',
     'wendao/journey/trials_advisor.js',
     'wendao/journey/trials_advisor.test.jsx',
@@ -1033,6 +1067,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/ArtifactComparePanel.jsx',
     'wendao/journey/artifact_compare.js',
     'wendao/journey/TribulationPrepCard.jsx',
+    'wendao/RankingsAdvisorPanel.jsx',
+    'wendao/rankings_advisor.js',
+    'wendao/rankings_advisor.test.jsx',
     'wendao/journey/TribulationAdvisorPanel.jsx',
     'wendao/journey/tribulation_advisor.js',
     'wendao/journey/tribulation_advisor.test.jsx',
@@ -1088,6 +1125,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/SparBountyCard.jsx',
     'sect/SectThemePanel.jsx',
     'wendao/doufa/RiftHistoryPanel.jsx',
+    'wendao/doufa/RiftHistoryAdvisorPanel.jsx',
+    'wendao/doufa/rift_history_advisor.js',
+    'wendao/doufa/rift_history_advisor.test.jsx',
     'wendao/doufa/RiftCodexPanel.jsx',
     'wendao/doufa/rift_codex.js',
     'wendao/doufa/rift_codex.test.jsx',
@@ -1408,6 +1448,12 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'wendao/journey/TowerIntelAdvisorPanel.jsx',
+    'wendao/journey/tower_intel_advisor.js',
+    'wendao/doufa/RiftHistoryAdvisorPanel.jsx',
+    'wendao/doufa/rift_history_advisor.js',
+    'wendao/RankingsAdvisorPanel.jsx',
+    'wendao/rankings_advisor.js',
     'wendao/journey/TribulationAdvisorPanel.jsx',
     'wendao/journey/tribulation_advisor.js',
     'wendao/world/TalismanSealCard.jsx',
