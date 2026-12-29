@@ -13522,3 +13522,58 @@ test('Nurimaze localizes every clue, control and receipt in all seven languages'
     }
   }
 });
+
+test('异区同数七语文案覆盖棋盘、规则和回执，插值一致且保留受保护的 63 键', () => {
+  const prefix = 'games.nanro.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/nanro/index.jsx',
+    'pages/Games/nanro/NanroGame.jsx',
+    'pages/Games/nanro/Board.jsx',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.nanro\.\w+)['"]/g))
+      used.add(key);
+  }
+  const variables = {
+    progress: ['complete', 'total'],
+    cell: ['col', 'region', 'row', 'size', 'value'],
+    given: ['value'],
+    room: ['region', 'size'],
+    split: ['count'],
+    recover: ['id'],
+  };
+  const names = { 'zh-CN': '异区同数', 'zh-TW': '異區同數', en: 'Nanro' };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual([...used].sort());
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (names[lang]) expect(translation[prefix + 'name']).toBe(names[lang]);
+    for (const key of keys) {
+      const id = key.slice(prefix.length);
+      const label = lang + ' · ' + id;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(variables[id] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}ぁ-んァ-ヶ]/u);
+        if (['name', 'description', 'regions', 'distance', 'network', 'square', 'tip', 'instructions'].includes(id)) {
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+          expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[异数块邻个区从盘围现选笔记铅键动输换对与销戏币余难签页这题请检进续开满复内过级师规奖额认储载败离关声启闭择设冲为还时误边简体发获后标连线点阅总删网种]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

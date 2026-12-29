@@ -96,6 +96,7 @@ export const GAME_PAGES = {
   creek: lazy(() => import('./creek')),
   ripple: lazy(() => import('./ripple')),
   suguru: lazy(() => import('./suguru')),
+  nanro: lazy(() => import('./nanro')),
   shingoki: lazy(() => import('./shingoki')),
   balanceloop: lazy(() => import('./balanceloop')),
   midloop: lazy(() => import('./midloop')),

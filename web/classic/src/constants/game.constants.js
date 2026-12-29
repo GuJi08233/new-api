@@ -313,6 +313,11 @@ export const getGameLevelNames = (t) => ({
     t('games.suguru.medium'),
     t('games.suguru.hard'),
   ],
+  nanro: [
+    t('games.nanro.easy'),
+    t('games.nanro.medium'),
+    t('games.nanro.hard'),
+  ],
   shingoki: [
     t('games.shingoki.easy'),
     t('games.shingoki.medium'),
@@ -531,6 +536,7 @@ export const GAME_ORDER = [
   'creek',
   'ripple',
   'suguru',
+  'nanro',
   'shingoki',
   'balanceloop',
   'midloop',
@@ -682,6 +688,7 @@ export const GAME_SECTIONS = [
       'creek',
       'ripple',
       'suguru',
+      'nanro',
       'shingoki',
       'balanceloop',
       'midloop',
@@ -1356,6 +1363,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.suguru.description'),
     score: 'level',
     scoreName: t('games.suguru.score'),
+    isNew: true,
+  },
+  nanro: {
+    kind: 'skill',
+    name: t('games.nanro.name'),
+    description: t('games.nanro.description'),
+    score: 'level',
+    scoreName: t('games.nanro.score'),
     isNew: true,
   },
   shingoki: {

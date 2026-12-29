@@ -2240,6 +2240,25 @@ export const RippleIcon = createGameIcon('RippleIcon', (id) => (
   </>
 ));
 
+// 异区同数：琥珀色的三个数字与留空标记。
+export const NanroIcon = createGameIcon('NanroIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'amber'} x2='.3' y2='1'>
+        <stop stopColor='#ffe29a' />
+        <stop offset='1' stopColor='#eb9d32' />
+      </linearGradient>
+    </defs>
+    <rect x='1.5' y='1.5' width='29' height='29' rx='6' fill='#fff6dc' stroke='#71401d' strokeWidth='2' />
+    <path d='M4 16V8Q4 4 8 4H24Q28 4 28 8V15H16V28H8Q4 28 4 24Z' fill={`url(#${id}amber)`} />
+    <path d='M16 2V30M2 16H30' stroke='#995119' strokeWidth='1.4' />
+    <g fill='#57280b' fontFamily='Georgia,serif' fontSize='12' fontWeight='700' textAnchor='middle'>
+      <text x='9' y='13'>3</text><text x='23' y='13'>3</text><text x='9' y='27'>3</text>
+    </g>
+    <path d='M21 21L25 25M25 21L21 25' stroke='#a36430' strokeWidth='1.7' strokeLinecap='round' />
+  </>
+));
+
 // 数块邻避：彩陶岩块拼成的区块与数字。
 export const SuguruIcon = createGameIcon('SuguruIcon', (id) => (
   <>
@@ -5598,6 +5617,7 @@ export const BESPOKE_GAME_ICONS = {
   creek: CreekIcon,
   ripple: RippleIcon,
   suguru: SuguruIcon,
+  nanro: NanroIcon,
   shingoki: ShingokiIcon,
   balanceloop: BalanceLoopIcon,
   midloop: MidLoopIcon,

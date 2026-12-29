@@ -1,0 +1,585 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.nanro-page {
+  --ink: #402511;
+  --faded: #67503a;
+  --board-line: #583319;
+  --action: #884008;
+  --button: #fffaf0;
+  --gold: #794409;
+  --selected: #ffe7ac;
+  --accent: #7a3906;
+  --line: #99551847;
+  --paper: #fffbf1;
+  --red: #a12129;
+  --digit: #154962;
+  --glaze: #fff8e5;
+  --tint: #ffebbc;
+  --rule: #b99769;
+  --corner: #ca7c1b;
+  --book: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(117deg, #a1630905 0 1px, transparent 1px 6px),
+    radial-gradient(ellipse at 90% 0, #f9d58e91, transparent 54%),
+    linear-gradient(145deg, #fdf6e6, #efdfbe);
+  min-height: 100%;
+  min-width: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.dark .nanro-page {
+  --ink: #fff3d7;
+  --faded: #e1ccaa;
+  --board-line: #ebbf76;
+  --action: #93470d;
+  --button: #443220;
+  --gold: #ffcf77;
+  --selected: #5e3916;
+  --accent: #ffd48b;
+  --line: #ecbd744d;
+  --paper: #2a2119;
+  --red: #ffafa7;
+  --digit: #a9e7ff;
+  --glaze: #30271f;
+  --tint: #503719;
+  --rule: #8c7353;
+  --corner: #ecc688;
+  background: radial-gradient(ellipse at 30% 0%, #43301c, #181411);
+  color-scheme: dark;
+}
+.dark .nanro-intro {
+  background: linear-gradient(#47321b, var(--paper));
+}
+.is-game-viewport .nanro-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.nanro-page *,
+.nanro-page *::before,
+.nanro-page *::after {
+  box-sizing: border-box;
+}
+.nanro-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.nanro-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.nanro-page button,
+.nanro-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--button);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.nanro-page svg {
+  flex-shrink: 0;
+}
+.nanro-page button:disabled {
+  border-style: dashed;
+  color: var(--faded);
+  background: var(--paper);
+  box-shadow: none;
+  cursor: default;
+}
+.nanro-page :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.nanro-page [role='alert'] {
+  color: var(--red);
+}
+.nanro-page > p,
+.nanro-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.nanro-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.nanro-bar a,
+.nanro-bar button,
+.nanro-page .nanro-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 6px;
+}
+.nanro-brand,
+.nanro-bar > span,
+.nanro-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.nanro-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--book);
+  letter-spacing: 0.08em;
+}
+.nanro-bar > span,
+.nanro-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.nanro-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.nanro-content main {
+  min-width: 0;
+}
+.nanro-stage,
+.nanro-side section,
+.nanro-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #1d322810,
+    0 2px 2px #1d322807;
+}
+.nanro-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.nanro-stage > * {
+  max-width: 100%;
+}
+.nanro-intro {
+  min-height: 620px;
+  overflow: hidden;
+  background: linear-gradient(#fff0ca, var(--paper));
+  padding-top: 0;
+  justify-content: flex-start;
+}
+.nanro-art {
+  width: 100%;
+  flex-shrink: 0;
+  margin-top: 0;
+  mask-image: linear-gradient(black 82%, transparent);
+  pointer-events: none;
+}
+.nanro-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--book);
+  letter-spacing: 0.06em;
+  padding-left: 0.06em;
+}
+.nanro-intro > p {
+  max-width: 30rem;
+  color: var(--faded);
+  text-wrap: balance;
+}
+.nanro-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.nanro-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.nanro-levels strong {
+  font: bold 1.3rem/1.5 var(--book);
+  color: var(--ink);
+}
+.nanro-levels [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.nanro-actions,
+.nanro-toolbar,
+.nanro-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.nanro-actions p {
+  width: 100%;
+}
+.nanro-page .nanro-primary {
+  background: var(--action);
+  color: #fffef8;
+  border-color: var(--action);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #183f3526;
+}
+.nanro-actions .nanro-primary {
+  min-width: min(196px, 100%);
+  padding: 12px 24px;
+}
+.nanro-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.nanro-side section,
+.nanro-pending {
+  padding: 1.15rem 1.2rem;
+}
+.nanro-pending {
+  margin-bottom: 1rem;
+}
+.nanro-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--book);
+}
+.nanro-side svg {
+  color: var(--accent);
+}
+.nanro-side p + p {
+  margin-top: 0.5rem;
+}
+.nanro-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.nanro-legend,
+.nanro-legend span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.nanro-legend {
+  margin-top: 0.85rem;
+  gap: 0.5rem 0.9rem;
+}
+.nanro-legend b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--tint);
+  color: var(--digit);
+}
+.nanro-legend span:first-child b {
+  background: #ffc55a;
+  color: #582902;
+}
+.nanro-legend span:last-child b {
+  color: var(--faded);
+  border: 1px solid var(--line);
+}
+.nanro-tip {
+  margin-top: 0.9rem;
+  background: var(--selected);
+  border-left: 2px solid var(--corner);
+  padding: 0 0.65rem;
+}
+.nanro-side strong {
+  font: bold 1.6rem/1.5 var(--book);
+}
+.nanro-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.nanro-round-head {
+  display: flex;
+  width: min(100%, 480px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.nanro-round-head b {
+  font: bold 1.15rem var(--book);
+}
+.nanro-round-head span {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.nanro-message {
+  color: var(--accent);
+}
+.nanro-play {
+  gap: 0.85rem;
+  padding-block: 1.3rem;
+  background:
+    repeating-linear-gradient(25deg, transparent 0 4px, #b88c4105 4px 5px),
+    var(--paper);
+}
+.nanro-scroll {
+  width: min(100%, 470px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 10px;
+  box-shadow: 0 5px 15px #5b300c21;
+}
+.nanro-board {
+  display: grid;
+  grid-template-columns: repeat(var(--size), minmax(44px, 1fr));
+  grid-template-rows: repeat(var(--size), minmax(44px, 1fr));
+  contain: layout style;
+  min-width: calc(44px * var(--size) + 6px);
+  aspect-ratio: 1;
+  border: 3px solid var(--board-line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--glaze);
+}
+.nanro-page .nanro-cell {
+  position: relative;
+  background: var(--glaze);
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 0;
+  color: var(--digit);
+  font: 700 clamp(1.46rem, 5.5vw, 2rem)/1 var(--book);
+  font-variant-numeric: lining-nums;
+  user-select: none;
+}
+.nanro-page .nanro-cell[data-top='true'] {
+  border-top: 3px solid var(--board-line);
+}
+.nanro-page .nanro-cell[data-left='true'] {
+  border-left: 3px solid var(--board-line);
+}
+.nanro-cell[data-active='true'] {
+  background: var(--tint);
+}
+.nanro-cell span {
+  color: var(--faded);
+  font-family: system-ui, sans-serif;
+  font-weight: 400;
+}
+.nanro-cell[data-given='true'] b {
+  display: grid;
+  place-items: center;
+  width: 71%;
+  aspect-ratio: 1;
+  color: #532907;
+  border-radius: 28%;
+  background: linear-gradient(140deg, #ffedb3, #f8b63a);
+  box-shadow:
+    inset 0 0 0 1px #be741a,
+    inset 0 0 0 3px #fff5c980;
+}
+.nanro-cell svg {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  color: #542a04;
+  background: #ffcf65;
+  border-radius: 3px;
+  padding: 1px;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5px;
+}
+.nanro-page .nanro-cell[aria-pressed='true'],
+.nanro-page .nanro-cell:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -4px;
+  background: var(--selected);
+}
+.nanro-cell[aria-invalid='true']::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+  inset: 10%;
+  border: 2px solid var(--red);
+  border-radius: 50%;
+}
+.nanro-cell[data-split='true']::after {
+  border-style: dotted;
+  inset: 4%;
+}
+.nanro-cell[aria-invalid='true']:not([data-split='true']) b {
+  color: var(--red);
+}
+.nanro-cell[data-given='true'][aria-invalid='true']:not([data-split='true']) b {
+  background: #981e21;
+  color: white;
+  box-shadow: none;
+}
+.nanro-input {
+  display: grid;
+  gap: 0.45rem;
+  width: min(100%, 430px);
+  color: var(--accent);
+  font-size: 0.95rem;
+}
+.nanro-pad {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(44px, 1fr));
+  gap: 6px;
+}
+.nanro-pad button {
+  font: 700 1.35rem/1 var(--book);
+  box-shadow: 0 2px 0 #5b380d30;
+  padding: 4px;
+}
+.nanro-pad button[aria-pressed='true']:enabled {
+  background: var(--action);
+  color: white;
+}
+.nanro-play .nanro-primary:disabled {
+  background: var(--paper);
+  color: var(--faded);
+  box-shadow: none;
+}
+.nanro-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.nanro-play .nanro-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .nanro-page button:enabled:hover:not(.nanro-cell),
+  .nanro-bar a:hover {
+    border-color: var(--accent);
+  }
+  .nanro-page .nanro-primary:enabled:hover {
+    background: #6f3008;
+  }
+  .nanro-page .nanro-cell[aria-disabled='false']:hover {
+    box-shadow: inset 0 0 0 3px var(--corner);
+  }
+}
+@media (max-width: 875px) {
+  .nanro-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .nanro-stage {
+    gap: 0.75rem;
+    padding-inline: 10px;
+  }
+  .nanro-intro {
+    min-height: min(500px, 80vh);
+    padding-bottom: 1.8rem;
+  }
+  .nanro-side {
+    margin-top: 1rem;
+  }
+  .nanro-toolbar {
+    gap: 0.4rem;
+  }
+  .nanro-toolbar button {
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 520px) {
+  .nanro-brand {
+    display: none;
+  }
+  .nanro-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .nanro-bar > span {
+    margin-left: auto;
+  }
+  .nanro-levels {
+    gap: 0.35rem;
+  }
+  .nanro-levels strong {
+    font-size: 1.1rem;
+  }
+  .nanro-toolbar button {
+    font-size: 0.88rem;
+  }
+  .nanro-play {
+    padding-block: 0.85rem;
+    gap: 0.65rem;
+  }
+}
+@media (max-width: 450px) {
+  .nanro-pad {
+    width: min(100%, 272px);
+    margin-inline: auto;
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+}
+@media (max-width: 350px) {
+  .nanro-content {
+    padding-inline: 0;
+  }
+  .nanro-play {
+    padding-inline: 1px;
+  }
+  .nanro-round-head {
+    padding-inline: 6px;
+  }
+  .nanro-pad {
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nanro-page button,
+  .nanro-bar a {
+    transition: none;
+  }
+}
