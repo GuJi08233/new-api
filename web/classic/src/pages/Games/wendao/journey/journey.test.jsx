@@ -1947,7 +1947,7 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
               events: [
                 { k: 'hero_review', s: 'close' },
                 { k: 'hero_tip', s: 'break', n: 1 },
-                { k: 'hero_tip', s: 'refine_vital', n: 5 },
+                { k: 'hero_tip', s: 'refine_vital', n: 3 },
                 { k: 'hero_tip', s: 'upgrade', n: 2 },
               ],
             }}
@@ -1971,6 +1971,30 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(onGo).toHaveBeenNthCalledWith(1, { part: 'journey', tab: 'hero' });
     expect(onGo).toHaveBeenNthCalledWith(2, { part: 'cave', view: 'forge' });
     expect(onGo).toHaveBeenNthCalledWith(3, { part: 'journey', tab: 'cards' });
+  });
+
+  test('落败结算丢弃畸形统计，保留有效零值、顾问与返回地图操作', () => {
+    const onBack = mock();
+    const ended = {
+      won: false,
+      ticks: Infinity,
+      kills: 0,
+      damage_dealt: -1,
+      damage_taken: 2 ** 53,
+      events: [{ k: 'hero_review', s: 'close' }],
+    };
+    act(() => {
+      rendered = create(
+        wrap(makeStore(), <BattleStage hero={makeHero()} ended={ended} onBack={onBack} />),
+      );
+    });
+    const stats = rendered.root.findByProps({ className: 'df-stats na-tabular-nums' });
+    expect(stats.findAllByType('li').map((li) => li.children.join(''))).toEqual(['击败 0']);
+    expect(rendered.root.findByProps({ 'data-testid': 'defeat-review-advisor-toggle' }).props['aria-expanded']).toBe(false);
+    const back = rendered.root.findByProps({ 'data-testid': 'battle-recap-back' });
+    expect(back.props.type).toBe('button');
+    act(() => back.props.onClick());
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   test('星渊无尽塔 TowerPanel 展示本周词缀、首领层奖励预览与一键挑战，未解锁时显示门槛提示', async () => {

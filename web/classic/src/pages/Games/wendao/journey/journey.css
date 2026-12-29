@@ -1608,7 +1608,41 @@ For commercial licensing, please contact support@quantumnous.com
 }
 .jn-review {
   width: 100%;
+  min-width: 0;
   text-align: left;
+  overflow-wrap: anywhere;
+}
+.jn-review .jn-review-practice-note {
+  color: var(--wd-ink-2);
+}
+.jn-review-back,
+.jn-review-link,
+.jn-review-action-row button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  color: var(--wd-ink);
+  background: var(--wd-paper-2);
+  font: 600 13px/1.45 var(--wd-serif, serif);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.jn-review-action-row .jn-review-return {
+  color: var(--wd-paper);
+  background: var(--wd-ink);
+}
+.jn-review-back {
+  width: 100%;
+}
+.jn-review-back:focus-visible,
+.jn-review-link:focus-visible,
+.jn-review-action-row button:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: 2px;
 }
 .jn-review-cause {
   margin: 0 0 10px;
@@ -1662,8 +1696,12 @@ For commercial licensing, please contact support@quantumnous.com
   font-size: 12px;
   line-height: 1.55;
 }
-.jn-review-tips li .semi-button {
-  flex: none;
+.jn-review-tips li > span {
+  min-width: 0;
+  flex: 1;
+}
+.jn-review-link {
+  max-width: 42%;
 }
 
 /* ---------- 称号与问心阶 ---------- */

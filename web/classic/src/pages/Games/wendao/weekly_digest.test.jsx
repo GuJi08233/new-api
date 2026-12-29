@@ -1,23 +1,44 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
+import fr from '../../../i18n/locales/fr.json';
 
 const i18n = i18next.createInstance();
-await i18n.init({
-  lng: 'en',
-  fallbackLng: 'en',
-  resources: { en },
-  interpolation: { escapeValue: false },
-});
 let WeeklyDigestModal;
 let buildWeeklyDigestText;
+const get = mock();
 beforeAll(async () => {
+  await i18n.init({
+    lng: 'en',
+    fallbackLng: 'en',
+    resources: { en, fr },
+    interpolation: { escapeValue: false },
+  });
   mock.module('../../../helpers', () => ({
     showError: () => {},
-    API: { get: async () => ({ data: { success: true, data: {} } }) },
+    API: { get },
   }));
   const module = await import('./WeeklyDigestModal');
   WeeklyDigestModal = module.default;
@@ -64,6 +85,54 @@ afterEach(() => {
 });
 
 describe('WeeklyDigestModal', () => {
+  test('changing language keeps the fetched digest and the expanded review', async () => {
+    const instance = i18n.cloneInstance();
+    const read = mock(() => 12);
+    const { promise: requested, resolve } = Promise.withResolvers();
+    const snapshot = Object.freeze({
+      get tower_week() {
+        return read();
+      },
+      tower_best: 20,
+    });
+    get.mockImplementationOnce(async () => {
+      resolve();
+      return { data: { success: true, data: snapshot } };
+    });
+    let renderer;
+    try {
+      act(() => {
+        renderer = create(
+          <React.StrictMode>
+            <I18nextProvider i18n={instance}>
+              <WeeklyDigestModal open />
+            </I18nextProvider>
+          </React.StrictMode>,
+        );
+      });
+      // The lazy API import can finish after the initial React commit.
+      await act(() => requested);
+      const toggle = () =>
+        renderer.root.findByProps({
+          'data-testid': 'weekly-digest-advisor-toggle',
+        });
+      act(() => toggle().props.onClick());
+      const share = () => renderer.root.findByType('textarea').props.value;
+      expect(share()).toContain('12 this week');
+      await act(async () => {
+        await instance.changeLanguage('fr');
+      });
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(toggle().props['aria-expanded']).toBe(true);
+      expect(share()).toContain(
+        instance.t('wendao.digest.shareTower', { week: 12, best: 20 }),
+      );
+    } finally {
+      act(() => renderer?.unmount());
+    }
+  });
+
   test('renders the derived highlights and builds a localized share text', () => {
     const renderer = create(
       wrap(<WeeklyDigestModal open digest={digest} onClose={() => {}} />),
@@ -94,6 +163,7 @@ describe('WeeklyDigestModal', () => {
         .props.onClick(),
     );
     expect(writeText).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findByType('textarea').props.hidden).toBe(true);
     expect(JSON.stringify(renderer.toJSON())).toContain('Weekly digest copied');
 
     Object.defineProperty(globalThis, 'navigator', {
@@ -120,6 +190,7 @@ describe('WeeklyDigestModal', () => {
         .props.onClick(),
     );
     expect(select).toHaveBeenCalledTimes(1);
+    expect(fallback.root.findByType('textarea').props.hidden).toBe(false);
     expect(JSON.stringify(fallback.toJSON())).toContain(
       'Select the text above',
     );

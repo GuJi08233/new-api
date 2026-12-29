@@ -309,6 +309,7 @@ export default function RiftPanel({
   reload,
   refreshAgenda,
   renderHistory,
+  renderAdvisor,
 }) {
   const { t } = useTranslation();
   const shell = useWendao();
@@ -871,6 +872,7 @@ export default function RiftPanel({
         <Tabs type='line' activeKey={tab} onChange={setTab}>
           <TabPane itemKey='go' tab={t('出征')}>
             <div className='df-panel'>
+              {renderAdvisor?.({ tribulation })}
               {renderHistory?.(state.history ?? info.history)}
               <RiftCodexPanel
                 classId={cls}
@@ -1185,6 +1187,8 @@ export default function RiftPanel({
           </div>
         )}
       </div>
+
+      {renderAdvisor?.({ session })}
 
       {run.offer ? (
         run.offer.kind === 'altar' ? (

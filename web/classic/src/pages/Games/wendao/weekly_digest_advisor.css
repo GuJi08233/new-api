@@ -1,0 +1,136 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-weekly-digest-advisor {
+  --digest-accent: #24583e;
+  --digest-gap: #903c24;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  font:
+    13px/1.55 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .wd-weekly-digest-advisor,
+html.dark .wd-weekly-digest-advisor {
+  --digest-accent: #91d5af;
+  --digest-gap: #ffb49c;
+}
+
+.wd-weekly-digest-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--digest-accent);
+  background: var(--wd-paper-2);
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.wd-weekly-digest-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-weekly-digest-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.wd-weekly-digest-advisor button svg {
+  flex: none;
+}
+
+.wd-weekly-digest-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-digest-review {
+  padding: 0 12px 12px;
+}
+
+.wd-digest-review h3 {
+  margin: 12px 0 4px;
+  color: var(--digest-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.wd-digest-review .wd-digest-gaps {
+  color: var(--digest-gap);
+}
+
+.wd-digest-review p,
+.wd-digest-review ul,
+.wd-digest-review ol {
+  margin: 0;
+}
+
+.wd-digest-review ul,
+.wd-digest-review ol {
+  padding-inline-start: 1.6em;
+  list-style: disc;
+}
+
+.wd-digest-review ol {
+  list-style: decimal;
+}
+
+.wd-digest-review li + li {
+  margin-top: 4px;
+}
+
+.wd-digest-review ol li::marker {
+  color: var(--digest-accent);
+  font-weight: 700;
+}
+
+.wd-digest-review .wd-digest-note {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wd-line-2);
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-weekly-digest-advisor button svg {
+    transition: none;
+  }
+}

@@ -1,0 +1,154 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-memoir-advisor {
+  --memoir-jade: #265941;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 14px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+html.dark .wd-memoir-advisor,
+body[theme-mode='dark'] .wd-memoir-advisor {
+  --memoir-jade: #93d8b1;
+}
+
+.wd-memoir-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--memoir-jade);
+  background: var(--wd-paper-2);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-memoir-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-memoir-advisor button:focus-visible {
+  outline: 2px solid var(--memoir-jade);
+  outline-offset: -3px;
+}
+
+.wd-memoir-advisor button svg {
+  flex: none;
+}
+
+.wd-memoir-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wd-memoir-advisor button svg {
+    transition: transform 150ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-memoir-advisor button svg {
+    transition: none;
+  }
+}
+
+.wd-memoir-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+}
+
+.wd-memoir-report p {
+  margin: 0;
+}
+
+.wd-memoir-stamps {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  margin: 6px 0;
+}
+
+.wd-memoir-stamps span {
+  border: 1px dashed var(--wd-ink-2);
+  border-radius: 3px;
+  color: var(--wd-ink-2);
+  font:
+    12px/1.8 system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+.wd-memoir-stamps .is-reached {
+  border: 1px solid var(--memoir-jade);
+  color: var(--wd-paper);
+  background: var(--memoir-jade);
+}
+
+.wd-memoir-missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-memoir-missing li {
+  min-width: 0;
+  color: var(--wd-ink-2);
+}
+
+.wd-memoir-goal {
+  border-inline-start: 3px solid var(--memoir-jade);
+  padding: 8px 10px;
+  background: var(--wd-paper-2);
+}
+
+.wd-memoir-goal strong {
+  color: var(--memoir-jade);
+}
+
+.wd-memoir-note {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}

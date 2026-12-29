@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
@@ -114,17 +133,32 @@ test('only opening the dialog fetches the self memoir, with five scores and ten 
 });
 
 test('copies a localized bio with only completed milestones and no private fields', async () => {
+  const readLevel = mock(() => {
+    if (readLevel.mock.calls.length > 1) throw new Error('duplicate read');
+    return 0;
+  });
+  const data = structuredClone(memoir);
+  Object.defineProperty(data.chapters[8].stats, 'level', { get: readLevel });
+  get.mockResolvedValueOnce({ data: { success: true, data } });
   const writeText = mock(async () => {});
   setClipboard({ writeText });
   await act(async () => {
     renderer = create(modal(true));
   });
+  const toggle = renderer.root.findByProps({
+    'data-testid': 'journey-memoir-advisor-toggle',
+  });
+  expect(toggle.props['aria-expanded']).toBe(false);
+  act(() => toggle.props.onClick());
+  expect(JSON.stringify(renderer.toJSON())).toContain('Join an alliance.');
   await act(async () =>
     renderer.root
       .findByProps({ 'data-testid': 'journey-memoir-copy' })
       .props.onClick(),
   );
   expect(writeText).toHaveBeenCalledTimes(1);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(readLevel).toHaveBeenCalledTimes(1);
   const text = writeText.mock.calls[0][0];
   expect(text).toStartWith(
     'My Path to the Dao\nStarwalker · Sovereign of the Sword',
@@ -137,6 +171,63 @@ test('copies a localized bio with only completed milestones and no private field
   );
   expect(JSON.stringify(renderer.toJSON())).toContain('Story copied');
   expect(renderer.root.findAllByType('textarea')).toHaveLength(0);
+});
+
+test('switching languages keeps the open review and only acknowledges the story actually copied', async () => {
+  const data = structuredClone(memoir);
+  const readLevel = mock(() => 0);
+  Object.defineProperty(data.chapters[8].stats, 'level', { get: readLevel });
+  get.mockResolvedValue({ data: { success: true, data } });
+  const writeText = mock(async () => {});
+  setClipboard({ writeText });
+  await act(async () => {
+    renderer = create(modal(true));
+  });
+  const toggle = renderer.root.findByProps({
+    'data-testid': 'journey-memoir-advisor-toggle',
+  });
+  act(() => toggle.props.onClick());
+  const copy = renderer.root.findByProps({
+    'data-testid': 'journey-memoir-copy',
+  });
+  await act(async () => copy.props.onClick());
+  expect(JSON.stringify(renderer.toJSON())).toContain('Story copied');
+  await act(async () => {
+    await i18n.changeLanguage('zh-CN');
+  });
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(readLevel).toHaveBeenCalledTimes(1);
+  expect(toggle.props['aria-expanded']).toBe(true);
+  const content = JSON.stringify(renderer.toJSON());
+  expect(content).toContain('下个纪念目标 · 结盟同修');
+  expect(content).toContain('复制问道小传');
+  expect(content).not.toContain('小传已复制');
+  await act(async () => copy.props.onClick());
+  expect(writeText.mock.calls[1][0]).toStartWith('《个人问道小传》');
+});
+
+test('an unreadable chapter offers retry without a partial review or a share action', async () => {
+  const data = structuredClone(memoir);
+  const readChapter = mock(() => {
+    throw new Error('private chapter');
+  });
+  Object.defineProperty(data.chapters, 7, { get: readChapter });
+  get.mockResolvedValueOnce({ data: { success: true, data } });
+  await act(async () => {
+    renderer = create(modal(true));
+  });
+  expect(readChapter).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(renderer.toJSON())).not.toMatch(
+    /private chapter|journey-memoir-(advisor|copy)/,
+  );
+  const retry = renderer.root
+    .findByProps({ role: 'alert' })
+    .findByType('button');
+  await act(async () => retry.props.onClick());
+  expect(JSON.stringify(renderer.toJSON())).toContain(
+    'journey-memoir-advisor-toggle',
+  );
+  expect(readChapter).toHaveBeenCalledTimes(1);
 });
 
 for (const reason of ['denied', 'missing']) {

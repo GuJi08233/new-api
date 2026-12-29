@@ -1,0 +1,136 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-defeat-review-advisor {
+  --defeat-accent: #24583e;
+  --defeat-focus: #903c24;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  text-align: start;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+html.dark .wd-defeat-review-advisor,
+body[theme-mode='dark'] .wd-defeat-review-advisor {
+  --defeat-accent: #91d5af;
+  --defeat-focus: #ffb69e;
+}
+
+.wd-defeat-review-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper);
+  color: var(--defeat-accent);
+  text-align: start;
+  font: 700 16px/1.4 var(--wd-serif, serif);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-defeat-review-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-defeat-review-advisor button:focus-visible {
+  outline: 2px solid var(--defeat-accent);
+  outline-offset: -4px;
+}
+
+.wd-defeat-review-advisor button svg {
+  flex: none;
+}
+
+.wd-defeat-review-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-defeat-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.wd-defeat-report p,
+.wd-defeat-report ol {
+  margin: 0;
+  padding: 0;
+}
+
+.wd-defeat-focus {
+  color: var(--defeat-focus);
+}
+
+.wd-defeat-report li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.wd-defeat-report li:first-child {
+  background: var(--wd-paper-2);
+}
+
+.wd-defeat-report li > span {
+  border-radius: 50%;
+  color: var(--wd-paper);
+  background: var(--defeat-accent);
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.6rem;
+}
+
+.wd-defeat-report li strong {
+  color: var(--defeat-accent);
+}
+
+.wd-defeat-report .wd-defeat-note {
+  border-top: 1px solid var(--wd-line);
+  padding-top: 8px;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-defeat-review-advisor button svg {
+    transition: none;
+  }
+}

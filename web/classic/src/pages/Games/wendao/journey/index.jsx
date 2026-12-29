@@ -66,6 +66,7 @@ import TravelNotice from '../world/TravelNotice';
 import SparkCard from '../SparkCard';
 import { DailyPlannerCard } from '../DailyPlannerModal';
 import BattleStage from './BattleStage';
+import { readBattleResult } from './defeat_review_advisor';
 import Collection from './Collection';
 import CreateHero from './CreateHero';
 import Gear from './Gear';
@@ -580,33 +581,30 @@ const JourneyPage = () => {
           notify?.(t('网络刚才断了一下，这一步上次已经做完了'), 'info');
         }
         refreshAgenda?.();
-        if (data.ended) {
+        if (Object.hasOwn(data, 'ended')) {
           // 若服务端已存在另一场新开战的战斗，旧结算只提示已结算，不遮挡或覆盖新局。
           if (data.hero?.battle) {
             notify?.(t('上次战斗已结算'), 'info');
             return data;
           }
-          const won = data.ended.won;
-          playSound(won ? 'win' : 'lose');
-          const milestone = data.events?.some(
-            (ev) =>
-              ev.k === 'hero_key' ||
-              (ev.k === 'hero_step' && ev.n % 10 === 0) ||
-              (ev.k === 'hero_tower' && ev.v === 1),
-          );
-          if (won && milestone) triggerCelebrate?.(1);
-          const firstBackhillWin = Boolean(
-            won &&
-            prevMeta?.node === 'c1_backhill' &&
-            prevMeta.prevClears === 0,
-          );
-          setEnded({
-            ...data.ended,
-            events: data.events || [],
-            fled: data.ended.fled || action === 'flee',
+          const result = readBattleResult(data, {
+            flee: action === 'flee',
             returnTarget: prevMeta,
-            firstBackhillWin,
+            firstBackhillWin:
+              prevMeta?.node === 'c1_backhill' && prevMeta.prevClears === 0,
           });
+          if (!result) return data;
+          playSound(result.won ? 'win' : 'lose');
+          const milestone =
+            result.won &&
+            result.summary.some(
+              (ev) =>
+                ev.k === 'hero_key' ||
+                (ev.k === 'hero_step' && ev.n % 10 === 0) ||
+                (ev.k === 'hero_tower' && ev.v === 1),
+            );
+          if (milestone) triggerCelebrate?.(1);
+          setEnded(result);
           battleMetaRef.current = null;
         } else if (data.events?.length) {
           const summary = heroEventLines(data.events, t, text, sectText);

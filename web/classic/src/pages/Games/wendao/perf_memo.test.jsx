@@ -244,6 +244,17 @@ import * as newbieTrackAdvisor from './newbie_track_advisor';
 import { ReturnReport } from './AgendaReport';
 import AgendaReportAdvisorPanel from './AgendaReportAdvisorPanel';
 import * as agendaReportAdvisor from './agenda_report_advisor';
+import WeeklyDigestModal from './WeeklyDigestModal';
+import WeeklyDigestAdvisorPanel from './WeeklyDigestAdvisorPanel';
+import * as weeklyDigestAdvisor from './weekly_digest_advisor';
+import JourneyMemoirAdvisorPanel from './JourneyMemoirAdvisorPanel';
+import * as memoirAdvisor from './journey_memoir_advisor';
+import AbyssAdvisorPanel from './doufa/AbyssAdvisorPanel';
+import * as abyssAdvisor from './doufa/abyss_advisor';
+import BeastSynergyAdvisorPanel from './doufa/BeastSynergyAdvisorPanel';
+import DefeatReview from './journey/DefeatReview';
+import DefeatReviewAdvisorPanel from './journey/DefeatReviewAdvisorPanel';
+import * as defeatReviewAdvisor from './journey/defeat_review_advisor';
 
 const i18n = i18next.createInstance();
 
@@ -1002,6 +1013,13 @@ test.each([
     BeastSynergyGuide,
     (watch) => ({
       hero: watch(hero, 'beasts'),
+    }),
+  ],
+  [
+    'R33-FQ 灵兽羁绊搭配与增益顾问',
+    BeastSynergyAdvisorPanel,
+    (watch) => ({
+      hero: watch({ beasts: [{ id: 1, kind: 'lu' }] }, 'beasts'),
     }),
   ],
   [
@@ -7266,6 +7284,250 @@ test('R33-FY 回流战报折叠时不派生，展开后每秒心跳不重绘或�
     expect(details.props).toBe(before);
     expect(derive).toHaveBeenCalledTimes(1);
     expect(reads).toBe(1);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FU 周报弹窗折叠时不派生建议，展开后每秒心跳不重读快照或重绘顾问', () => {
+  const clock = testClock(100);
+  const render = spyOn(WeeklyDigestAdvisorPanel, 'type');
+  const derive = spyOn(weeklyDigestAdvisor, 'deriveWeeklyDigestAdvisor');
+  let reads = 0;
+  const digest = {
+    get tower_week() {
+      reads++;
+      return 3;
+    },
+    tower_best: 5,
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <WeeklyDigestModal open digest={digest} onClose={() => {}} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'weekly-digest-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'weekly-digest-advisor-report',
+    });
+    const before = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['103']);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(reads).toBe(1);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FV 修行纪要顾问折叠零派生，展开后每秒心跳零重绘，同份手札复用盘点', () => {
+  const clock = testClock(100);
+  const render = spyOn(JourneyMemoirAdvisorPanel, 'type');
+  const derive = spyOn(memoirAdvisor, 'deriveJourneyMemoirAdvisor');
+  const memoir = {
+    title: '',
+    persona: 'wanderer',
+    radar: { realm: 1, relic: 0, beast: 0, sect: 0, experience: 0 },
+    chapters: [
+      { id: 'realm', done: true, stats: { realm: 0, layer: 1 } },
+      { id: 'tree', done: false, stats: { level: 1 } },
+      { id: 'relic', done: false, stats: { refine: 0, ascended: 0 } },
+      { id: 'alchemy', done: false, stats: { mastery: 0 } },
+      { id: 'beast', done: false, stats: { species: 0, awaken: 0 } },
+      { id: 'atlas', done: false, stats: { found: 0, total: 18 } },
+      { id: 'sect', done: false, stats: { hall: 0, records: 0 } },
+      { id: 'riddle', done: false, stats: { streak: 0 } },
+      { id: 'alliance', done: false, stats: { level: 0 } },
+      { id: 'tower', done: false, stats: { best: 0 } },
+    ],
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <JourneyMemoirAdvisorPanel memoir={memoir} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByType('button');
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'journey-memoir-advisor-report',
+    });
+    expect(report.findAllByType('li')).toHaveLength(9);
+    const props = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['103']);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(props);
+    act(() => toggle.props.onClick());
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FX 深渊顾问折叠零派生，1 秒心跳不重绘，换会话后按需刷新', () => {
+  const clock = testClock();
+  const render = spyOn(AbyssAdvisorPanel, 'type');
+  const derive = spyOn(abyssAdvisor, 'deriveAbyssAdvisor');
+  const session = Object.freeze({
+    floor_pool: 'mist',
+    max_hp: 140,
+    run: Object.freeze({
+      cls: 'warrior', floor: 1, step: 0, cleared: 0,
+      hp: 140, mp: 70, retreats: 2, choices: Object.freeze(['fight']),
+    }),
+  });
+  function Parent({ current }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <AbyssAdvisorPanel session={current} />
+      </>
+    );
+  }
+  const page = (current) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent current={current} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(session));
+    });
+    const toggle = () => tree.root.findByProps({
+      'data-testid': 'abyss-advisor-toggle',
+    }).props.onClick();
+    expect(clock.listeners.size).toBe(1);
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(toggle);
+    expect(derive).toHaveBeenCalledTimes(1);
+    tree.root.findByProps({ 'data-testid': 'abyss-advisor-threat' });
+    render.mockClear();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(clock.getSnapshot())]);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(toggle);
+    act(() => tree.update(page({ ...session, tribulation: 2 })));
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(toggle);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('130%');
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FS 战败复盘折叠零派生，展开后父组件心跳和新回调不重绘顾问', () => {
+  const clock = testClock(100);
+  const render = spyOn(DefeatReviewAdvisorPanel, 'type');
+  const derive = spyOn(defeatReviewAdvisor, 'deriveDefeatReviewAdvisor');
+  const events = [
+    { k: 'hero_review', s: 'burst' },
+    { k: 'hero_tip', s: 'jingang', n: 8 },
+  ];
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <DefeatReview events={events} onReturnStage={() => {}} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({ 'data-testid': 'defeat-review-advisor-toggle' });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({ 'data-testid': 'defeat-review-advisor-report' });
+    expect(report.findAllByType('li')).toHaveLength(1);
+    const before = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['103']);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    act(() => toggle.props.onClick());
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();

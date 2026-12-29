@@ -1,52 +1,60 @@
-import React, { useEffect, useRef, useState } from 'react';
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollText, Stamp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { gameGet } from '../common/api';
 import { getRealmNames } from '../sect/text';
-import { getHeroTitle } from './journey/text';
+import { getTitleNames } from './journey/text';
 import { PhoneOverlay } from './Sheet';
+import WeeklyDigestAdvisorPanel from './WeeklyDigestAdvisorPanel';
+import { DIGEST_DEFAULTS, readWeeklyDigest } from './weekly_digest_advisor';
 import './weekly_digest.css';
 
-const EMPTY_DIGEST = {
-  week: '',
-  realm: 0,
-  layer: 0,
-  title: '',
-  seals: 0,
-  tower_week: 0,
-  tower_best: 0,
-  codex_done: 0,
-  codex_total: 50,
-  road_points: 0,
-  road_max_points: 1000,
-  road_tier: 0,
-  activity: 0,
-  activity_max: 100,
-  spirit_tree_level: 0,
-  sect_name: '',
-  sect_hall: 0,
-  sect_disciples: 0,
-  expedition_clears: 0,
-  manuals: 0,
-  alliance_name: '',
-  alliance_level: 0,
-  alliance_contribution: 0,
-  alliance_week_damage: 0,
-  alliance_week_attacks: 0,
-  verdict: 'steady',
-};
+export const buildWeeklyDigestText = (digest, t) =>
+  weeklyDigestView(readWeeklyDigest(digest), t).text;
 
-const digestLabels = (value, t) => ({
-  realm: getRealmNames(t)[value.realm] || t('wendao.digest.unknown'),
-  title: getHeroTitle(t, value) || t('wendao.digest.noTitle'),
-  verdict: t(`wendao.digest.verdict.${value.verdict}`, {
-    defaultValue: t('wendao.digest.verdict.steady'),
-  }),
-});
-
-export const buildWeeklyDigestText = (digest, t) => {
-  const value = { ...EMPTY_DIGEST, ...digest };
-  const labels = digestLabels(value, t);
+function weeklyDigestView(snapshot, t) {
+  const value = { ...DIGEST_DEFAULTS, ...snapshot };
+  const realms = getRealmNames(t);
+  const titles = value.title && getTitleNames(t);
+  // The server can omit a long alliance name even for a current member.
+  const hasAllianceData =
+    value.alliance_level ||
+    value.alliance_contribution ||
+    value.alliance_week_damage ||
+    value.alliance_week_attacks;
+  const labels = {
+    realm: Object.hasOwn(realms, value.realm)
+      ? realms[value.realm]
+      : t('wendao.digest.unknown'),
+    title:
+      titles && Object.hasOwn(titles, value.title)
+        ? titles[value.title]
+        : value.title || t('wendao.digest.noTitle'),
+    alliance:
+      value.alliance_name ||
+      (hasAllianceData ? t('wendao.digest.unnamedAlliance') : ''),
+    verdict: t(`wendao.digest.verdict.${value.verdict}`, {
+      defaultValue: t('wendao.digest.verdict.steady'),
+    }),
+  };
   const lines = [
     t('wendao.digest.shareTitle'),
     t('wendao.digest.shareWeek', { week: value.week }),
@@ -86,15 +94,10 @@ export const buildWeeklyDigestText = (digest, t) => {
       }),
     );
   }
-  if (
-    value.alliance_name ||
-    value.alliance_contribution ||
-    value.alliance_week_damage ||
-    value.alliance_week_attacks
-  ) {
+  if (labels.alliance) {
     lines.push(
       t('wendao.digest.shareAlliance', {
-        alliance: value.alliance_name || t('wendao.digest.unnamedAlliance'),
+        alliance: labels.alliance,
         level: value.alliance_level,
         contribution: value.alliance_contribution,
         damage: value.alliance_week_damage,
@@ -102,48 +105,69 @@ export const buildWeeklyDigestText = (digest, t) => {
       }),
     );
   }
-  return lines.join('\n');
-};
+  return { value, labels, text: lines.join('\n') };
+}
 
 export const WeeklyDigestModal = ({
   open,
   onClose,
   digest: providedDigest,
 }) => {
-  const { t } = useTranslation();
-  const [digest, setDigest] = useState(providedDigest ?? null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [copyState, setCopyState] = useState('');
-  const fallbackRef = useRef(null);
+  const { t, i18n } = useTranslation();
+  const [result, setResult] = useState(null);
+  const load = open && providedDigest === undefined;
 
   useEffect(() => {
-    if (!open) return undefined;
-    if (providedDigest !== undefined) {
-      setDigest(providedDigest);
-      setError('');
+    if (!load) {
+      setResult(null);
       return undefined;
     }
     let active = true;
-    setLoading(true);
-    setError('');
-    gameGet('/api/game/wendao/digest', t).then((response) => {
-      if (!active) return;
-      if (response.data) setDigest(response.data);
-      else setError(response.error || t('wendao.digest.loadFailed'));
-      setLoading(false);
-    });
+    import('../common/api')
+      .then(
+        ({ gameGet }) => active && gameGet('/api/game/wendao/digest', i18n.t),
+      )
+      .then((response) => {
+        if (!active) return;
+        const { data, error } = response;
+        setResult({ data, error: typeof error === 'string' ? error : '' });
+      })
+      .catch(() => {
+        if (active) setResult({});
+      });
     return () => {
       active = false;
     };
-  }, [open, providedDigest, t]);
+  }, [load, i18n]);
+
+  const digest = load ? result?.data : providedDigest;
+  // React can replay a render in Strict Mode. Only the child invokes the
+  // retained reader, so both passes and language changes share one snapshot.
+  const getSnapshot = useMemo(() => {
+    if (!open || !digest) return null;
+    let snapshot;
+    return () => (snapshot ??= readWeeklyDigest(digest));
+  }, [open, digest]);
 
   if (!open) return null;
-  const value = { ...EMPTY_DIGEST, ...(digest || {}) };
-  const labels = digestLabels(value, t);
-  const text = buildWeeklyDigestText(value, t);
 
-  const copy = async () => {
+  return (
+    <WeeklyDigestDialog
+      getSnapshot={getSnapshot}
+      loading={load && !result}
+      error={load && result?.error}
+      onClose={onClose}
+      t={t}
+    />
+  );
+};
+
+// Keyed by the share text so a pending copy cannot update a different digest.
+function WeeklyDigestCopy({ text, t }) {
+  const [copyState, setCopyState] = useState('');
+  const fallbackRef = useRef(null);
+  const copy = async (event) => {
+    const trigger = event?.currentTarget;
     try {
       if (globalThis.navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
@@ -155,22 +179,74 @@ export const WeeklyDigestModal = ({
     }
     const textarea = fallbackRef.current;
     if (!textarea) return;
+    // Selection requires a visible field. Keep it visible only on failure.
+    textarea.hidden = false;
     textarea.focus();
     textarea.select();
     try {
       if (globalThis.document?.execCommand?.('copy')) {
+        textarea.hidden = true;
+        trigger?.focus();
         setCopyState('copied');
         return;
       }
     } catch {
       // Keep the selection visible so the player can copy it manually.
     }
+    textarea.scrollIntoView?.({ block: 'nearest' });
     setCopyState('manual');
   };
 
   return (
+    <>
+      <textarea
+        ref={fallbackRef}
+        className='wd-weekly-digest-copy-text'
+        hidden={copyState !== 'manual'}
+        value={text}
+        readOnly
+        tabIndex={copyState === 'manual' ? 0 : -1}
+        aria-label={t('wendao.digest.copyText')}
+      />
+      <button
+        type='button'
+        className='wd-weekly-digest-copy'
+        data-testid='weekly-digest-copy'
+        onClick={copy}
+      >
+        {t('wendao.digest.copy')}
+      </button>
+      {copyState === 'copied' && (
+        <p className='wd-weekly-digest-copy-status' role='status'>
+          {t('wendao.digest.copied')}
+        </p>
+      )}
+      {copyState === 'manual' && (
+        <p className='wd-weekly-digest-copy-status' role='status'>
+          {t('wendao.digest.manual')}
+        </p>
+      )}
+    </>
+  );
+}
+
+const WeeklyDigestDialog = React.memo(function WeeklyDigestDialog({
+  getSnapshot,
+  loading,
+  error,
+  onClose,
+  t,
+}) {
+  const snapshot = getSnapshot?.();
+  const view = useMemo(
+    () => snapshot && weeklyDigestView(snapshot, t),
+    [snapshot, t],
+  );
+  const { value, labels, text } = view || {};
+
+  return (
     <PhoneOverlay
-      open={open}
+      open
       onBack={onClose}
       zIndex={181}
       testId='weekly-digest-modal'
@@ -198,7 +274,7 @@ export const WeeklyDigestModal = ({
           <h2>{t('wendao.digest.heading')}</h2>
           {loading ? (
             <p className='wd-weekly-digest-status'>{t('加载中')}</p>
-          ) : error || !digest ? (
+          ) : !snapshot ? (
             <p className='wd-weekly-digest-status' role='alert'>
               {error || t('wendao.digest.loadFailed')}
             </p>
@@ -273,10 +349,10 @@ export const WeeklyDigestModal = ({
                     {t('wendao.digest.manuals', { n: value.manuals })}
                   </span>
                 </div>
-                {(value.alliance_name || value.alliance_week_attacks > 0) && (
+                {labels.alliance && (
                   <p>
                     {t('wendao.digest.allianceSummary', {
-                      name: value.alliance_name,
+                      name: labels.alliance,
                       contribution: value.alliance_contribution,
                       damage: value.alliance_week_damage,
                       attacks: value.alliance_week_attacks,
@@ -284,38 +360,14 @@ export const WeeklyDigestModal = ({
                   </p>
                 )}
               </div>
-              <textarea
-                ref={fallbackRef}
-                className={`wd-weekly-digest-copy-text${copyState === 'manual' ? ' is-manual' : ''}`}
-                value={text}
-                readOnly
-                tabIndex={copyState === 'manual' ? 0 : -1}
-                aria-label={t('wendao.digest.copyText')}
-              />
-              <button
-                type='button'
-                className='wd-weekly-digest-copy'
-                data-testid='weekly-digest-copy'
-                onClick={copy}
-              >
-                {t('wendao.digest.copy')}
-              </button>
-              {copyState === 'copied' && (
-                <p className='wd-weekly-digest-copy-status' role='status'>
-                  {t('wendao.digest.copied')}
-                </p>
-              )}
-              {copyState === 'manual' && (
-                <p className='wd-weekly-digest-copy-status' role='status'>
-                  {t('wendao.digest.manual')}
-                </p>
-              )}
+              <WeeklyDigestAdvisorPanel digest={snapshot} />
+              <WeeklyDigestCopy key={text} text={text} t={t} />
             </>
           )}
         </section>
       </div>
     </PhoneOverlay>
   );
-};
+});
 
 export default WeeklyDigestModal;

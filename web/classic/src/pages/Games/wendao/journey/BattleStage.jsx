@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { StageMessage } from '../../common/SideBox';
@@ -28,6 +28,7 @@ import { useWendaoConfirm } from '../confirm';
 import Fight from '../doufa/Fight';
 import { FPS } from '../doufa/engine';
 import DefeatReview from './DefeatReview';
+import { readBattleResult } from './defeat_review_advisor';
 import { heroEventLines } from './lines';
 import { getNodeText } from './text';
 import '../doufa/doufa.css';
@@ -37,7 +38,7 @@ const BattleStage = ({
   hero,
   busy,
   fight,
-  ended,
+  ended: result,
   error = '',
   onClear,
   onFlee,
@@ -66,9 +67,15 @@ const BattleStage = ({
     });
   };
 
-  if (ended && !hero?.battle) {
-    const summary = heroEventLines(ended.events, t, text, sectText);
-    const seconds = Math.floor((ended.ticks || 0) / FPS);
+  const ended = useMemo(
+    () => (hero?.battle ? null : readBattleResult(result)),
+    [result, hero?.battle],
+  );
+
+  if (ended) {
+    const showDefeatReview = !ended.won && !ended.fled;
+    const summary = heroEventLines(ended.summary, t, text, sectText);
+    const seconds = Math.floor((ended.ticks ?? 0) / FPS);
     const canGoTown = Boolean(
       ended.won &&
       ended.firstBackhillWin &&
@@ -76,7 +83,6 @@ const BattleStage = ({
       onGoTown,
     );
     const canReturn = Boolean(ended.returnTarget && onReturnStage);
-    const showDefeatReview = !ended.won && !ended.fled;
     return (
       <div className='jn-battle-overlay is-recap'>
         <div className={`df-card df-result ${ended.won ? 'is-won' : ''}`}>
@@ -89,14 +95,22 @@ const BattleStage = ({
           </h3>
           {!ended.fled && (
             <ul className='df-stats na-tabular-nums'>
-              <li>
-                {t('用时 {{time}}', {
-                  time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
-                })}
-              </li>
-              <li>{t('击败 {{n}}', { n: ended.kills || 0 })}</li>
-              <li>{t('打出伤害 {{n}}', { n: ended.damage_dealt || 0 })}</li>
-              <li>{t('受到伤害 {{n}}', { n: ended.damage_taken || 0 })}</li>
+              {ended.ticks !== undefined && (
+                <li>
+                  {t('用时 {{time}}', {
+                    time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+                  })}
+                </li>
+              )}
+              {ended.kills !== undefined && (
+                <li>{t('击败 {{n}}', { n: ended.kills })}</li>
+              )}
+              {ended.damage_dealt !== undefined && (
+                <li>{t('打出伤害 {{n}}', { n: ended.damage_dealt })}</li>
+              )}
+              {ended.damage_taken !== undefined && (
+                <li>{t('受到伤害 {{n}}', { n: ended.damage_taken })}</li>
+              )}
             </ul>
           )}
           <div className='jn-result'>
@@ -109,7 +123,7 @@ const BattleStage = ({
           </div>
           {showDefeatReview && (
             <DefeatReview
-              events={ended.events}
+              snapshot={ended.review}
               onGo={onGo}
               onPractice={onPractice}
               onReturnStage={
@@ -138,27 +152,35 @@ const BattleStage = ({
                 {t('回到本关')}
               </Button>
             )}
-            <Button
-              theme={
-                canGoTown ||
-                (showDefeatReview && canReturn) ||
-                (ended.fled && canReturn)
-                  ? 'light'
-                  : 'solid'
-              }
-              block
-              data-testid='battle-recap-back'
-              onClick={onBack}
-            >
-              {t('返回地图')}
-            </Button>
+            {showDefeatReview ? (
+              <button
+                type='button'
+                className='jn-review-back'
+                data-testid='battle-recap-back'
+                onClick={onBack}
+              >
+                {t('返回地图')}
+              </button>
+            ) : (
+              <Button
+                theme={
+                  canGoTown || (ended.fled && canReturn) ? 'light' : 'solid'
+                }
+                block
+                data-testid='battle-recap-back'
+                onClick={onBack}
+              >
+                {t('返回地图')}
+              </Button>
+            )}
           </div>
         </div>
       </div>
     );
   }
 
-  const battle = hero.battle;
+  const battle = hero?.battle;
+  if (!battle) return null;
   const title = battle.tower_floor
     ? t('星渊塔 · 第 {{n}} 层', { n: battle.tower_floor })
     : battle.trial

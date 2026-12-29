@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -5,46 +24,12 @@ import { gameGet } from '../common/api';
 import { getRealmNames } from '../sect/text';
 import { getTitleNames } from './journey/text';
 import { PhoneOverlay } from './Sheet';
+import JourneyMemoirAdvisorPanel from './JourneyMemoirAdvisorPanel';
+import {
+  memoirAxes as axes,
+  readJourneyMemoir,
+} from './journey_memoir_advisor';
 import './journey_memoir.css';
-
-const axes = ['realm', 'relic', 'beast', 'sect', 'experience'];
-const personas = ['sword', 'alchemy', 'beast', 'sect', 'ranger', 'wanderer'];
-const chapterFields = [
-  ['realm', 'realm', 'layer'],
-  ['tree', 'level'],
-  ['relic', 'refine', 'ascended'],
-  ['alchemy', 'mastery'],
-  ['beast', 'species', 'awaken'],
-  ['atlas', 'found', 'total'],
-  ['sect', 'hall', 'records'],
-  ['riddle', 'streak'],
-  ['alliance', 'level'],
-  ['tower', 'best'],
-];
-
-// 只让已知章节的数值进入译文插值和剪贴板，残缺响应可以重新加载。
-function isMemoir(data) {
-  if (
-    !personas.includes(data?.persona) ||
-    typeof data.title !== 'string' ||
-    !axes.every((axis) => Number.isFinite(data.radar?.[axis])) ||
-    !Array.isArray(data.chapters) ||
-    data.chapters.length !== chapterFields.length
-  ) {
-    return false;
-  }
-  return chapterFields.every(([id, ...fields], index) => {
-    const chapter = data.chapters[index];
-    return (
-      chapter?.id === id &&
-      typeof chapter.done === 'boolean' &&
-      fields.every(
-        (key) =>
-          Number.isSafeInteger(chapter.stats?.[key]) && chapter.stats[key] >= 0,
-      )
-    );
-  });
-}
 
 const directions = axes.map((_, i) => {
   const angle = (i * Math.PI * 2) / axes.length;
@@ -126,7 +111,7 @@ const DaoStarChart = React.memo(function DaoStarChart({ radar }) {
 
 function MemoirPages({ memoir }) {
   const { t } = useTranslation();
-  const [copyState, setCopyState] = useState('');
+  const [copyState, setCopyState] = useState({ status: 'idle' });
   const fallback = useRef(null);
   const titles = getTitleNames(t);
   const title =
@@ -138,9 +123,8 @@ function MemoirPages({ memoir }) {
       : t('wendao.memoir.noTitle');
   const persona = t(`wendao.memoir.persona.${memoir.persona}`);
   const verse = t(`wendao.memoir.verse.${memoir.persona}`);
-  const chapters = memoir.chapters.map(({ id, done, stats }, index) => {
-    const values = {};
-    for (const key of chapterFields[index].slice(1)) values[key] = stats[key];
+  const chapters = memoir.chapters.map(({ id, done, stats }) => {
+    const values = { ...stats };
     if (id === 'realm') values.realm = getRealmNames(t)[stats.realm];
     let detail = t(`wendao.memoir.detail.${id}`, values);
     if (!done && id === 'alliance') detail = t('wendao.memoir.noAlliance');
@@ -154,28 +138,29 @@ function MemoirPages({ memoir }) {
     verse,
     ...completed.map(({ name, detail }) => `${name} · ${detail}`),
   ].join('\n');
+  const copied = copyState.status === 'copied' && copyState.bio === bio;
 
   const selectBio = React.useCallback(() => {
     fallback.current?.focus();
     fallback.current?.select();
   }, []);
   useEffect(() => {
-    if (copyState === 'manual') selectBio();
-  }, [copyState, selectBio]);
+    if (copyState.status === 'manual') selectBio();
+  }, [copyState.status, selectBio]);
 
   const copy = async () => {
     try {
       if (globalThis.navigator?.clipboard?.writeText) {
-        setCopyState('copying');
+        setCopyState({ status: 'copying' });
         await navigator.clipboard.writeText(bio);
-        setCopyState('copied');
+        setCopyState({ status: 'copied', bio });
         return;
       }
     } catch {
       // 拒绝剪贴板权限时保留可选中的完整小传。
     }
     if (fallback.current) selectBio();
-    setCopyState('manual');
+    setCopyState({ status: 'manual' });
   };
 
   return (
@@ -187,6 +172,7 @@ function MemoirPages({ memoir }) {
           <p>{verse}</p>
         </div>
         <DaoStarChart radar={memoir.radar} />
+        <JourneyMemoirAdvisorPanel memoir={memoir} />
         <h3 className='wd-memoir-timeline'>
           {t('wendao.memoir.timeline')}
           <span>
@@ -209,7 +195,7 @@ function MemoirPages({ memoir }) {
             </li>
           ))}
         </ol>
-        {copyState === 'manual' && (
+        {copyState.status === 'manual' && (
           <>
             <p role='status'>{t('wendao.memoir.manual')}</p>
             <textarea
@@ -225,19 +211,17 @@ function MemoirPages({ memoir }) {
       <footer className='wd-memoir-footer'>
         <button
           type='button'
-          disabled={copyState === 'copying'}
+          disabled={copyState.status === 'copying'}
           onClick={copy}
           data-testid='journey-memoir-copy'
         >
-          {copyState === 'copied' ? (
+          {copied ? (
             <Check size={16} aria-hidden />
           ) : (
             <Copy size={16} aria-hidden />
           )}
           <span aria-live='polite'>
-            {copyState === 'copied'
-              ? t('wendao.memoir.copied')
-              : t('wendao.memoir.copy')}
+            {copied ? t('wendao.memoir.copied') : t('wendao.memoir.copy')}
           </span>
         </button>
       </footer>
@@ -246,32 +230,37 @@ function MemoirPages({ memoir }) {
 }
 
 function MemoirContent() {
-  const { t } = useTranslation();
-  const [result, setResult] = useState(null);
+  const { t, i18n } = useTranslation();
+  const [data, setData] = useState();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    setResult(null);
-    gameGet('/api/game/wendao/memoir', t)
-      .catch(() => ({}))
+    setData(undefined);
+    // The snapshot is language independent. Keep the focused review mounted
+    // when react-i18next replaces the translation function.
+    gameGet('/api/game/wendao/memoir', i18n.t.bind(i18n))
       .then((response) => {
-        if (active) setResult(response);
+        if (!active) return;
+        const memoir = Object.hasOwn(response, 'data') ? response.data : null;
+        setData(readJourneyMemoir(memoir));
+      })
+      .catch(() => {
+        if (active) setData(null);
       });
     return () => {
       active = false;
     };
-  }, [attempt, t]);
+  }, [attempt, i18n]);
 
-  if (!result) {
+  if (data === undefined) {
     return (
       <p className='wd-memoir-status' role='status'>
         {t('加载中')}
       </p>
     );
   }
-  const { data } = result;
-  if (!isMemoir(data) || !getRealmNames(t)[data.chapters[0].stats.realm]) {
+  if (!data) {
     return (
       <div className='wd-memoir-status' role='alert'>
         <p>{t('wendao.memoir.failed')}</p>

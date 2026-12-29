@@ -368,7 +368,11 @@ function battleBonuses(beasts, history) {
   };
 }
 
-export { battleBonuses as beastBattleBonuses };
+export {
+  BATTLE_BONDS as BEAST_BATTLE_BONDS,
+  battleBonuses as beastBattleBonuses,
+  currentBonds as currentBeastBonds,
+};
 
 function powerAt(beast, rules, extraPct = 0) {
   if (!beast.hatched) return 0;
@@ -500,7 +504,7 @@ export function fallbackBeastBonds(hero, info) {
   };
 }
 
-function currentBonds(beasts, rules) {
+function currentBonds(beasts, rules = DEFAULT_BOND_RULES) {
   const hatched = beasts.filter((beast) => beast.hatched);
   const owned = new Set(hatched.map((beast) => beast.kind));
   return rules.map((rule) => {

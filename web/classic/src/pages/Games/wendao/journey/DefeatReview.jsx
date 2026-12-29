@@ -17,10 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
-import { Button } from '@douyinfe/semi-ui';
+import React, { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getRealmNames } from '../../sect/text';
+import DefeatReviewAdvisorPanel from './DefeatReviewAdvisorPanel';
+import { readDefeatReview } from './defeat_review_advisor';
 
 // 每条变强的路点了去哪：突破与闭关直达角色抽屉，洞府直达洞府主标签对应分栏，法宝/丹符/功法直达历练抽屉。
 const TIP_TARGETS = {
@@ -42,14 +43,21 @@ const TIP_TARGETS = {
 };
 
 // 输法与变强建议都由服务端重放结果给出；点建议跳到对应的养成页面，并提供无消耗试剑与回到本关入口。
-const DefeatReview = ({ events, onGo, onPractice, onReturnStage }) => {
+const DefeatReview = ({
+  events,
+  snapshot = events,
+  onGo,
+  onPractice,
+  onReturnStage,
+}) => {
   const { t } = useTranslation();
-  const review = (events || []).find((ev) => ev.k === 'hero_review');
-  if (!review && !onPractice && !onReturnStage) return null;
+  const id = useId();
+  const review = useMemo(() => readDefeatReview(snapshot), [snapshot]);
+  const { cause, tips } = review;
+  if (!cause && !onPractice && !onReturnStage) return null;
   const realms = getRealmNames(t);
-  const tips = (events || []).filter((ev) => ev.k === 'hero_tip');
   const causes = {
-    close: t('差一点就赢了：敌人只剩不到四分之一的生命，补上一点就能翻过来。'),
+    close: t('差一点就赢了：最后一波敌人的总生命最多还剩四分之一。'),
     burst: t('被打得太快：生命和护体扛不住敌人的攻势，先把这两样补上。'),
     slow: t('输出跟不上：先提升伤害，试着换一套法宝与法术。'),
   };
@@ -96,23 +104,30 @@ const DefeatReview = ({ events, onGo, onPractice, onReturnStage }) => {
 
   return (
     <div className='jn-review'>
-      {review && <p className='jn-review-cause'>{causes[review.s]}</p>}
+      {cause && (
+        <>
+          <p className='jn-review-cause'>{causes[cause]}</p>
+          <DefeatReviewAdvisorPanel snapshot={review} />
+        </>
+      )}
       {tips.length > 0 && (
         <>
           <h4 className='jn-review-head'>{t('可以从这里变强')}</h4>
           <ul className='jn-review-tips'>
             {tips.map((tip) => (
               <li key={tip.s}>
-                <span>{tipText(tip)}</span>
-                {TIP_TARGETS[tip.s] && (
-                  <Button
-                    size='small'
-                    theme='borderless'
-                    onClick={() => onGo(TIP_TARGETS[tip.s])}
-                  >
-                    {t('去看看')}
-                  </Button>
-                )}
+                <span id={id + '-' + tip.s}>{tipText(tip)}</span>
+                {typeof onGo === 'function' &&
+                  Object.hasOwn(TIP_TARGETS, tip.s) && (
+                    <button
+                      type='button'
+                      className='jn-review-link'
+                      aria-describedby={id + '-' + tip.s}
+                      onClick={() => onGo(TIP_TARGETS[tip.s])}
+                    >
+                      {t('去看看')}
+                    </button>
+                  )}
               </li>
             ))}
           </ul>
@@ -127,23 +142,23 @@ const DefeatReview = ({ events, onGo, onPractice, onReturnStage }) => {
           )}
           <div className='jn-review-action-row'>
             {onPractice && (
-              <Button
-                block
+              <button
+                type='button'
                 data-testid='defeat-review-practice'
                 onClick={onPractice}
               >
                 {t('去试剑')}
-              </Button>
+              </button>
             )}
             {onReturnStage && (
-              <Button
-                theme='solid'
-                block
+              <button
+                type='button'
+                className='jn-review-return'
                 data-testid='defeat-review-return'
                 onClick={onReturnStage}
               >
                 {t('回到本关')}
-              </Button>
+              </button>
             )}
           </div>
         </div>

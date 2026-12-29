@@ -1,0 +1,271 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+.wd-abyss-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 10px;
+  border: 1px solid var(--wd-line-2, #b8b0a5);
+  border-radius: 12px;
+  background: var(--wd-paper, #fffaf2);
+  color: var(--wd-ink, #211d1a);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wd-abyss-advisor,
+.wd-abyss-advisor * {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.wd-abyss-advisor button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--wd-ink, #211d1a);
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-abyss-advisor button:focus-visible {
+  outline: 2px solid var(--wd-red, #8d241c);
+  outline-offset: -3px;
+}
+
+.wd-abyss-advisor-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper, #fffaf2);
+  text-align: start;
+}
+
+.wd-abyss-advisor-toggle svg:first-child {
+  color: var(--wd-red, #8d241c);
+}
+
+.wd-abyss-advisor-toggle strong {
+  min-width: 0;
+  font: 700 15px/1.35 var(--wd-serif, serif);
+}
+
+.wd-abyss-advisor-toggle span {
+  grid-column: 2;
+  min-width: 0;
+  color: var(--wd-ink-2, #5e574e);
+  overflow-wrap: anywhere;
+}
+
+.wd-abyss-advisor-toggle svg:last-child {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  flex: none;
+}
+
+.wd-abyss-advisor-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-aaa-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px 10px;
+  border-top: 1px solid var(--wd-line, #d5cec4);
+}
+
+.wd-aaa-summary,
+.wd-aaa-section {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--wd-line, #d5cec4);
+  border-radius: 8px;
+  background: var(--wd-paper-2, #f4eee5);
+}
+
+.wd-aaa-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.wd-aaa-summary strong {
+  color: var(--wd-ink, #211d1a);
+  font: 700 14px/1.35 var(--wd-serif, serif);
+}
+
+.wd-aaa-summary span {
+  color: var(--wd-ink-2, #5e574e);
+}
+
+.wd-aaa-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.wd-aaa-section h4,
+.wd-aaa-section h5 {
+  margin: 0;
+  color: var(--wd-ink, #211d1a);
+  font: 700 13px/1.35 var(--wd-serif, serif);
+}
+
+.wd-aaa-section h5 {
+  margin-top: 8px;
+}
+
+.wd-aaa-section p {
+  margin: 5px 0 0;
+}
+
+.wd-aaa-muted,
+.wd-aaa-note {
+  color: var(--wd-ink-2, #5e574e);
+}
+
+.wd-aaa-note {
+  margin: 0;
+  padding: 4px 2px 0;
+  font-size: 11px;
+}
+
+.wd-aaa-threat-level {
+  color: var(--wd-ink, #211d1a);
+  font-weight: 700;
+}
+
+.wd-aaa-threat-level.is-boss,
+.wd-aaa-threat-level.is-elite {
+  color: var(--wd-red, #8d241c);
+}
+
+.wd-aaa-enemies,
+.wd-aaa-affixes,
+.wd-aaa-counters {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-aaa-enemies li,
+.wd-aaa-affixes li {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--wd-line-2, #b8b0a5);
+  border-radius: 6px;
+  background: var(--wd-paper, #fffaf2);
+}
+
+.wd-aaa-enemies li > *,
+.wd-aaa-affixes li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wd-aaa-enemies li span,
+.wd-aaa-affixes li b {
+  color: var(--wd-ink-2, #5e574e);
+  font-size: 11px;
+  text-align: end;
+}
+
+.wd-aaa-counters li {
+  min-width: 0;
+  padding: 4px 6px;
+  border-inline-start: 3px solid var(--wd-jade, #286647);
+  border-radius: 2px 6px 6px 2px;
+  background: var(--wd-paper, #fffaf2);
+  overflow-wrap: anywhere;
+}
+
+.wd-aaa-strategy {
+  border-color: color-mix(in srgb, var(--wd-jade, #286647) 45%, var(--wd-line));
+}
+
+.wd-aaa-message svg {
+  flex: none;
+}
+
+.wd-aaa-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+}
+
+@media (max-width: 520px) {
+  .wd-abyss-advisor-toggle span {
+    display: none;
+  }
+
+  .wd-aaa-summary,
+  .wd-aaa-section-head,
+  .wd-aaa-enemies li,
+  .wd-aaa-affixes li {
+    align-items: flex-start;
+  }
+
+  .wd-aaa-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .wd-aaa-enemies li,
+  .wd-aaa-affixes li {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .wd-aaa-enemies li span,
+  .wd-aaa-affixes li b {
+    text-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-abyss-advisor,
+  .wd-abyss-advisor * {
+    transition: none;
+    animation: none;
+  }
+}

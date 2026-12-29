@@ -31,8 +31,13 @@ import {
   getEquipElementText,
   getEquipSetNames,
 } from '../cave/text';
-import { BEAST_SCENARIOS, evaluateBeastSynergy } from './beast_synergy';
+import {
+  BEAST_SCENARIOS,
+  beastSynergySnapshot,
+  evaluateBeastSynergy,
+} from './beast_synergy';
 import './beast_synergy.css';
+import BeastSynergyAdvisorPanel from './BeastSynergyAdvisorPanel';
 
 function BondRow({ title, progress, kinds }) {
   const { t } = useTranslation();
@@ -210,13 +215,20 @@ function BeastRanking({ analysis, kinds }) {
   );
 }
 
-const BeastSynergyGuide = React.memo(function BeastSynergyGuide({ hero }) {
+const BeastSynergyGuide = React.memo(function BeastSynergyGuide({
+  hero,
+  reader,
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [scenario, setScenario] = useState('tower');
+  const snapshot = useMemo(
+    () => (open ? beastSynergySnapshot(hero, reader) : null),
+    [open, hero, reader],
+  );
   const analysis = useMemo(
-    () => (open ? evaluateBeastSynergy(hero, scenario) : null),
-    [hero, open, scenario],
+    () => (snapshot ? evaluateBeastSynergy(hero, scenario, snapshot) : null),
+    [hero, snapshot, scenario],
   );
   const kinds = useMemo(() => open && getBeastText(t), [open, t]);
   let context = '';
@@ -301,6 +313,7 @@ const BeastSynergyGuide = React.memo(function BeastSynergyGuide({ hero }) {
               kinds={kinds}
             />
           </div>
+          <BeastSynergyAdvisorPanel hero={hero} snapshot={snapshot} />
         </div>
       )}
     </section>

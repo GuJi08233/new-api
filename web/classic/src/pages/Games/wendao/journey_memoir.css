@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .wd-immersive-overlay.wd-memoir-overlay {
   background: rgb(22 18 13 / 62%);
 }
@@ -12,6 +31,7 @@
 }
 
 .wd-memoir-scroll {
+  --wd-red: #962d21;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -34,11 +54,16 @@
     inset 0 0 0 5px var(--wd-line);
 }
 
+html.dark .wd-memoir-scroll,
+body[theme-mode='dark'] .wd-memoir-scroll {
+  --wd-red: #ff9d83;
+}
+
 .wd-memoir-scroll::before,
 .wd-memoir-scroll::after {
   content: '';
   position: absolute;
-  inset-inline: -9px;
+  inset-inline: 0;
   height: 12px;
   border-radius: 3px;
   background:
@@ -67,7 +92,7 @@
 
 .wd-memoir-scroll > header {
   display: grid;
-  grid-template-columns: 40px 1fr 40px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   place-items: center;
   margin: 0 14px;
   padding: 8px 0;
@@ -98,8 +123,14 @@
 .wd-memoir-status {
   padding: 32px 12px;
 }
+.wd-memoir-scroll .wd-sheet-close,
+.wd-memoir-status button,
+.wd-memoir-footer button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .wd-memoir-status button {
-  min-height: 40px;
   margin-top: 12px;
 }
 .wd-memoir-identity span {
@@ -247,7 +278,6 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 42px;
   border: none;
   border-radius: 5px;
   cursor: pointer;
@@ -261,9 +291,20 @@
 .wd-memoir-footer button:enabled:hover {
   background: var(--wd-red-btn-hover);
 }
+
+html.dark .wd-memoir-footer button:enabled:hover,
+body[theme-mode='dark'] .wd-memoir-footer button:enabled:hover {
+  background: #a33a2b;
+}
+
 .wd-memoir-scroll :focus-visible {
   outline: 2px solid var(--wd-jade);
   outline-offset: -2px;
+}
+
+.wd-memoir-footer button:focus-visible {
+  outline-color: var(--wd-on-red);
+  outline-offset: -4px;
 }
 
 @keyframes wd-memoir-unroll {

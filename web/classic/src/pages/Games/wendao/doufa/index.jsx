@@ -46,6 +46,7 @@ import { PhoneOverlay } from '../Sheet';
 import { useWendaoState } from '../context';
 import { beastSetup } from '../journey/build_workbench';
 import BeastSynergyGuide from './BeastSynergyGuide';
+import { createBeastReader, readBeastField } from './beast_synergy';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
@@ -141,8 +142,11 @@ const addModFields = (target, src) => {
 };
 
 // 从主角当前视图提取本地试剑用的构筑加成与出战灵兽（零写库、不耗币，严格限制在 doufa 合法范围内）。
-function buildHeroPracticeProfile(hero, rules) {
+function buildHeroPracticeProfile(hero, rules, synergy) {
   if (!hero) return null;
+  const { read, items } = synergy.reader;
+  const { beasts, beast_bonds, beast_out, beast_patrols, beast_resonance } =
+    synergy.hero;
   const raw = {
     damage: 0,
     speed: 0,
@@ -160,7 +164,7 @@ function buildHeroPracticeProfile(hero, rules) {
   } else {
     addModFields(raw, hero.equip_summary?.total_mods);
     addModFields(raw, hero.meridian_summary?.mods);
-    addModFields(raw, hero.beast_bonds?.mods);
+    addModFields(raw, read(beast_bonds, 'mods'));
   }
   addModFields(raw, hero.beast_mods);
   const mods = {
@@ -176,23 +180,33 @@ function buildHeroPracticeProfile(hero, rules) {
     ward: clampInt(raw.ward, 0, 5),
   };
 
-  const patrolling =
-    Array.isArray(hero.beast_patrols) &&
-    hero.beast_patrols.some((p) => p?.beast_id === hero.beast_out);
-  const activeBeast =
-    !patrolling &&
-    Number.isSafeInteger(hero.beast_out) &&
-    hero.beast_out > 0 &&
-    Array.isArray(hero.beasts) &&
-    hero.beasts.find((b) => b?.id === hero.beast_out && (b.hatch ?? 0) === 0);
-  const beast = VALID_BEAST_KINDS.has(activeBeast?.kind)
-    ? beastSetup(
-        activeBeast,
-        hero,
+  let beast = null;
+  if (
+    Number.isSafeInteger(beast_out) &&
+    beast_out > 0 &&
+    !items(beast_patrols).some((p) => read(p, 'beast_id') === beast_out)
+  ) {
+    const active = items(beasts).find((b) => read(b, 'id') === beast_out);
+    const kind = read(active, 'kind');
+    const hatch = read(active, 'hatch');
+    if (VALID_BEAST_KINDS.has(kind) && (hatch === undefined || hatch === 0)) {
+      beast = beastSetup(
+        {
+          kind,
+          stage: read(active, 'stage'),
+          power: read(active, 'power'),
+          awaken: read(active, 'awaken'),
+        },
+        {
+          beast_bonds: { power_pct: read(beast_bonds, 'power_pct') },
+          meridian_summary: hero.meridian_summary,
+          sheet: hero.sheet,
+        },
         rules,
-        (activeBeast.resonance ?? hero.beast_resonance) === true,
-      )
-    : null;
+        (read(active, 'resonance') ?? beast_resonance) === true,
+      );
+    }
+  }
 
   const cls = CLASS_IDS.includes(hero.class) ? hero.class : null;
   const weapons = hero.arms?.loadout?.weapons;
@@ -316,32 +330,44 @@ export default function DoufaPractice({
   const shell = useWendaoState();
   const resolvedHero = hero ?? shell?.heroState?.hero;
   // The travel heartbeat replaces hero even when only now/exp changed.
-  const synergyHero = useMemo(
+  const beasts = readBeastField(resolvedHero, 'beasts');
+  const beastSlots = readBeastField(resolvedHero, 'beast_slots');
+  const beastDex = readBeastField(resolvedHero, 'beast_dex');
+  const beastBonds = readBeastField(resolvedHero, 'beast_bonds');
+  const beastOut = readBeastField(resolvedHero, 'beast_out');
+  const beastPatrols = readBeastField(resolvedHero, 'beast_patrols');
+  const beastResonance = readBeastField(resolvedHero, 'beast_resonance');
+  const synergy = useMemo(
     () => ({
-      class: resolvedHero?.class,
-      realm: resolvedHero?.realm,
-      tower: resolvedHero?.tower,
-      beasts: resolvedHero?.beasts,
-      beast_out: resolvedHero?.beast_out,
-      beast_resonance: resolvedHero?.beast_resonance,
-      beast_patrols: resolvedHero?.beast_patrols,
-      beast_dex: resolvedHero?.beast_dex,
-      beast_bonds: resolvedHero?.beast_bonds,
-      equip_summary: resolvedHero?.equip_summary,
-      active_set_element: resolvedHero?.active_set_element,
-      equip: resolvedHero?.equip,
-      gear_bag: resolvedHero?.gear_bag,
+      reader: createBeastReader(),
+      hero: {
+        class: resolvedHero?.class,
+        realm: resolvedHero?.realm,
+        tower: resolvedHero?.tower,
+        beasts,
+        beast_out: beastOut,
+        beast_resonance: beastResonance,
+        beast_patrols: beastPatrols,
+        beast_slots: beastSlots,
+        beast_dex: beastDex,
+        beast_bonds: beastBonds,
+        equip_summary: resolvedHero?.equip_summary,
+        active_set_element: resolvedHero?.active_set_element,
+        equip: resolvedHero?.equip,
+        gear_bag: resolvedHero?.gear_bag,
+      },
     }),
     [
       resolvedHero?.class,
       resolvedHero?.realm,
       resolvedHero?.tower,
-      resolvedHero?.beasts,
-      resolvedHero?.beast_out,
-      resolvedHero?.beast_resonance,
-      resolvedHero?.beast_patrols,
-      resolvedHero?.beast_dex,
-      resolvedHero?.beast_bonds,
+      beasts,
+      beastOut,
+      beastResonance,
+      beastPatrols,
+      beastSlots,
+      beastDex,
+      beastBonds,
       resolvedHero?.equip_summary,
       resolvedHero?.active_set_element,
       resolvedHero?.equip,
@@ -434,8 +460,8 @@ export default function DoufaPractice({
   const heroProfile = useMemo(
     () =>
       initialBuild ??
-      buildHeroPracticeProfile(resolvedHero, shell?.info?.journey),
-    [initialBuild, resolvedHero, shell?.info?.journey],
+      buildHeroPracticeProfile(resolvedHero, shell?.info?.journey, synergy),
+    [initialBuild, resolvedHero, shell?.info?.journey, synergy],
   );
   const heroModLabels = heroProfile
     ? [
@@ -1227,7 +1253,7 @@ export default function DoufaPractice({
           )}
 
           {phase === 'pick' && resolvedHero && (
-            <BeastSynergyGuide hero={synergyHero} />
+            <BeastSynergyGuide {...synergy} />
           )}
           <div className='df-scale-grid'>
             <div className='df-scale-row'>

@@ -417,6 +417,35 @@ test.each([
     '.wd-agenda-report-advisor',
     'button',
   ],
+  [
+    '.',
+    'WeeklyDigestAdvisorPanel',
+    'weekly_digest_advisor',
+    '.wd-weekly-digest-advisor',
+    'button',
+  ],
+  [
+    '.',
+    'JourneyMemoirAdvisorPanel',
+    'journey_memoir_advisor',
+    '.wd-memoir-advisor',
+    'button',
+  ],
+  ['doufa', 'AbyssAdvisorPanel', 'abyss_advisor', '.wd-abyss-advisor', 'button'],
+  [
+    'doufa',
+    'BeastSynergyAdvisorPanel',
+    'beast_synergy_advisor',
+    '.df-bsa',
+    'button',
+  ],
+  [
+    'journey',
+    'DefeatReviewAdvisorPanel',
+    'defeat_review_advisor',
+    '.wd-defeat-review-advisor',
+    'button',
+  ],
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
   ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
   [
@@ -491,6 +520,7 @@ test.each([
         1,
       )[0] + '*/';
     const files = [component + '.jsx', companion, name + '.test.jsx'];
+    if (name === 'defeat_review_advisor') files.push('DefeatReview.jsx');
     if (name === 'dao_title_advisor') files.push('dao_titles.css');
     if (name === 'meridian_resonance_advisor')
       files.push('MeridianResonancePanel.jsx', 'meridian_resonance.css');
@@ -519,6 +549,11 @@ test.each([
       } else {
         if (
           name === 'divination_advisor' ||
+          name === 'weekly_digest_advisor' ||
+          name === 'journey_memoir_advisor' ||
+          name === 'abyss_advisor' ||
+          name === 'beast_synergy_advisor' ||
+          name === 'defeat_review_advisor' ||
           name === 'artifact_compare_advisor' ||
           name === 'road_advisor' ||
           name === 'damage_breakdown_advisor' ||
@@ -577,9 +612,13 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (['rift_codex', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
+    if (['rift_codex', 'abyss_advisor', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
+    if (name === 'beast_synergy_advisor') {
+      expect(stylesheet).toStartWith(header);
+      expect(unguardedAnimations(css)).toEqual([]);
+    }
     if (name === 'damage_breakdown_advisor') {
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
@@ -592,6 +631,7 @@ test.each([
       name === 'mission_advisor' ||
       name === 'meditation_advisor' ||
       name === 'rift_codex' ||
+      name === 'abyss_advisor' ||
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
       name === 'map_advisor' ||
@@ -714,6 +754,9 @@ test.each([
       name === 'road_advisor' ||
       name === 'newbie_track_advisor' ||
       name === 'agenda_report_advisor' ||
+      name === 'weekly_digest_advisor' ||
+      name === 'journey_memoir_advisor' ||
+      name === 'defeat_review_advisor' ||
       name === 'tribulation_advisor' ||
       name === 'divination_advisor'
     ) {
@@ -893,6 +936,40 @@ test('R33-FH 法宝对比顾问两种主题的标题、正文与说明对比度�
       const bg = relativeLuminance(colors[background]);
       const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
       expect(ratio, selector).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  expect(themes).toBe(2);
+});
+
+test('R33-FX 深渊顾问两套主题的正文、辅助文字和威胁提示满足 4.5:1', () => {
+  const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
+  const panel = parse(
+    readFileSync(join(games, 'wendao/doufa/abyss_advisor.css'), 'utf8'),
+  );
+  const text = new Set();
+  const surfaces = new Set();
+  panel.walkDecls(/^(color|background)$/, ({ prop, value }) => {
+    const token = value.match(/^var\((--wd-[\w-]+)/)?.[1];
+    expect(token, value).toBeDefined();
+    (prop === 'color' ? text : surfaces).add(token);
+  });
+  expect(text.size).toBeGreaterThan(0);
+  expect(surfaces.size).toBeGreaterThan(0);
+  let themes = 0;
+  theme.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--wd-/, ({ prop, value }) => {
+      colors[prop] = value;
+    });
+    if (!colors['--wd-paper']) return;
+    themes++;
+    for (const fg of text) {
+      for (const bg of surfaces) {
+        const a = relativeLuminance(colors[fg]);
+        const b = relativeLuminance(colors[bg]);
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        expect(ratio, fg + ' / ' + bg).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
   expect(themes).toBe(2);
@@ -1222,6 +1299,10 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/artifact_compare_advisor.test.jsx',
     'wendao/journey/artifact_compare.js',
     'wendao/journey/TribulationPrepCard.jsx',
+    'wendao/journey/DefeatReview.jsx',
+    'wendao/journey/DefeatReviewAdvisorPanel.jsx',
+    'wendao/journey/defeat_review_advisor.js',
+    'wendao/journey/defeat_review_advisor.test.jsx',
     'wendao/AgendaReport.jsx',
     'wendao/AgendaReportAdvisorPanel.jsx',
     'wendao/agenda_report_advisor.js',
@@ -1245,6 +1326,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/BuildGuidePanel.jsx',
     'wendao/doufa/BeastSynergyGuide.jsx',
     'wendao/doufa/beast_synergy.js',
+    'wendao/doufa/BeastSynergyAdvisorPanel.jsx',
+    'wendao/doufa/beast_synergy_advisor.js',
+    'wendao/doufa/beast_synergy_advisor.test.jsx',
     'wendao/doufa/DamageBreakdown.jsx',
     'wendao/doufa/DamageBreakdownAdvisorPanel.jsx',
     'wendao/doufa/damage_breakdown_advisor.js',
@@ -1293,6 +1377,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/RiftCodexPanel.jsx',
     'wendao/doufa/rift_codex.js',
     'wendao/doufa/rift_codex.test.jsx',
+    'wendao/doufa/AbyssAdvisorPanel.jsx',
+    'wendao/doufa/abyss_advisor.js',
+    'wendao/doufa/abyss_advisor.test.jsx',
     'wendao/cave/BeastBondsPanel.jsx',
     'wendao/cave/BeastAdvisorPanel.jsx',
     'wendao/cave/Beasts.jsx',
@@ -1307,7 +1394,13 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/MeridianResonancePanel.jsx',
     'wendao/cave/HeartMirrorCard.jsx',
     'wendao/WeeklyDigestModal.jsx',
+    'wendao/WeeklyDigestAdvisorPanel.jsx',
+    'wendao/weekly_digest_advisor.js',
+    'wendao/weekly_digest_advisor.test.jsx',
     'wendao/JourneyMemoirModal.jsx',
+    'wendao/JourneyMemoirAdvisorPanel.jsx',
+    'wendao/journey_memoir_advisor.js',
+    'wendao/journey_memoir_advisor.test.jsx',
     'wendao/CodexHubModal.jsx',
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',
@@ -1618,6 +1711,14 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'wendao/WeeklyDigestModal.jsx',
+    'wendao/WeeklyDigestAdvisorPanel.jsx',
+    'wendao/weekly_digest_advisor.js',
+    'wendao/JourneyMemoirAdvisorPanel.jsx',
+    'wendao/journey_memoir_advisor.js',
+    'wendao/journey/DefeatReview.jsx',
+    'wendao/journey/DefeatReviewAdvisorPanel.jsx',
+    'wendao/journey/defeat_review_advisor.js',
     'wendao/NewbieTrackAdvisorPanel.jsx',
     'wendao/newbie_track_advisor.js',
     'wendao/AgendaReport.jsx',
@@ -1742,7 +1843,11 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/furnace_advisor.js',
     'wendao/cave/BeastPatrolAdvisorPanel.jsx',
     'wendao/cave/beast_patrol_advisor.js',
+    'wendao/doufa/BeastSynergyAdvisorPanel.jsx',
+    'wendao/doufa/beast_synergy_advisor.js',
     'wendao/journey/StatSheet.jsx',
+    'wendao/doufa/AbyssAdvisorPanel.jsx',
+    'wendao/doufa/abyss_advisor.js',
     'wendao/journey/StatAdvisorPanel.jsx',
     'wendao/journey/stat_advisor.js',
     'wendao/journey/BuildAdvisorPanel.jsx',

@@ -25,6 +25,7 @@ import { getGameLevelNames } from '../../../../constants/game.constants';
 import { WendaoLayout, useWendaoPart, useWendaoShell } from '../shell';
 import RiftHistoryPanel from './RiftHistoryPanel';
 import RiftPanel from './RiftPanel';
+import AbyssAdvisorPanel from './AbyssAdvisorPanel';
 
 // 九幽秘境板块的页面：左边是秘境斗法的一轮，右边是领奖规则、今天的进度与道韵。
 export default function Abyss() {
@@ -82,6 +83,7 @@ export default function Abyss() {
           patch={patch}
           reload={reload}
           refreshAgenda={refreshAgenda}
+          renderAdvisor={(props) => <AbyssAdvisorPanel {...props} />}
           renderHistory={(history) => <RiftHistoryPanel history={history} />}
         />
       )}

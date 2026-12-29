@@ -17,6 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import {
+  BEAST_BATTLE_BONDS,
+  BEAST_KINDS as KINDS,
+} from '../cave/beast_advisor';
 import { BUILD_GUIDE_SLOTS } from './build_guide';
 
 export const BEAST_SCENARIOS = ['tower', 'burst', 'sustain'];
@@ -33,7 +37,6 @@ const ROLES = {
   hu: { tower: 34, boss: 30, burst: 34, sustain: 26, affinity: 'mage' },
 };
 const ELEMENT_KINDS = ['baihu', 'lu', 'gui', 'que', 'yuan'];
-const KINDS = [...ELEMENT_KINDS, 'hu'];
 const list = (value) => (Array.isArray(value) ? value : []);
 const validId = (id) => Number.isSafeInteger(id) && id > 0;
 const validElement = (n) =>
@@ -104,41 +107,42 @@ function bondProgress(goals) {
 
 // The permanent combat codex counts any three elements and two distinct
 // sacred species. It survives releases, unlike the live cultivation bonds.
-function combatBonds(hero, beasts) {
-  const dex = {};
+function combatBondGoals(history, beasts, activeIds, read) {
+  const dex = Object.create(null);
   for (const kind of KINDS) {
-    const tier = hero?.beast_dex?.[kind];
+    const tier = read(history, kind);
     dex[kind] = Number.isInteger(tier) && tier >= 1 && tier <= 3 ? tier : 0;
   }
   for (const beast of beasts) {
-    dex[beast.kind] = Math.max(dex[beast.kind], beastStage(beast.stage) + 1);
+    dex[beast.kind] = Math.max(dex[beast.kind], beast.stage + 1);
   }
-  const activeIds = list(hero?.beast_bonds?.active_ids);
-  const goals = [
-    ['element_trio', ELEMENT_KINDS, 3, 1],
-    ['element_full', ELEMENT_KINDS, 5, 1],
-    ['fox_aura', ['hu'], 1, 1],
-    ['sage_chorus', KINDS, 2, 3],
-  ].map(([id, kinds, target, tier]) => {
+  return BEAST_BATTLE_BONDS.map(({ id, target, mods, power_pct }) => {
+    const tier = id === 'sage_chorus' ? 3 : 1;
+    const kinds =
+      tier === 3 ? KINDS : id === 'fox_aura' ? ['hu'] : ELEMENT_KINDS;
     const candidates = kinds.filter((kind) => dex[kind] < tier);
     const missing = target - (kinds.length - candidates.length);
+    const active = activeIds.includes(id) || missing <= 0;
     return {
       id,
+      target,
+      bonus: { ...mods, power_pct },
       goal: tier === 3 ? 'sage_chorus' : 'collect',
-      candidates,
-      missing,
-      active: activeIds.includes(id) || missing <= 0,
+      candidates: active ? [] : candidates,
+      missing: active ? 0 : missing,
+      active,
     };
   });
-  return bondProgress(goals);
 }
 
-function cultivationBonds(hero, beasts) {
+function cultivationBonds({ live, beasts, read, items }) {
   const owned = new Set(beasts.map((beast) => beast.kind));
   const goals = [];
-  for (const bond of list(hero?.beast_bonds?.bonds)) {
-    if (!bond) continue;
-    const { id, target, unlocked, progress } = bond;
+  for (const bond of live) {
+    const id = read(bond, 'id');
+    const target = read(bond, 'target');
+    const unlocked = read(bond, 'unlocked');
+    const progress = read(bond, 'progress');
     // Legacy combat rows use active, not unlocked.
     if (
       typeof unlocked !== 'boolean' ||
@@ -155,7 +159,7 @@ function cultivationBonds(hero, beasts) {
     let candidates = [];
     let goal = id;
     if (['element_trio', 'element_full', 'fox_aura'].includes(id)) {
-      candidates = [...new Set(list(bond.required_kinds))].filter(
+      candidates = [...new Set(items(read(bond, 'required_kinds')))].filter(
         (kind) => KINDS.includes(kind) && !owned.has(kind),
       );
       goal = candidates.length === missing ? 'collect' : null;
@@ -169,27 +173,127 @@ function cultivationBonds(hero, beasts) {
   return bondProgress(goals);
 }
 
-export function evaluateBeastSynergy(hero, scenario = 'tower') {
-  if (!BEAST_SCENARIOS.includes(scenario)) scenario = 'tower';
+// An absent hatch field means hatched. A failed read must not mean that.
+export function readBeastField(source, key) {
+  try {
+    if (source && typeof source === 'object' && Object.hasOwn(source, key))
+      return source[key] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function isArray(value) {
+  try {
+    return Array.isArray(value);
+  } catch {
+    return null;
+  }
+}
+
+function record(value) {
+  return value && typeof value === 'object' && isArray(value) === false
+    ? value
+    : null;
+}
+
+// Practice, the guide and its disclosure can reference the same rows.
+// The cache lives only as long as this hero snapshot.
+export function createBeastReader() {
+  const cache = new WeakMap();
+  function read(source, key) {
+    if (!source || typeof source !== 'object') return;
+    let fields = cache.get(source);
+    if (!fields) {
+      fields = new Map();
+      cache.set(source, fields);
+    }
+    if (!fields.has(key)) fields.set(key, readBeastField(source, key));
+    return fields.get(key);
+  }
+
+  // Never call a view's iterator, find or includes. Actual HeroView lists
+  // have at most six entries, but tolerate extra legacy and malformed rows.
+  function items(source) {
+    if (!isArray(source)) return [];
+    const length = read(source, 'length');
+    if (!Number.isSafeInteger(length) || length < 0 || length > 1024) return [];
+    const values = [];
+    for (let i = 0; i < length; i++) {
+      const value = read(source, i);
+      if (value != null) values.push(value);
+    }
+    return values;
+  }
+
+  return { read, items };
+}
+
+export function beastSynergySnapshot(
+  hero,
+  { read, items } = createBeastReader(),
+) {
+  const view = record(hero);
+  const source = read(view, 'beasts');
+  const history = record(read(view, 'beast_dex'));
+  const bonds = record(read(view, 'beast_bonds'));
   const beasts = [];
+  const eggs = [];
   const seen = new Set();
-  let hasEggs = false;
-  for (const beast of list(hero?.beasts)) {
+  for (const raw of items(source)) {
+    const beast = record(raw);
+    const id = read(beast, 'id');
+    if (!validId(id) || seen.has(id)) continue;
+    const kind = read(beast, 'kind');
+    const hatch = read(beast, 'hatch');
+    if (hatch !== undefined && (!Number.isSafeInteger(hatch) || hatch < 0))
+      continue;
+    // Legacy eggs can lack a species. They still occupy a garden slot.
     if (
-      !validId(beast?.id) ||
-      seen.has(beast.id) ||
-      !KINDS.includes(beast.kind)
+      !KINDS.includes(kind) &&
+      !(hatch > 0 && (kind === undefined || kind === ''))
     )
       continue;
-    const hatch = beast.hatch ?? 0;
-    if (!Number.isSafeInteger(hatch) || hatch < 0) continue;
-    seen.add(beast.id);
-    if (hatch > 0) hasEggs = true;
-    else beasts.push(beast);
+    seen.add(id);
+    if (hatch > 0) {
+      eggs.push({ id, kind });
+      continue;
+    }
+    beasts.push({
+      id,
+      kind,
+      stage: beastStage(read(beast, 'stage')),
+      awaken: read(beast, 'awaken'),
+      bond: read(beast, 'bond'),
+      source: beast,
+    });
   }
-  const patrols = new Set(list(hero?.beast_patrols).map((p) => p?.beast_id));
-  const combat = combatBonds(hero, beasts);
-  const cultivation = cultivationBonds(hero, beasts);
+  const activeIds = items(read(bonds, 'active_ids'));
+  return {
+    available: !!(history || bonds || isArray(source)),
+    beasts,
+    eggs,
+    bonds,
+    read,
+    items,
+    live: items(read(bonds, 'bonds')).map(record).filter(Boolean),
+    combat: combatBondGoals(history, beasts, activeIds, read),
+  };
+}
+
+export function evaluateBeastSynergy(
+  hero,
+  scenario = 'tower',
+  snapshot = beastSynergySnapshot(hero),
+) {
+  if (!BEAST_SCENARIOS.includes(scenario)) scenario = 'tower';
+  const { beasts, eggs, read } = snapshot;
+  const hasEggs = eggs.length > 0;
+  const patrols = new Set(
+    snapshot.items(read(hero, 'beast_patrols')).map((p) => read(p, 'beast_id')),
+  );
+  const combat = bondProgress(snapshot.combat);
+  const cultivation = cultivationBonds(snapshot);
   const sets = resonantElements(hero);
   const foxSet = ELEMENT_KINDS.findIndex((_, element) => sets.has(element));
   const tower = hero?.tower;
@@ -222,19 +326,21 @@ export function evaluateBeastSynergy(hero, scenario = 'tower') {
       : 0;
 
   const ranked = beasts.map((beast) => {
-    const { id, kind } = beast;
+    const { id, kind, source, stage } = beast;
+    const resonanceFlag = read(source, 'resonance');
+    const name = read(source, 'name');
+    const skillCd = read(source, 'skill_cd');
     const role = ROLES[kind];
     const element = ELEMENT_KINDS.indexOf(kind);
     const matchingSet = element < 0 ? foxSet : element;
     const patrolling = patrols.has(id);
     const current = id === hero.beast_out && !patrolling;
     let resonance = sets.has(matchingSet);
-    if (typeof beast.resonance === 'boolean') resonance = beast.resonance;
+    if (typeof resonanceFlag === 'boolean') resonance = resonanceFlag;
     else if (current && typeof hero.beast_resonance === 'boolean')
       resonance = hero.beast_resonance;
-    const stage = beastStage(beast.stage);
-    const aptitude = bounded(beast.aptitude, 5, 1);
-    const level = bounded(beast.level, 30, 1);
+    const aptitude = bounded(read(source, 'aptitude'), 5, 1);
+    const level = bounded(read(source, 'level'), 30, 1);
     const awaken = stage === 2 ? bounded(beast.awaken, 3) : 0;
     const bond = bounded(beast.bond, 100);
     const guarding = kind === 'lu' || kind === 'gui';
@@ -249,7 +355,7 @@ export function evaluateBeastSynergy(hero, scenario = 'tower') {
     return {
       id,
       kind,
-      name: typeof beast.name === 'string' ? beast.name.trim() : '',
+      name: typeof name === 'string' ? name.trim() : '',
       stage,
       stars: stage + 1,
       aptitude,
@@ -260,9 +366,7 @@ export function evaluateBeastSynergy(hero, scenario = 'tower') {
       matchingSet,
       resonance,
       // BeastSkillCooldownTicks ranges from 300 to 210 ticks in steps of 30.
-      skillCd: [300, 270, 240, 210].includes(beast.skill_cd)
-        ? beast.skill_cd
-        : undefined,
+      skillCd: [300, 270, 240, 210].includes(skillCd) ? skillCd : undefined,
       patrolling,
       current,
       points: { fit, growth, gear, style, bonds: combat.active },

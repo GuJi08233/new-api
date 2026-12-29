@@ -1226,3 +1226,188 @@ test('R33-FY 日程效率顾问可换行，战报按钮和双主题文字满足�
     return [colors['--ara-accent'], colors['--ara-pending']];
   });
 });
+
+function rgbChannels(hex) {
+  return hex
+    .slice(1)
+    .match(/../g)
+    .map((pair) => parseInt(pair, 16));
+}
+
+function expectTextContrast(foreground, background) {
+  const [low, high] = [foreground, background]
+    .map((rgb) => {
+      const [r, g, b] = rgb.map((channel) => {
+        const n = channel / 255;
+        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      });
+      return r * 0.2126 + g * 0.7152 + b * 0.0722;
+    })
+    .sort((a, b) => a - b);
+  expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(4.5);
+}
+
+test('R33-FU 周报建议支持窄屏换行、44px 控件与双主题 4.5:1 对比度', () => {
+  const styles = breakpointStyles('./weekly_digest_advisor.css');
+  const root = '.wd-weekly-digest-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-digest-review .wd-digest-note'].color).toBe('var(--wd-ink-2)');
+  expect(breakpointStyles('./weekly_digest.css')['.wd-weekly-digest-close']).toMatchObject({
+    width: '44px',
+    'min-height': '44px',
+  });
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--digest-accent'], colors['--digest-gap']];
+  });
+});
+
+test('R33-FV 手札顾问可在窄屏换行，章号、目标和按钮在两种纸色上均清晰', () => {
+  const modal = breakpointStyles('./journey_memoir.css');
+  for (const end of ['::before', '::after']) {
+    expect(modal['.wd-memoir-scroll' + end]['inset-inline']).toBe('0');
+  }
+  for (const control of [
+    '.wd-memoir-scroll .wd-sheet-close',
+    '.wd-memoir-status button',
+    '.wd-memoir-footer button',
+  ]) {
+    expect(modal[control]['min-height']).toBe('44px');
+    expect(modal[control]['min-width']).toBe('44px');
+  }
+  const styles = breakpointStyles('./journey_memoir_advisor.css');
+  const root = '.wd-memoir-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    background: 'var(--wd-paper)',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--memoir-jade)',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-memoir-missing']['flex-wrap']).toBe('wrap');
+  expect(styles['.wd-memoir-stamps']['grid-template-columns']).toBe(
+    'repeat(10, minmax(0, 1fr))',
+  );
+  expectPaperContrast((prefix) => [styles[prefix + root]['--memoir-jade']]);
+});
+
+test('R33-FV 章节达成标记滚至卷轴金色渐变处仍有 4.5 的对比度', () => {
+  const theme = breakpointStyles('./wendao.css');
+  const modal = breakpointStyles('./journey_memoir.css');
+  expect(modal['.is-done > .wd-memoir-mark'].color).toBe('var(--wd-red)');
+  expect(modal['.wd-memoir-footer button:focus-visible']['outline-color']).toBe(
+    'var(--wd-on-red)',
+  );
+  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
+    const palette = theme[prefix + '.wd-page'];
+    const red = modal[prefix + '.wd-memoir-scroll']['--wd-red'];
+    // Bound the gradient by compositing its peak opacity over the paper edge.
+    const gold = palette['--wd-gold-soft'].match(/[\d.]+/g).map(Number);
+    const alpha = gold[3];
+    const edge = rgbChannels(palette['--wd-paper-3']).map((c, i) =>
+      Math.round(c * (1 - alpha) + gold[i] * alpha),
+    );
+    expectTextContrast(rgbChannels(red), edge);
+  }
+});
+
+test('R33-FX 深渊顾问在窄屏单列换行并保留 44px 触控区域', () => {
+  const file = './doufa/abyss_advisor.css';
+  const panel = breakpointStyles(file);
+  expect(panel['.wd-abyss-advisor']).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(panel['.wd-abyss-advisor button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+  });
+  expect(panel['.wd-aaa-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(panel['.wd-abyss-advisor button:focus-visible'].outline).toContain('solid');
+  const mobile = breakpointStyles(file, 'media', '(max-width: 520px)');
+  expect(mobile['.wd-aaa-summary']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  for (const selector of ['.wd-aaa-enemies li', '.wd-aaa-affixes li']) {
+    expect(mobile[selector]['flex-direction']).toBe('column');
+  }
+});
+
+test('R33-FQ 羁绊顾问窄屏单列换行，双主题增益与正文对比度达标', () => {
+  const file = './doufa/beast_synergy_advisor.css';
+  const css = breakpointStyles(file);
+  expect(css['.df-bsa']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    container: 'beast-bonds / inline-size',
+  });
+  expect(css['.df-bsa-columns']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(css['.df-bsa-label']['flex-wrap']).toBe('wrap');
+  expect(css['.df-bsa button']['white-space']).toBe('normal');
+  expect(css['.df-bsa button:focus-visible'].outline).toContain('solid');
+  const wide = breakpointStyles(file, 'container', 'beast-bonds (min-width: 520px)');
+  expect(wide['.df-bsa-columns']['grid-template-columns']).toBe(
+    'repeat(2, minmax(0, 1fr))',
+  );
+  expectPaperContrast((prefix) => [css[prefix + '.df-bsa']['--bsa-accent']]);
+});
+
+test('R33-FS 战败清单在窄屏可折行，双主题归因、序号和操作均可读', () => {
+  const styles = breakpointStyles('./journey/defeat_review_advisor.css');
+  const root = '.wd-defeat-review-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-defeat-report li']['grid-template-columns']).toContain('minmax(0, 1fr)');
+  const journey = breakpointStyles('./journey/journey.css');
+  for (const button of [
+    styles[root + ' button'],
+    journey['.jn-review-back'],
+    journey['.jn-review-link'],
+    journey['.jn-review-action-row button'],
+  ]) {
+    expect(button).toMatchObject({
+      'min-width': '44px',
+      'min-height': '44px',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    });
+  }
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--defeat-accent'], colors['--defeat-focus']];
+  });
+});
