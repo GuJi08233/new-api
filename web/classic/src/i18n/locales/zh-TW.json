@@ -22533,6 +22533,16 @@
     "games.lookair.undo": "復原",
     "games.lookair.visibility": "一樣大的兩個方塊不能互相看見。只要有一列或一欄穿過兩者，且中間沒有其他黑格擋住，就算看得見。",
     "games.lookair.white": "標白",
-    "games.lookair.won": "望空方陣完成！"
+    "games.lookair.won": "望空方陣完成！",
+    "games.wendao.meridianResonanceAdvisor.title": "經脈共鳴與衝關顧問",
+    "games.wendao.meridianResonanceAdvisor.summary": "已啟動 {{active}}/{{total}} 組 · 大成 {{grand}} 組",
+    "games.wendao.meridianResonanceAdvisor.order": "先挑所需重數最少的一組，組內先補重數較低的經脈。同一脈可推進多組，缺口無需相加。",
+    "games.wendao.meridianResonanceAdvisor.first": "優先",
+    "games.wendao.meridianResonanceAdvisor.gap": "最低 {{level}} 重，目標每脈 {{goal}} 重 · 共差 {{gap}} 重",
+    "games.wendao.meridianResonanceAdvisor.nodes": "八脈貢獻",
+    "games.wendao.meridianResonanceAdvisor.contribution": "支撐 {{active}} 組 · {{needed}} 組待補",
+    "games.wendao.meridianResonanceAdvisor.complete": "八脈已滿，所有共鳴均已大成。",
+    "games.wendao.meridianResonanceAdvisor.incomplete": "缺少八脈明細，請重新整理後查看補齊順序。",
+    "games.wendao.meridianResonanceAdvisor.readOnly": "僅依重數推演，未檢查境界和材料，不會自動衝關。"
   }
 }

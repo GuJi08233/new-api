@@ -1,4 +1,27 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .mrc-panel {
+  --mrc-gold: #754a0b;
+  --mrc-jade: #24583e;
+  --mrc-red: #882b20;
+  overflow-wrap: anywhere;
   contain: layout style;
   display: flex;
   flex-direction: column;
@@ -17,6 +40,13 @@
   color: var(--wd-ink, #332c24);
 }
 
+body[theme-mode='dark'] .mrc-panel,
+html.dark .mrc-panel {
+  --mrc-gold: #dfb256;
+  --mrc-jade: #91d5af;
+  --mrc-red: #ffac98;
+}
+
 .mrc-head,
 .mrc-card-head,
 .mrc-progress,
@@ -33,7 +63,7 @@
 
 .mrc-kicker {
   margin: 0 0 2px;
-  color: var(--wd-gold, #9a6614);
+  color: var(--mrc-gold);
   font-size: 10px;
   font-weight: 750;
   letter-spacing: 0.16em;
@@ -50,7 +80,7 @@
 .mrc-subtitle {
   max-width: 44em;
   margin: 3px 0 0;
-  color: var(--wd-ink-3, #796f63);
+  color: var(--wd-ink-2, #5c5145);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -60,7 +90,7 @@
   padding: 6px 9px;
   border: 1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 42%, transparent);
   border-radius: 9px;
-  color: var(--wd-gold, #9a6614);
+  color: var(--mrc-gold);
   text-align: right;
 }
 
@@ -155,8 +185,12 @@
   font-weight: 700;
 }
 
+.mrc-level-bg {
+  fill: var(--wd-paper, #fffdf7);
+}
+
 .mrc-node-level {
-  fill: var(--wd-ink-3, #796f63);
+  fill: var(--wd-ink-2, #5c5145);
   font-family: inherit;
   font-size: 9px;
   font-weight: 600;
@@ -182,7 +216,7 @@
 }
 
 .mrc-seal.is-master text {
-  fill: var(--wd-red, #a43d39);
+  fill: var(--mrc-red);
 }
 
 .mrc-summary {
@@ -215,17 +249,17 @@
 }
 
 .mrc-chip {
-  color: var(--wd-jade, #318d75);
+  color: var(--mrc-jade);
   background: color-mix(in srgb, var(--wd-jade, #318d75) 11%, transparent);
 }
 
 .mrc-master {
-  color: var(--wd-red, #a43d39);
+  color: var(--mrc-red);
   background: var(--wd-red-soft, #f7e8e6);
 }
 
 .mrc-muted {
-  color: var(--wd-ink-3, #796f63);
+  color: var(--wd-ink-2, #5c5145);
 }
 
 .mrc-grid {
@@ -268,28 +302,28 @@
 
 .mrc-state {
   flex: none;
-  color: var(--wd-ink-3, #796f63);
+  color: var(--wd-ink-2, #5c5145);
   background: var(--wd-paper-2, #f7f3e9);
 }
 
 .mrc-card.is-nascent .mrc-state {
-  color: var(--wd-jade, #318d75);
+  color: var(--mrc-jade);
 }
 
 .mrc-card.is-grand .mrc-state {
-  color: var(--wd-gold, #9a6614);
+  color: var(--mrc-gold);
 }
 
 .mrc-card-desc {
   min-height: 2.6em;
   margin: 0;
-  color: var(--wd-ink-3, #796f63);
+  color: var(--wd-ink-2, #5c5145);
   font-size: 11px;
   line-height: 1.4;
 }
 
 .mrc-progress {
-  color: var(--wd-ink-3, #796f63);
+  color: var(--wd-ink-2, #5c5145);
   font-size: 10px;
 }
 
@@ -305,19 +339,19 @@
 
 .mrc-required-node {
   border: 1px dashed var(--wd-line-2, #cfc8ba);
-  color: var(--wd-ink-3, #796f63);
+  color: var(--wd-ink-2, #5c5145);
 }
 
 .mrc-required-node.is-lit {
   border-style: solid;
   border-color: color-mix(in srgb, var(--wd-jade, #318d75) 55%, transparent);
-  color: var(--wd-jade, #318d75);
+  color: var(--mrc-jade);
 }
 
 .mrc-card-bonus {
   min-height: 1.4em;
   margin: 0;
-  color: var(--wd-gold, #9a6614);
+  color: var(--mrc-gold);
   font-size: 10px;
   font-weight: 700;
 }

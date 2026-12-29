@@ -22537,6 +22537,16 @@
     "games.lookair.undo": "Annuler",
     "games.lookair.visibility": "Deux carrés de même taille ne doivent pas se voir. Sur chaque ligne ou colonne qu’ils partagent, une autre case noire doit leur bloquer la vue.",
     "games.lookair.white": "Marquer en blanc",
-    "games.lookair.won": "Grille de Look-Air résolue !"
+    "games.lookair.won": "Grille de Look-Air résolue !",
+    "games.wendao.meridianResonanceAdvisor.title": "Conseils de résonance et de percée des méridiens",
+    "games.wendao.meridianResonanceAdvisor.summary": "Ensembles actifs {{active}}/{{total}} · Résonance majeure {{grand}}",
+    "games.wendao.meridianResonanceAdvisor.order": "Commencez par l’ensemble qui demande le moins de niveaux et renforcez ses méridiens les plus faibles. Un niveau peut servir à plusieurs ensembles, ne cumulez pas les écarts.",
+    "games.wendao.meridianResonanceAdvisor.first": "Priorité",
+    "games.wendao.meridianResonanceAdvisor.gap": "Minimum {{level}} · Objectif par méridien {{goal}} · Niveaux manquants au total {{gap}}",
+    "games.wendao.meridianResonanceAdvisor.nodes": "Contribution des méridiens",
+    "games.wendao.meridianResonanceAdvisor.contribution": "Ensembles soutenus {{active}} · À renforcer ici {{needed}}",
+    "games.wendao.meridianResonanceAdvisor.complete": "Les huit méridiens sont au maximum. Toutes les résonances sont majeures.",
+    "games.wendao.meridianResonanceAdvisor.incomplete": "Les niveaux des méridiens manquent. Actualisez pour voir l’ordre de progression.",
+    "games.wendao.meridianResonanceAdvisor.readOnly": "Estimation fondée sur les niveaux seuls. Le rang et les matériaux ne sont pas vérifiés. Aucune percée automatique."
   }
 }

@@ -14673,3 +14673,57 @@ test('Look-Air localizes square and sight rules, neighborhood counts, controls a
     }
   }
 });
+
+test('R32-EV 经脉共鸣与冲关顾问七语键、插值与字形一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.meridianResonanceAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/cave/MeridianResonanceAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.meridianResonanceAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(10);
+  const variables = {
+    summary: ['active', 'grand', 'total'],
+    gap: ['gap', 'goal', 'level'],
+    contribution: ['active', 'needed'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const labels = keys.filter((key) => key.startsWith(prefix));
+    expect(new Set(labels), lang).toEqual(used);
+    expect(keys.indexOf(labels[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of labels) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationVariables(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toBe('');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[经脉鸣与冲关顾问启组优内数补齐标贡献撑满细请顺仅检验会动]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

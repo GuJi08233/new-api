@@ -320,6 +320,13 @@ test.each([
   ],
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
   ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
+  [
+    'cave',
+    'MeridianResonanceAdvisorPanel',
+    'meridian_resonance_advisor',
+    '.wd-mra-panel',
+    'button',
+  ],
   ['cave', 'CaveAdvisorPanel', 'cave_advisor', '.wd-ca-panel', 'button'],
   [
     'cave',
@@ -378,6 +385,8 @@ test.each([
         1,
       )[0] + '*/';
     const files = [component + '.jsx', companion, name + '.test.jsx'];
+    if (name === 'meridian_resonance_advisor')
+      files.push('MeridianResonancePanel.jsx', 'meridian_resonance.css');
     if (name === 'travel_advisor') files.push('travel_snapshot.js');
     if (name === 'sect_path_advisor') files.push('daily.js');
     for (const file of files) {
@@ -401,7 +410,11 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (name === 'divination_advisor' || name === 'talisman_codex_advisor') {
+        if (
+          name === 'divination_advisor' ||
+          name === 'talisman_codex_advisor' ||
+          name === 'meridian_resonance_advisor'
+        ) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -554,6 +567,7 @@ test.each([
       name === 'activity_advisor' ||
       name === 'mastery_advisor' ||
       name === 'talisman_codex_advisor' ||
+      name === 'meridian_resonance_advisor' ||
       name === 'divination_advisor'
     ) {
       expect(stylesheet).toStartWith(header);
@@ -837,6 +851,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
     'wendao/cave/meridian_advisor.test.jsx',
+    'wendao/cave/MeridianResonanceAdvisorPanel.jsx',
+    'wendao/cave/meridian_resonance_advisor.js',
+    'wendao/cave/meridian_resonance_advisor.test.jsx',
     'wendao/cave/meridian_codex.test.jsx',
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
@@ -1270,6 +1287,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/forge_advisor.js',
     'wendao/cave/MeridianAdvisorPanel.jsx',
     'wendao/cave/meridian_advisor.js',
+    'wendao/cave/MeridianResonanceAdvisorPanel.jsx',
+    'wendao/cave/meridian_resonance_advisor.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
     'sect/SectAlchemyAdvisorPanel.jsx',

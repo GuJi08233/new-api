@@ -24,7 +24,12 @@ const EMPTY_ARRAY = Object.freeze([]);
 const EMPTY_RECORD = Object.freeze({});
 const PERCENTAGES = ['cultivate_pct', 'beast_pct', 'forge_luck_pct'];
 const MOD_CAPS = Object.entries(GEAR_MOD_CAPS);
-const BONUS_KEYS = ['cultivate_pct', 'travel_pct', 'feed_exp_pct', 'basin_pct'];
+export const RESONANCE_BONUS_KEYS = [
+  'cultivate_pct',
+  'travel_pct',
+  'feed_exp_pct',
+  'basin_pct',
+];
 
 export const MERIDIAN_IDS = [
   'ren',
@@ -296,9 +301,17 @@ function meridianPlan(view, spec) {
 }
 
 export function resonanceBonus(source) {
-  const bonus = {};
-  for (const key of BONUS_KEYS) {
-    if (amount(source?.[key])) bonus[key] = source[key];
+  const bonus = Object.create(null);
+  if (!source) return bonus;
+  for (const key of RESONANCE_BONUS_KEYS) {
+    try {
+      if (!Object.hasOwn(source, key)) continue;
+      const value = amount(source[key]);
+      if (value) bonus[key] = value;
+    } catch {
+      // One unreadable effect must not suppress the other valid bonuses.
+      continue;
+    }
   }
   return bonus;
 }

@@ -114,6 +114,8 @@ import meridianRules from './cave/meridian_rules.fixture.json';
 import MeridianCodexPanel from './cave/MeridianCodexPanel';
 import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
+import MeridianResonanceAdvisorPanel from './cave/MeridianResonanceAdvisorPanel';
+import * as resonanceAdvisor from './cave/meridian_resonance_advisor';
 import GearRatingCard from './journey/GearRatingCard';
 import ForgeTemperCard from './cave/ForgeTemperCard';
 import PillRefineCard from './cave/PillRefineCard';
@@ -5584,6 +5586,58 @@ test('宗门晨钟折叠零派生与请求，展开后每秒心跳零重绘且�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R32-EV 共鸣顾问折叠零派生，展开后普通心跳不重绘或重新规划', () => {
+  const clock = testClock();
+  const paint = spyOn(MeridianResonanceAdvisorPanel, 'type');
+  const derive = spyOn(resonanceAdvisor, 'deriveMeridianResonanceAdvisor');
+  const snapshot = { meridians: { ren: 1, du: 2 } };
+  function Parent() {
+    const second = useWendaoNow();
+    return (
+      <>
+        <time>{second}</time>
+        <MeridianResonancePanel hero={snapshot} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'meridian-resonance-advisor-toggle',
+    });
+    expect(paint).toHaveBeenCalledTimes(1);
+    clock.tick();
+    expect(paint).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'meridian-resonance-advisor-report',
+    });
+    const before = report.props;
+    paint.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(paint).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    paint.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

@@ -22596,6 +22596,16 @@
     "games.lookair.undo": "撤销",
     "games.lookair.visibility": "同样大的两个方块不能彼此看见。只要有一行或一列穿过两者，且中间没有其他黑格挡住，就算看得见。",
     "games.lookair.white": "标白",
-    "games.lookair.won": "望空方阵完成！"
+    "games.lookair.won": "望空方阵完成！",
+    "games.wendao.meridianResonanceAdvisor.title": "经脉共鸣与冲关顾问",
+    "games.wendao.meridianResonanceAdvisor.summary": "已激活 {{active}}/{{total}} 组 · 大成 {{grand}} 组",
+    "games.wendao.meridianResonanceAdvisor.order": "先冲所需重数最少的一组，组内先补低重经脉。同一脉可推进多组，缺口无需相加。",
+    "games.wendao.meridianResonanceAdvisor.first": "优先",
+    "games.wendao.meridianResonanceAdvisor.gap": "最低 {{level}} 重，目标每脉 {{goal}} 重 · 共差 {{gap}} 重",
+    "games.wendao.meridianResonanceAdvisor.nodes": "八脉贡献",
+    "games.wendao.meridianResonanceAdvisor.contribution": "支撑 {{active}} 组 · {{needed}} 组待补",
+    "games.wendao.meridianResonanceAdvisor.complete": "八脉已满，所有共鸣均已大成。",
+    "games.wendao.meridianResonanceAdvisor.incomplete": "缺少八脉明细，请刷新后查看补齐顺序。",
+    "games.wendao.meridianResonanceAdvisor.readOnly": "仅按重数推演，未校验境界和材料，不会自动冲关。"
   }
 }

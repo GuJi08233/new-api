@@ -22497,6 +22497,16 @@
     "games.lookair.undo": "元に戻す",
     "games.lookair.visibility": "同じ大きさの正方形どうしは、互いに見通せません。共通する行や列が一つでもあれば、そのすべてで間に別の黒マスが必要です。",
     "games.lookair.white": "白の印",
-    "games.lookair.won": "ルックエアをクリア！"
+    "games.lookair.won": "ルックエアをクリア！",
+    "games.wendao.meridianResonanceAdvisor.title": "経脈共鳴と突破の指南",
+    "games.wendao.meridianResonanceAdvisor.summary": "発動中は {{active}}/{{total}} 組・皆伝は {{grand}} 組",
+    "games.wendao.meridianResonanceAdvisor.order": "必要な段数が最も少ない組から、段の低い経脈を先に上げましょう。共通の経脈は複数の組に効くので、不足分は合算しません。",
+    "games.wendao.meridianResonanceAdvisor.first": "最初に",
+    "games.wendao.meridianResonanceAdvisor.gap": "最低 {{level}} 段・各脈の目標 {{goal}} 段・合計あと {{gap}} 段",
+    "games.wendao.meridianResonanceAdvisor.nodes": "八脈の貢献",
+    "games.wendao.meridianResonanceAdvisor.contribution": "発動を支える組 {{active}}・強化が必要な組 {{needed}}",
+    "games.wendao.meridianResonanceAdvisor.complete": "八脈は上限に達し、すべての共鳴が皆伝になりました。",
+    "games.wendao.meridianResonanceAdvisor.incomplete": "経脈の詳細がありません。更新すると強化の順番を確認できます。",
+    "games.wendao.meridianResonanceAdvisor.readOnly": "段数だけの試算です。境地や素材の確認、自動突破は行いません。"
   }
 }

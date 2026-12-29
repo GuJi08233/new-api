@@ -22557,6 +22557,16 @@
     "games.lookair.undo": "Отменить",
     "games.lookair.visibility": "Равные квадраты не должны видеть друг друга. В каждой общей строке или столбце между ними должна быть хотя бы одна другая чёрная клетка.",
     "games.lookair.white": "Отметить белым",
-    "games.lookair.won": "Задача Look-Air решена!"
+    "games.lookair.won": "Задача Look-Air решена!",
+    "games.wendao.meridianResonanceAdvisor.title": "Советник по резонансу меридианов и прорыву",
+    "games.wendao.meridianResonanceAdvisor.summary": "Активные группы {{active}}/{{total}} · Высшая ступень {{grand}}",
+    "games.wendao.meridianResonanceAdvisor.order": "Начните с группы, которой нужно меньше всего уровней. Сначала повысьте самые слабые меридианы. Общие уровни идут в зачёт сразу нескольким группам, поэтому складывать их не нужно.",
+    "games.wendao.meridianResonanceAdvisor.first": "Сначала",
+    "games.wendao.meridianResonanceAdvisor.gap": "Минимум {{level}} · Цель для каждого {{goal}} · Всего не хватает уровней {{gap}}",
+    "games.wendao.meridianResonanceAdvisor.nodes": "Вклад меридианов",
+    "games.wendao.meridianResonanceAdvisor.contribution": "Поддерживает групп {{active}} · Требуют усиления здесь {{needed}}",
+    "games.wendao.meridianResonanceAdvisor.complete": "Все восемь меридианов на пределе. Все резонансы достигли высшей ступени.",
+    "games.wendao.meridianResonanceAdvisor.incomplete": "Нет данных об уровнях меридианов. Обновите страницу, чтобы увидеть порядок усиления.",
+    "games.wendao.meridianResonanceAdvisor.readOnly": "Расчёт только по уровням, без проверки ступени развития и материалов. Прорыв не выполняется автоматически."
   }
 }

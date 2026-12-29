@@ -19,14 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import MeridianResonanceAdvisorPanel from './MeridianResonanceAdvisorPanel';
+import { readMeridianResonance } from './meridian_resonance_advisor';
 import {
-  DEFAULT_RESONANCE_RULES,
   MAX_MERIDIAN_LEVEL as LEVEL_MAX,
-  meridianLevel,
-  meridianView,
-  resonanceAt,
-  resonanceBonus,
-  totalResonanceBonus,
+  MERIDIAN_CHANNELS,
 } from './meridian_codex';
 import './meridian_resonance.css';
 
@@ -39,78 +36,6 @@ const NODE_LAYOUT = {
   yinqiao: { x: 366, y: 66, label: 'yinqiao' },
   yangwei: { x: 54, y: 214, label: 'yangwei' },
   yinwei: { x: 366, y: 214, label: 'yinwei' },
-};
-
-const LINKS = [
-  ['du', 'chong'],
-  ['du', 'dai'],
-  ['chong', 'ren'],
-  ['dai', 'ren'],
-  ['du', 'ren'],
-  ['chong', 'dai'],
-  ['yangqiao', 'du'],
-  ['yangqiao', 'chong'],
-  ['yinqiao', 'du'],
-  ['yinqiao', 'dai'],
-  ['yangwei', 'chong'],
-  ['yangwei', 'ren'],
-  ['yinwei', 'dai'],
-  ['yinwei', 'ren'],
-];
-
-// 旧存档或不完整的响应按八脉等级推导，正常响应仍保留服务端下发的阶段和加成。
-const resolveResonance = (hero) => {
-  const raw = meridianView({ hero }).levels;
-  const levels = {};
-  for (const id of Object.keys(NODE_LAYOUT)) {
-    levels[id] = meridianLevel(raw[id]);
-  }
-  const current = hero?.meridian_resonance ?? hero?.sheet?.meridian_resonance;
-  const supplied = Array.isArray(current?.sets) ? current.sets : [];
-  const sets = DEFAULT_RESONANCE_RULES.map((rule) => {
-    const { id, required, target } = rule;
-    const set = supplied.find((item) => item?.id === id);
-    const progress = Math.min(...required.map((key) => levels[key]));
-    const valid =
-      set?.target === target &&
-      Number.isInteger(set.progress) &&
-      set.progress >= 0 &&
-      set.progress <= target &&
-      ['locked', 'nascent', 'grand'].includes(set.state);
-    if (valid) {
-      return { ...set, required, bonus: resonanceBonus(set.bonus) };
-    }
-    const { state, bonus } = resonanceAt(rule, progress);
-    return {
-      id,
-      required,
-      target,
-      progress,
-      state,
-      bonus,
-      master: id === 'grand_cycle' && state === 'grand',
-    };
-  });
-  const suppliedSummary = resonanceBonus(current?.summary);
-  const summary = Object.keys(suppliedSummary).length
-    ? suppliedSummary
-    : totalResonanceBonus(sets);
-  const max = Object.keys(levels).length * LEVEL_MAX;
-  const total = current?.total_level ?? current?.total_levels;
-  return {
-    levels,
-    sets,
-    summary,
-    total_level:
-      Number.isInteger(total) && total >= 0 && total <= max
-        ? total
-        : Object.values(levels).reduce((n, level) => n + level, 0),
-    max_level: max,
-    master:
-      typeof current?.master === 'boolean'
-        ? current.master
-        : sets.some((set) => set.master),
-  };
 };
 
 const setName = (t, id) => t(`wendao.meridianResonance.set.${id}`);
@@ -150,10 +75,11 @@ const MeridianResonancePanel = React.memo(function MeridianResonancePanel({
   hero,
 }) {
   const { t } = useTranslation();
-  const resonance = useMemo(() => resolveResonance(hero), [hero]);
+  const resonance = useMemo(() => readMeridianResonance(hero), [hero]);
   const levels = resonance.levels;
   const summaryLabels = bonusLabels(t, resonance.summary);
   const coreId = useId();
+  const descriptionId = useId();
 
   return (
     <section className='mrc-panel' data-testid='meridian-resonance-panel'>
@@ -179,8 +105,14 @@ const MeridianResonancePanel = React.memo(function MeridianResonancePanel({
           viewBox='0 0 420 288'
           role='img'
           aria-label={t('wendao.meridianResonance.chartLabel')}
+          aria-describedby={descriptionId}
           data-testid='meridian-resonance-chart'
         >
+          <desc id={descriptionId}>
+            {Object.keys(NODE_LAYOUT)
+              .map((id) => `${nodeName(t, id)} ${levels[id]}/${LEVEL_MAX}`)
+              .join(' · ')}
+          </desc>
           <defs>
             <radialGradient id={coreId} cx='50%' cy='50%' r='50%'>
               <stop offset='0%' stopColor='#e5b75b' stopOpacity='0.4' />
@@ -206,7 +138,7 @@ const MeridianResonancePanel = React.memo(function MeridianResonancePanel({
             r='44'
             fill={`url(#${coreId})`}
           />
-          {LINKS.map(([from, to]) => {
+          {MERIDIAN_CHANNELS.map(([from, to]) => {
             const start = NODE_LAYOUT[from];
             const end = NODE_LAYOUT[to];
             const active = levels[from] > 0 && levels[to] > 0;
@@ -234,6 +166,14 @@ const MeridianResonancePanel = React.memo(function MeridianResonancePanel({
                 <text y='4' textAnchor='middle' className='mrc-node-label'>
                   {nodeName(t, position.label)}
                 </text>
+                <rect
+                  className='mrc-level-bg'
+                  x='-10'
+                  y='25'
+                  width='20'
+                  height='12'
+                  rx='4'
+                />
                 <text y='34' textAnchor='middle' className='mrc-node-level'>
                   {level}/{LEVEL_MAX}
                 </text>
@@ -275,6 +215,8 @@ const MeridianResonancePanel = React.memo(function MeridianResonancePanel({
           </strong>
         )}
       </div>
+
+      <MeridianResonanceAdvisorPanel chart={resonance} />
 
       <div className='mrc-grid'>
         {resonance.sets.map((set) => {

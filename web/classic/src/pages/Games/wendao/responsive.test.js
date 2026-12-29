@@ -489,3 +489,76 @@ test('图鉴选中项用正文墨色保持深色渐变背景上的可读性', ()
     'border-color': 'var(--wd-tc-accent)',
   });
 });
+
+test('R32-EV 共鸣顾问窄屏自适应，明暗主题均保留焦点和禁用对比度', () => {
+  const styles = breakpointStyles('./cave/meridian_resonance_advisor.css');
+  expect(styles['.wd-mra-panel']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    contain: 'layout style',
+  });
+  expect(styles['.wd-mra-panel button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles['.wd-mra-panel button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-mra-panel button:disabled']).toMatchObject({
+    opacity: '1',
+    color: 'var(--wd-ink-2)',
+    background: 'var(--wd-paper-2)',
+  });
+  for (const selector of ['.wd-mra-plans', '.wd-mra-nodes']) {
+    expect(styles[selector]['grid-template-columns']).toContain('min(100%,');
+  }
+  expect(styles['.wd-mra-steps']['flex-wrap']).toBe('wrap');
+  const chart = breakpointStyles('./cave/meridian_resonance.css');
+  expect(chart['.mrc-level-bg'].fill).toContain('var(--wd-paper,');
+  expect(chart['.mrc-node-level'].fill).toContain('var(--wd-ink-2,');
+  for (const selector of [
+    '.mrc-subtitle',
+    '.mrc-muted',
+    '.mrc-card-desc',
+    '.mrc-progress',
+    '.mrc-state',
+    '.mrc-required-node',
+  ]) {
+    expect(chart[selector].color, selector).toContain('var(--wd-ink-2,');
+  }
+  expect(chart['.mrc-chip'].color).toBe('var(--mrc-jade)');
+  expect(chart['.mrc-master'].color).toBe('var(--mrc-red)');
+  expect(chart['.mrc-card-bonus'].color).toBe('var(--mrc-gold)');
+  const theme = breakpointStyles('./wendao.css');
+  const luminance = (hex) => {
+    const [r, g, b] = hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => {
+        const n = parseInt(pair, 16) / 255;
+        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      });
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  };
+  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
+    const palette = theme[prefix + '.wd-page'];
+    const accent = styles[prefix + '.wd-mra-panel']['--mra-accent'];
+    const colors = chart[prefix + '.mrc-panel'];
+    for (const ink of [
+      palette['--wd-ink'],
+      palette['--wd-ink-2'],
+      accent,
+      colors['--mrc-gold'],
+      colors['--mrc-jade'],
+      colors['--mrc-red'],
+    ]) {
+      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
+        const a = luminance(ink);
+        const b = luminance(paper);
+        expect(
+          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+});

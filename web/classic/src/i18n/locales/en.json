@@ -22651,6 +22651,16 @@
     "games.lookair.undo": "Undo",
     "games.lookair.visibility": "Equal-sized squares must never see each other. Even one shared row or column with no other black cell between them breaks this rule.",
     "games.lookair.white": "Mark white",
-    "games.lookair.won": "Look-Air solved!"
+    "games.lookair.won": "Look-Air solved!",
+    "games.wendao.meridianResonanceAdvisor.title": "Meridian resonance and breakthrough advisor",
+    "games.wendao.meridianResonanceAdvisor.summary": "Active sets {{active}}/{{total}} · Grand {{grand}}",
+    "games.wendao.meridianResonanceAdvisor.order": "Start with the set needing the fewest levels. Raise its lowest meridians first. Shared levels count toward multiple sets, so don’t add the gaps together.",
+    "games.wendao.meridianResonanceAdvisor.first": "First",
+    "games.wendao.meridianResonanceAdvisor.gap": "Lowest level {{level}} · Target {{goal}} each · Total levels needed {{gap}}",
+    "games.wendao.meridianResonanceAdvisor.nodes": "Meridian contributions",
+    "games.wendao.meridianResonanceAdvisor.contribution": "Sets supported {{active}} · Sets needing a boost here {{needed}}",
+    "games.wendao.meridianResonanceAdvisor.complete": "All eight meridians are at their limit. Every set is Grand.",
+    "games.wendao.meridianResonanceAdvisor.incomplete": "Meridian levels are missing. Refresh to see the upgrade order.",
+    "games.wendao.meridianResonanceAdvisor.readOnly": "Level estimates only. Realm and materials are not checked. No upgrades are applied."
   }
 }
