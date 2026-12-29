@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -148,4 +149,51 @@ func TestArenaRanksAndMonthlySeasonMilestones(t *testing.T) {
 	assert.Zero(t, nextSummary.Claimed)
 	_, err = s.ClaimArenaSeasonGoal(1, "2026-11", 1020)
 	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestArenaRollbackAndRejectedClaims(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Arena = ArenaStats{Season: "2027-01", Day: "2027-01-04", DayRuns: ArenaDailyRuns}
+	_, err := s.ClaimArenaSeasonGoal(4, "2027-01", 1200)
+	require.NoError(t, err)
+	before := auditSnapshot(t, s)
+	assert.False(t, s.ArenaSeasonSummary("2026-12", 1200).Goals[3].Reached)
+	for _, season := range []string{"", "2026-12", "2027-13"} {
+		_, err = s.ClaimArenaSeasonGoal(4, season, 1200)
+		assert.Error(t, err)
+	}
+	_, err = s.ClaimArenaSeasonGoal(1, "2027-02", 1200)
+	assert.Error(t, err)
+	assert.Equal(t, Cost{}, s.RecordArena(&Tournament{Wins: 1, Arena: []*Fighter{{}}}, "2027-01-03", 0))
+	assert.Equal(t, before, auditSnapshot(t, s))
+}
+
+func TestArenaInventoryCountersAndInvalidBattles(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Arena = ArenaStats{Season: "2027-01", SeasonWins: 5}
+	s.Pills[PillQi] = math.MaxInt
+	s.Rare[RareFruit] = math.MaxInt
+	for _, id := range []int{2, 4} {
+		before := auditSnapshot(t, s)
+		_, err := s.ClaimArenaSeasonGoal(id, "2027-01", 1200)
+		assert.Error(t, err)
+		assert.Equal(t, before, auditSnapshot(t, s))
+	}
+	s.Pills[PillHeal] = -1
+	_, err := NewArenaBattle(1, s, []int{1}, NewSect(2, 0).ArenaDefenders([]int{1}), 0)
+	assert.Error(t, err)
+	s.Pills[PillHeal] = math.MaxInt
+	require.NotPanics(t, func() { _, err := NewArenaBattle(1, s, []int{1}, []*Fighter{nil}, 0); assert.Error(t, err) })
+	assert.Equal(t, math.MaxInt, ArenaPower([]*Fighter{{Power: math.MaxInt}, {Power: 1}}))
+	s.Arena.Battles = math.MaxInt
+	s.Res.Stone = math.MaxInt - 1
+	tour := &Tournament{Wins: 1, Arena: []*Fighter{{}}, Pills: 1, Taken: 1}
+	assert.Equal(t, Cost{Stone: 1, Rep: 12}, s.RecordArena(tour, "2027-01-04", 0))
+	assert.Equal(t, math.MaxInt, s.Arena.Battles)
+	assert.Equal(t, math.MaxInt, s.Pills[PillHeal])
+	before := auditSnapshot(t, s)
+	for _, bad := range []*Tournament{{Wins: 1}, {Wins: -1, Arena: []*Fighter{{}}}, {Wins: 2, Arena: []*Fighter{{}}}} {
+		assert.Equal(t, Cost{}, s.RecordArena(bad, "2027-01-04", 0))
+	}
+	assert.Equal(t, before, auditSnapshot(t, s))
 }

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"maps"
 	"math"
 	"slices"
 	"time"
@@ -128,13 +129,39 @@ func (s *Sect) normalizeGarden() {
 	if g.Log == nil {
 		g.Log = []GardenVisit{}
 	}
+	for i, p := range g.Plots {
+		if p == nil {
+			g.Plots[i] = &Plot{}
+		}
+	}
 	for len(g.Plots) < PlotCount(s.Buildings[BuildingField]) {
 		g.Plots = append(g.Plots, &Plot{})
 	}
 }
 
 // ready 表示这块地上的作物到 now 已经熟了。
-func (p *Plot) ready(now int64) bool { return p.Crop != "" && now >= p.Ripe }
+func (p *Plot) ready(now int64) bool { return p != nil && p.Crop != "" && now >= p.Ripe }
+
+func (p *Plot) validCrop() bool {
+	if p == nil || p.Planted < 0 || p.Ripe <= p.Planted || len(p.Waters) > MaxWaters || len(p.Picks) > MaxPicks ||
+		p.Taken != len(p.Picks)*int(pickShare*100) || p.ArrayYieldPct < 0 || p.ArrayYieldPct > grandArrayWoodGardenPer*GrandArrayMaxLevel {
+		return false
+	}
+	spec, ok := CropOf(p.Crop)
+	return ok && (p.Taken == 0 || spec.Yield != (Cost{}))
+}
+
+// 旧档缺少的空地只在写操作成功时补齐。
+func (s *Sect) gardenPlots() []*Plot {
+	plots := make([]*Plot, PlotCount(s.Buildings[BuildingField]))
+	copy(plots, s.Garden.Plots)
+	for i, p := range plots {
+		if p == nil {
+			plots[i] = &Plot{}
+		}
+	}
+	return plots
+}
 
 // cropYield 是一茬作物的收成(不算丰收与被摘)：灵草、玄铁按灵田建筑等级、灵田管事与山门纪事加成。
 func (s *Sect) cropYield(spec CropSpec) Cost {
@@ -152,7 +179,7 @@ func (s *Sect) cropYieldAtDay(spec CropSpec, now int64, day string, arrayYieldPc
 }
 
 func (s *Sect) cropYieldMultiplier(bonusPct int) float64 {
-	mult := 1 + fieldYieldPerLevel*float64(max(s.Buildings[BuildingField], 1)-1)
+	mult := 1 + fieldYieldPerLevel*float64(min(max(s.Buildings[BuildingField], 1), MaxBuildingLevel)-1)
 	if bonusPct > 0 {
 		mult *= 1 + float64(bonusPct)/100
 	}
@@ -168,9 +195,11 @@ func (spec CropSpec) cropSeconds(cut int) int64 {
 }
 
 func (s *Sect) plot(index int) (*Plot, error) {
-	s.normalizeGarden()
-	if index < 0 || index >= len(s.Garden.Plots) {
+	if index < 0 || index >= PlotCount(s.Buildings[BuildingField]) {
 		return nil, ErrAction
+	}
+	if index >= len(s.Garden.Plots) || s.Garden.Plots[index] == nil {
+		return &Plot{}, nil
 	}
 	return s.Garden.Plots[index], nil
 }
@@ -185,13 +214,14 @@ func (s *Sect) plant(index int, crop string, now int64) ([]Ev, error) {
 	if err != nil {
 		return nil, err
 	}
-	if p.Crop != "" || s.Buildings[BuildingField] < spec.Field {
+	if p.Crop != "" || s.Buildings[BuildingField] < spec.Field || s.clockAhead(now) {
 		return nil, ErrUnavailable
 	}
 	if err := s.pay(spec.Seed); err != nil {
 		return nil, err
 	}
-	*p = Plot{
+	s.normalizeGarden()
+	*s.Garden.Plots[index] = Plot{
 		Crop: crop, Planted: now, Ripe: now + spec.cropSeconds(s.OfficerBonuses(now).GardenTimePct),
 		ArrayYieldPct: s.GrandArrayBonuses().GardenYield,
 	}
@@ -200,10 +230,9 @@ func (s *Sect) plant(index int, crop string, now int64) ([]Ev, error) {
 
 // plantAll 在每块空地上种同一种灵种，种子钱够几块种几块，一块都种不了时报错。
 func (s *Sect) plantAll(crop string, now int64) ([]Ev, error) {
-	s.normalizeGarden()
 	var evs []Ev
 	var firstErr error
-	for i, p := range s.Garden.Plots {
+	for i, p := range s.gardenPlots() {
 		if p.Crop != "" {
 			continue
 		}
@@ -229,11 +258,12 @@ func (s *Sect) harvest(index int, now int64) ([]Ev, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !p.ready(now) {
+	if !p.ready(now) || !p.validCrop() || s.clockAhead(now) {
 		return nil, ErrUnavailable
 	}
 	spec, _ := CropOf(p.Crop)
-	bumper := s.Rng.Chance(bumperBase + waterBumper*len(p.Waters))
+	rng := s.Rng
+	bumper := rng.Chance(bumperBase + waterBumper*len(p.Waters))
 	n := spec.N
 	yield := s.cropYieldAtDay(spec, now, s.Daily.Day, p.ArrayYieldPct)
 	yield = s.applyGardenSolarTerm(spec, yield, now)
@@ -242,34 +272,57 @@ func (s *Sect) harvest(index int, now int64) ([]Ev, error) {
 		n++
 	}
 	yield = yield.scale(1 - float64(p.Taken)/100)
+	if !s.Res.nonNegative() || yield.cappedByStock(s.Res) != yield ||
+		(spec.Pill != "" && (s.Pills[spec.Pill] < 0 || s.Pills[spec.Pill] > math.MaxInt-n)) ||
+		(spec.Rare != "" && (s.Rare[spec.Rare] < 0 || s.Rare[spec.Rare] > math.MaxInt-n)) {
+		return nil, ErrItemLimit
+	}
+	s.Rng = rng
 	evs := []Ev{{K: "harvest", S: spec.Key, N: boolInt(bumper) + 1}}
 	evs = append(evs, s.gain(yield)...)
 	if spec.Pill != "" {
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
 		s.Pills[spec.Pill] += n
 		evs = append(evs, Ev{K: "pill", S: spec.Pill, N: n})
 	}
 	if spec.Rare != "" {
+		if s.Rare == nil {
+			s.Rare = map[string]int{}
+		}
 		s.Rare[spec.Rare] += n
 		evs = append(evs, Ev{K: "rare", S: spec.Rare, N: n})
 	}
-	s.Garden.Harvests[spec.Key]++
+	if s.Garden.Harvests == nil {
+		s.Garden.Harvests = map[string]int{}
+	}
+	count := s.gardenAlmanacCount(spec.Key)
+	count += stockGain(count, 1)
+	s.Garden.Harvests[spec.Key] = count
 	if s.Garden.Almanac == nil {
 		s.Garden.Almanac = map[string]int{}
 	}
-	s.Garden.Almanac[spec.Key]++
+	s.Garden.Almanac[spec.Key] = count
 	*p = Plot{}
 	return evs, nil
 }
 
 // harvestAll 收所有熟了的地，一块都没熟时报错。
 func (s *Sect) harvestAll(now int64) ([]Ev, error) {
-	s.normalizeGarden()
+	// 在副本上按顺序结算，后面的地块无法入库时也不消耗前面的地块和随机数。
+	batch := *s
+	batch.Pills, batch.Rare = maps.Clone(s.Pills), maps.Clone(s.Rare)
+	batch.Garden.Harvests = maps.Clone(s.Garden.Harvests)
+	batch.Garden.Almanac = maps.Clone(s.Garden.Almanac)
+	batch.Garden.Plots = slices.Clone(s.Garden.Plots)
 	var evs []Ev
 	for i, p := range s.Garden.Plots {
 		if !p.ready(now) {
 			continue
 		}
-		more, err := s.harvest(i, now)
+		batch.Garden.Plots[i] = new(*p)
+		more, err := batch.harvest(i, now)
 		if err != nil {
 			return nil, err
 		}
@@ -278,6 +331,7 @@ func (s *Sect) harvestAll(now int64) ([]Ev, error) {
 	if len(evs) == 0 {
 		return nil, ErrUnavailable
 	}
+	*s = batch
 	return evs, nil
 }
 
@@ -303,13 +357,13 @@ func boolInt(b bool) int {
 
 // countDay 只在记账日向前推进时重置次数，拒绝迟到的旧日请求。
 func countDay(d *LootDay, day string, limit int) bool {
-	if day < d.Day {
+	if !validGameDay(day) || limit <= 0 || (validGameDay(d.Day) && day < d.Day) {
 		return false
 	}
-	if day > d.Day {
+	if day != d.Day {
 		*d = LootDay{Day: day}
 	}
-	if d.Runs >= limit {
+	if d.Runs < 0 || d.Runs >= limit {
 		return false
 	}
 	d.Runs++
@@ -318,12 +372,12 @@ func countDay(d *LootDay, day string, limit int) bool {
 
 // CanWater 表示 visitor 现在能给这块地浇灌：在长、还没熟，这一茬没满 MaxWaters 次，自己没浇过。
 func (p *Plot) CanWater(visitor int, now int64) bool {
-	return p.Crop != "" && now < p.Ripe && len(p.Waters) < MaxWaters && !slices.Contains(p.Waters, visitor)
+	return visitor > 0 && p.validCrop() && now >= p.Planted && now < p.Ripe && len(p.Waters) < MaxWaters && !slices.Contains(p.Waters, visitor)
 }
 
 // CanPick 表示 visitor 现在能摘这块地：熟了 PickGrace 秒还没收、是灵草玄铁这样的大宗作物、没满 MaxPicks 次、自己没摘过。
 func (p *Plot) CanPick(visitor int, now int64) bool {
-	if p.Crop == "" || now < p.Ripe+PickGrace || len(p.Picks) >= MaxPicks || slices.Contains(p.Picks, visitor) {
+	if visitor <= 0 || !p.validCrop() || now < p.Ripe || now-p.Ripe < PickGrace || len(p.Picks) >= MaxPicks || slices.Contains(p.Picks, visitor) {
 		return false
 	}
 	spec, _ := CropOf(p.Crop)
@@ -345,7 +399,7 @@ func (s *Sect) WaterFor(visitor int, name string, index int, now int64) error {
 	if err != nil {
 		return err
 	}
-	if !p.CanWater(visitor, now) {
+	if !s.IsFounded() || s.clockAhead(now) || !p.CanWater(visitor, now) {
 		return ErrUnavailable
 	}
 	spec, _ := CropOf(p.Crop)
@@ -366,7 +420,7 @@ func (s *Sect) PickFromAtDay(visitor int, name string, index int, now int64, day
 	if err != nil {
 		return Cost{}, err
 	}
-	if !p.CanPick(visitor, now) {
+	if !s.IsFounded() || s.clockAhead(now) || !validGameDay(day) || !p.CanPick(visitor, now) {
 		return Cost{}, ErrUnavailable
 	}
 	spec, _ := CropOf(p.Crop)
@@ -380,15 +434,20 @@ func (s *Sect) PickFromAtDay(visitor int, name string, index int, now int64, day
 // GardenThanks 记下这座宗门的掌门今天又去道友那里浇灌(或摘取)了一次，浇灌给谢礼、摘取给摘到的东西。今天的次数用完时
 // 返回 ErrUnavailable，调用方整笔不保存。
 func (s *Sect) GardenThanks(kind string, got Cost, day string) ([]Ev, error) {
-	s.normalizeGarden()
+	if !s.IsFounded() || !s.Res.nonNegative() {
+		return nil, ErrUnavailable
+	}
 	switch kind {
 	case "water":
-		if !countDay(&s.Garden.Water, day, GardenWaterDaily) {
+		if WaterReward.cappedByStock(s.Res) == (Cost{}) || !countDay(&s.Garden.Water, day, GardenWaterDaily) {
 			return nil, ErrUnavailable
 		}
 		return s.gain(WaterReward), nil
 	case "pick":
-		if !countDay(&s.Garden.Pick, day, GardenPickDaily) {
+		if !got.nonNegative() || got.Stone != 0 || got.Rep != 0 || (got.Herb > 0) == (got.Ore > 0) {
+			return nil, ErrAction
+		}
+		if got.cappedByStock(s.Res) != got || !countDay(&s.Garden.Pick, day, GardenPickDaily) {
 			return nil, ErrUnavailable
 		}
 		return s.gain(got), nil
@@ -398,14 +457,19 @@ func (s *Sect) GardenThanks(kind string, got Cost, day string) ([]Ev, error) {
 
 // GardenDayLeft 是今天还能去道友那里浇灌、摘取几次。
 func (s *Sect) GardenDayLeft(day string) (water, pick int) {
-	water, pick = GardenWaterDaily, GardenPickDaily
-	if s.Garden.Water.Day == day {
-		water -= s.Garden.Water.Runs
+	if !validGameDay(day) || !s.IsFounded() {
+		return 0, 0
 	}
-	if s.Garden.Pick.Day == day {
-		pick -= s.Garden.Pick.Runs
+	left := func(d LootDay, limit int) int {
+		if !validGameDay(d.Day) || d.Day < day {
+			return limit
+		}
+		if d.Day > day || d.Runs < 0 {
+			return 0
+		}
+		return max(0, limit-d.Runs)
 	}
-	return max(water, 0), max(pick, 0)
+	return left(s.Garden.Water, GardenWaterDaily), left(s.Garden.Pick, GardenPickDaily)
 }
 
 // PlotView 是页面上的一块灵田：只给出浇灌、摘取的次数，不露出是哪些掌门。
@@ -434,11 +498,14 @@ type GardenView struct {
 }
 
 func (s *Sect) gardenView(now int64, officer OfficerBonuses, chronicleYield, arrayYield int) GardenView {
-	s.normalizeGarden()
-	v := GardenView{Plots: make([]PlotView, 0, len(s.Garden.Plots)), Log: s.Garden.Log, Harvests: s.Garden.Harvests,
+	plots := s.gardenPlots()
+	log := append([]GardenVisit{}, s.Garden.Log...)
+	harvests := map[string]int{}
+	maps.Copy(harvests, s.Garden.Harvests)
+	v := GardenView{Plots: make([]PlotView, 0, len(plots)), Log: log, Harvests: harvests,
 		Almanac: s.GardenAlmanacView(now),
 		Bumper:  bumperBase, WaterBumper: waterBumper}
-	for _, p := range s.Garden.Plots {
+	for _, p := range plots {
 		v.Plots = append(v.Plots, PlotView{Crop: p.Crop, Planted: p.Planted, Ripe: p.Ripe, Waters: len(p.Waters),
 			Picks: len(p.Picks), Taken: p.Taken})
 	}
@@ -454,19 +521,22 @@ func (s *Sect) gardenView(now int64, officer OfficerBonuses, chronicleYield, arr
 
 // VisitView 是道友 visitor 来访时看到的灵田。
 func (s *Sect) VisitView(visitor int, now int64) []PlotView {
-	s.normalizeGarden()
-	plots := make([]PlotView, 0, len(s.Garden.Plots))
-	for _, p := range s.Garden.Plots {
+	fields := s.gardenPlots()
+	eligible := s.IsFounded() && !s.clockAhead(now)
+	plots := make([]PlotView, 0, len(fields))
+	for _, p := range fields {
 		plots = append(plots, PlotView{Crop: p.Crop, Planted: p.Planted, Ripe: p.Ripe, Waters: len(p.Waters),
-			Picks: len(p.Picks), Taken: p.Taken, CanWater: p.CanWater(visitor, now), CanPick: p.CanPick(visitor, now)})
+			Picks: len(p.Picks), Taken: p.Taken, CanWater: eligible && p.CanWater(visitor, now), CanPick: eligible && p.CanPick(visitor, now)})
 	}
 	return plots
 }
 
 // GardenNeeds 是给道友列表用的：这座宗门现在有几块地能让 visitor 浇灌、摘取。
 func (s *Sect) GardenNeeds(visitor int, now int64) (water, pick int) {
-	s.normalizeGarden()
-	for _, p := range s.Garden.Plots {
+	if !s.IsFounded() || s.clockAhead(now) {
+		return 0, 0
+	}
+	for _, p := range s.Garden.Plots[:min(len(s.Garden.Plots), PlotCount(s.Buildings[BuildingField]))] {
 		if p.CanWater(visitor, now) {
 			water++
 		}

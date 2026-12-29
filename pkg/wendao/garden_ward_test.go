@@ -155,3 +155,14 @@ func TestGardenWardStockAndCounterNeverWrap(t *testing.T) {
 	assert.Equal(t, math.MaxInt, s.GardenWardCount)
 	assert.Equal(t, Cost{Herb: 3}, s.GardenWardLast.Gain)
 }
+
+func TestGardenWardPendingProductionFillsStock(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Res = Cost{Stone: math.MaxInt - 1, Herb: math.MaxInt - 1}
+	before := auditSnapshot(t, s)
+	v := s.GardenWardView(hour)
+	assert.Equal(t, Cost{}, v.MatchedGain)
+	_, err := s.Apply(Action{Type: "garden_ward", ExpectedDay: v.Day, Bed: new(0), Ward: new(v.Beds[0])}, hour)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, auditSnapshot(t, s))
+}

@@ -87,6 +87,11 @@ func (s *Sect) astrolabeMask(week string) int {
 	return s.AstrolabeTierMask & ((1 << AllianceAstrolabeTierCount) - 1)
 }
 
+func astrolabeDateMatches(week, day string) bool {
+	date, err := time.Parse(time.DateOnly, day)
+	return err == nil && date.Year() >= 1000 && AllianceAstrolabeWeek(date) == week
+}
+
 // AllianceAstrolabeView 按当前 UTC 周和日生成展示快照，不会修改存档。
 func (s *Sect) AllianceAstrolabeView(state AllianceAstrolabeState, week, day string) AllianceAstrolabeView {
 	points := 0
@@ -94,10 +99,11 @@ func (s *Sect) AllianceAstrolabeView(state AllianceAstrolabeState, week, day str
 		points = cleanAstrolabePoints(state.Points)
 	}
 	mask := s.astrolabeMask(week)
+	participated := s != nil && s.IsFounded() && s.AstrolabeWeek == week && astrolabeDateMatches(week, s.AstrolabeDay) && astrolabeDateMatches(week, day) && s.AstrolabeDay <= day
 	view := AllianceAstrolabeView{
 		Week: week, Day: day, Points: points, Target: AllianceAstrolabeMaxPoints,
-		Infused:      s != nil && s.AstrolabeWeek == week && s.AstrolabeDay == day,
-		Participated: s != nil && s.AstrolabeWeek == week && s.AstrolabeDay != "",
+		Infused:      participated && s.AstrolabeDay == day,
+		Participated: participated,
 		InfuseReward: Cost{Stone: AllianceAstrolabeDailyStone, Rep: AllianceAstrolabeDailyRep},
 		Contribution: AllianceAstrolabeDailyContribution, InfuseContribution: AllianceAstrolabeDailyContribution,
 	}
@@ -107,7 +113,7 @@ func (s *Sect) AllianceAstrolabeView(state AllianceAstrolabeState, week, day str
 			Contribution: rule.Contribution,
 			Claimed:      mask&(AllianceAstrolabeTierFirst<<i) != 0,
 		}
-		if view.Tiers[i].Reached && view.Participated && !view.Tiers[i].Claimed {
+		if view.Tiers[i].Reached && view.Participated && !view.Tiers[i].Claimed && s.Res.nonNegative() && rule.Reward.cappedByStock(s.Res) != (Cost{}) {
 			view.Tiers[i].Claimable = true
 			view.Claimable = true
 		}
@@ -121,10 +127,11 @@ func (s *Sect) InfuseAllianceAstrolabe(week, day string) ([]Ev, error) {
 	if s == nil || !s.IsFounded() || week == "" || day == "" {
 		return nil, ErrUnavailable
 	}
-	if s.AstrolabeWeek > week || (s.AstrolabeWeek == week && s.AstrolabeDay > day) {
+	if !astrolabeDateMatches(week, day) || isoWeekAhead(s.AstrolabeWeek, week) || (validGameDay(s.AstrolabeDay) && s.AstrolabeDay > day) {
 		return nil, ErrStaleState
 	}
-	if s.AstrolabeWeek == week && s.AstrolabeDay == day {
+	reward := Cost{Stone: AllianceAstrolabeDailyStone, Rep: AllianceAstrolabeDailyRep}.cappedByStock(s.Res)
+	if !s.Res.nonNegative() || reward == (Cost{}) || s.AstrolabeDay == day {
 		return nil, ErrUnavailable
 	}
 	if s.AstrolabeWeek != week {
@@ -132,8 +139,7 @@ func (s *Sect) InfuseAllianceAstrolabe(week, day string) ([]Ev, error) {
 		s.AstrolabeTierMask = 0
 	}
 	s.AstrolabeDay = day
-	reward := Cost{Stone: AllianceAstrolabeDailyStone, Rep: AllianceAstrolabeDailyRep}
-	return s.gain(reward.cappedByStock(s.Res)), nil
+	return s.gain(reward), nil
 }
 
 // ClaimAllianceAstrolabe 领取指定档位，tier 为 -1 时合并领取所有已达标档位。
@@ -141,10 +147,10 @@ func (s *Sect) ClaimAllianceAstrolabe(week string, points, tier int) ([]Ev, erro
 	if s == nil || !s.IsFounded() || week == "" || tier < -1 || tier >= AllianceAstrolabeTierCount {
 		return nil, ErrAction
 	}
-	if s.AstrolabeWeek > week {
+	if isoWeekAhead(s.AstrolabeWeek, week) {
 		return nil, ErrStaleState
 	}
-	if s.AstrolabeWeek != week || s.AstrolabeDay == "" {
+	if s.AstrolabeWeek != week || !astrolabeDateMatches(week, s.AstrolabeDay) {
 		return nil, ErrUnavailable
 	}
 	points = cleanAstrolabePoints(points)
@@ -160,7 +166,7 @@ func (s *Sect) ClaimAllianceAstrolabe(week string, points, tier int) ([]Ev, erro
 		reward.Herb += rule.Reward.Herb
 		reward.Rep += rule.Reward.Rep
 	}
-	if newMask == mask {
+	if newMask == mask || !s.Res.nonNegative() || reward.cappedByStock(s.Res) == (Cost{}) {
 		return nil, ErrUnavailable
 	}
 	s.AstrolabeTierMask = newMask

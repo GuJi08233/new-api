@@ -210,3 +210,23 @@ func TestSectWeeklyExamBoundsAndClockSafety(t *testing.T) {
 	assert.Equal(t, 100, s.WeeklyExamView(next).Score)
 	assert.Equal(t, math.MaxInt, s.WeeklyExamPerfectWeeks)
 }
+
+func TestWeeklyExamAccountsForPendingProduction(t *testing.T) {
+	s := NewSect(1, 0)
+	s.WeeklyExamWeek = "1970-W01"
+	s.WeeklyExamProgress = [5]int{4, 2}
+	s.Res.Stone = math.MaxInt - 120
+	before := auditSnapshot(t, s)
+	v := s.WeeklyExamView(hour)
+	assert.False(t, v.Tiers[0].Claimable)
+	assert.True(t, v.Tiers[0].Full)
+	_, _, err := (&Save{Sect: s}).ClaimWeeklyExam(new(0), v.Week, "exam", hour)
+	require.Error(t, err)
+	assert.Equal(t, before, auditSnapshot(t, s))
+	s.WeeklyExamWeek = "bad"
+	s.WeeklyExamMask = 7
+	_, err = s.Apply(Action{Type: "spring_draw", ExpectedDay: spiritSpringDay(hour)}, hour)
+	require.NoError(t, err)
+	assert.Equal(t, 5, s.WeeklyExamView(hour).Score)
+	assert.Zero(t, s.WeeklyExamMask)
+}

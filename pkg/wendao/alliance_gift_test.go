@@ -121,3 +121,21 @@ func TestAllianceGiftInvalidPoolCannotPayOrBeOverwritten(t *testing.T) {
 		assert.Nil(t, sect.AllianceGift)
 	}
 }
+
+func TestAllianceGiftPreviewAndInvalidWallet(t *testing.T) {
+	s := NewSect(1, 0)
+	const day = "2027-01-04"
+	pool := ReadAllianceGift(`{"day":"2027-01-04","pending":[2],"recent":[2]}`, day)
+	v := pool.View(0, s)
+	assert.False(t, v.Claimable)
+	assert.False(t, v.Sendable)
+	v.Recent[0] = 3
+	assert.Equal(t, []int{2}, pool.Recent)
+	s.Res.Stone = -1
+	before := auditSnapshot(t, s)
+	assert.False(t, pool.View(1, s).Claimable)
+	_, err := s.ApplyAllianceGift(&pool, 1, day, AllianceGiftRequest{Action: AllianceGiftClaim, ExpectedDay: day, RequestID: "claim"})
+	assert.Error(t, err)
+	assert.Equal(t, before, auditSnapshot(t, s))
+	assert.Equal(t, []int{2}, pool.Pending)
+}

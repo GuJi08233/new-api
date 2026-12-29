@@ -76,7 +76,7 @@ func (sv *Save) weeklyExamContext() weeklyExamContext {
 
 func (s *Sect) weeklyExamClockStale(now int64, ctx weeklyExamContext) bool {
 	// 功课和契约按游戏中心本地日切换，仅用于检测回拨。考核计分与重置始终按 UTC。
-	return now < max(0, s.Created, s.Last, ctx.last) ||
+	return s.clockAhead(now) || now < ctx.last ||
 		max(s.Daily.Day, ctx.duelDay) > time.Unix(now, 0).Format(time.DateOnly)
 }
 
@@ -109,7 +109,7 @@ func (sv *Save) recordWeeklyExam(action string, events []Ev, now int64) {
 		return
 	}
 	week := ISOWeekKey(time.Unix(now, 0).UTC())
-	if week < s.WeeklyExamWeek {
+	if isoWeekAhead(s.WeeklyExamWeek, week) {
 		return
 	}
 	if week != s.WeeklyExamWeek {
@@ -144,7 +144,7 @@ func (s *Sect) weeklyExamView(now int64, ctx weeklyExamContext) *WeeklyExamView 
 	week := ISOWeekKey(day)
 	v := &WeeklyExamView{
 		Week: week, ResetAt: day.AddDate(0, 0, 7-(int(day.Weekday())+6)%7).Unix(),
-		ClockStale:   week < s.WeeklyExamWeek || s.weeklyExamClockStale(now, ctx),
+		ClockStale:   isoWeekAhead(s.WeeklyExamWeek, week) || s.weeklyExamClockStale(now, ctx),
 		PerfectWeeks: max(0, s.WeeklyExamPerfectWeeks), Milestones: [3]int{3, 8, 16},
 		Tiers: [WeeklyExamTierCount]WeeklyExamTier{
 			{Threshold: 30, Reward: WeeklyExamReward{Cost: Cost{Stone: 120, Herb: 60, Rep: 5}}},
@@ -163,6 +163,7 @@ func (s *Sect) weeklyExamView(now int64, ctx weeklyExamContext) *WeeklyExamView 
 		v.Sources[i] = activitySource(key, progress[i], examPoints, examLimit)
 		v.Score += v.Sources[i].Points
 	}
+	stock := s.projectedStock(now)
 	for i := range v.Tiers {
 		tier := &v.Tiers[i]
 		tier.Tier = i
@@ -171,7 +172,7 @@ func (s *Sect) weeklyExamView(now int64, ctx weeklyExamContext) *WeeklyExamView 
 			tier.Reward.Essence = 0
 		}
 		tier.Claimed = mask&(1<<i) != 0
-		tier.Full = !tier.Claimed && (tier.Reward.Cost.cappedByStock(s.Res) != tier.Reward.Cost ||
+		tier.Full = !tier.Claimed && (!stock.nonNegative() || ctx.essence < 0 || tier.Reward.Cost.cappedByStock(stock) != tier.Reward.Cost ||
 			stockGain(ctx.essence, tier.Reward.Essence) != tier.Reward.Essence)
 		tier.Claimable = !v.ClockStale && !tier.Full && !tier.Claimed && v.Score >= tier.Threshold
 	}
@@ -180,10 +181,11 @@ func (s *Sect) weeklyExamView(now int64, ctx weeklyExamContext) *WeeklyExamView 
 
 // ClaimWeeklyExam 在通用收据校验之后执行。位图随本周进度持久化，收据过期也不能重领。
 func (sv *Save) ClaimWeeklyExam(tier *int, expectedWeek, requestID string, now int64) ([]Ev, *WeeklyExamReceipt, error) {
-	s := sv.Sect
-	if s == nil || !s.IsFounded() {
+	if sv == nil || sv.Sect == nil || !sv.Sect.IsFounded() {
 		return nil, nil, ErrUnavailable
 	}
+	s := sv.Sect
+
 	if tier == nil || *tier < 0 || *tier >= WeeklyExamTierCount || strings.TrimSpace(expectedWeek) == "" ||
 		strings.TrimSpace(requestID) == "" || len(requestID) > RequestIdMaxLen {
 		return nil, nil, ErrAction
@@ -196,12 +198,9 @@ func (sv *Save) ClaimWeeklyExam(tier *int, expectedWeek, requestID string, now i
 	if !t.Claimable {
 		return nil, nil, ErrUnavailable
 	}
-	// 离线结算可能刚好填满库存。整档能入账才写位图，避免只发部分赏赐。
+	// 预览已按本次离线结算后的库存检查整档容量。
 	events := s.Tick(now)
 	gain := t.Reward
-	if gain.Cost.cappedByStock(s.Res) != gain.Cost {
-		return nil, nil, ErrUnavailable
-	}
 	events = append(events, s.gain(gain.Cost)...)
 	if gain.Essence > 0 {
 		sv.Hero.Essence += gain.Essence

@@ -358,3 +358,15 @@ func TestGrandArrayViewAndRules(t *testing.T) {
 	assert.Len(t, rules.Costs, GrandArrayMaxLevel)
 	assert.Len(t, rules.Stances, Elements)
 }
+
+func TestGrandArraySwitchClockBoundaries(t *testing.T) {
+	for _, now := range []int64{99, math.MaxInt64} {
+		s := NewSect(41, 100)
+		s.Buildings[BuildingHall] = 3
+		s.GrandArray = &GrandArray{Level: 1}
+		before := auditSnapshot(t, s)
+		_, err := s.Apply(Action{Type: "switch_array", Element: GrandArrayWood}, now)
+		require.Error(t, err)
+		assert.Equal(t, before, auditSnapshot(t, s))
+	}
+}

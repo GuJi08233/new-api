@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -108,4 +109,41 @@ func TestAllianceBanquetDamagedState(t *testing.T) {
 		b := ReadAllianceBanquet(raw, day)
 		assert.Equal(t, AllianceBanquetState{Day: day, Guests: []BanquetGuest{}}, b)
 	}
+}
+
+func TestBanquetRejectsDuplicateSeatAndUnpayableTea(t *testing.T) {
+	guest := BanquetGuest{UserId: 1, At: 1799107200}
+	for _, tc := range []string{"duplicate", "count", "full", "emptyID"} {
+		t.Run(tc, func(t *testing.T) {
+			b := ReadAllianceBanquet("", "2027-01-04")
+			s := NewSect(2, 0)
+			id := "tea"
+			switch tc {
+			case "duplicate":
+				b.Guests = []BanquetGuest{guest}
+				b.Count = 1
+			case "count":
+				b.Count = math.MaxInt
+			case "full":
+				s.Res = Cost{Stone: math.MaxInt, Herb: math.MaxInt, Rep: math.MaxInt}
+			case "emptyID":
+				id = " "
+			}
+			before := auditSnapshot(t, []any{b, s})
+			_, err := s.ToastAllianceBanquet(&b, 1, guest, id)
+			require.Error(t, err)
+			assert.Equal(t, before, auditSnapshot(t, []any{b, s}))
+		})
+	}
+}
+
+func TestBanquetFutureStateNotClaimable(t *testing.T) {
+	const day = "2027-01-05"
+	b := ReadAllianceBanquet(`{"day":"2027-01-05","count":3,"guests":[{"user_id":1,"at":1},{"user_id":2,"at":2},{"user_id":3,"at":3}]}`, "2027-01-04")
+	s := NewSect(1, 0)
+	s.BanquetDay, s.BanquetTierMask = day, 1
+	assert.Equal(t, day, b.Day)
+	assert.False(t, b.View(s, 1).Claimable)
+	_, err := s.ToastAllianceBanquet(&b, 1, BanquetGuest{UserId: 1, At: 1799107200}, "future")
+	assert.ErrorIs(t, err, ErrStaleState)
 }

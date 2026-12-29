@@ -4,7 +4,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -61,10 +60,17 @@ func (log AllianceBossLog) Valid() bool {
 	if log.Strokes <= 0 || log.Strokes == math.MaxInt || len(log.ContributorIDs) == 0 || len(log.ContributorIDs) > log.Strokes {
 		return false
 	}
+	seen := make(map[int]bool, len(log.ContributorIDs))
+	for _, id := range log.ContributorIDs {
+		if id <= 0 || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
 	previous := 0
 	for _, entry := range log.Entries {
-		if entry.Stroke <= previous || entry.UserId <= 0 || entry.Damage <= 0 ||
-			entry.At < 0 || time.Unix(entry.At, 0).Year() > 9999 ||
+		if entry.Stroke <= previous || !seen[entry.UserId] || entry.Damage <= 0 ||
+			entry.At < 0 || entry.At > lastGameSecond ||
 			entry.FirstStrike != (entry.Stroke == 1) || (entry.KillingBlow && entry.Stroke != log.Strokes) {
 			return false
 		}
@@ -74,6 +80,9 @@ func (log AllianceBossLog) Valid() bool {
 }
 
 func (log *AllianceBossLog) RecordAttack(userId int, name string, damage, at int64, killed bool) {
+	if userId <= 0 || damage <= 0 || at < 0 || at > lastGameSecond || log.Strokes < 0 || log.Strokes >= math.MaxInt-1 {
+		return
+	}
 	log.Strokes++
 	if !slices.Contains(log.ContributorIDs, userId) {
 		log.ContributorIDs = append(log.ContributorIDs, userId)
@@ -102,7 +111,7 @@ type AllianceWeeklyReport struct {
 
 func (log AllianceBossLog) WeeklyReport() AllianceWeeklyReport {
 	report := AllianceWeeklyReport{
-		Entries: log.Entries, Strokes: log.Strokes, Contributors: len(log.ContributorIDs),
+		Entries: slices.Clone(log.Entries), Strokes: log.Strokes, Contributors: len(log.ContributorIDs),
 	}
 	if len(report.Entries) == 0 {
 		report.Entries = []AllianceBossEntry{}
@@ -135,7 +144,7 @@ func ComputeAllianceArray(memberWeekAttacks []int, myWeekAttacks int) AllianceAr
 	var report AllianceWeeklyReport
 	for _, n := range memberWeekAttacks {
 		if n > 0 {
-			report.Strokes += n
+			report.Strokes += stockGain(report.Strokes, n)
 			report.Contributors++
 		}
 	}
@@ -144,7 +153,7 @@ func ComputeAllianceArray(memberWeekAttacks []int, myWeekAttacks int) AllianceAr
 
 // Array 只以本盟周战报绘阵，查看者的跨盟讨伐次数只点亮个人印记。
 func (report AllianceWeeklyReport) Array(myWeekAttacks int) AllianceArraySummary {
-	strokes := min(report.Strokes, AllianceArrayTotal)
+	strokes := min(max(0, report.Strokes), AllianceArrayTotal)
 	mine := max(myWeekAttacks, 0)
 	seals := make([]int, 0, len(AlliancePersonalGoals))
 	sealsLit := 0
@@ -157,7 +166,7 @@ func (report AllianceWeeklyReport) Array(myWeekAttacks int) AllianceArraySummary
 	return AllianceArraySummary{
 		Total:        AllianceArrayTotal,
 		Strokes:      strokes,
-		RawStrokes:   report.Strokes,
+		RawStrokes:   max(report.Strokes, 0),
 		MyStrokes:    mine,
 		Nodes:        strokes,
 		Contributors: report.Contributors,
@@ -264,10 +273,10 @@ func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contributi
 		return AllianceVaultGood{}, nil, ErrUnavailable
 	}
 	good, ok := AllianceVaultGoodOf(itemId)
-	if !ok || week == "" {
+	if !ok || !validGameWeek(week) {
 		return AllianceVaultGood{}, nil, ErrAction
 	}
-	if allianceLevel < good.MinLevel {
+	if allianceLevel < good.MinLevel || allianceLevel > AllianceMaxLevel {
 		return AllianceVaultGood{}, nil, ErrUnavailable
 	}
 	if good.Kind == VaultKindEssence && sv.Hero == nil {
@@ -277,14 +286,14 @@ func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contributi
 	bought := 0
 	if rec := s.AllianceBoss; rec != nil {
 		// 服务器按 YYYY-Www 生成 ISO 周，跨年也按字典序递增。
-		if week < rec.VaultWeek {
+		if isoWeekAhead(rec.VaultWeek, week) {
 			return AllianceVaultGood{}, nil, ErrUnavailable
 		}
 		if week == rec.VaultWeek {
 			bought = rec.VaultBought[good.Id]
 		}
 	}
-	if bought >= good.WeeklyLimit {
+	if bought < 0 || bought >= good.WeeklyLimit {
 		return AllianceVaultGood{}, nil, ErrUnavailable
 	}
 	if contribution < good.Cost {
@@ -299,17 +308,11 @@ func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contributi
 			return AllianceVaultGood{}, nil, ErrItemLimit
 		}
 	case VaultKindPill:
-		if s.Pills == nil {
-			s.Pills = map[string]int{}
-		}
 		stock := s.Pills[good.Item]
 		if stock < 0 || stock > MaxItemStack-good.Amount {
 			return AllianceVaultGood{}, nil, ErrItemLimit
 		}
 	case VaultKindRare:
-		if s.Rare == nil {
-			s.Rare = map[string]int{}
-		}
 		stock := s.Rare[good.Item]
 		if stock < 0 || stock > math.MaxInt-good.Amount {
 			return AllianceVaultGood{}, nil, ErrItemLimit
@@ -319,7 +322,7 @@ func (sv *Save) RedeemAllianceVault(itemId string, allianceLevel int, contributi
 		s.AllianceBoss = &AllianceBossRecord{}
 	}
 	rec := s.AllianceBoss
-	if week > rec.VaultWeek || rec.VaultBought == nil {
+	if week != rec.VaultWeek || rec.VaultBought == nil {
 		rec.VaultWeek = week
 		rec.VaultBought = map[string]int{}
 	}
@@ -352,10 +355,12 @@ func (s *Sect) AllianceAssistState(day string) (int, []int) {
 	if s == nil || s.AllianceBoss == nil || s.AllianceBoss.AssistDay != day {
 		return 0, []int{}
 	}
-	if len(s.AllianceBoss.Assisted) == 0 {
-		return s.AllianceBoss.AssistCount, []int{}
+	rec := s.AllianceBoss
+	count := rec.AssistCount
+	if count != len(rec.Assisted) {
+		count = AllianceAssistDailyLimit
 	}
-	return s.AllianceBoss.AssistCount, slices.Clone(s.AllianceBoss.Assisted)
+	return min(count, AllianceAssistDailyLimit), append([]int{}, rec.Assisted...)
 }
 
 // AssistAllianceMember 执行一次同门灵气互助：每天最多 AllianceAssistDailyLimit 次，且同一天对同一位同门最多一次；
@@ -364,26 +369,23 @@ func (s *Sect) AssistAllianceMember(targetUserId int, day string) ([]Ev, error) 
 	if s == nil || !s.IsFounded() {
 		return nil, ErrUnavailable
 	}
-	if targetUserId <= 0 || day == "" {
+	if targetUserId <= 0 || !validGameDay(day) {
 		return nil, ErrAction
+	}
+	if rec := s.AllianceBoss; rec != nil && validGameDay(rec.AssistDay) && day < rec.AssistDay {
+		return nil, ErrUnavailable
+	}
+	used, assisted := s.AllianceAssistState(day)
+	if used >= AllianceAssistDailyLimit || slices.Contains(assisted, targetUserId) || !s.Res.nonNegative() || AllianceAssistReward.cappedByStock(s.Res) == (Cost{}) {
+		return nil, ErrUnavailable
 	}
 	if s.AllianceBoss == nil {
 		s.AllianceBoss = &AllianceBossRecord{}
 	}
 	rec := s.AllianceBoss
-	if day < rec.AssistDay {
-		return nil, ErrUnavailable
-	}
-	if day > rec.AssistDay {
-		rec.AssistDay = day
-		rec.AssistCount = 0
-		rec.Assisted = nil
-	}
-	if rec.AssistCount >= AllianceAssistDailyLimit || slices.Contains(rec.Assisted, targetUserId) {
-		return nil, ErrUnavailable
-	}
-	rec.AssistCount++
-	rec.Assisted = append(rec.Assisted, targetUserId)
+	rec.AssistDay = day
+	rec.AssistCount = used + 1
+	rec.Assisted = append(assisted, targetUserId)
 	return s.gain(AllianceAssistReward), nil
 }
 
@@ -402,6 +404,12 @@ func (s *Sect) AllianceBossState(week string) (attackDay string, attacks int, st
 
 // SyncAllianceBoss 合并成员行上的资格。退盟或领奖时成员行可能滞后，周资格和最近讨伐日期各自只向前推进。
 func (s *Sect) SyncAllianceBoss(week string, attackDay string, attacks int, stageMask int, personalMask int) {
+	if !validGameWeek(week) {
+		week = ""
+	}
+	if !validGameDay(attackDay) {
+		attackDay = ""
+	}
 	if s == nil || (week == "" && attackDay == "") {
 		return
 	}
@@ -409,13 +417,13 @@ func (s *Sect) SyncAllianceBoss(week string, attackDay string, attacks int, stag
 		s.AllianceBoss = &AllianceBossRecord{}
 	}
 	rec := s.AllianceBoss
-	if attackDay != "" && attackDay > rec.AttackDay {
+	if attackDay != "" && (!validGameDay(rec.AttackDay) || attackDay > rec.AttackDay) {
 		rec.AttackDay = attackDay
 	}
-	if week == "" || week < rec.Week {
+	if week == "" || isoWeekAhead(rec.Week, week) {
 		return
 	}
-	if week > rec.Week {
+	if week != rec.Week {
 		rec.Week = week
 		rec.Attacks = max(attacks, 0)
 		rec.StageMask = stageMask
@@ -434,21 +442,30 @@ func AllianceBossKindForWeek(week string) string {
 	return AllianceBossKinds[mod(allianceWeekOffset(week), len(AllianceBossKinds))]
 }
 
-// 首领和悬赏沿用同一个周序，跨年（含第 53 周）也连续轮换。
-func allianceWeekOffset(week string) int {
-	yearStr, weekStr, ok := strings.Cut(week, "-W")
-	if !ok {
-		return 0
+// 1 月 4 日必在 ISO 第 1 周，按周一反查周年可排除不存在的第 53 周。
+func gameWeekMonday(week string) (time.Time, bool) {
+	if len(week) != 8 || week[4:6] != "-W" {
+		return time.Time{}, false
 	}
-	year, errY := strconv.Atoi(yearStr)
-	num, errW := strconv.Atoi(weekStr)
-	if errY != nil || errW != nil || year < 1 || year > 9999 || num < 1 || num > 53 {
-		return 0
+	year, errY := strconv.Atoi(week[:4])
+	num, errW := strconv.Atoi(week[6:])
+	if errY != nil || errW != nil || year < 1000 || num < 1 || num > 53 {
+		return time.Time{}, false
 	}
-	// 1 月 4 日必在 ISO 第 1 周。按周一之间的实际周数轮换，以 2026-W01 的玄甲妖王为起点。
 	jan4 := time.Date(year, time.January, 4, 0, 0, 0, 0, time.UTC)
 	monday := jan4.AddDate(0, 0, (num-1)*7-(int(jan4.Weekday())+6)%7)
-	if isoYear, _ := monday.ISOWeek(); isoYear != year {
+	return monday, ISOWeekKey(monday) == week
+}
+
+func validGameWeek(week string) bool {
+	_, ok := gameWeekMonday(week)
+	return ok
+}
+
+// 首领和悬赏沿用同一个周序，跨年（含第 53 周）也连续轮换。
+func allianceWeekOffset(week string) int {
+	monday, ok := gameWeekMonday(week)
+	if !ok {
 		return 0
 	}
 	epoch := time.Date(2025, time.December, 29, 0, 0, 0, 0, time.UTC)
@@ -498,7 +515,10 @@ func AllianceStageReachedMask(hp int64, maxHp int64) int {
 			}
 			continue
 		}
-		if dealt*100 >= int64(g.DamagePct)*maxHp {
+		// 向上取整所需伤害，先分解为整百与余数，避免 int64 乘法回绕。
+		pct := int64(g.DamagePct)
+		threshold := maxHp/100*pct + (maxHp%100*pct+99)/100
+		if dealt >= threshold {
 			mask |= g.Bit
 		}
 	}
@@ -507,7 +527,7 @@ func AllianceStageReachedMask(hp int64, maxHp int64) int {
 
 // AllianceStageReward 返回 level 级周首领第 stageBit 档协作阶段的奖励（灵石、声望与破境丹）。
 func AllianceStageReward(level int, stageBit int) (Cost, int) {
-	lv := max(level, 1)
+	lv := min(max(level, 1), AllianceMaxLevel)
 	switch stageBit {
 	case 1 << 0:
 		return Cost{Stone: 120 * lv, Rep: 12 * lv}, 0
@@ -533,7 +553,7 @@ func AlliancePersonalReachedMask(attacks int) int {
 
 // AlliancePersonalReward 返回 level 级周首领第 goalBit 档个人周目标的奖励（灵石、声望与破境丹）。
 func AlliancePersonalReward(level int, goalBit int) (Cost, int) {
-	lv := max(level, 1)
+	lv := min(max(level, 1), AllianceMaxLevel)
 	switch goalBit {
 	case 1 << 0:
 		return Cost{Stone: 100 * lv, Rep: 10 * lv}, 0
@@ -569,7 +589,7 @@ func AllianceBossBonusPct(kind string, teamCount int, distinctElements int, hp i
 			return allianceIronShellBonus
 		}
 	case AllianceBossBloodFury:
-		if maxHp > 0 && hp*2 < maxHp {
+		if maxHp > 0 && hp >= 0 && hp <= (maxHp-1)/2 {
 			return allianceBloodFuryBonus
 		}
 	case AllianceBossSpiritTide:
@@ -597,7 +617,7 @@ func (s *Sect) FoundAlliance() error {
 }
 
 // AllianceCap 是 level 级仙盟的人数上限。
-func AllianceCap(level int) int { return 5 + 5*level }
+func AllianceCap(level int) int { return 5 + 5*min(max(level, 0), AllianceMaxLevel) }
 
 // AllianceUpgradeFunds 是 level 级仙盟升一级要花的盟资，已经满级时返回 0。
 func AllianceUpgradeFunds(level int) int64 {
@@ -612,11 +632,18 @@ func DonationFunds(c Cost) int64 {
 	if c.Stone < 0 || c.Herb < 0 || c.Ore < 0 || c.Rep != 0 {
 		return -1
 	}
-	return int64(c.Stone) + int64(c.Herb) + 3*int64(c.Ore)
+	stone, herb, ore := int64(c.Stone), int64(c.Herb), int64(c.Ore)
+	if stone > math.MaxInt64-herb || ore > (math.MaxInt64-stone-herb)/3 {
+		return -1
+	}
+	return stone + herb + 3*ore
 }
 
 // Donate 从宗门里拿出要捐的资源，返回折成的盟资。资源不够或什么都没捐时宗门不变。
 func (s *Sect) Donate(c Cost) (int64, error) {
+	if s == nil || !s.IsFounded() {
+		return 0, ErrUnavailable
+	}
 	funds := DonationFunds(c)
 	if funds <= 0 {
 		return 0, ErrAction
@@ -629,6 +656,8 @@ func (s *Sect) Donate(c Cost) (int64, error) {
 
 // AllianceBossHp 是 level 级周 Boss 的血量，按开周时仙盟的人数算：人多 Boss 也厚。
 func AllianceBossHp(level int, members int) int64 {
+	level = min(max(level, 1), AllianceMaxLevel)
+	members = min(members, AllianceCap(level))
 	return int64(math.Round(allianceBossBaseHp * math.Pow(allianceBossGrowth, float64(level-1)) * float64(max(members, 1))))
 }
 
@@ -643,7 +672,10 @@ func (s *Sect) AllianceAttack(team []int, now int64) (int64, error) {
 
 // AllianceAttackWithBoss 在基础伤害之上叠加上本周首领机制加成，返回基础伤害、加成比例与最终伤害。
 func (s *Sect) AllianceAttackWithBoss(team []int, now int64, ctx AllianceBossContext) (AllianceAttackCalc, error) {
-	fighters, err := s.teamFighters(team, now)
+	if s == nil || !s.IsFounded() || s.clockAhead(now) {
+		return AllianceAttackCalc{}, ErrUnavailable
+	}
+	fighters, err := s.challengeFighters(team, now)
 	if err != nil {
 		return AllianceAttackCalc{}, err
 	}
@@ -663,11 +695,15 @@ func (s *Sect) AllianceAttackWithBoss(team []int, now int64, ctx AllianceBossCon
 
 // AllianceAttackReward 是一次讨伐记给成员的奖励：伤害的四分之一折成灵石，四十分之一折成声望(至少 1)。
 func AllianceAttackReward(damage int64) Cost {
-	return Cost{Stone: int(damage / 4), Rep: int(max(damage/40, 1))}
+	if damage <= 0 {
+		return Cost{}
+	}
+	return Cost{Stone: int(min(damage/4, int64(math.MaxInt))), Rep: int(min(max(damage/40, 1), int64(math.MaxInt)))}
 }
 
 // AllianceKillReward 是 level 级周 Boss 被击杀时，本周出过力的每名成员另得的奖励(丹药另给一颗破境丹)。
 func AllianceKillReward(level int) Cost {
+	level = min(max(level, 1), AllianceMaxLevel)
 	return Cost{Stone: 400 * level, Rep: 40 * level}
 }
 
@@ -676,8 +712,15 @@ const AllianceKillPills = 1
 
 // ClaimAlliance 把仙盟里待领的奖励记进宗门。
 func (s *Sect) ClaimAlliance(reward Cost, pills int) []Ev {
+	if s == nil || !s.IsFounded() || !reward.nonNegative() || pills < 0 || (pills > 0 && s.Pills[PillBreak] < 0) {
+		return nil
+	}
 	evs := s.gain(reward)
+	pills = stockGain(s.Pills[PillBreak], pills)
 	if pills > 0 {
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
 		s.Pills[PillBreak] += pills
 		evs = append(evs, Ev{K: "pill", S: PillBreak, N: pills})
 	}

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -125,4 +126,44 @@ func TestMarketEssenceTradeOnSave(t *testing.T) {
 	// 撤单/过期返还回卖家 Hero.Essence。
 	require.NoError(t, seller.PutMarketGoods(MarketGoodEssence, 25))
 	assert.Equal(t, 55, seller.Hero.Essence)
+}
+
+func TestMarketSettlementRejectsInvalidOrOverflowingTrade(t *testing.T) {
+	for _, tc := range []string{"seller", "buyer", "essence", "negative", "self", "oversized", "missingHero"} {
+		t.Run(tc, func(t *testing.T) {
+			seller, buyer := newHeroSave(t, "mage"), newHeroSave(t, "mage")
+			goods, count := "herb", 10
+			switch tc {
+			case "seller":
+				seller.Sect.Res.Stone = math.MaxInt - 94
+			case "buyer":
+				buyer.Sect.Res.Herb = math.MaxInt - 9
+			case "essence":
+				goods = MarketGoodEssence
+				buyer.Hero.Essence = math.MaxInt
+			case "negative":
+				buyer.Sect.Res.Herb = -1
+			case "self":
+				seller.Sect = buyer.Sect
+			case "oversized":
+				count = 100001
+			case "missingHero":
+				goods = MarketGoodEssence
+				seller.Hero = nil
+			}
+			before := auditSnapshot(t, []*Save{seller, buyer})
+			tax, err := SettleMarketTrade(seller, buyer, goods, count, 100, 0)
+			require.Error(t, err)
+			assert.Zero(t, tax)
+			assert.Equal(t, before, auditSnapshot(t, []*Save{seller, buyer}))
+		})
+	}
+	seller, buyer := NewSect(1, 0), NewSect(2, 0)
+	seller.Res.Stone = math.MaxInt
+	_, err := SettleTrade(seller, buyer, "ore", 10, 1, 0)
+	assert.Error(t, err)
+	assert.Zero(t, buyer.Res.Ore)
+	buyer.Rare = nil
+	require.NotPanics(t, func() { require.NoError(t, buyer.PutGoods("rare_lotus", 1)) })
+	assert.Equal(t, 1, buyer.Rare[RareLotus])
 }

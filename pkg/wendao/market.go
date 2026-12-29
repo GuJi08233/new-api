@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"strings"
 )
@@ -81,13 +82,16 @@ func MarketTax(price int64) int64 { return price * MarketTaxPct / 100 }
 
 // stock 返回宗门里这种货物现在有多少，以及把它改成另一个数的方法；不能卖的货物 ok 为 false。
 func (s *Sect) stock(goods string) (have int, set func(int), ok bool) {
-	inMap := func(m map[string]int, key string) (int, func(int), bool) {
-		return m[key], func(n int) {
+	inMap := func(m *map[string]int, key string) (int, func(int), bool) {
+		return (*m)[key], func(n int) {
 			if n == 0 {
-				delete(m, key)
+				delete(*m, key)
 				return
 			}
-			m[key] = n
+			if *m == nil {
+				*m = map[string]int{}
+			}
+			(*m)[key] = n
 		}, true
 	}
 	switch {
@@ -96,9 +100,9 @@ func (s *Sect) stock(goods string) (have int, set func(int), ok bool) {
 	case goods == "ore":
 		return s.Res.Ore, func(n int) { s.Res.Ore = n }, true
 	case strings.HasPrefix(goods, "pill_") && slices.Contains(PillKeys, goods[5:]):
-		return inMap(s.Pills, goods[5:])
+		return inMap(&s.Pills, goods[5:])
 	case strings.HasPrefix(goods, "rare_") && slices.Contains(RareKeys, goods[5:]):
-		return inMap(s.Rare, goods[5:])
+		return inMap(&s.Rare, goods[5:])
 	}
 	return 0, nil, false
 }
@@ -122,6 +126,9 @@ func (s *Sect) PutGoods(goods string, n int) error {
 	if !ok || n < 1 {
 		return ErrAction
 	}
+	if have < 0 || have > math.MaxInt-n {
+		return ErrItemLimit
+	}
 	set(have + n)
 	return nil
 }
@@ -129,18 +136,7 @@ func (s *Sect) PutGoods(goods string, n int) error {
 // SettleTrade 结一单交易：买家付 price 灵石拿到货物，卖家收下扣掉抽成的灵石，两边的大事记各记一笔，返回抽走的灵石。买家灵石
 // 不够时什么都不改。卖家的货物在挂单时已经取出。
 func SettleTrade(seller *Sect, buyer *Sect, goods string, count int, price int64, now int64) (int64, error) {
-	if price < 0 || price > MarketMaxPrice || int64(buyer.Res.Stone) < price {
-		return 0, ErrCost
-	}
-	if err := buyer.PutGoods(goods, count); err != nil {
-		return 0, err
-	}
-	tax := MarketTax(price)
-	buyer.Res.Stone -= int(price)
-	seller.Res.Stone += int(price - tax)
-	seller.record(now, []Ev{{K: "sold", S: goods, N: count, V: int(price - tax)}})
-	buyer.record(now, []Ev{{K: "bought", S: goods, N: count, V: int(price)}})
-	return tax, nil
+	return SettleMarketTrade(&Save{Sect: seller}, &Save{Sect: buyer}, goods, count, price, now)
 }
 
 // TakeMarketGoods 从完整存档中取出 n 份万宝阁货物：宗门货物从 Save.Sect 扣减，器魂(essence)从 Save.Hero.Essence 扣减
@@ -178,6 +174,9 @@ func (sv *Save) PutMarketGoods(goods string, n int) error {
 		if sv.Hero == nil {
 			return ErrUnavailable
 		}
+		if sv.Hero.Essence < 0 || sv.Hero.Essence > math.MaxInt-n {
+			return ErrItemLimit
+		}
 		sv.Hero.Essence += n
 		return nil
 	}
@@ -189,16 +188,33 @@ func SettleMarketTrade(seller *Save, buyer *Save, goods string, count int, price
 	if seller == nil || seller.Sect == nil || buyer == nil || buyer.Sect == nil {
 		return 0, ErrUnavailable
 	}
+	if seller.Sect == buyer.Sect || !seller.Sect.IsFounded() || !buyer.Sect.IsFounded() || seller.Sect.clockAhead(now) || buyer.Sect.clockAhead(now) {
+		return 0, ErrUnavailable
+	}
+	if goods == MarketGoodEssence && (seller.Hero == nil || seller.Hero == buyer.Hero) {
+		return 0, ErrUnavailable
+	}
 	if price < 0 || price > MarketMaxPrice || int64(buyer.Sect.Res.Stone) < price {
 		return 0, ErrCost
+	}
+	// 定向赠送由挂牌层核对收件人。这里再次核对货物和数量，避免损坏的旧订单成交。
+	if !ValidListing(goods, count, price, true) {
+		return 0, ErrAction
+	}
+	tax := MarketTax(price)
+	proceeds := int(price - tax)
+	if seller.Sect.Res.Stone < 0 || seller.Sect.Res.Stone > math.MaxInt-proceeds {
+		return 0, ErrItemLimit
+	}
+	if pill, ok := strings.CutPrefix(goods, "pill_"); ok && buyer.Sect.Pills[pill] > MaxItemStack-count {
+		return 0, ErrItemLimit
 	}
 	if err := buyer.PutMarketGoods(goods, count); err != nil {
 		return 0, err
 	}
-	tax := MarketTax(price)
 	buyer.Sect.Res.Stone -= int(price)
-	seller.Sect.Res.Stone += int(price - tax)
-	seller.Sect.record(now, []Ev{{K: "sold", S: goods, N: count, V: int(price - tax)}})
+	seller.Sect.Res.Stone += proceeds
+	seller.Sect.record(now, []Ev{{K: "sold", S: goods, N: count, V: proceeds}})
 	buyer.Sect.record(now, []Ev{{K: "bought", S: goods, N: count, V: int(price)}})
 	return tax, nil
 }

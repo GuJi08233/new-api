@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -513,4 +514,162 @@ func TestShopItems(t *testing.T) {
 	require.NoError(t, s.AddItem("pill_"+PillHeal, MaxItemStack-s.Pills[PillHeal]))
 	assert.ErrorIs(t, s.AddItem("pill_"+PillHeal, 1), ErrItemLimit)
 	assert.Equal(t, MaxItemStack, s.Pills[PillHeal])
+}
+
+// 检查拒绝路径的完整持久化状态，包括 RNG、弟子、资源零头和收据。
+func auditSnapshot(t *testing.T, value any) string {
+	t.Helper()
+	data, err := common.Marshal(value)
+	require.NoError(t, err)
+	return string(data)
+}
+
+func TestSectResourceBounds(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Res = Cost{Stone: math.MaxInt - 2, Herb: math.MaxInt, Ore: 1, Rep: math.MaxInt - 1}
+	assert.Equal(t, []Ev{{K: "res", S: "stone", N: 2}, {K: "res", S: "ore", N: -1}, {K: "res", S: "rep", N: 1}}, s.gain(Cost{Stone: 10, Herb: 1, Ore: math.MinInt, Rep: 2}))
+	assert.Equal(t, Cost{Stone: math.MaxInt, Herb: math.MaxInt, Rep: math.MaxInt}, s.Res)
+	s.Res = Cost{Stone: 1}
+	assert.Error(t, s.pay(Cost{Stone: -1}))
+	assert.Equal(t, 1, s.Res.Stone)
+	s.Buildings[BuildingMine] = math.MaxInt
+	_, err := s.upgrade(BuildingMine)
+	assert.Error(t, err)
+	assert.Equal(t, math.MaxInt, s.Buildings[BuildingMine])
+}
+
+func TestSectRefusalPreservesOfflineSettlement(t *testing.T) {
+	for _, a := range []Action{{Type: "switch_array", Element: Elements}, {Type: "upgrade_array"}, {Type: "unlock_sect_theme", Key: SectThemeStarlight}, {Type: "set_sect_theme", Key: "unknown"}, {Type: "claim", Id: 77}, {Type: "craft", Pill: PillHeal, Count: 2}} {
+		t.Run(a.Type, func(t *testing.T) {
+			s := NewSect(42, 0)
+			s.Buildings[BuildingAlchemy] = 1
+			s.Res = Cost{Stone: 5000, Herb: 5000}
+			s.Pills[PillHeal] = math.MaxInt - 1
+			before := auditSnapshot(t, s)
+			d := s.Disciples[0]
+			ev, err := s.Apply(a, 24*hour)
+			require.Error(t, err)
+			assert.Empty(t, ev)
+			assert.Same(t, d, s.Disciples[0])
+			assert.Equal(t, before, auditSnapshot(t, s))
+		})
+	}
+}
+
+func TestSectLegacyAttributesAndRecruitment(t *testing.T) {
+	for _, key := range []string{"talent", "realm", "layer"} {
+		sv, err := ParseSave(`{"schema":23,"sect":{"buildings":{"hall":1},"disciples":[{"id":1,"` + key + `":-9}]}}`)
+		if err == nil {
+			d := sv.Sect.Disciples[0]
+			assert.True(t, d.Realm >= 0 && d.Realm <= MaxRealm && d.Layer >= 1 && d.Layer <= MaxLayer && d.Talent >= 1 && d.Talent < len(talentMult))
+			require.NotPanics(t, func() { sv.Sect.Tick(hour); sv.Sect.View(hour) })
+		}
+	}
+	for _, talent := range []int{0, math.MaxInt} {
+		s := NewSect(1, 0)
+		s.Recruits[0].Talent = talent
+		before := auditSnapshot(t, s)
+		require.NotPanics(t, func() { _, err := s.recruit(0, 0); assert.Error(t, err) })
+		assert.Equal(t, before, auditSnapshot(t, s))
+	}
+}
+
+func TestSectMissionOwnershipBeforeClaimAll(t *testing.T) {
+	for _, tc := range []string{"missing", "away", "duplicate", "unknown", "duplicateID", "injured", "stationed"} {
+		t.Run(tc, func(t *testing.T) {
+			s := NewSect(7, 0)
+			s.Buildings[BuildingHall] = 3
+			require.NoError(t, s.dispatch("patrol", []int{1}, 0))
+			require.NoError(t, s.dispatch("herbs", []int{2}, 0))
+			m := s.Missions[1]
+			switch tc {
+			case "missing":
+				m.Team[0] = 999
+			case "away":
+				s.Disciples[1].Mission = 8
+			case "duplicate":
+				m.Team = []int{2, 2}
+			case "unknown":
+				m.Key = "gone"
+			case "duplicateID":
+				m.Id = s.Missions[0].Id
+			case "injured":
+				s.Disciples[1].Injured = 3 * hour
+			case "stationed":
+				s.Disciples[1].Outpost = 1
+			}
+			before := auditSnapshot(t, s)
+			_, err := s.claimAll(2 * hour)
+			require.Error(t, err)
+			assert.Equal(t, before, auditSnapshot(t, s))
+		})
+	}
+}
+
+func TestSectMissionSaturatedCountersAndLoot(t *testing.T) {
+	s := NewSect(7, 0)
+	s.Disciples[0].Realm = MaxRealm
+	require.NoError(t, s.dispatch("herbs", []int{1}, 0))
+	s.Stats.Missions, s.Stats.MissionWins = math.MaxInt, math.MaxInt
+	s.Pills[PillHeal] = math.MaxInt
+	s.Rng = Rng{S: 1}
+	ev, err := s.claim(s.Missions[0].Id, hour)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, s.Stats.Missions)
+	assert.Equal(t, math.MaxInt, s.Stats.MissionWins)
+	assert.Equal(t, math.MaxInt, s.Pills[PillHeal])
+	assert.Zero(t, countEvs(ev, "pill"))
+}
+
+func TestSectBusyDiscipleActions(t *testing.T) {
+	for _, a := range []Action{{Type: "assign", Disciple: 1, Job: JobField}, {Type: "use_pill", Disciple: 1, Pill: PillMarrow}, {Type: "use_pill", Disciple: 1, Pill: PillQi}} {
+		for _, injured := range []bool{true, false} {
+			s := NewSect(12, 0)
+			s.Pills[a.Pill] = 1
+			if injured {
+				s.Disciples[0].Injured = hour
+			} else {
+				s.Disciples[0].Mission = 4
+			}
+			before := auditSnapshot(t, s)
+			_, err := s.Apply(a, 0)
+			assert.ErrorIs(t, err, ErrUnavailable)
+			assert.Equal(t, before, auditSnapshot(t, s))
+		}
+	}
+}
+
+func TestSectActiveBattleAndExpeditionOwnership(t *testing.T) {
+	for _, a := range []Action{{Type: "dispatch", Mission: "patrol", Team: []int{2}}, {Type: "dismiss", Disciple: 2}, {Type: "disciple_study", Team: []int{0, 1}, ExpectedDay: "1970-01-01"}} {
+		t.Run(a.Type, func(t *testing.T) {
+			sv := newHeroSave(t, "mage")
+			sv.Hero.Battle = &HeroBattle{Team: []int{2}}
+			before := auditSnapshot(t, sv)
+			_, err := sv.ApplySectAction(a, 100)
+			require.ErrorIs(t, err, ErrUnavailable)
+			assert.Equal(t, before, auditSnapshot(t, sv))
+		})
+	}
+	s := NewSect(1, 0)
+	s.Expedition = &Expedition{Team: []int{1, 2}}
+	d := s.Disciples[0]
+	d.Layer, d.Exp = MaxLayer, ExpNeed(0, MaxLayer)
+	before := auditSnapshot(t, s)
+	_, err := s.AllianceAttack([]int{1}, 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, err = NewArenaBattle(1, s, []int{1}, NewSect(2, 0).ArenaDefenders([]int{1}), 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, err = s.Apply(Action{Type: "breakthrough", Disciple: 1}, 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, auditSnapshot(t, s))
+}
+func TestMissionInvalidDepartureBonuses(t *testing.T) {
+	s := NewSect(2, 0)
+	require.NoError(t, s.dispatch("patrol", []int{1}, 0))
+	m := s.Missions[0]
+	m.ManualMissionPct, m.ManualCultPct = math.MaxInt, math.MaxInt
+	before := auditSnapshot(t, s)
+	_, err := s.claim(m.Id, hour)
+	assert.Error(t, err)
+	assert.Equal(t, before, auditSnapshot(t, s))
 }

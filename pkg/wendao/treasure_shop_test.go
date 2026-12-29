@@ -232,3 +232,51 @@ func TestTreasureShopPillLimitAtomic(t *testing.T) {
 		assert.Equal(t, MaxItemStack, s.Pills[tc.pill])
 	}
 }
+
+func TestTreasureShopDamagedStockAndOffers(t *testing.T) {
+	for _, item := range []string{"herb", "ore", "rare_lotus", "essence", "break_chest", "pill_qi", "pill_heal", "invalid_count", "invalid_quote"} {
+		t.Run(item, func(t *testing.T) {
+			sv := newHeroSave(t, dungeon.ClassMage)
+			s, h := sv.Sect, sv.Hero
+			offer := TreasureOffer{Item: item, Count: 2, PriceStone: 60, BaseStone: 100, DiscountPct: 60}
+			switch item {
+			case "herb":
+				s.Res.Herb = math.MaxInt - 1
+			case "ore":
+				s.Res.Ore = -1
+			case "rare_lotus":
+				s.Rare[RareLotus] = math.MaxInt
+			case "essence":
+				h.Essence = math.MaxInt
+			case "break_chest":
+				s.Pills[PillBreak] = -1
+			case "pill_qi":
+				s.Pills[PillQi] = -1
+			case "invalid_count":
+				offer.Item = "herb"
+				offer.Count = math.MaxInt
+			case "invalid_quote":
+				offer.Item = "ore"
+				offer.PriceStone = 1
+			}
+			h.TreasureShop = &TreasureShopState{Day: treasureDay, Version: 1, Offers: [4]TreasureOffer{offer}}
+			before := auditSnapshot(t, sv)
+			v := h.treasureShopView(s, treasureDay)
+			assert.True(t, v.Full[0])
+			_, err := sv.applyTreasureShop(HeroAction{Type: "treasure_buy", ExpectedDay: treasureDay, ExpectedVersion: new(1)})
+			require.Error(t, err)
+			assert.Equal(t, before, auditSnapshot(t, sv))
+		})
+	}
+}
+
+func TestTreasureShopInvalidLegacyDateAndVersion(t *testing.T) {
+	sv := newHeroSave(t, dungeon.ClassMage)
+	for _, day := range []string{"zzz", "2026-12-24"} {
+		sv.Hero.TreasureShop = &TreasureShopState{Day: day, Version: -1}
+		quote := sv.Hero.treasureShopView(sv.Sect, treasureDay)
+		require.NotNil(t, quote)
+		assert.Equal(t, 1, quote.Version)
+		assert.Equal(t, -1, sv.Hero.TreasureShop.Version)
+	}
+}

@@ -107,14 +107,14 @@ func (state AllianceGiftState) eligibleIndex(userID int) int {
 
 func (state AllianceGiftState) View(userID int, sect *Sect) AllianceGiftView {
 	view := AllianceGiftView{
-		Day: state.Day, Remaining: len(state.Pending), Recent: state.Recent,
+		Day: state.Day, Remaining: len(state.Pending), Recent: slices.Clone(state.Recent),
 		ClaimLimit: AllianceGiftClaimLimit, Contribution: AllianceGiftContribution, Reward: AllianceGiftReward,
 	}
-	if state.Day == "" || state.clockStale || sect == nil || !sect.IsFounded() {
+	if userID <= 0 || !validGameDay(state.Day) || state.clockStale || sect == nil || !sect.IsFounded() {
 		return view
 	}
 	record := sect.AllianceGift
-	if record != nil && record.Day > state.Day {
+	if record != nil && savedGameDay(record.Day) > state.Day {
 		return view
 	}
 	if record != nil && record.Day == state.Day {
@@ -122,7 +122,7 @@ func (state AllianceGiftState) View(userID int, sect *Sect) AllianceGiftView {
 	}
 	view.Sent = state.hasSent(userID, record)
 	view.Sendable = !view.Sent && view.Remaining < allianceGiftCapacity
-	view.StockFull = AllianceGiftReward.cappedByStock(sect.Res) == (Cost{})
+	view.StockFull = !sect.Res.nonNegative() || AllianceGiftReward.cappedByStock(sect.Res) == (Cost{})
 	view.Claimable = !view.StockFull && view.Claimed < view.ClaimLimit && state.eligibleIndex(userID) < view.Remaining
 	return view
 }
@@ -131,7 +131,7 @@ func (s *Sect) ApplyAllianceGift(state *AllianceGiftState, userID int, day strin
 	if s == nil || !s.IsFounded() {
 		return nil, ErrUnavailable
 	}
-	if state == nil || userID <= 0 || day == "" || strings.TrimSpace(req.RequestID) == "" || len(req.RequestID) > RequestIdMaxLen {
+	if state == nil || userID <= 0 || !validGameDay(day) || (req.ExpectedAllianceID != nil && *req.ExpectedAllianceID <= 0) || strings.TrimSpace(req.RequestID) == "" || len(req.RequestID) > RequestIdMaxLen {
 		return nil, ErrAction
 	}
 	record := s.AllianceGift
@@ -154,7 +154,7 @@ func (s *Sect) ApplyAllianceGift(state *AllianceGiftState, userID int, day strin
 	if state.Day == "" {
 		return nil, ErrUnavailable
 	}
-	if day != req.ExpectedDay || state.clockStale || day != state.Day || (record != nil && record.Day > day) {
+	if day != req.ExpectedDay || state.clockStale || day != state.Day || (record != nil && savedGameDay(record.Day) > day) {
 		return nil, ErrStaleState
 	}
 	if record == nil || record.Day != day {
@@ -173,7 +173,7 @@ func (s *Sect) ApplyAllianceGift(state *AllianceGiftState, userID int, day strin
 	case AllianceGiftClaim:
 		index := state.eligibleIndex(userID)
 		gain := AllianceGiftReward.cappedByStock(s.Res)
-		if len(record.ClaimIDs) >= AllianceGiftClaimLimit || index >= len(state.Pending) || gain == (Cost{}) {
+		if !s.Res.nonNegative() || len(record.ClaimIDs) >= AllianceGiftClaimLimit || index >= len(state.Pending) || gain == (Cost{}) {
 			return nil, ErrUnavailable
 		}
 		state.Pending = slices.Delete(state.Pending, index, index+1)
