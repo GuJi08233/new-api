@@ -728,6 +728,7 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | 24CC 洞府器室 · [控火淬炼「灵火淬锋试炼」](forge_temper.go) | `POST /cave/forge/temper`，每步的 `action` 选 `gentle`、`fierce`、`quench` 或 `steady` | 每日一炉，共 3 步。温度、杂质、纯度初值为 50、30、40。终局按纯度减杂质再减两倍温差评分，`spirit` 或 `masterwork` 累计印记。原主角动作 `forge_temper` 仍用于[温炉共鸣](forge_pity.go) |
 | 24CD 世界 · [观星阁星象拼图「天机观星台」](star_observatory.go) | `POST /world/star-observatory`，仅传 `cell`（0–8）或 `row`、`col`（各 0–2）之一及日期、请求编号 | 3×3 盘藏 3 颗主星。公开行列星数，未命中时给出距未发现主星的最短曼哈顿距离和同行同列未发现的星数。不可重复探格，找齐或第 4 步按命中数结算灵石和修为 |
 | R25-CJ 洞府丹室 · [丹炉控火「九转丹诀」](pill_refine.go) | `GET /pill-refine`，`POST /pill-refine/probe`、`POST /pill-refine/settle`。选择三味不同灵药，最多试丹两次，再选文火或武火开炉 | 每个 UTC 日一炉。服务端按灵药命中数、阴阳火候和真传配方判定丹品，结算灵石、灵草、修为与丹韵，不发游戏币 |
+| `GET /pill-balance`、`POST /pill-balance/probe`、`POST /pill-balance/settle` | [丹秤鉴真](pill_balance.go)每日可称两次、揭晓一次。两种操作均带 `expected_day` 和 `request_id`。称量提交 `left`、`right` 两个等长且互不重叠的数组，各含 1–4 个不同的索引（0–8）。揭晓只需另传所选索引 `pick`。 |
 | R25-CK 世界 · [灵符连印](talisman_seal.go) | `GET /talisman-seal`、`POST /talisman-seal/settle`。在九宫盘提交 1–9 个格号（0–8）组成的 `moves` | 点按一符会翻转自身和上下左右相邻符。每日一次，按点亮九符及步数判定常品、良品或天工神符，奖励灵石、灵草与器魂，不发游戏币 |
 | R26-CO 世界 · [周天引气](vein_breath.go) | `GET /vein-breath`、`POST /vein-breath/settle`。提交 1–10 步五行窍位（0–4） | 五窍成环，点一窍使本窍和顺时针下一窍各升一档、再下一窍降一档，目标均为衡。每日一次，按最短解外的步数判定品阶，奖励修为、灵石与聚气丹，不发游戏币 |
 | R27-CT 洞府经脉 · [周天贯脉](meridian_flow.go) | `GET /meridian-flow`、`POST /meridian-flow/settle`。从服务端给出的起点提交经过八脉的 `path` | 亮线组成八脉图，八脉各经过一次才可结算，经过灵潮通道增加灵韵。每日一次，按灵韵判定品阶并发放灵石、玄铁与器魂，不发游戏币 |
@@ -831,6 +832,8 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 - **宗门晨钟（R31-EM）**每敲一钟，该钟与左右邻钟都按羽（0）→ 商（1）→ 宫（2）→ 羽循环。三邻矩阵在模 3 下不可逆，从全宫逆向广搜，按账号与 UTC 日选取最短 `par` 为 3–4 步的初盘。全宫时按最短、多 1–3 步、多 4–6 步发灵石 36/24/12、声望 12/8/4、修为 30/20/10。沿用八卦轮转的最高档容量检查与签名轮换规则，独立配置 `WENDAO_BELL_CHIME_PREVIOUS_KEYS`。
 - **剑意辨势（R32-ET）**按账号与 UTC 日排列金（0）、木（1）、水（2）、火（3）、土（4），五行各出一次。金克木、木克土、土克水、水克火、火克金。五轮全破每日可得修为 10 点，闭关结算后余量不足时需先突破。道印和两日收据沿用晨钟的校验规则，独立配置 `WENDAO_SWORD_STANCE_PREVIOUS_KEYS`。
 - **四宫道阵（R33-EY）**按账号和 UTC 日生成 6–8 个固定符印。每行、每列、每个 2×2 宫都要恰含 1–4 各一次。任意合法解均可，每日首次通过获得 10 点修为。道印和两日收据沿用晨钟的校验规则，独立配置 `WENDAO_FOUR_PALACE_PREVIOUS_KEYS`。
+- **丹秤鉴真（R34-GC）**。九枚丹中只有伪丹偏重。先以三枚对三枚，若平衡则查未上秤的三枚，否则查重盘的三枚。再取两枚各放一侧，若平衡则第三枚是伪丹。称量的 `pill_balance_result.probes` 只记录已称的两盘和 `left`、`right` 或 `balanced` 读数。揭晓后才返回 `target`、`pick` 和实收，猜中得 10 修为、6 灵草，猜错得 2 修为、1 灵草。新操作统一按闭关后的最高奖检查容量。称量不发奖，揭晓不发游戏币。
+- **丹秤密钥轮换**。各节点使用相同且持久的 `CRYPTO_SECRET`，缺省回退到 `SESSION_SECRET`。将仍需验签的旧密钥作为 JSON 字符串数组或逗号分隔列表注入 `WENDAO_PILL_BALANCE_PREVIOUS_KEYS`。每日首张收据的签名密钥、账号与 UTC 日期共同固定重丹，新收据和进度用当前密钥签名。待旧收据过期且相关账号进度已重签后再移除旧密钥。
 - **御兽引契密钥轮换**。各节点应配置相同且持久的 `CRYPTO_SECRET`（未设置时使用 `SESSION_SECRET`）。轮换时通过密钥管理系统将仍需验证的旧密钥以 JSON 字符串数组注入 `WENDAO_BEAST_LURE_PREVIOUS_KEYS`。首张收据固定当天食谱，新收据和进度用当前密钥签名。永久印记可能比收据保留得更久，确认相关存档已用新密钥重签且旧收据已清理后再移除对应旧密钥。找不到可信签名时拒绝读盘和发奖。
 - **周期校验**使用客户端回传的 `expected_day`（`YYYY-MM-DD`）或 `expected_week`。每日功课与星渊周箱使用游戏中心日及其 ISO 周，护园、演武、仙盟祈愿与礼盒以及上表的每日玩法按 UTC 日，仙盟星盘按 UTC 日及其 ISO 周，宗门周考按 UTC ISO 周。必填字段缺失或格式错误会被拒绝，日期、周次或步骤过期时通常返回 `ErrStaleState`，需刷新页面。未通过校验的请求不会提交资源变动。
 - **防时钟回拨**由日期与时间戳两层校验共同完成。[`dailyAheadOf`](daily.go) 检查宗门功课日与契约日，阻止日期倒退时清空任务和契约。待办心跳及护园等操作还核对 `Save.Seen`、`Hero.Last` 与 `Sect.Last`，同日回拨也会触发 `ErrStaleState`。护园和功德碑可返回 `clock_stale`，演武在时钟落后时隐藏挑战，仙盟礼盒不提前展示未来礼池。

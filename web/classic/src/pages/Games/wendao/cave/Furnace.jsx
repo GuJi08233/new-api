@@ -45,6 +45,7 @@ import { brewPreview, furnaceBaseScore } from './alchemy_codex';
 import AlchemyCodexPanel from './AlchemyCodexPanel';
 import FurnaceAdvisorPanel from './FurnaceAdvisorPanel';
 import { furnaceAdvisorView } from './furnace_advisor';
+import PillBalanceCard from './PillBalanceCard';
 import PillRefineCard from './PillRefineCard';
 
 const validCount = (n) => Number.isSafeInteger(n) && n > 0;
@@ -164,6 +165,7 @@ const BrewCard = ({ claim, index, now: nowProp, rules, text, busy, act }) => {
 
 // 丹室：正在炼的几炉、丹方(选火候开炉)与炼好的丹(服用)。
 const Furnace = ({
+  onRefresh,
   info,
   hero = {},
   claims = {},
@@ -283,6 +285,10 @@ const Furnace = ({
       {hero.pill_refine && (
         <PillRefineCard view={hero.pill_refine} busy={busy} act={act} />
       )}
+      <PillBalanceCard
+        busy={Boolean(busy || hero.battle)}
+        onRefresh={onRefresh}
+      />
       {buffs.length > 0 && (
         <div className='cv-buffs'>
           {buffs.map(([id, buff]) => (

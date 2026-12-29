@@ -104,6 +104,8 @@ import SwordStanceCard from './doufa/SwordStanceCard';
 import { swordStancePuzzle } from './doufa/sword_stance';
 import YinYangFlipCard from './cave/YinYangFlipCard';
 import { yinYangFlipPuzzle } from './cave/yin_yang_flip';
+import PillBalanceCard from './cave/PillBalanceCard';
+import { pillBalancePuzzle } from './cave/pill_balance';
 import JadeSortCard from './cave/JadeSortCard';
 import { jadeSortPuzzle } from './cave/jade_sort';
 import FourPalaceCard from './journey/FourPalaceCard';
@@ -8082,5 +8084,16 @@ test('R33-FG 玉简归序折叠零读盘与校验，展开后每秒心跳零重�
     { initial: [3, 2, 1, 5, 4], par: 4 },
     'cv-jade',
     'cv-jade-swaps',
+  );
+});
+
+test('R34-GC 丹秤鉴真折叠时不请求，展开后心跳不重绘或重新校验', async () => {
+  await verifyYinYangFlipMemo(
+    '丹秤鉴真',
+    PillBalanceCard,
+    pillBalancePuzzle,
+    { probes: [] },
+    'cv-balance',
+    'cv-balance-pills',
   );
 });

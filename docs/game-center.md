@@ -247,7 +247,7 @@
 
 #### 每日小玩法收据归档
 
-[收据目录](../pkg/wendao/receipt.go)的 `dailyReceiptArchives()` 与 `archiveDailyReceipt` 覆盖 **23 项每日小玩法**。通用窗口保留最近 32 张、未满 24 小时的收据。因容量或时限移出窗口的这 23 类收据，仍按 UTC 保留当日和前一日的记录。重试沿用原 `request_id`、`expected_day` 和操作参数，同号换参会被拒绝。逐步重放的反馈与当前盘面分开，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
+[收据目录](../pkg/wendao/receipt.go)的 `dailyReceiptArchives()` 与 `archiveDailyReceipt` 覆盖下表中的每日小玩法。通用窗口保留最近 32 张、未满 24 小时的收据。因容量或时限移出窗口的每日玩法收据，仍按 UTC 保留当日和前一日的记录。重试沿用原 `request_id`、`expected_day` 和操作参数，同号换参会被拒绝。逐步重放的反馈与当前盘面分开，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
 
 下表按轮次排列。[存档](../pkg/wendao/save.go)中的归档字段在收据字段后加 `_archive`，例如八卦轮转的 `array_align_archive`。提交均用 `POST`，路径省略 [`/api/game/wendao`](../controller/game_wendao.go) 前缀。走[主角动作](../controller/game_wendao_hero.go)或[宗门动作](../controller/game_sect.go)时，`action` 填表中的收据字段名。
 
@@ -276,6 +276,7 @@
 | R33-EY | 历练 · [四宫道阵](../pkg/wendao/four_palace.go)（`four_palace`） | `/four-palace/solve`、`/four-palace` | 在 4×4 盘面每行、每列、每个 2×2 宫填入 1 至 4 各一次，固定符印不可更改。 |
 | R33-FF | 洞府 · [阴阳斜翻](../pkg/wendao/yin_yang_flip.go)（`yin_yang_flip`） | `/yin-yang-flip/solve`、`/yin-yang-flip` | 在 4×4 盘面点格翻转自身及斜邻格，使十六格全部翻至阳面。 |
 | R33-FG | 洞府 · [玉简归序](../pkg/wendao/jade_sort.go)（`jade_sort`） | `/jade-sort/solve`、`/jade-sort` | 交换相邻玉简，以最少步数从左到右排成 1 至 5。 |
+| R34-GC | 洞府丹室 · [丹秤鉴真](../pkg/wendao/pill_balance.go)（`pill_balance`） | `/pill-balance/probe`、`/pill-balance/settle` | 最多称两次，在九枚灵丹中找出唯一偏重的伪丹，每个 UTC 日可揭晓一次。 |
 
 [器室淬锋](../controller/game_wendao_cave.go)与[观星](../controller/game_wendao_world.go)各有独立路径。主角动作 `forge_temper` 仍用于[温炉共鸣](../pkg/wendao/forge_pity.go)。[八卦轮转](../web/classic/src/pages/Games/sect/ArrayAlignCard.jsx)使用 `/array-align/solve`，服务端也接受 `/array-align`。
 

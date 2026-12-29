@@ -102,18 +102,19 @@ export function useDailySeal(
       }
       const start = confirmed.current;
       if (moves && (!start || start.done || start.full)) return;
+      const probing = moves && puzzle.isProbe?.(moves);
       locked = true;
       setLoading(true);
       setError('');
       try {
         let next;
         if (moves) {
-          pending.current = start.day;
+          if (!probing) pending.current = start.day;
           // 相同手顺的重试保留原编号。未知结果只做 GET 校准，不自动重发。
           const body = puzzle.request(start.day, moves);
           try {
             const response = await post(
-              path + (puzzle.submitPath ?? '/settle'),
+              path + (probing ? '/probe' : (puzzle.submitPath ?? '/settle')),
               body,
               config,
               active,
@@ -128,7 +129,8 @@ export function useDailySeal(
                 result.steps === moves.length &&
                 result.final.join() ===
                   puzzle.replay(start.initial, moves).join();
-            if (accepted) {
+            // 探测回执只包含当步记录，重放时需要读回后续进度。
+            if (accepted && !(probing && response?.data?.replayed)) {
               next = result;
               // 明确未过关时没有待同步的实收，保留逐轮反馈，允许原盘再试。
               if (next.retryable) pending.current = '';
@@ -148,7 +150,13 @@ export function useDailySeal(
             setError('retry');
             return;
           }
-          if (moves && next.day === start.day && !next.done && !next.full) {
+          if (
+            moves &&
+            next.day === start.day &&
+            !next.done &&
+            !next.full &&
+            !(probing && puzzle.validateSubmission(next, start, moves))
+          ) {
             setError('retry');
           }
         }

@@ -688,6 +688,7 @@ const Cave = ({
       )}
       {view === 'furnace' && (
         <Furnace
+          onRefresh={graft?.onRefresh}
           info={info}
           hero={hero}
           claims={claims}
