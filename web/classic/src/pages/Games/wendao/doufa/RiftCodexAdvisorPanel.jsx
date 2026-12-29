@@ -89,29 +89,18 @@ function RiftCodexAdvice({ report, t }) {
   );
 }
 
-const RiftCodexAdvisorPanel = React.memo(function RiftCodexAdvisorPanel({
-  simulation,
-  level,
-  core,
-  blessings,
-}) {
+const RiftCodexAdvisorPanel = React.memo(function RiftCodexAdvisorPanel(props) {
   const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
+  // Defer even top-level reads to the advisor's own-property checks.
   const getReport = useMemo(() => {
     let report;
     return () => {
-      if (report === undefined) {
-        report = advisor.deriveRiftCodexAdvisor({
-          simulation,
-          level,
-          core,
-          blessings,
-        });
-      }
+      if (report === undefined) report = advisor.deriveRiftCodexAdvisor(props);
       return report;
     };
-  }, [simulation, level, core, blessings]);
+  }, [props]);
   const report = open ? getReport() : null;
 
   return (

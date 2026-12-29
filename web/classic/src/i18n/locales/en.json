@@ -23078,7 +23078,7 @@
     "games.wendao.towerIntelAdvisor.star": "Enemies gain HP. Use your extra damage and attack speed to keep pressure on one target.",
     "games.wendao.riftCodexAdvisor.bonus": "Dao Insight and sect materials +{{bonus}}%",
     "games.wendao.riftCodexAdvisor.complete": "{{target}}-piece set complete",
-    "games.wendao.riftCodexAdvisor.core": "With the recommended core · {{names}}",
+    "games.wendao.riftCodexAdvisor.core": "If you collect all the recommended core blessings · {{names}}",
     "games.wendao.riftCodexAdvisor.enemy": "Health {{hp}}% · Damage {{dmg}}%",
     "games.wendao.riftCodexAdvisor.missing": "{{gap}} more for the {{target}}-piece set",
     "games.wendao.riftCodexAdvisor.risk": "Floor {{floor}} · Enemy strength and tribulation bonuses",

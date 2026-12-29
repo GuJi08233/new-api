@@ -22964,7 +22964,7 @@
     "games.wendao.towerIntelAdvisor.star": "Les ennemis ont plus de PV. Profitez des bonus de dégâts et de vitesse d’attaque pour harceler une seule cible.",
     "games.wendao.riftCodexAdvisor.bonus": "Intuition du Dao et matériaux de secte +{{bonus}} %",
     "games.wendao.riftCodexAdvisor.complete": "Ensemble de {{target}} complet",
-    "games.wendao.riftCodexAdvisor.core": "Avec le noyau conseillé · {{names}}",
+    "games.wendao.riftCodexAdvisor.core": "Si vous réunissez toutes les bénédictions du noyau conseillé · {{names}}",
     "games.wendao.riftCodexAdvisor.enemy": "Vie {{hp}} % · Dégâts {{dmg}} %",
     "games.wendao.riftCodexAdvisor.missing": "Encore {{gap}} pour atteindre {{target}}",
     "games.wendao.riftCodexAdvisor.risk": "Étage {{floor}} · Force des ennemis et bonus d’épreuve",

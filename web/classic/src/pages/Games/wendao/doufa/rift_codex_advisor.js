@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import content from './content.json';
-import { MAX_CLEARED } from './rift_codex';
+import { MAX_CLEARED, riftSimulation } from './rift_codex';
 import { getTribulationLevels } from './text';
 
 const inRange = (value, min, max) =>
@@ -48,11 +48,13 @@ function tribulationComparison(simulation, level, read) {
     return null;
   const floors = read(simulation, 'floors');
   const cleared = read(simulation, 'cleared');
+  const tribulation = read(simulation, 'tribulation');
   const rows = read(simulation, 'byTribulation');
   const rules = getTribulationLevels((name) => name);
   if (
     !inRange(floors, 0, MAX_CLEARED - 1) ||
     !inRange(cleared, 0, MAX_CLEARED) ||
+    !inRange(tribulation, 0, rules.length - 1) ||
     !inRange(level, 0, rules.length - 1) ||
     !Array.isArray(rows) ||
     read(rows, 'length') !== rules.length
@@ -60,22 +62,23 @@ function tribulationComparison(simulation, level, read) {
     return null;
   }
 
-  // Use the simulator's already capped percentages, never reapply a level
-  // bonus or infer a rate from rounded loot.
+  // Verify reachability and capped percentages against the same codex rules.
+  const expected = riftSimulation(cleared, floors, tribulation);
+  if (!expected.reachable) return null;
   const levels = [];
   for (const rule of rules) {
     const row = read(rows, rule.level);
+    const { hpPct, dmgPct } = expected.byTribulation[rule.level];
     if (
       !isRecord(row) ||
       read(row, 'tribulation') !== rule.level ||
       read(row, 'floors') !== floors ||
-      read(row, 'cleared') !== cleared
+      read(row, 'cleared') !== cleared ||
+      read(row, 'hpPct') !== hpPct ||
+      read(row, 'dmgPct') !== dmgPct
     ) {
       return null;
     }
-    const hpPct = read(row, 'hpPct');
-    const dmgPct = read(row, 'dmgPct');
-    if (!inRange(hpPct, 100, 1000) || !inRange(dmgPct, 100, 1000)) return null;
     levels.push({
       name: rule.name,
       selected: rule.level === level,

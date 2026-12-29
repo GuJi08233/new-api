@@ -117,6 +117,33 @@ test('按试算选择标记当前档，读取同重四档的实际敌人倍率�
   });
 });
 
+test('伪造可达标记或范围内的错误倍率也不能生成推演', () => {
+  const input = snapshot();
+  for (const [cleared, floors] of [
+    [2, 2],
+    [7, 0],
+  ]) {
+    const simulation = {
+      ...riftSimulation(cleared, floors, 1),
+      reachable: true,
+    };
+    expect(deriveRiftCodexAdvisor({ ...input, simulation })).toBeNull();
+  }
+  for (const field of ['hpPct', 'dmgPct']) {
+    const simulation = structuredClone(input.simulation);
+    simulation.byTribulation[0][field]++;
+    expect(deriveRiftCodexAdvisor({ ...input, simulation })).toBeNull();
+  }
+});
+
+test('试算起始劫数与当前比较档独立校验，拒绝非法起始劫数', () => {
+  const input = snapshot();
+  for (const tribulation of [NaN, Infinity, -1, 4, 1.5, '1']) {
+    const simulation = { ...input.simulation, tribulation };
+    expect(deriveRiftCodexAdvisor({ ...input, simulation })).toBeNull();
+  }
+});
+
 test('拒绝不可达组合、非安全整数、缺失或错位的倍率、未知与重复祝福', () => {
   const input = snapshot();
   const { simulation, blessings, core } = input;
@@ -176,6 +203,15 @@ test('拒绝不可达组合、非安全整数、缺失或错位的倍率、未�
 
 test('不取原型槽位或调用快照方法，共用祝福的字段和数组槽只读取一次', () => {
   const input = snapshot();
+  const expected = deriveRiftCodexAdvisor(input);
+  for (const record of [
+    input,
+    input.simulation,
+    ...input.simulation.byTribulation,
+    ...input.blessings,
+  ])
+    Object.setPrototypeOf(record, null);
+  expect(deriveRiftCodexAdvisor(input)).toEqual(expected);
   const inherited = mock(() => input.core[1]);
   const sparse = [input.core[0], , input.core[2]];
   Object.setPrototypeOf(
@@ -207,6 +243,7 @@ test('异常 getter 和失效代理使整份推演不可用，不重试或泄露
   for (const [source, key] of [
     [(x) => x, 'level'],
     [(x) => x.simulation, 'reachable'],
+    [(x) => x.simulation, 'tribulation'],
     [(x) => x.simulation.byTribulation, 2],
     [(x) => x.simulation.byTribulation[0], 'hpPct'],
     [(x) => x.core, 0],
@@ -253,6 +290,27 @@ const textOf = (node) =>
   typeof node === 'string' ? node : node.children.map(textOf).join('');
 const click = (node) => act(() => node.props.onClick());
 const byId = (root, id) => root.findByProps({ 'data-testid': id });
+
+test('缺失核心时折叠与展开均不读取原型上的推荐，展开只显示不可用', () => {
+  const { core, ...props } = snapshot();
+  const inherited = mock(() => core);
+  const original = Object.getOwnPropertyDescriptor(Object.prototype, 'core');
+  let root;
+  try {
+    Object.defineProperty(Object.prototype, 'core', {
+      configurable: true,
+      get: inherited,
+    });
+    root = mount(<RiftCodexAdvisorPanel {...props} />);
+    click(root.findByType('button'));
+  } finally {
+    if (original) Object.defineProperty(Object.prototype, 'core', original);
+    else delete Object.prototype.core;
+  }
+  expect(inherited).not.toHaveBeenCalled();
+  expect(textOf(root)).toContain('暂无有效推演');
+  expect(root.findAllByType('dl')).toHaveLength(0);
+});
 
 test('折叠零读取，唯一按钮只切换可访问的详情，重开复用快照且不触发任何外部动作', () => {
   const input = snapshot();
@@ -379,9 +437,17 @@ test('只跟随图鉴当前输入和比较档，筛选、原试算结果及游�
   expect(root.findAllByProps({ 'data-category': 'shield' })).toHaveLength(3);
 });
 
-test.each(['zh-CN', 'zh-TW', 'en', 'fr', 'ja', 'ru', 'vi'])(
+test.each([
+  ['zh-CN', '假设'],
+  ['zh-TW', '假設'],
+  ['en', 'If '],
+  ['fr', 'Si '],
+  ['ja', '場合'],
+  ['ru', 'Если '],
+  ['vi', 'Nếu '],
+])(
   '顾问 %s 在保护区后提供完整插值、当地字形及可读的劫数、四系和祝福名',
-  async (lang) => {
+  async (lang, condition) => {
     const { default: resource } = await import(
       `../../../../i18n/locales/${lang}.json`
     );
@@ -418,6 +484,7 @@ test.each(['zh-CN', 'zh-TW', 'en', 'fr', 'ja', 'ru', 'vi'])(
     const root = mount(<RiftCodexAdvisorPanel {...snapshot()} />, locale);
     click(root.findByType('button'));
     const text = textOf(root);
+    expect(resource.translation[prefix + 'core']).toContain(condition);
     for (const tag of ['sword', 'thunder', 'vital', 'wind'])
       expect(text).toContain(locale.t(`wendao.riftSynergy.${tag}`));
     for (const key of ['常境', '三劫', '玄玉护体', '疾风'])
