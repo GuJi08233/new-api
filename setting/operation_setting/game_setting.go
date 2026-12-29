@@ -160,7 +160,8 @@ type GameSetting struct {
 	Reflectlink  SkillRule `json:"reflectlink"`
 	Kuroshuto    SkillRule `json:"kuroshuto"`
 	Fillmat      SkillRule `json:"fillmat"`
-	Pentominous  SkillRule `json:"pentominous"`
+	Pentominous     SkillRule `json:"pentominous"`
+	Regionalyajilin SkillRule `json:"regionalyajilin"`
 	Herugolf     SkillRule `json:"herugolf"`
 	Nurimisaki   SkillRule `json:"nurimisaki"`
 	Corral       SkillRule `json:"corral"`
@@ -477,7 +478,8 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"reflectlink":  {Kind: GameKindSkill, MaxTierScore: 3},
 	"kuroshuto":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"fillmat":      {Kind: GameKindSkill, MaxTierScore: 3},
-	"pentominous":  {Kind: GameKindSkill, MaxTierScore: 3},
+	"pentominous":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"regionalyajilin": {Kind: GameKindSkill, MaxTierScore: 3},
 	"herugolf":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"nurimisaki":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
@@ -979,7 +981,8 @@ func DefaultGameSetting() *GameSetting {
 		Reflectlink:  dailyCoinRule(2, 180),
 		Kuroshuto:    dailyCoinRule(2, 180),
 		Fillmat:      dailyCoinRule(2, 180),
-		Pentominous:  dailyCoinRule(2, 180),
+		Pentominous:     dailyCoinRule(2, 180),
+		Regionalyajilin: dailyCoinRule(2, 180),
 		Herugolf:     dailyCoinRule(2, 180),
 		Nurimisaki:   dailyCoinRule(2, 180),
 		Corral:       dailyCoinRule(2, 180),
@@ -1266,6 +1269,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Fillmat, true
 	case "pentominous":
 		return s.Pentominous, true
+	case "regionalyajilin":
+		return s.Regionalyajilin, true
 	case "herugolf":
 		return s.Herugolf, true
 	case "nurimisaki":

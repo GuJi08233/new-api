@@ -408,6 +408,11 @@ export const getGameLevelNames = (t) => ({
     t('games.pentominous.medium'),
     t('games.pentominous.hard'),
   ],
+  regionalyajilin: [
+    t('games.regionalyajilin.easy'),
+    t('games.regionalyajilin.medium'),
+    t('games.regionalyajilin.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -643,6 +648,7 @@ export const GAME_ORDER = [
   'dbchoco',
   'fillmat',
   'pentominous',
+  'regionalyajilin',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -812,6 +818,7 @@ export const GAME_SECTIONS = [
       'dbchoco',
       'fillmat',
       'pentominous',
+      'regionalyajilin',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1630,6 +1637,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.pentominous.description'),
     score: 'level',
     scoreName: t('games.pentominous.score'),
+    isNew: true,
+  },
+  regionalyajilin: {
+    kind: 'skill',
+    name: t('games.regionalyajilin.name'),
+    description: t('games.regionalyajilin.description'),
+    score: 'level',
+    scoreName: t('games.regionalyajilin.score'),
     isNew: true,
   },
   moonsun: {
