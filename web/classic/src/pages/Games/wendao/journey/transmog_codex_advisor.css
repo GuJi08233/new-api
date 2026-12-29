@@ -1,0 +1,148 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-transmog-codex-advisor {
+  --tca-accent: #24583e;
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .jn-transmog-codex-advisor,
+html.dark .jn-transmog-codex-advisor {
+  --tca-accent: #91d5af;
+}
+
+.jn-transmog-codex-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--tca-accent);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.jn-transmog-codex-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font-size: 15px;
+}
+
+.jn-transmog-codex-advisor button:focus-visible {
+  outline: 2px solid var(--tca-accent);
+  outline-offset: -3px;
+}
+
+.jn-transmog-codex-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.jn-transmog-codex-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-tca-report,
+.jn-tca-report dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.jn-tca-report {
+  padding: 0 10px 10px;
+}
+
+.jn-tca-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wd-line-2);
+}
+
+.jn-tca-first,
+.jn-tca-report dl > div {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}
+
+.jn-tca-first {
+  border-inline-start: 3px solid var(--tca-accent);
+}
+
+.jn-tca-first b,
+.jn-tca-report dt,
+.jn-tca-shared {
+  font-weight: 700;
+  color: var(--tca-accent);
+}
+
+.jn-tca-report dd {
+  margin: 5px 0 0;
+}
+
+.jn-transmog-codex-advisor .jn-tca-report p {
+  margin: 0;
+  color: var(--wd-ink-2);
+}
+
+@container (min-width: 480px) {
+  .jn-tca-report dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jn-tca-report dl > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+[data-motion='lite'] .jn-transmog-codex-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-transmog-codex-advisor button svg {
+    transition: none;
+  }
+}

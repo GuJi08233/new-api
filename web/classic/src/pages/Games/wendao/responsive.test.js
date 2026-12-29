@@ -263,6 +263,28 @@ test('衣橱和幻形顾问按钮至少 44px，处理中和余额不足时文字
   }
 });
 
+test('R34-GL 幻化图鉴顾问窄屏单列、触控与焦点可见，双主题对比度达标', () => {
+  const file = './journey/transmog_codex_advisor.css';
+  const styles = breakpointStyles(file);
+  const root = '.jn-transmog-codex-advisor';
+  expect(styles[root]['overflow-wrap']).toBe('anywhere');
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+  });
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.jn-tca-summary']['flex-wrap']).toBe('wrap');
+  expect(styles['.jn-tca-report dl']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+  const wide = breakpointStyles(file, 'container', '(min-width: 480px)');
+  expect(wide['.jn-tca-report dl']['grid-template-columns']).toBe(
+    'repeat(2, minmax(0, 1fr))',
+  );
+  expectPaperContrast((prefix) => [styles[prefix + root]['--tca-accent']]);
+});
+
 test('Dock 和弹窗避开手势区，横屏短视口仍能滚动到最后一个操作', () => {
   const base = breakpointStyles('./wendao.css');
   const bottom = 'env(safe-area-inset-bottom, 0px)';

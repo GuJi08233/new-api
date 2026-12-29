@@ -17,11 +17,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getEquipQualityText } from '../cave/text';
+import { WendaoPanelContext } from '../context';
 import TransmogAdvisorPanel from './TransmogAdvisorPanel';
-import { readAffixCodex, readTransmogView } from './transmog_advisor';
+import TransmogCodexAdvisorPanel from './TransmogCodexAdvisorPanel';
+import {
+  readAffixCodex,
+  readGearField,
+  readTransmogView,
+} from './transmog_advisor';
 import './transmog_codex.css';
 
 // Each motif is one side of the blade, reflected across the fuller.
@@ -132,20 +138,33 @@ function AffixCodex({ codex, done, total }) {
   );
 }
 
-export default function TransmogCodexPanel({
-  view: rawView,
-  codex: rawCodex,
-  stone: balance,
-  busy,
-  act,
-}) {
+export default function TransmogCodexPanel(props) {
+  const rawView = readGearField(props, 'view');
+  const rawCodex = readGearField(props, 'codex');
+  const balance = readGearField(props, 'stone');
+  const busy = readGearField(props, 'busy');
+  const act = readGearField(props, 'act');
   const { t } = useTranslation();
+  const panel = useContext(WendaoPanelContext);
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-  const view = useMemo(() => readTransmogView(rawView), [rawView]);
-  const codex = useMemo(() => readAffixCodex(rawCodex), [rawCodex]);
+  const page = useMemo(() => {
+    if (!open) return null;
+    return {
+      pageKey: readGearField(panel, 'panelKey'),
+      isActive: readGearField(panel, 'isActive') === true,
+    };
+  }, [open, panel]);
+  const { view, skinSources } = useMemo(() => {
+    const skinSources = new Set();
+    return { view: readTransmogView(rawView, skinSources), skinSources };
+  }, [rawView]);
+  const codex = useMemo(
+    () => readAffixCodex(rawCodex, skinSources),
+    [rawCodex, skinSources],
+  );
   if (!view.skins.length) return null;
 
   const { equipped, skins } = view;
@@ -264,6 +283,13 @@ export default function TransmogCodexPanel({
           </div>
           <p>{t('wendao.transmog.hint')}</p>
           <TransmogAdvisorPanel view={view} codex={codex} stone={stone} />
+          <TransmogCodexAdvisorPanel
+            view={view}
+            codex={codex}
+            skinId={selected.id}
+            pageKey={page.pageKey}
+            isActive={page.isActive}
+          />
           {codex && <AffixCodex codex={codex} done={done} total={total} />}
         </div>
       )}
