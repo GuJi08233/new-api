@@ -24178,6 +24178,24 @@
     "games.wendao.buildGuideAdvisor.allComplete": "此流派的條件已全部達標。",
     "games.wendao.buildGuideAdvisor.none": "暫無已達標項目。",
     "games.wendao.buildGuideAdvisor.unavailable": "目前無法核對配裝快照，請稍後再試。",
-    "games.wendao.buildGuideAdvisor.priority": "優先順序 {{n}}"
+    "games.wendao.buildGuideAdvisor.priority": "優先順序 {{n}}",
+    "games.wendao.runeNonogram.title": "靈符數織",
+    "games.wendao.runeNonogram.daily": "每日一局 · 修為 +10",
+    "games.wendao.runeNonogram.rules": "點亮符格，讓每一橫列和直行的連續亮格數依序符合提示。兩段之間至少空一格，符合提示的解都算過關。",
+    "games.wendao.runeNonogram.keys": "用方向鍵或 WASD 移動，空白鍵或 Enter 切換，Z 復原，R 重設。",
+    "games.wendao.runeNonogram.board": "四列四行的靈符陣",
+    "games.wendao.runeNonogram.cell": "第 {{row}} 橫列，提示 {{rowClue}}。第 {{col}} 直行，提示 {{colClue}}",
+    "games.wendao.runeNonogram.matched": "{{clue}}（已符合）",
+    "games.wendao.runeNonogram.progress": "已符合 {{n}} / 8 個提示",
+    "games.wendao.runeNonogram.ready": "八個提示全部符合，可以送出了。",
+    "games.wendao.runeNonogram.undo": "復原",
+    "games.wendao.runeNonogram.reset": "重設",
+    "games.wendao.runeNonogram.submit": "送出符陣",
+    "games.wendao.runeNonogram.loading": "正在核對符陣…",
+    "games.wendao.runeNonogram.retry": "結果尚未確認，請重新整理或再試一次。",
+    "games.wendao.runeNonogram.refresh": "重新整理符陣",
+    "games.wendao.runeNonogram.full": "修為餘量不足 10 點，請先突破再重新整理。",
+    "games.wendao.runeNonogram.won": "{{day}} UTC · 數織完成，修為 +{{exp}}",
+    "games.wendao.runeNonogram.total": "累計完成 {{n}} 次"
   }
 }

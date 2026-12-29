@@ -24241,6 +24241,24 @@
     "games.wendao.buildGuideAdvisor.allComplete": "此流派的条件已全部达标。",
     "games.wendao.buildGuideAdvisor.none": "暂无已达标项。",
     "games.wendao.buildGuideAdvisor.unavailable": "当前快照无法核对，请稍后再试。",
-    "games.wendao.buildGuideAdvisor.priority": "优先级 {{n}}"
+    "games.wendao.buildGuideAdvisor.priority": "优先级 {{n}}",
+    "games.wendao.runeNonogram.title": "灵符数织",
+    "games.wendao.runeNonogram.daily": "每日一局 · 修为 +10",
+    "games.wendao.runeNonogram.rules": "点亮符格，让每行和每列的连续亮格数依次符合线索。两段之间至少空一格，符合线索的解都算通关。",
+    "games.wendao.runeNonogram.keys": "方向键或 WASD 移动，空格或回车切换，Z 撤销，R 重置。",
+    "games.wendao.runeNonogram.board": "四行四列的灵符阵",
+    "games.wendao.runeNonogram.cell": "第 {{row}} 行，线索 {{rowClue}}。第 {{col}} 列，线索 {{colClue}}",
+    "games.wendao.runeNonogram.matched": "{{clue}}（已符合）",
+    "games.wendao.runeNonogram.progress": "已符合 {{n}} / 8 条线索",
+    "games.wendao.runeNonogram.ready": "八条线索全部符合，可以提交了。",
+    "games.wendao.runeNonogram.undo": "撤销",
+    "games.wendao.runeNonogram.reset": "重置",
+    "games.wendao.runeNonogram.submit": "提交符阵",
+    "games.wendao.runeNonogram.loading": "正在核对符阵…",
+    "games.wendao.runeNonogram.retry": "结果尚未确认，请刷新核对或重试。",
+    "games.wendao.runeNonogram.refresh": "刷新符阵",
+    "games.wendao.runeNonogram.full": "修为余量不足 10 点，请先突破再刷新。",
+    "games.wendao.runeNonogram.won": "{{day}} UTC · 数织完成，修为 +{{exp}}",
+    "games.wendao.runeNonogram.total": "累计完成 {{n}} 次"
   }
 }

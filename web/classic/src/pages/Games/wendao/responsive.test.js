@@ -2107,3 +2107,44 @@ test('R34-GJ 流派顾问在窄屏保留隔离布局、触控高度与减弱动�
   }
   expectPaperContrast(() => []);
 });
+
+test('灵符数织四列触控、焦点及双主题提交首帧与禁用对比度达标', () => {
+  const css = breakpointStyles('../sect/rune_nonogram.css');
+  expect(css['.sc-rune-grid']['grid-template-columns']).toContain(
+    'repeat(4, minmax(44px, 1fr))',
+  );
+  expect(css['.sc-rune button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    transition: 'none',
+  });
+  expect(css['.sc-rune button:focus-visible'].outline).toContain('solid');
+  expect(css['.sc-rune button:disabled'].opacity).toBe('1');
+  const palettes = Object.values(css).filter((s) => s['--rune-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    for (const fg of ['ink', 'muted', 'jade', 'seal']) {
+      for (const bg of ['paper', 'wash']) {
+        expectTextContrast(
+          rgbChannels(palette['--rune-' + fg]),
+          rgbChannels(palette['--rune-' + bg]),
+        );
+      }
+    }
+    for (const selector of [
+      '.sc-rune button',
+      '.sc-rune button:disabled',
+      ".sc-rune button[aria-disabled='true']",
+      ".sc-rune .sc-rune-cell[aria-pressed='true']",
+      '.sc-rune .sc-rune-submit:enabled',
+    ]) {
+      const { color, background } = css[selector];
+      expectTextContrast(
+        rgbChannels(palette[color.slice(4, -1)]),
+        rgbChannels(palette[background.slice(4, -1)]),
+      );
+    }
+  }
+});

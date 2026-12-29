@@ -24296,6 +24296,24 @@
     "games.wendao.buildGuideAdvisor.allComplete": "You meet every requirement for this path.",
     "games.wendao.buildGuideAdvisor.none": "No requirements met yet.",
     "games.wendao.buildGuideAdvisor.unavailable": "This build snapshot could not be evaluated.",
-    "games.wendao.buildGuideAdvisor.priority": "Priority {{n}}"
+    "games.wendao.buildGuideAdvisor.priority": "Priority {{n}}",
+    "games.wendao.runeNonogram.title": "Rune Nonogram",
+    "games.wendao.runeNonogram.daily": "Daily puzzle · cultivation +10",
+    "games.wendao.runeNonogram.rules": "Light cells to match the runs in each row and column, in order. Leave at least one empty cell between runs. Any matching solution counts.",
+    "games.wendao.runeNonogram.keys": "Move with the arrows or WASD. Press Space or Enter to toggle, Z to undo and R to reset.",
+    "games.wendao.runeNonogram.board": "Four-by-four rune grid",
+    "games.wendao.runeNonogram.cell": "Row {{row}}, clue {{rowClue}}. Column {{col}}, clue {{colClue}}.",
+    "games.wendao.runeNonogram.matched": "{{clue}} (matched)",
+    "games.wendao.runeNonogram.progress": "{{n}} / 8 clues matched",
+    "games.wendao.runeNonogram.ready": "All eight clues match. Ready to submit.",
+    "games.wendao.runeNonogram.undo": "Undo",
+    "games.wendao.runeNonogram.reset": "Reset",
+    "games.wendao.runeNonogram.submit": "Submit grid",
+    "games.wendao.runeNonogram.loading": "Checking the grid…",
+    "games.wendao.runeNonogram.retry": "Result unconfirmed. Refresh to check or try again.",
+    "games.wendao.runeNonogram.refresh": "Refresh grid",
+    "games.wendao.runeNonogram.full": "You need room for 10 more cultivation points. Break through, then refresh.",
+    "games.wendao.runeNonogram.won": "{{day}} UTC · Puzzle solved, cultivation +{{exp}}",
+    "games.wendao.runeNonogram.total": "Puzzles solved so far · {{n}}"
   }
 }

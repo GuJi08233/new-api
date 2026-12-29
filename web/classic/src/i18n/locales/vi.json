@@ -24670,6 +24670,24 @@
     "games.wendao.buildGuideAdvisor.allComplete": "Bạn đã đạt mọi điều kiện của lưu phái này.",
     "games.wendao.buildGuideAdvisor.none": "Chưa đạt điều kiện nào.",
     "games.wendao.buildGuideAdvisor.unavailable": "Không thể đánh giá bộ trang bị hiện tại.",
-    "games.wendao.buildGuideAdvisor.priority": "Ưu tiên {{n}}"
+    "games.wendao.buildGuideAdvisor.priority": "Ưu tiên {{n}}",
+    "games.wendao.runeNonogram.title": "Nonogram linh phù",
+    "games.wendao.runeNonogram.daily": "Câu đố mỗi ngày · tu vi +10",
+    "games.wendao.runeNonogram.rules": "Thắp sáng các ô theo độ dài từng nhóm ghi ở mỗi hàng và cột, đúng thứ tự. Chừa ít nhất một ô trống giữa hai nhóm. Mọi lời giải khớp gợi ý đều được chấp nhận.",
+    "games.wendao.runeNonogram.keys": "Dùng phím mũi tên hoặc WASD để di chuyển, phím cách hoặc Enter để bật tắt, Z để hoàn tác và R để đặt lại.",
+    "games.wendao.runeNonogram.board": "Trận linh phù bốn hàng bốn cột",
+    "games.wendao.runeNonogram.cell": "Hàng {{row}}, gợi ý {{rowClue}}. Cột {{col}}, gợi ý {{colClue}}.",
+    "games.wendao.runeNonogram.matched": "{{clue}} (đã khớp)",
+    "games.wendao.runeNonogram.progress": "Đã khớp {{n}} / 8 gợi ý",
+    "games.wendao.runeNonogram.ready": "Đã khớp cả tám gợi ý. Bạn có thể gửi lời giải.",
+    "games.wendao.runeNonogram.undo": "Hoàn tác",
+    "games.wendao.runeNonogram.reset": "Đặt lại",
+    "games.wendao.runeNonogram.submit": "Gửi lời giải",
+    "games.wendao.runeNonogram.loading": "Đang kiểm tra trận…",
+    "games.wendao.runeNonogram.retry": "Chưa xác nhận được kết quả. Hãy làm mới để kiểm tra hoặc thử lại.",
+    "games.wendao.runeNonogram.refresh": "Làm mới trận",
+    "games.wendao.runeNonogram.full": "Không còn đủ chỗ cho 10 điểm tu vi. Hãy đột phá rồi làm mới.",
+    "games.wendao.runeNonogram.won": "{{day}} UTC · Đã giải trận, tu vi +{{exp}}",
+    "games.wendao.runeNonogram.total": "Tổng số lần giải được · {{n}}"
   }
 }

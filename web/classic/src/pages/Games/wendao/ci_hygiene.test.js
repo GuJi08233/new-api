@@ -1739,6 +1739,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/BellChimeCard.jsx',
     'sect/bell_chime.js',
     'sect/bell_chime.test.jsx',
+    'sect/RuneNonogramCard.jsx',
+    'sect/rune_nonogram.js',
+    'sect/rune_nonogram.test.jsx',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/AllianceBossAdvisorPanel.jsx',
@@ -1835,6 +1838,7 @@ test.each([
   ['sect', 'MarketAppraiseCard', 'market_appraise', '.sc-appraise'],
   ['sect', 'ArrayAlignCard', 'array_align', '.sc-array-align'],
   ['sect', 'BellChimeCard', 'bell_chime', '.sc-bell-chime'],
+  ['sect', 'RuneNonogramCard', 'rune_nonogram', '.sc-rune'],
   ['wendao/doufa', 'SwordStanceCard', 'sword_stance', '.df-sword'],
   ['wendao/cave', 'YinYangFlipCard', 'yin_yang_flip', '.cv-flip'],
   ['wendao/cave', 'PillBalanceCard', 'pill_balance', '.cv-balance'],
@@ -1857,6 +1861,7 @@ test.each([
       'tower_seal',
       'array_align',
       'bell_chime',
+      'rune_nonogram',
       'sword_stance',
       'yin_yang_flip',
       'jade_sort',
@@ -1864,7 +1869,7 @@ test.each([
       'four_palace',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort', 'qi_slide', 'pill_balance'].includes(name))
+    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort', 'qi_slide', 'pill_balance', 'rune_nonogram'].includes(name))
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -2094,6 +2099,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/BellChimeCard.jsx',
     'sect/bell_chime.js',
     'sect/bell_chime.test.jsx',
+    'sect/RuneNonogramCard.jsx',
+    'sect/rune_nonogram.js',
+    'sect/rune_nonogram.test.jsx',
     'sect/AllianceAdvisorPanel.jsx',
     'sect/alliance_advisor.js',
     'sect/AllianceBossAdvisorPanel.jsx',
@@ -2355,6 +2363,7 @@ test.each([
   ['wendao/cave/beast_formation', '.cv-formation'],
   ['wendao/world/leyline_gather', '.wd-leyline'],
   ['wendao/world/qi_slide', '.cv-qi-slide', ['.cv-qi-slide button']],
+  ['sect/rune_nonogram', '.sc-rune', ['.sc-rune button']],
   ['wendao/daily_planner', '.wd-planner-card'],
   ['wendao/daily_planner', '.wd-planner-modal'],
   ['sect/garden_ward', '.sc-ward'],

@@ -24202,6 +24202,24 @@
     "games.wendao.buildGuideAdvisor.allComplete": "Все условия этого пути выполнены.",
     "games.wendao.buildGuideAdvisor.none": "Пока нет выполненных условий.",
     "games.wendao.buildGuideAdvisor.unavailable": "Не удалось оценить текущую сборку.",
-    "games.wendao.buildGuideAdvisor.priority": "Приоритет {{n}}"
+    "games.wendao.buildGuideAdvisor.priority": "Приоритет {{n}}",
+    "games.wendao.runeNonogram.title": "Руническая нонограмма",
+    "games.wendao.runeNonogram.daily": "Ежедневная задача · развитие +10",
+    "games.wendao.runeNonogram.rules": "Зажгите клетки по подсказкам в строках и столбцах. Числа по порядку задают длину групп. Между группами оставьте хотя бы одну пустую клетку. Подойдёт любое верное решение.",
+    "games.wendao.runeNonogram.keys": "Стрелки или WASD для перемещения, пробел или Enter для переключения клетки, Z для отмены хода, R для сброса.",
+    "games.wendao.runeNonogram.board": "Поле рун четыре на четыре",
+    "games.wendao.runeNonogram.cell": "Строка {{row}}, подсказка {{rowClue}}. Столбец {{col}}, подсказка {{colClue}}.",
+    "games.wendao.runeNonogram.matched": "{{clue}} (совпадает)",
+    "games.wendao.runeNonogram.progress": "Совпало подсказок · {{n}} из 8",
+    "games.wendao.runeNonogram.ready": "Все восемь подсказок совпали. Можно отправлять решение.",
+    "games.wendao.runeNonogram.undo": "Отменить",
+    "games.wendao.runeNonogram.reset": "Сбросить",
+    "games.wendao.runeNonogram.submit": "Отправить решение",
+    "games.wendao.runeNonogram.loading": "Проверяем поле…",
+    "games.wendao.runeNonogram.retry": "Результат не подтверждён. Обновите поле или попробуйте снова.",
+    "games.wendao.runeNonogram.refresh": "Обновить поле",
+    "games.wendao.runeNonogram.full": "Не хватает места для 10 очков развития. Совершите прорыв и обновите поле.",
+    "games.wendao.runeNonogram.won": "{{day}} UTC · Нонограмма решена, развитие +{{exp}}",
+    "games.wendao.runeNonogram.total": "Всего решено · {{n}}"
   }
 }

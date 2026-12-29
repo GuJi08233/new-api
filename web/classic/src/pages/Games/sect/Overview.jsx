@@ -38,6 +38,7 @@ import { expeditionEventSentence } from './expedition';
 import OfficersPanel from './OfficersPanel';
 import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
 import BellChimeCard from './BellChimeCard';
+import RuneNonogramCard from './RuneNonogramCard';
 import SpiritSpringCard from './SpiritSpringCard';
 import PatrolBountyCard from './PatrolBountyCard';
 import SectThemePanel from './SectThemePanel';
@@ -232,6 +233,7 @@ const Overview = ({
       />
       <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
       <BellChimeCard sect={sect} busy={busy} onRefresh={onArrayRefresh} />
+      <RuneNonogramCard busy={busy} onRefresh={onArrayRefresh} />
       <SpiritSpringCard sect={sect} busy={busy} act={act} />
       <PatrolBountyCard
         sect={sect}

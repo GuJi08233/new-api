@@ -198,6 +198,8 @@ import * as mentorAdvisor from '../sect/mentor_advisor';
 import ArrayAlignCard from '../sect/ArrayAlignCard';
 import BellChimeCard from '../sect/BellChimeCard';
 import * as bellChime from '../sect/bell_chime';
+import RuneNonogramCard from '../sect/RuneNonogramCard';
+import { runeNonogramPuzzle } from '../sect/rune_nonogram';
 import { UserContext } from '../../../context/User';
 import * as arrayAlign from '../sect/array_align';
 import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
@@ -8765,5 +8767,16 @@ test('R34-GC 丹秤鉴真折叠时不请求，展开后心跳不重绘或重新�
     { probes: [] },
     'cv-balance',
     'cv-balance-pills',
+  );
+});
+
+test('R34-GD 灵符数织折叠时不读盘，展开后心跳不重绘或重新校验', async () => {
+  await verifyYinYangFlipMemo(
+    '灵符数织',
+    RuneNonogramCard,
+    runeNonogramPuzzle,
+    { rowClues: [[1], [1], [1], [3]], colClues: [[1], [1], [1, 1], [2]] },
+    'sc-rune',
+    'sc-rune-grid',
   );
 });
