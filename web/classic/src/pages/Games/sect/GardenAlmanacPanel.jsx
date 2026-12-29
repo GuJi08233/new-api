@@ -19,25 +19,74 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import AlmanacAdvisorPanel from './AlmanacAdvisorPanel';
+import { almanacCalendar } from './almanac_advisor';
+import {
+  gardenAlmanacOf,
+  gardenRows,
+  isGardenCrop,
+  sectGardenAdvisorView,
+} from './sect_garden_advisor';
 import './garden_almanac.css';
 
-const TERM_KEYS = new Set([
-  'spring_rain',
-  'summer_sun',
-  'autumn_dew',
-  'winter_frost',
-]);
+// garden_almanac.go identifies a reward by crop and its original tier index.
+// Compact lists can omit tiers or contain holes, so array position is unsafe.
+const TIERS = [
+  { key: 'first', target: 1 },
+  { key: 'familiar', target: 10 },
+  { key: 'master', target: 30 },
+];
+const amount = (value) =>
+  Number.isSafeInteger(value) && value > 0 ? value : 0;
 
-const termKeyOf = (term) =>
-  TERM_KEYS.has(term?.key) ? term.key : 'spring_rain';
+function almanacEntries(data) {
+  let rows;
+  try {
+    rows = Array.isArray(data?.entries) ? data.entries : data?.herbs;
+  } catch {
+    return [];
+  }
+  const seen = new Set();
+  return gardenRows(rows, 6, (row) => {
+    const key = row?.key;
+    if (!isGardenCrop(key) || seen.has(key)) return null;
+    const count = amount(row.count);
+    const milestones = [];
+    const list = gardenRows(row.milestones, TIERS.length);
+    for (const [index, tier] of TIERS.entries()) {
+      const item = list.find(
+        (m) => m?.key === tier.key && m.target === tier.target,
+      );
+      if (!item) continue;
+      const { claimed, claimable, reward } = item;
+      milestones.push({
+        ...tier,
+        index,
+        claimed: claimed === true,
+        claimable:
+          claimable === true &&
+          (claimed === false || claimed === undefined) &&
+          count >= tier.target,
+        reward: {
+          herb: amount(reward?.herb),
+          stone: amount(reward?.stone),
+          ore: amount(reward?.ore),
+          rep: amount(reward?.rep),
+        },
+      });
+    }
+    seen.add(key);
+    return { key, count, milestones };
+  }).filter(Boolean);
+}
 
 const costText = (cost, t) => {
   const parts = [];
-  if (cost?.herb) parts.push(t('wendao.almanac.herbReward', { n: cost.herb }));
-  if (cost?.stone)
+  if (cost.herb) parts.push(t('wendao.almanac.herbReward', { n: cost.herb }));
+  if (cost.stone)
     parts.push(t('wendao.almanac.stoneReward', { n: cost.stone }));
-  if (cost?.ore) parts.push(t('wendao.almanac.oreReward', { n: cost.ore }));
-  if (cost?.rep) parts.push(t('wendao.almanac.repReward', { n: cost.rep }));
+  if (cost.ore) parts.push(t('wendao.almanac.oreReward', { n: cost.ore }));
+  if (cost.rep) parts.push(t('wendao.almanac.repReward', { n: cost.rep }));
   return parts.join(' · ');
 };
 
@@ -59,26 +108,25 @@ const SolarBadge = ({ term }) => (
   </svg>
 );
 
-const milestoneLabel = (key, t) =>
-  t(`wendao.almanac.milestone.${key}`, {
-    defaultValue: key,
-  });
-
 const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
   sect,
   almanac,
+  utcDayIndex,
   busy = false,
   act,
   onClaim,
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
-  const data = almanac || sect?.garden_almanac || sect?.garden?.almanac || {};
-  const termKey = termKeyOf(data.term);
-  const entries = useMemo(
-    () => (Array.isArray(data.entries) ? data.entries : data.herbs || []),
-    [data.entries, data.herbs],
-  );
+  const view = sectGardenAdvisorView(sect);
+  const data = almanac ?? gardenAlmanacOf(sect);
+  const entries = useMemo(() => almanacEntries(data), [data]);
+  let termKey;
+  try {
+    termKey = almanacCalendar(data, view, utcDayIndex).term?.key;
+  } catch {
+    // An unreadable term must not hide independently earned rewards.
+  }
 
   const claim = async (entry, index) => {
     if (onClaim) {
@@ -90,26 +138,43 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
 
   return (
     <section className='wendao-almanac' data-motion='lite'>
-      <div className={`wendao-almanac-banner is-${termKey}`}>
-        <SolarBadge term={t(`wendao.almanac.term.${termKey}.name`)} />
-        <div className='wendao-almanac-banner-copy'>
-          <span className='wendao-almanac-kicker'>
-            {t('wendao.almanac.today')}
-          </span>
-          <h3>{t(`wendao.almanac.term.${termKey}.name`)}</h3>
-          <p>{t(`wendao.almanac.term.${termKey}.summary`)}</p>
+      {termKey && (
+        <div className={`wendao-almanac-banner is-${termKey}`}>
+          <SolarBadge term={t(`wendao.almanac.term.${termKey}.name`)} />
+          <div className='wendao-almanac-banner-copy'>
+            <span className='wendao-almanac-kicker'>
+              {t('wendao.almanac.today')}
+            </span>
+            <h3>{t(`wendao.almanac.term.${termKey}.name`)}</h3>
+            <p>{t(`wendao.almanac.term.${termKey}.summary`)}</p>
+          </div>
+          <div className='wendao-almanac-advice'>
+            <span>
+              <b>{t('wendao.almanac.good')}</b>{' '}
+              {t(`wendao.almanac.term.${termKey}.good`)}
+            </span>
+            <span>
+              <b>{t('wendao.almanac.avoid')}</b>{' '}
+              {t(`wendao.almanac.term.${termKey}.avoid`)}
+            </span>
+          </div>
         </div>
-        <div className='wendao-almanac-advice'>
-          <span>
-            <b>{t('wendao.almanac.good')}</b>{' '}
-            {t(`wendao.almanac.term.${termKey}.good`)}
-          </span>
-          <span>
-            <b>{t('wendao.almanac.avoid')}</b>{' '}
-            {t(`wendao.almanac.term.${termKey}.avoid`)}
-          </span>
-        </div>
-      </div>
+      )}
+
+      <AlmanacAdvisorPanel
+        almanac={data}
+        founded={view.founded}
+        snapshotAt={view.snapshotAt}
+        utcDayIndex={utcDayIndex}
+        day={view.day}
+        field={view.field}
+        hall={view.hall}
+        plots={view.plots}
+        crops={view.crops}
+        bumper={view.bumper}
+        waterBumper={view.waterBumper}
+        res={view.res}
+      />
 
       <div className='wendao-almanac-heading'>
         <div>
@@ -131,7 +196,8 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
       {expanded && (
         <div className='wendao-almanac-grid'>
           {entries.map((entry) => {
-            const count = Math.max(0, Number(entry.count) || 0);
+            const { count, milestones } = entry;
+            const max = milestones.at(-1)?.target ?? TIERS.at(-1).target;
             return (
               <article className='wendao-almanac-card' key={entry.key}>
                 <div className='wendao-almanac-card-head'>
@@ -145,29 +211,27 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
                     crop: t(`wendao.almanac.crop.${entry.key}`),
                   })}
                   aria-valuemin='0'
-                  aria-valuemax={entry.milestones?.at(-1)?.target || 30}
-                  aria-valuenow={count}
+                  aria-valuemax={max}
+                  aria-valuenow={Math.min(count, max)}
                 >
                   <span
                     style={{
-                      width: `${Math.min(
-                        100,
-                        (count / (entry.milestones?.at(-1)?.target || 30)) *
-                          100,
-                      )}%`,
+                      width: `${Math.min(100, (count / max) * 100)}%`,
                     }}
                   />
                 </div>
                 <div className='wendao-almanac-milestones'>
-                  {(entry.milestones || []).map((milestone, index) => (
+                  {milestones.map((milestone) => (
                     <div
                       className={`wendao-almanac-milestone${
                         milestone.claimed ? ' is-claimed' : ''
                       }`}
-                      key={milestone.key || index}
+                      key={milestone.key}
                     >
                       <div>
-                        <span>{milestoneLabel(milestone.key, t)}</span>
+                        <span>
+                          {t(`wendao.almanac.milestone.${milestone.key}`)}
+                        </span>
                         <small>
                           {t('wendao.almanac.target', {
                             n: milestone.target,
@@ -177,9 +241,9 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
                       <button
                         type='button'
                         disabled={
-                          busy || milestone.claimed || !milestone.claimable
+                          busy || !milestone.claimable || (!onClaim && !act)
                         }
-                        onClick={() => claim(entry, index)}
+                        onClick={() => claim(entry, milestone.index)}
                       >
                         {milestone.claimed
                           ? t('wendao.almanac.claimed')

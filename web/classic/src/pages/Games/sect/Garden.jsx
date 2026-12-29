@@ -414,7 +414,9 @@ const Neighbors = ({ now, busy, post, onEvents, onSync }) => {
 const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
   const { t } = useTranslation();
   const text = useSectText();
-  const garden = useMemo(() => gardenBoard(sect?.garden), [sect?.garden]);
+  const view = sectGardenAdvisorView(sect);
+  const source = view.founded ? (sect.garden ?? sect) : undefined;
+  const garden = useMemo(() => gardenBoard(source), [source]);
   if (!sect?.founded) {
     return (
       <div className='sc-garden'>
@@ -433,7 +435,6 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
       </div>
     );
   }
-  const view = sectGardenAdvisorView(sect);
   const field =
     Number.isSafeInteger(view.field?.level) && view.field.level > 0
       ? view.field.level
@@ -482,7 +483,12 @@ const Garden = ({ sect, now, busy, act, post, onEvents, onSync }) => {
       <SectGardenAdvisorPanel {...view} />
       <GardenWardCard sect={sect} now={now} busy={busy} act={act} />
       <GardenBrewCard sect={sect} now={now} busy={busy} act={act} />
-      <GardenAlmanacPanel sect={sect} busy={busy} act={act} />
+      <GardenAlmanacPanel
+        sect={sect}
+        utcDayIndex={Number.isFinite(now) ? Math.floor(now / 86400) : undefined}
+        busy={busy}
+        act={act}
+      />
       <div className='sc-plots'>
         {garden.plots.map(
           (plot, index) =>

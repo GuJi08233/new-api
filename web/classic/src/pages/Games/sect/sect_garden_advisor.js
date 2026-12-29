@@ -29,6 +29,7 @@ const CROPS = new Map([
   ['lingzhi', { hours: 8, product: 'lingzhi', base: 1 }],
   ['lotus', { hours: 12, product: 'lotus', base: 1 }],
 ]);
+export const isGardenCrop = (key) => CROPS.has(key);
 const MAX_PLOTS = 7;
 const MAX_WATERS = 3;
 const MAX_PICKS = 2;
@@ -38,9 +39,22 @@ const PICK_GRACE = 30 * 60;
 const MAX_LEVEL = 10; // content.go MaxBuildingLevel
 const valid = (n, min = 0, max = Number.MAX_SAFE_INTEGER) =>
   Number.isSafeInteger(n) && n >= min && n <= max;
-const amount = (n, max) => (valid(n, 0, max) ? n : 0);
-const bounded = (rows, limit) =>
-  Array.isArray(rows) ? rows.slice(0, limit) : [];
+const amount = (n, max) => (valid(n, 1, max) ? n : 0);
+
+// Preserve plot indices even if an array slot or one of its fields throws.
+export function gardenRows(rows, limit, read) {
+  if (!Array.isArray(rows)) return [];
+  const result = [];
+  const size = Math.min(rows.length, limit);
+  for (let i = 0; i < size; i++) {
+    try {
+      result.push(read ? read(rows[i]) : rows[i]);
+    } catch {
+      result.push(null);
+    }
+  }
+  return result;
+}
 
 function plotCount(level) {
   return level > 0 ? Math.min(2 + Math.floor(level / 2), MAX_PLOTS) : 0;
@@ -50,17 +64,23 @@ function plotCount(level) {
 // These bounds are GardenView.Plots, Crops and maxGardenLog.
 export function gardenBoard(garden) {
   const seen = new Set();
-  const crops = bounded(garden?.crops, CROPS.size).filter((crop) => {
-    if (!CROPS.has(crop?.key) || seen.has(crop.key)) return false;
-    if (!valid(crop.field, 1, MAX_LEVEL)) return false;
-    if (crop.pill != null && crop.pill !== 'heal') return false;
-    if (crop.rare != null && crop.rare !== crop.key) return false;
+  const crops = gardenRows(garden?.crops, CROPS.size, (crop) => {
+    const spec = CROPS.get(crop?.key);
+    if (!spec || seen.has(crop.key)) return null;
+    if (!valid(crop.field, 1, MAX_LEVEL)) return null;
     if (
-      crop.seconds != null &&
-      !valid(crop.seconds, 60, CROPS.get(crop.key).hours * 3600)
+      crop.pill != null &&
+      (spec.product !== 'heal' || crop.pill !== spec.product)
     )
-      return false;
-    if (crop.n != null && !valid(crop.n, 1)) return false;
+      return null;
+    if (
+      crop.rare != null &&
+      (spec.product !== crop.key || crop.rare !== spec.product)
+    )
+      return null;
+    if (crop.seconds != null && !valid(crop.seconds, 60, spec.hours * 3600))
+      return null;
+    if (crop.n != null && crop.n !== spec.base) return null;
     if (
       RESOURCES.some(
         (k) =>
@@ -68,12 +88,12 @@ export function gardenBoard(garden) {
           (crop.yield?.[k] !== undefined && !valid(crop.yield[k])),
       )
     )
-      return false;
+      return null;
     seen.add(crop.key);
-    return true;
-  });
+    return crop;
+  }).filter(Boolean);
   return {
-    plots: bounded(garden?.plots, MAX_PLOTS).map((plot) => {
+    plots: gardenRows(garden?.plots, MAX_PLOTS, (plot) => {
       if (!plot || typeof plot !== 'object' || Array.isArray(plot)) return null;
       if (plot.crop !== undefined && typeof plot.crop !== 'string') return null;
       return {
@@ -86,40 +106,63 @@ export function gardenBoard(garden) {
       };
     }),
     crops,
-    log: bounded(garden?.log, 12).filter(Boolean),
+    log: gardenRows(garden?.log, 12).filter(Boolean),
     harvests: garden?.harvests,
   };
 }
 
+export function gardenAlmanacOf(input) {
+  try {
+    const sect = input?.sect ?? input;
+    return (
+      input?.almanac ??
+      input?.sect?.almanac ??
+      sect?.garden_almanac ??
+      sect?.garden?.almanac
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 // Only server snapshot references and scalar values cross React.memo.
 export function sectGardenAdvisorView(input) {
-  const sect = input?.sect ?? input;
-  const buildings = bounded(sect?.buildings, 6); // content.go BuildingOrder
-  const bumper = sect?.bumper ?? sect?.garden?.bumper;
-  const waterBumper = sect?.waterBumper ?? sect?.garden?.water_bumper;
-  return {
-    founded: sect?.founded,
-    snapshotAt: sect?.snapshotAt ?? sect?.now,
-    field: sect?.field ?? buildings.find((b) => b?.key === 'field'),
-    hall: sect?.hall ?? buildings.find((b) => b?.key === 'hall'),
-    res: sect?.res,
-    plots: sect?.plots ?? sect?.garden?.plots,
-    crops: sect?.crops ?? sect?.garden?.crops,
-    bumper: valid(bumper, 0, 100) ? bumper : 10,
-    waterBumper: valid(waterBumper, 0, 100) ? waterBumper : 5,
-    day: sect?.day ?? sect?.daily?.day,
-    term:
-      sect?.term ?? sect?.garden_almanac?.term ?? sect?.garden?.almanac?.term,
-    // officers.go OfficerGarden, chronicle.go shelter and sect_array.go wood.
-    timeCut: amount(sect?.timeCut ?? sect?.officer_bonus?.garden_time_pct, 25),
-    steward: amount(sect?.steward ?? sect?.officer_bonus?.garden_yield, 25),
-    chronicle: amount(
-      sect?.chronicle ?? sect?.chronicle_bonus?.garden_yield,
-      5,
-    ),
-    wood: amount(sect?.wood ?? sect?.grand_array?.bonus?.garden_yield, 30),
-  };
+  try {
+    const sect = input?.sect ?? input;
+    const garden = sect?.garden;
+    const buildings = gardenRows(sect?.buildings, 6); // content.go BuildingOrder
+    const bumper = sect?.bumper ?? garden?.bumper;
+    const waterBumper = sect?.waterBumper ?? garden?.water_bumper;
+    return {
+      founded: sect?.founded,
+      snapshotAt: sect?.snapshotAt ?? sect?.now,
+      field: sect?.field ?? buildings.find((b) => b?.key === 'field'),
+      hall: sect?.hall ?? buildings.find((b) => b?.key === 'hall'),
+      res: sect?.res,
+      plots: sect?.plots ?? garden?.plots,
+      crops: sect?.crops ?? garden?.crops,
+      bumper: valid(bumper, 0, 100) ? bumper || 0 : 10,
+      waterBumper: valid(waterBumper, 0, 100) ? waterBumper || 0 : 5,
+      day: sect?.day ?? sect?.daily?.day,
+      term: sect?.term ?? gardenAlmanacOf(sect)?.term,
+      // officers.go OfficerGarden, chronicle.go shelter and sect_array.go wood.
+      timeCut: amount(
+        sect?.timeCut ?? sect?.officer_bonus?.garden_time_pct,
+        25,
+      ),
+      steward: amount(sect?.steward ?? sect?.officer_bonus?.garden_yield, 25),
+      chronicle: amount(
+        sect?.chronicle ?? sect?.chronicle_bonus?.garden_yield,
+        5,
+      ),
+      wood: amount(sect?.wood ?? sect?.grand_array?.bonus?.garden_yield, 30),
+    };
+  } catch {
+    return EMPTY_VIEW;
+  }
 }
+
+const EMPTY_VIEW = Object.freeze(sectGardenAdvisorView(null));
 
 // tide.go TideOfDay uses the sect's accounting date and weekly.go weekEpoch,
 // independently of the UTC almanac. Jade Rain is index 2 of the six tides.
@@ -147,7 +190,7 @@ function inspectPlots(plots, total, snapshotAt, bumper, waterBumper) {
       empty++;
       continue;
     }
-    const key = CROPS.has(plot.crop) ? plot.crop : null;
+    const key = isGardenCrop(plot.crop) ? plot.crop : null;
     const product = CROPS.get(key)?.product;
     const bulk = product === 'herb' || product === 'ore';
     const timed = plot.ripe !== undefined && valid(snapshotAt);
@@ -181,21 +224,38 @@ function inspectPlots(plots, total, snapshotAt, bumper, waterBumper) {
   };
 }
 
-// garden.go harvest and garden_almanac.go applyGardenSolarTerm. The preview
-// has already been rounded once. Hold today's conditions fixed for comparisons.
-function expectedHarvest(crop, bonus) {
-  const { product } = CROPS.get(crop.key);
-  if (product !== 'herb' && product !== 'ore') {
-    if ((crop.pill ?? crop.rare) !== product || !valid(crop.n, 1)) return null;
+// garden.go harvest and garden_almanac.go applyGardenSolarTerm. GardenView
+// already rounds the preview. Apply the term, then double on a bumper, then
+// round each outcome separately after picks (content.go Cost.scale).
+export function expectedGardenHarvest(crop, bonus, taken = 0) {
+  const spec = CROPS.get(crop?.key);
+  if (!spec || !valid(bonus?.bumper, 0, 100)) return null;
+  const { product, base } = spec;
+  let normal, bumperYield;
+  if (product === 'herb' || product === 'ore') {
+    const preview = crop.yield?.[product];
+    if (
+      !valid(preview, 1) ||
+      !valid(bonus.harvestPct, 0, 15) ||
+      !valid(bonus.flatHerb, 0, 1) ||
+      !valid(taken, 0, MAX_PICKS * PICK_SHARE_PCT)
+    )
+      return null;
+    const adjusted =
+      Math.round(preview * (1 + bonus.harvestPct / 100)) +
+      (product === 'herb' ? bonus.flatHerb : 0);
+    const remaining = 1 - taken / 100;
+    normal = Math.round(adjusted * remaining);
+    bumperYield = Math.round(adjusted * 2 * remaining);
+  } else {
     // A bumper adds one pill or rare, including when the base is two.
-    return { normal: crop.n, expected: crop.n + bonus.bumper / 100 };
+    if ((crop.pill ?? crop.rare) !== product || crop.n !== base) return null;
+    normal = base;
+    bumperYield = normal + 1;
   }
-  const preview = crop.yield?.[product];
-  if (!valid(preview, 1)) return null;
-  const normal =
-    Math.round(preview * (1 + bonus.harvestPct / 100)) +
-    (product === 'herb' ? bonus.flatHerb : 0);
-  return { normal, expected: (normal * (100 + bonus.bumper)) / 100 };
+  const weighted = normal * (100 - bonus.bumper) + bumperYield * bonus.bumper;
+  if (!valid(weighted)) return null;
+  return { product, normal, bumperYield, expected: weighted / 100 };
 }
 
 function seedRanking(crops, level, bonus, res, capacity) {
@@ -204,7 +264,7 @@ function seedRanking(crops, level, bonus, res, capacity) {
     const { key, seconds } = crop;
     const { product, hours, base } = CROPS.get(key);
     if (crop.field > level || !seconds || !crop.seed?.stone) continue;
-    const harvest = expectedHarvest(crop, bonus);
+    const harvest = expectedGardenHarvest(crop, bonus);
     if (!harvest) continue;
     const rate = 3600 / seconds;
     const net = {};
@@ -221,7 +281,6 @@ function seedRanking(crops, level, bonus, res, capacity) {
     net[product] = (net[product] ?? 0) + harvest.expected * rate;
     ranking.push({
       key,
-      product,
       base,
       hours,
       seconds,

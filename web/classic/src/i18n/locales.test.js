@@ -9094,7 +9094,7 @@ test('Map Advisor uses the same localized labels and variables after the protect
   }
 });
 
-function checkSectAdvisorLocales(namespace, component, count) {
+function checkSectAdvisorLocales(namespace, component, count, shared = []) {
   const prefix = 'games.wendao.' + namespace + '.';
   const source = fs.readFileSync(
     path.join(CLASSIC_ROOT, 'src/pages/Games/sect', component + '.jsx'),
@@ -9108,9 +9108,10 @@ function checkSectAdvisorLocales(namespace, component, count) {
   const cn = readLocale('zh-CN').data.translation;
   const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
   expect(expected).toHaveLength(count);
-  expect(new Set(expected)).toEqual(used);
+  expect(new Set([...expected, ...shared])).toEqual(used);
   for (const lang of LOCALES) {
     const { translation } = readLocale(lang).data;
+    for (const key of shared) expect(translation[key], lang + key).toBeTruthy();
     const all = Object.keys(translation);
     const keys = all.filter((key) => key.startsWith(prefix));
     expect(keys, lang).toEqual(expected);
@@ -9157,6 +9158,21 @@ test('R27-CW 执事顾问七语键、插值和日文与繁体字形完整，位�
 
 test('R28-DA 丹房顾问七语键、插值和日文与繁体字形完整，位于受保护区块之后', () => {
   checkSectAdvisorLocales('sectAlchemyAdvisor', 'SectAlchemyAdvisorPanel', 26);
+});
+
+test('R30-EK 黄历顾问七语键、插值、药圃共用词条及日文与繁体字形完整', () => {
+  checkSectAdvisorLocales('almanacAdvisor', 'AlmanacAdvisorPanel', 28, [
+    'games.wendao.sectGardenAdvisor.unknown',
+    'games.wendao.sectGardenAdvisor.ready',
+    'games.wendao.sectGardenAdvisor.bumper',
+    'games.wendao.sectGardenAdvisor.taken',
+  ]);
+  const tw = readLocale('zh-TW').data.translation;
+  for (const key of Object.keys(tw).filter((key) =>
+    key.startsWith('games.wendao.almanacAdvisor.'),
+  )) {
+    expect(tw[key], key).not.toMatch(/[园种黄历块请预览钟间对这换还采时无灵丰仅药铁浇]/u);
+  }
 });
 
 test('温度计七语覆盖所有线索、手势和回执，保留插值与受保护区块', () => {

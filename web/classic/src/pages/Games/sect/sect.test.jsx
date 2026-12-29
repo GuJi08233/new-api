@@ -5535,3 +5535,99 @@ test('仙盟传道顾问使用 UTC 传功墙，局部回包显示实收，换日
     act(() => tree?.unmount());
   }
 });
+
+test('药圃黄历顾问随 UTC 换日停用旧建议，不影响收获和图鉴原参数', async () => {
+  const { value } = makeShell();
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const action = mock();
+  const day = '2026-12-25';
+  const midnight = Date.parse('2026-12-26') / 1000;
+  const sect = {
+    founded: true,
+    now: midnight - 3,
+    buildings: [{ key: 'field', level: 1 }],
+    daily: { day },
+    res: { stone: 10 },
+    garden: {
+      plots: [{}, { crop: 'qingcao', ripe: midnight - 3 }],
+      crops: [
+        {
+          key: 'qingcao',
+          field: 1,
+          seconds: 3600,
+          seed: { stone: 10 },
+          yield: { herb: 60 },
+        },
+      ],
+      almanac: {
+        day,
+        term: { key: 'spring_rain', harvest_pct: 15 },
+        entries: [
+          {
+            key: 'qingcao',
+            count: 1,
+            milestones: [{ key: 'first', target: 1, claimable: true }],
+          },
+        ],
+      },
+    },
+  };
+  const page = (at, data = sect) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Garden sect={data} now={at} busy={false} act={action} />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(midnight - 3));
+    });
+    const panel = tree.root.findByProps({ className: 'wendao-almanac' });
+    const toggle = panel.findByProps({
+      'data-testid': 'almanac-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const report = () =>
+      panel.findByProps({ 'data-testid': 'almanac-advisor-report' });
+    expect(textOf(report())).toContain('第 2 块田');
+    expect(textOf(report())).toContain('75.9');
+    const before = report().props;
+    act(() => tree.update(page(midnight - 1, { ...sect })));
+    expect(report().props).toBe(before);
+    act(() => tree.update(page(midnight)));
+    expect(textOf(report())).toContain('请刷新');
+    expect(textOf(report())).not.toContain('75.9');
+    expect(textOf(panel)).not.toContain('春霖');
+    expect(action).not.toHaveBeenCalled();
+    const button = (label) =>
+      tree.root.findAllByType('button').find((b) => textOf(b) === label);
+    await act(async () => button('领取').props.onClick());
+    act(() => button('收获').props.onClick());
+    expect(action.mock.calls).toEqual([
+      ['almanac_claim', { crop: 'qingcao', index: 0 }],
+      ['harvest', { index: 1 }],
+    ]);
+    const unreadable = {
+      get crop() {
+        throw new Error('unreadable plot');
+      },
+    };
+    const partial = {
+      ...sect,
+      garden: { ...sect.garden, plots: [unreadable, sect.garden.plots[1]] },
+    };
+    act(() => tree.update(page(midnight - 1, partial)));
+    expect(textOf(report())).toContain('第 2 块田');
+    expect(textOf(report())).not.toContain('第 1 块田');
+    act(() => tree.update(page(midnight, { founded: false })));
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'almanac-advisor-panel' }),
+    ).toHaveLength(0);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
