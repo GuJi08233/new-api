@@ -24183,6 +24183,14 @@
     "games.wendao.pillBalance.loading": "正在核对丹秤…",
     "games.wendao.pillBalance.retry": "结果尚未确认，请刷新核对或重试。",
     "games.wendao.pillBalance.refresh": "刷新丹秤",
-    "games.wendao.pillBalance.full": "请先为 10 点修为和 6 株灵草留出空间，再刷新。"
+    "games.wendao.pillBalance.full": "请先为 10 点修为和 6 株灵草留出空间，再刷新。",
+    "games.wendao.buildGuideAdvisor.title": "流派短板参悟顾问",
+    "games.wendao.buildGuideAdvisor.intro": "根据当前配装快照，按契合度权重从高到低列出每个流派待补齐的条件，最多三项。建议仅供参考，不会改动配装。",
+    "games.wendao.buildGuideAdvisor.next": "优先补齐",
+    "games.wendao.buildGuideAdvisor.met": "已达标",
+    "games.wendao.buildGuideAdvisor.allComplete": "此流派的条件已全部达标。",
+    "games.wendao.buildGuideAdvisor.none": "暂无已达标项。",
+    "games.wendao.buildGuideAdvisor.unavailable": "当前快照无法核对，请稍后再试。",
+    "games.wendao.buildGuideAdvisor.priority": "优先级 {{n}}"
   }
 }

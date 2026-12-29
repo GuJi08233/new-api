@@ -1985,3 +1985,47 @@ test('丹秤窄屏三列可换行，两种主题的盘面和按钮文字对比�
     }
   }
 });
+
+test('R34-GJ 流派顾问在窄屏保留隔离布局、触控高度与减弱动效', () => {
+  const file = './doufa/build_guide_advisor.css';
+  const css = breakpointStyles(file);
+  const root = '.wd-build-guide-advisor';
+  expect(css[root]).toMatchObject({
+    contain: 'layout style',
+    'container-type': 'inline-size',
+    'min-height': '44px',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css[root + ' button strong']['min-width']).toBe('0');
+  expect(css[root + ' button:focus-visible'].outline).toContain('solid');
+  for (const [suffix, width] of [
+    ['-columns', 440],
+    ['-list', 900],
+  ]) {
+    const wide = breakpointStyles(file, 'container', `(min-width: ${width}px)`);
+    expect(css[root + suffix]['grid-template-columns']).toBe('minmax(0, 1fr)');
+    expect(wide[root + suffix]['grid-template-columns']).toBe(
+      'repeat(2, minmax(0, 1fr))',
+    );
+  }
+  const reduced = breakpointStyles(
+    file,
+    'media',
+    '(prefers-reduced-motion: reduce)',
+  );
+  expect(reduced[root + ' button svg'].transition).toBe('none');
+  for (const { color, background } of Object.values(css)) {
+    if (color) expect(['var(--wd-ink)', 'var(--wd-ink-2)']).toContain(color);
+    if (background)
+      expect(['var(--wd-paper)', 'var(--wd-paper-2)']).toContain(background);
+  }
+  expectPaperContrast(() => []);
+});

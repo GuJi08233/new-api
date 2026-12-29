@@ -584,15 +584,11 @@ export const evaluateBuildArchetypes = (hero, rules = BUILD_GUIDE_RULES) => {
     };
   });
   const best = evaluations.reduce(
-    (winner, item, index) =>
-      !winner ||
-      item.percent > winner.percent ||
-      (item.percent === winner.percent && index < winner.index)
-        ? { item, index }
-        : winner,
+    (winner, item) =>
+      !winner || item.percent > winner.percent ? item : winner,
     null,
   );
-  if (best) evaluations[best.index].recommended = true;
+  if (best) best.recommended = true;
   return evaluations;
 };
 

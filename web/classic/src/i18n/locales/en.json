@@ -24238,6 +24238,14 @@
     "games.wendao.pillBalance.loading": "Checking the scales…",
     "games.wendao.pillBalance.retry": "Result unconfirmed. Refresh or retry.",
     "games.wendao.pillBalance.refresh": "Refresh scales",
-    "games.wendao.pillBalance.full": "Make room for 10 cultivation and 6 herbs, then refresh."
+    "games.wendao.pillBalance.full": "Make room for 10 cultivation and 6 herbs, then refresh.",
+    "games.wendao.buildGuideAdvisor.title": "Build priorities",
+    "games.wendao.buildGuideAdvisor.intro": "For each path, see up to three unmet requirements with the most weight in your match score. These suggestions use your current snapshot and leave your build unchanged.",
+    "games.wendao.buildGuideAdvisor.next": "Next priorities",
+    "games.wendao.buildGuideAdvisor.met": "Already met",
+    "games.wendao.buildGuideAdvisor.allComplete": "You meet every requirement for this path.",
+    "games.wendao.buildGuideAdvisor.none": "No requirements met yet.",
+    "games.wendao.buildGuideAdvisor.unavailable": "This build snapshot could not be evaluated.",
+    "games.wendao.buildGuideAdvisor.priority": "Priority {{n}}"
   }
 }
