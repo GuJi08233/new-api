@@ -19,9 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 
 import {
   BEAST_BATTLE_BONDS,
+  BEAST_CULTIVATION_BONDS,
   BEAST_KINDS,
+  BEAST_STAGE_LEVELS,
+  beastBondsView,
   currentBeastBonds,
-  fallbackBeastBonds,
 } from './beast_advisor';
 
 const CULTIVATION_EFFECTS = ['cultivate_pct', 'travel_pct', 'feed_exp_pct'];
@@ -79,16 +81,34 @@ function denseList(value, read, limit = BEAST_KINDS.length) {
   return list;
 }
 
-function cultivationBonus(source, read) {
+function cultivationBonus(source, read, rule) {
   if (!isRecord(source)) return null;
-  const bonus = {};
+  const bonus = Object.create(null);
   for (const key of CULTIVATION_EFFECTS) {
     const n = read(source, key);
     if (n === undefined) continue;
     if (!within(n, 100)) return null;
     if (n) bonus[key] = n;
   }
+  if (rule) {
+    const [effect] = Object.keys(rule.bonus);
+    if (!bonus[effect] || Object.keys(bonus).length !== 1) return null;
+  }
   return bonus;
+}
+
+function requiredKinds(source, read, rule) {
+  const raw = read(source, 'required_kinds');
+  if (raw === undefined) return [];
+  if (!rule || !Object.hasOwn(rule, 'required_kinds')) return null;
+  const kinds = denseList(raw, read);
+  if (
+    !kinds ||
+    kinds.length !== rule.required_kinds.length ||
+    !rule.required_kinds.every((kind) => kinds.includes(kind))
+  )
+    return null;
+  return kinds;
 }
 
 // The existing scroll needs these fields even while the advisor is closed.
@@ -143,40 +163,51 @@ export function readBeastBondsSnapshot(hero, info) {
     }
     if (seen.has(id)) continue;
     seen.add(id);
-    const beast = { id, kind, hatch, stage, awaken, bond, hatched: !hatch };
-    if (!list?.length) {
-      beast.level = read(raw, 'level');
-      beast.aptitude = read(raw, 'aptitude');
-      if (
-        (beast.level !== undefined && !within(beast.level, 30)) ||
-        (beast.aptitude !== undefined && !within(beast.aptitude, 5))
-      )
-        valid = false;
+    const level = list?.length ? undefined : read(raw, 'level');
+    const aptitude = list?.length ? undefined : read(raw, 'aptitude');
+    if (
+      (level !== undefined &&
+        (!within(level, BEAST_STAGE_LEVELS[stage ?? 0]) ||
+          (!hatch && !level))) ||
+      (aptitude !== undefined &&
+        (!within(aptitude, 5) || (!hatch && !aptitude)))
+    ) {
+      valid = false;
+      continue;
     }
-    beasts.push(beast);
+    beasts.push({
+      id,
+      kind,
+      hatch,
+      stage: stage ?? 0,
+      awaken,
+      bond,
+      hatched: !hatch,
+    });
   }
 
   const bonds = [];
   const ids = new Set();
   for (const raw of list ?? []) {
     const id = read(raw, 'id');
-    const kinds = read(raw, 'required_kinds');
-    const required = kinds === undefined ? [] : denseList(kinds, read);
     const progress = read(raw, 'progress');
     const target = read(raw, 'target');
     const unlocked = read(raw, 'unlocked');
-    const active = unlocked === undefined ? read(raw, 'active') : undefined;
+    const active = read(raw, 'active');
+    const rawBonus = read(raw, 'bonus');
+    const rules =
+      unlocked === undefined ? BEAST_BATTLE_BONDS : BEAST_CULTIVATION_BONDS;
+    const rule = rules.find((item) => item.id === id);
+    const required = requiredKinds(raw, read, rule);
     if (
       !isRecord(raw) ||
-      typeof id !== 'string' ||
-      !/^[a-z][a-z_]*$/.test(id) ||
+      !rule ||
       ids.has(id) ||
-      (kinds !== undefined && !required?.length) ||
-      !required?.every((kind) => BEAST_KINDS.includes(kind)) ||
-      new Set(required).size !== required.length ||
-      !within(target, BEAST_KINDS.length) ||
-      !target ||
+      !required ||
+      target !== rule.target ||
       !within(progress, target) ||
+      (unlocked !== undefined && active !== undefined) ||
+      (unlocked === undefined && rawBonus !== undefined) ||
       (unlocked === undefined ? active : unlocked) !== (progress === target)
     ) {
       valid = false;
@@ -185,9 +216,7 @@ export function readBeastBondsSnapshot(hero, info) {
     ids.add(id);
     const summary = read(raw, 'summary');
     const bonus =
-      unlocked === undefined
-        ? null
-        : cultivationBonus(read(raw, 'bonus'), read);
+      unlocked === undefined ? null : cultivationBonus(rawBonus, read, rule);
     bonds.push({
       id,
       progress,
@@ -202,14 +231,21 @@ export function readBeastBondsSnapshot(hero, info) {
 
   let data;
   if (list?.length) {
-    const owned =
-      read(view, 'current_owned_count') ?? read(view, 'owned_count');
+    const current = read(view, 'current_owned_count');
+    const owned = current === undefined ? read(view, 'owned_count') : current;
     const total = read(view, 'total_count');
+    if (
+      (owned !== undefined && !within(owned, BEAST_KINDS.length)) ||
+      (total !== undefined && total !== BEAST_KINDS.length) ||
+      (current === 0 &&
+        bonds.some((row) => row.unlocked !== undefined && row.progress > 0))
+    )
+      valid = false;
     data = {
       bonds,
       dex,
       summary: cultivationBonus(read(view, 'summary'), read),
-      owned_count: within(owned, BEAST_KINDS.length) ? owned : 0,
+      current_owned_count: within(owned, BEAST_KINDS.length) ? owned : 0,
       total_count: within(total, BEAST_KINDS.length) ? total : 0,
     };
   } else {
@@ -222,28 +258,34 @@ export function readBeastBondsSnapshot(hero, info) {
     )
       valid = false;
     const specs = [];
-    for (const rule of rules ?? []) {
-      const id = read(rule, 'id');
-      const raw = read(rule, 'bonus');
+    for (const spec of rules ?? []) {
+      const id = read(spec, 'id');
+      const raw = read(spec, 'bonus');
       // Older catalogs only published combat mods.
-      if (raw === undefined) continue;
-      const bonus = cultivationBonus(raw, read);
       if (
-        !isRecord(rule) ||
-        typeof id !== 'string' ||
+        raw === undefined &&
+        isRecord(spec) &&
+        BEAST_BATTLE_BONDS.some((item) => item.id === id) &&
+        isRecord(read(spec, 'mods'))
+      )
+        continue;
+      const rule = BEAST_CULTIVATION_BONDS.find((item) => item.id === id);
+      const target = read(spec, 'target');
+      const bonus = cultivationBonus(raw, read, rule);
+      if (
+        !isRecord(spec) ||
+        !rule ||
+        (target !== undefined && target !== rule.target) ||
+        !requiredKinds(spec, read, rule) ||
         !bonus ||
-        !Object.keys(bonus).length ||
-        specs.some((spec) => spec.id === id)
+        specs.some((item) => item.id === id)
       ) {
         valid = false;
         continue;
       }
       specs.push({ id, bonus });
     }
-    data = fallbackBeastBonds(
-      { beasts, beast_dex: dex },
-      { beast_bonds: { bonds: specs } },
-    );
+    data = beastBondsView(beasts, dex, { bonds: specs });
   }
   return {
     data,
@@ -304,7 +346,11 @@ export function deriveBeastBondsAdvisor(
   const { valid, beasts, dex, bonds, data, hasDex, hasRoster } = snapshot;
   if (!valid) return null;
   const ids = snapshot.activeIds();
-  if (!ids?.every((id) => BEAST_BATTLE_BONDS.some((rule) => rule.id === id)))
+  if (
+    !ids?.every((id) => BEAST_BATTLE_BONDS.some((rule) => rule.id === id)) ||
+    new Set(ids).size !== ids.length ||
+    (ids.includes('element_full') && !ids.includes('element_trio'))
+  )
     return null;
   if (!hasDex && !hasRoster && !bonds.length && !ids.length) return null;
 
@@ -313,6 +359,10 @@ export function deriveBeastBondsAdvisor(
   const legacy = bonds.filter((row) => row.unlocked === undefined);
   const live = bonds.filter((row) => row.unlocked !== undefined);
   if (legacy.length && live.length) return null;
+  // A partial combat summary can include released species. Only a dex or
+  // a legacy roster with no such summary can supply the other missing kinds.
+  const canInferHistory =
+    hasDex || (hasRoster && !ids.length && !legacy.length);
   const hatched = beasts.filter((beast) => beast.hatched);
   const tiers = Object.assign(Object.create(null), dex);
   for (const { kind, stage } of hatched) {
@@ -331,47 +381,34 @@ export function deriveBeastBondsAdvisor(
     );
     const known = Math.min(target, pool.length - candidates.length);
     const row = legacy.find((item) => item.id === id);
-    if (row && row.target !== target) return null;
     const progress = ids.includes(id)
       ? target
       : Math.max(known, row?.progress ?? 0);
-    if (!hasDex && !hasRoster && !row && !progress) continue;
+    if ((row && row.progress !== progress) || (hasDex && known !== progress))
+      return null;
+    if (!canInferHistory && !row && progress < target) continue;
     permanent.push({
       id,
       progress,
       target,
       gap: target - progress,
       bonus: { ...mods, power_pct },
-      candidates: known === progress ? candidates : [],
+      candidates: canInferHistory && known === progress ? candidates : [],
     });
   }
 
   const current = [];
   const rules = currentBeastBonds(hatched);
   for (const rule of rules) {
-    const { id, target, required_kinds } = rule;
+    const { id, target } = rule;
     const row = live.find((item) => item.id === id);
     if (!row && !hasRoster) continue;
-    if (row && row.target !== target) return null;
-    const required = row?.required_kinds;
-    if (
-      required?.length &&
-      (required.length !== required_kinds.length ||
-        !required_kinds.every((kind) => required.includes(kind)))
-    )
-      return null;
     const progress = row?.progress ?? rule.progress;
     let bonus = rule.bonus;
     if (row) bonus = row.bonus;
     else if (!bonds.length)
       bonus = data.bonds.find((item) => item.id === id)?.bonus;
-    const [effect] = Object.keys(rule.bonus);
-    if (
-      !bonus ||
-      !Object.hasOwn(bonus, effect) ||
-      Object.keys(bonus).length !== 1
-    )
-      return null;
+    if (!bonus) return null;
     current.push({
       id,
       progress,
@@ -383,11 +420,6 @@ export function deriveBeastBondsAdvisor(
       slotLimit: target > MAX_SLOTS ? MAX_SLOTS : null,
     });
   }
-  if (
-    legacy.some((row) => !permanent.some((rule) => rule.id === row.id)) ||
-    live.some((row) => !current.some((rule) => rule.id === row.id))
-  )
-    return null;
   return {
     permanent: summarize(permanent, BEAST_BATTLE_BONDS.length),
     cultivation: summarize(current, rules.length),

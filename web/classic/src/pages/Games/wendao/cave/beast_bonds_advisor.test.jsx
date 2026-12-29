@@ -268,12 +268,24 @@ test('旧版 active 行与 active_ids 不重复叠加，也不激活洞府加成
     },
   });
   expect(permanent.total).toEqual({ power_pct: 20, vigor: 15, focus: 6 });
+  expect(permanent.priority).toHaveLength(1);
   expect(permanent.priority[0]).toMatchObject({
     id: 'sage_chorus',
     gap: 1,
     candidates: [],
   });
   expect(cultivation.total).toEqual({});
+});
+
+test('放生后只剩历史激活编号时，不把已集齐的三种五行灵兽推荐为从零重收', () => {
+  const report = advise({
+    beasts: [],
+    beast_bonds: { active_ids: ['element_trio'] },
+  });
+  expect(report.permanent.active).toEqual(['element_trio']);
+  expect(report.permanent.priority).toEqual([]);
+  expect(report.permanent.unstarted).toBe(0);
+  expect(report.cultivation.unstarted).toBe(6);
 });
 
 test('空快照、稀疏数组、继承字段、撤销代理和自相矛盾的羁绊均不出建议', () => {
@@ -310,6 +322,20 @@ test('空快照、稀疏数组、继承字段、撤销代理和自相矛盾的�
       ),
     },
     { beast_dex: dex, beast_bonds: { active_ids: new Array(2) } },
+    { beasts: [], beast_bonds: { active_ids: ['fox_aura', 'fox_aura'] } },
+    { beasts: [], beast_bonds: { active_ids: ['element_full'] } },
+    { beast_dex: { lu: 1 }, beast_bonds: { active_ids: ['fox_aura'] } },
+    {
+      beasts: [],
+      beast_bonds: {
+        active_ids: ['fox_aura'],
+        bonds: [{ id: 'fox_aura', active: false, progress: 0, target: 1 }],
+      },
+    },
+    {
+      beasts: [],
+      beast_bonds: { current_owned_count: 0, bonds: [trio] },
+    },
     { beasts: pair, beast_bonds: { bonds: [trio, , trio] } },
     ...[
       [trio, trio],
@@ -318,6 +344,16 @@ test('空快照、稀疏数组、继承字段、撤销代理和自相矛盾的�
       [{ ...trio, required_kinds: ['baihu', , 'gui'] }],
       [{ ...trio, required_kinds: ['baihu', 'lu', 'hu'] }],
       [{ ...trio, unlocked: true }],
+      [{ ...trio, active: true }],
+      [
+        {
+          id: 'fox_aura',
+          active: true,
+          progress: 1,
+          target: 1,
+          bonus: { travel_pct: 2 },
+        },
+      ],
       [{ ...trio, progress: 4 }],
       [{ ...trio, target: 5 }],
       [{ ...trio, bonus: { travel_pct: 7 } }],
@@ -353,6 +389,8 @@ test('畸形数值和强制类型转换不能补齐进度或产生奖励', () =>
       expect(advise({ beasts: [{ ...pair[0], [field]: n }] })).toBeNull();
     }
     expect(advise({ beast_dex: { hu: n } })).toBeNull();
+    for (const field of ['current_owned_count', 'owned_count', 'total_count'])
+      expect(advise({ beast_bonds: { bonds: [trio], [field]: n } })).toBeNull();
     for (const field of [
       { progress: n },
       { target: n },
@@ -374,6 +412,12 @@ test('旧版养成规则中的异常加成和数组空洞不回退为默认推�
   const hero = { beasts: [{ id: 1, kind: 'hu', level: 1, aptitude: 2 }] };
   for (const bonds of [
     new Array(2),
+    [{}],
+    [{ id: 'constructor', bonus: { travel_pct: 2 } }],
+    [{ id: 'fox_aura', bonus: { cultivate_pct: 9 } }],
+    [{ id: 'fox_aura', bonus: { travel_pct: 2, feed_exp_pct: 5 } }],
+    [{ id: 'fox_aura', target: Infinity, bonus: { travel_pct: 2 } }],
+    [{ ...trio, required_kinds: ['baihu', , 'gui'] }],
     [
       { id: 'fox_aura', bonus },
       { id: 'sacred_chorus', bonus },
@@ -383,6 +427,48 @@ test('旧版养成规则中的异常加成和数组空洞不回退为默认推�
     expect(advise(hero, { beast_bonds: { bonds } })).toBeNull();
   }
   expect(broken).toHaveBeenCalledTimes(1);
+});
+
+test('旧版画卷回填图鉴和累计奖励时不读取原型上的种类、属性或兽阶', () => {
+  const fox = Object.freeze(
+    Object.assign(Object.create(null), {
+      id: 1,
+      kind: 'hu',
+      level: 1,
+      aptitude: 2,
+    }),
+  );
+  const hero = Object.freeze(
+    Object.assign(Object.create(null), { beasts: Object.freeze([fox]) }),
+  );
+  const inherited = mock(() => {
+    throw Error('inherited');
+  });
+  for (const key of ['hu', 'travel_pct', 'focus', 'level', 'aptitude']) {
+    const previous = Object.getOwnPropertyDescriptor(Object.prototype, key);
+    let report;
+    try {
+      Object.defineProperty(Object.prototype, key, {
+        configurable: true,
+        get: inherited,
+      });
+      report = advise(hero);
+    } finally {
+      if (previous) Object.defineProperty(Object.prototype, key, previous);
+      else delete Object.prototype[key];
+    }
+    expect(report.permanent.total).toEqual({ focus: 6, power_pct: 10 });
+    expect(report.cultivation.total).toEqual({ travel_pct: 2 });
+    expect(inherited).not.toHaveBeenCalled();
+  }
+});
+
+test('未孵化能缺省等级，已孵化数据不能以零资质或越阶等级激活羁绊', () => {
+  const fox = { id: 1, kind: 'hu', stage: 0, level: 1, aptitude: 1 };
+  for (const invalid of [{ level: 0 }, { level: 11 }, { aptitude: 0 }])
+    expect(advise({ beasts: [{ ...fox, ...invalid }] })).toBeNull();
+  const egg = { ...fox, level: 0, hatch: 100 };
+  expect(advise({ beasts: [egg] }).permanent.active).toEqual([]);
 });
 
 let tree;
@@ -480,6 +566,29 @@ test('抛错的数组下标和顶层字段不崩溃，折叠和重开均不重�
   expect(fail).toHaveBeenCalledTimes(2);
 });
 
+test('简版兽苑与画卷共享在场计数，重新放生后不把历史羁绊当作洞府收益', async () => {
+  const i18n = await language('en');
+  const fox = Object.freeze({ id: 1, kind: 'hu' });
+  const beasts = Object.freeze([fox]);
+  render(i18n, <BeastBondsPanel hero={Object.freeze({ beasts })} />);
+  const scroll = tree.root.findByType('details');
+  const button = find('toggle');
+  const bonus = i18n.t('wendao.beastBonds.bonusTravel', { n: 2 });
+  toggle();
+  expect(text(scroll)).toContain(i18n.t('wendao.beastBonds.unlocked'));
+  expect(
+    text(find('report').findAllByProps({ className: 'wd-bba-total' })[1]),
+  ).toContain(bonus);
+  render(i18n, <BeastBondsPanel hero={{ beasts: [], beast_dex: { hu: 1 } }} />);
+  expect(find('toggle')).toBe(button);
+  expect(text(scroll)).not.toContain(i18n.t('wendao.beastBonds.unlocked'));
+  const totals = find('report').findAllByProps({ className: 'wd-bba-total' });
+  expect(text(totals[0])).toContain(
+    i18n.t('wendao.beastBonds.bond.fox_aura.name'),
+  );
+  expect(text(totals[1])).not.toContain(bonus);
+});
+
 test.each(['zh-CN', 'zh-TW', 'ja', 'en', 'fr', 'ru', 'vi'])(
   '%s 七语键位于保护区后，展开、刷新和满图鉴均无缺失翻译',
   async (lang) => {
@@ -533,6 +642,27 @@ test.each(['zh-CN', 'zh-TW', 'ja', 'en', 'fr', 'ru', 'vi'])(
     states.push(report());
     expect(states.join(' ')).not.toMatch(
       /wendao\.|[{}]|NaN|Infinity|undefined|\[object/,
+    );
+    const hero = {
+      beasts: [],
+      beast_bonds: {
+        bonds: [
+          { id: 'element_trio', active: false, progress: 2, target: 3 },
+          { id: 'sage_chorus', active: false, progress: 1, target: 2 },
+        ],
+      },
+    };
+    render(i18n, <BeastBondsPanel hero={hero} />);
+    expect(text(tree.root.findByProps({ className: 'cv-room-desc' }))).toBe(
+      i18n.t(prefix + 'scope'),
+    );
+    const scroll = text(tree.root.findByType('details'));
+    expect(scroll).toContain(i18n.t('圣兽齐鸣'));
+    expect(scroll).toContain(
+      i18n.t('games.wendao.beastSynergyAdvisor.anyThree'),
+    );
+    expect(scroll).not.toContain(
+      i18n.t('wendao.beastBonds.bond.element_trio.condition'),
     );
   },
 );
