@@ -138,6 +138,43 @@ func TestDailyPuzzleRejectsRollbackPastBeastLureProbe(t *testing.T) {
 	assert.ErrorIs(t, err, ErrStaleState)
 }
 
+func TestArchivedProbePreservesSaveAfterDailyReceiptExpiry(t *testing.T) {
+	const midnight = relicNow + 2*86400
+	const day = "2024-01-03"
+	for _, puzzle := range []string{"array_align", "tower_seal"} {
+		t.Run(puzzle, func(t *testing.T) {
+			s := relicFixture(t)
+			if puzzle == "array_align" {
+				v := s.ArrayAlignViewForDay(42, relicNow, relicDay)
+				require.NotNil(t, v)
+				_, _, err := s.ApplyArrayAlign(ArrayAlignAction{"first", relicDay, arrayAlignSolution(v.Initial)}, 42, relicNow, relicDay)
+				require.NoError(t, err)
+			} else {
+				_, _, err := s.ApplyTowerSeal(TowerSealAction{"first", relicDay, [][2]int{}}, 42, relicNow, relicDay)
+				require.NoError(t, err)
+			}
+			// 第三天试投清掉第一天的收据，回拨后普通操作又把试投挤入归档。
+			probe := BeastLureAction{"probe", day, BeastLureRecipe{0, 1, 2, 3}}
+			_, _, err := s.ApplyBeastLure(probe, false, 42, midnight, day)
+			require.NoError(t, err)
+			for i := range ReceiptKeep {
+				require.NoError(t, s.Admit(fmt.Sprintf("other-%d", i), "other", midnight-1))
+			}
+			raw, err := s.Encode()
+			require.NoError(t, err)
+			loaded, err := ParseSave(raw)
+			require.NoError(t, err)
+			require.Len(t, loaded.BeastLureArchive, 1)
+			assert.Nil(t, loaded.ArrayAlignViewForDay(42, midnight-1, "2024-01-02"))
+			assert.Nil(t, loaded.TowerSealViewForDay(42, midnight-1, "2024-01-02"))
+			_, _, err = loaded.ApplyBeastLure(probe, false, 42, midnight, day)
+			assert.ErrorIs(t, err, ErrReplayed)
+			assert.Equal(t, s.Sect.Res, loaded.Sect.Res)
+			assert.Equal(t, s.Hero.Exp, loaded.Hero.Exp)
+		})
+	}
+}
+
 // 普通操作的编号在 24 小时后可复用，昨日的每日玩法仍保留至 UTC 次日结束。
 func TestDailyPuzzlesRespectOrdinaryReceiptTTL(t *testing.T) {
 	const now = relicNow + ReceiptTTL

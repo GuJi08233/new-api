@@ -21,6 +21,7 @@ package controller
 
 import (
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -124,4 +125,28 @@ func TestWendaoDailyPuzzlePrivateSaveErrors(t *testing.T) {
 	require.NoError(t, p.env.db.Model(&model.GameSave{}).
 		Where("user_id = ? AND game = ?", p.user.Id, wendao.SaveKey).Update("data", `{"schema":23,"heart_lamp":{"head":X}}`).Error)
 	assert.Equal(t, want, p.call(http.MethodGet, lampPath, nil))
+}
+
+func TestWendaoSaveValidationErrorsStayPrivate(t *testing.T) {
+	owner := newRelicPlayer(t)
+	visitor := owner.env.player(0, gameTestIpB)
+	const visit = "/api/game/wendao/sect/garden/visit"
+	for _, tc := range []struct {
+		raw, message string
+	}{
+		{`{"schema":23,"hero":{"beasts":[{"id":1,"kind":"private-kind"}]}}`, i18n.MsgGamePlayFailed},
+		{`{"schema":23,"sect":{"disciples":[{"id":4711},{"id":4711}]}}`, i18n.MsgGamePlayFailed},
+		{`{"schema":23,"array_align":{}}`, i18n.MsgGameWendaoStaleState},
+	} {
+		require.NoError(t, owner.env.db.Model(&model.GameSave{}).
+			Where("user_id = ? AND game = ?", owner.user.Id, wendao.SaveKey).Update("data", tc.raw).Error)
+		want := map[string]any{"success": false, "message": i18n.Translate(i18n.LangEn, tc.message)}
+		assert.Equal(t, want, owner.call(http.MethodGet, "/api/game/wendao", nil))
+		assert.Equal(t, want, owner.call(http.MethodPost, lampProbePath, map[string]any{"request_id": "probe", "expected_day": relicUTC}))
+		assert.Equal(t, want, visitor.call(http.MethodGet, visit+"?user_id="+strconv.Itoa(owner.user.Id), nil))
+		assert.Equal(t, want, visitor.call(http.MethodPost, visit, map[string]any{"user_id": owner.user.Id, "kind": "water", "index": 0}))
+		saved, err := model.GetGameSave(owner.user.Id, wendao.SaveKey)
+		require.NoError(t, err)
+		assert.Equal(t, tc.raw, saved)
+	}
 }
