@@ -142,6 +142,8 @@ import MentorTeachingPanel from '../sect/MentorTeachingPanel';
 import MentorAdvisorPanel from '../sect/MentorAdvisorPanel';
 import * as mentorAdvisor from '../sect/mentor_advisor';
 import ArrayAlignCard from '../sect/ArrayAlignCard';
+import BellChimeCard from '../sect/BellChimeCard';
+import * as bellChime from '../sect/bell_chime';
 import { UserContext } from '../../../context/User';
 import * as arrayAlign from '../sect/array_align';
 import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
@@ -5411,6 +5413,91 @@ test('灵礼顾问折叠零派生，展开后心跳零重绘，库存、额度�
     act(() => tree.update(page(initial)));
     clock.tick();
     expect(derive).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('宗门晨钟折叠零派生与请求，展开后每秒心跳零重绘且只读一次盘面', async () => {
+  const clock = testClock();
+  const render = spyOn(BellChimeCard, 'type');
+  const derive = spyOn(bellChime, 'replayBellChime');
+  let reads = 0;
+  const get = async () => {
+    reads++;
+    return {
+      data: {
+        day: '2026-12-25',
+        initial: [1, 0, 1, 0, 2],
+        par: 4,
+        done: false,
+        solves: 0,
+        milestones: [1, 5, 15].map((at) => ({ at, lit: false })),
+      },
+    };
+  };
+  const post = async () => ({ data: {} });
+  const onRefresh = async () => true;
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <BellChimeCard
+          now={now}
+          sect={{ founded: true }}
+          busy={false}
+          get={get}
+          post={post}
+          onRefresh={onRefresh}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <UserContext.Provider value={[]}>
+              <Parent />
+            </UserContext.Provider>
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({ className: 'sc-bell-chime-toggle' });
+    expect(reads).toBe(0);
+    expect(derive).not.toHaveBeenCalled();
+    render.mockClear();
+    clock.tick(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    expect(reads).toBe(0);
+    expect(
+      tree.root.findAllByProps({ className: 'sc-bell-chime-ring' }),
+    ).toHaveLength(0);
+    render.mockClear();
+    await act(async () => toggle.props.onClick());
+    expect(reads).toBe(1);
+    expect(derive).toHaveBeenCalled();
+    derive.mockClear();
+    const board = tree.root.findByProps({ className: 'sc-bell-chime-ring' });
+    const before = board.props;
+    for (let i = 0; i < 3; i += 1) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000002 + i),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).not.toHaveBeenCalled();
+      expect(board.props).toBe(before);
+      expect(reads).toBe(1);
+    }
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

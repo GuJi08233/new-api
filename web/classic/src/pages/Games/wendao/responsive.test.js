@@ -318,3 +318,48 @@ test('长列表隔离布局，离屏逐行跳过并记住实际高度', () => {
     );
   }
 });
+
+test('晨钟按钮至少 44px，明暗两色的禁用文字及音阶符号对比度至少 4.5:1', () => {
+  const css = breakpointStyles('../sect/bell_chime.css');
+  for (const selector of [
+    '.sc-bell-chime button',
+    '.sc-bell-chime .sc-bell-chime-toggle',
+    '.sc-bell-chime .sc-bell-chime-strike',
+    '.sc-bell-chime-controls button',
+    '.sc-bell-chime-session > button',
+  ]) {
+    expect(css[selector]['min-height'], selector).toMatch(/^\d+px$/);
+    expect(
+      parseInt(css[selector]['min-height'], 10),
+      selector,
+    ).toBeGreaterThanOrEqual(44);
+  }
+  expect(css['.sc-bell-chime button:disabled'].opacity).toBe('1');
+  const palettes = Object.values(css).filter((style) => style['--chime-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    const luminance = (variable) => {
+      const hex = palette[variable.slice(4, -1)];
+      expect(hex).toMatch(/^#[\da-f]{6}$/i);
+      const [r, g, b] = hex
+        .slice(1)
+        .match(/../g)
+        .map((pair) => {
+          const c = parseInt(pair, 16) / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const background = css['.sc-bell-chime button'].background;
+    expect(css['.sc-bell-chime-strike text'].fill).toBe(background);
+    for (const color of [
+      css['.sc-bell-chime button:disabled:not([data-note])'].color,
+      ...[0, 1, 2].map((n) => css[`.sc-bell-chime [data-note='${n}']`].color),
+    ]) {
+      const a = luminance(color);
+      const b = luminance(background);
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      expect(ratio, color).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});

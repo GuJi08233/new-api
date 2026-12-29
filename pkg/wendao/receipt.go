@@ -75,10 +75,11 @@ type Receipt struct {
 	HeartLamp             *HeartLampReport      `json:"heart_lamp,omitempty"`
 	HeartLampEvents       []Ev                  `json:"heart_lamp_events,omitempty"`
 	HeartLampMAC          string                `json:"heart_lamp_mac,omitempty"`
-	// 四象护阵、九宫封印和八卦轮转各自签入手顺、实收与事件。
+	// 四象护阵、九宫封印、八卦轮转和宗门晨钟各自签入手顺、实收与事件。
 	TribulationWard *TribulationWardReport `json:"tribulation_ward,omitempty"`
 	TowerSeal       *TowerSealReport       `json:"tower_seal,omitempty"`
 	ArrayAlign      *ArrayAlignReport      `json:"array_align,omitempty"`
+	BellChime       *BellChimeReport       `json:"bell_chime,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
@@ -169,6 +170,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.TowerSealArchive = append(s.TowerSealArchive, *r)
 	case r.ArrayAlign != nil:
 		s.ArrayAlignArchive = append(s.ArrayAlignArchive, *r)
+	case r.BellChime != nil:
+		s.BellChimeArchive = append(s.BellChimeArchive, *r)
 	case r.TalismanSeal != nil:
 		s.TalismanSealArchive = append(s.TalismanSealArchive, *r)
 	case r.StarObservatory != nil:
@@ -191,7 +194,7 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 		&s.VeinBreathArchive, &s.SteleCipherArchive, &s.RealmCompassArchive, &s.GardenBrewArchive,
 		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive,
 		&s.SpiritGraftArchive, &s.HeartLampArchive, &s.BeastLureArchive, &s.TribulationWardArchive,
-		&s.TowerSealArchive, &s.ArrayAlignArchive,
+		&s.TowerSealArchive, &s.ArrayAlignArchive, &s.BellChimeArchive,
 	}
 }
 

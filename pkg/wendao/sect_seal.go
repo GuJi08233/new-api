@@ -1,0 +1,295 @@
+package wendao
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/tidwall/gjson"
+)
+
+// 八卦轮转和晨钟共用道印、实收和两日收据链。字段顺序也是已有签名的一部分。
+const (
+	sectSealTopStone = 36
+	sectSealTopRep   = 12
+	sectSealTopExp   = 30
+)
+
+type sectSealReward struct {
+	Stone int     `json:"stone"`
+	Rep   int     `json:"rep"`
+	Exp   float64 `json:"exp"`
+}
+
+type sectSealState struct {
+	Day    string `json:"day"`
+	Solves int    `json:"solves"`
+	Head   string `json:"head"`
+	MAC    string `json:"mac"`
+}
+
+func (s sectSealState) payload() string { return fmt.Sprintf("%s:%d:%s", s.Day, s.Solves, s.Head) }
+
+type sectSealReport[A, B any] struct {
+	Action   A              `json:"action"`
+	Initial  B              `json:"initial"`
+	Solves   int            `json:"solves"`
+	Previous string         `json:"previous,omitempty"`
+	Reward   sectSealReward `json:"reward"`
+	Events   []Ev           `json:"events,omitempty"`
+	MAC      string         `json:"mac"`
+}
+
+func (r *Receipt) sectSealDigest() (string, error) {
+	data, err := common.Marshal(r)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+type sectSealLedger[A any, B [3]int | [5]int] struct {
+	save         *Save
+	name         string
+	state        *sectSealState
+	archive      *[]Receipt
+	report       func(*Receipt) *sectSealReport[A, B]
+	validReceipt func(Receipt) bool
+}
+
+func validSectSealMAC(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+func hasSectSealField(item gjson.Result, name string) bool {
+	found := false
+	item.ForEach(func(k, _ gjson.Result) bool {
+		found = strings.EqualFold(k.Str, name)
+		return !found
+	})
+	return found
+}
+
+func (ledger sectSealLedger[A, B]) validEnvelope(data string) bool {
+	seen := make(map[string]bool)
+	if !utf8.ValidString(data) {
+		return false
+	}
+	valid := true
+	gjson.Parse(data).ForEach(func(key, value gjson.Result) bool {
+		name := strings.ToLower(strings.ReplaceAll(key.Str, "ſ", "s"))
+		if name != ledger.name && name != "receipts" && !strings.HasSuffix(name, "_archive") {
+			return true
+		}
+		if seen[name] || name != key.Str {
+			valid = false
+			return false
+		}
+		seen[name] = true
+		switch name {
+		case ledger.name:
+			state := ledger.state
+			if state == nil || !validRelicFields(value, "day", "solves", "head", "mac") || state.Solves <= 0 ||
+				!validSectSealMAC(state.Head) || !validSectSealMAC(state.MAC) {
+				valid = false
+				return false
+			}
+			_, err := time.Parse(time.DateOnly, state.Day)
+			valid = err == nil
+		case ledger.name + "_archive":
+			valid = ledger.state != nil && value.IsArray() && ledger.validReceipts(value, *ledger.archive, true)
+		case "receipts":
+			valid = value.Type == gjson.Null && ledger.state == nil || value.IsArray() && ledger.validReceipts(value, ledger.save.Receipts, false)
+		default:
+			value.ForEach(func(_, item gjson.Result) bool {
+				valid = !hasSectSealField(item, ledger.name)
+				return valid
+			})
+		}
+		return valid
+	})
+	if !valid {
+		return false
+	}
+	_, ok := ledger.receipts()
+	return ok
+}
+
+func (ledger sectSealLedger[A, B]) validReceipts(raw gjson.Result, list []Receipt, archive bool) bool {
+	items := raw.Array()
+	if len(items) != len(list) {
+		return false
+	}
+	// 八卦轮转旧档按解码后的修为数值验签。晨钟另要求原文为整数，避免小数舍入后与实收相同。
+	strictExp := ledger.name == "bell_chime"
+	for i, item := range items {
+		r := &list[i]
+		report := ledger.report(r)
+		if report == nil {
+			if archive || hasSectSealField(item, ledger.name) {
+				return false
+			}
+			continue
+		}
+		body := item.Get(ledger.name)
+		reward := body.Get("reward")
+		exp := reward.Get("exp")
+		// 固定数组解码会截断多余元素、为缺项和 null 补零。
+		initial := body.Get("initial")
+		phases := initial.Array()
+		if !initial.IsArray() || len(phases) != len(report.Initial) {
+			return false
+		}
+		for _, phase := range phases {
+			if phase.Type != gjson.Number || phase.Raw == "-0" {
+				return false
+			}
+		}
+		if ledger.state == nil || !item.Get("at").Exists() || !validRelicFields(item, "id", "sum", "at", ledger.name) ||
+			!validRelicFields(body, "action", "initial", "solves", "previous", "reward", "events", "mac") ||
+			!validRelicFields(body.Get("action"), "request_id", "expected_day", "moves") ||
+			!validRelicFields(reward, "stone", "rep", "exp") || !exp.Exists() || (strictExp && exp.Raw != fmt.Sprint(report.Reward.Exp)) ||
+			!validSectSealMAC(report.MAC) ||
+			(report.Previous != "" && !validSectSealMAC(report.Previous)) ||
+			body.Get("previous").Exists() != (report.Previous != "") || !ledger.validReceipt(*r) {
+			return false
+		}
+		events := body.Get("events").Array()
+		if len(events) != len(report.Events) {
+			return false
+		}
+		for j, event := range events {
+			ev := report.Events[j]
+			if !validRelicFields(event, "k", "s", "n", "exp") || event.Get("s").Exists() != (ev.S != "") ||
+				event.Get("n").Exists() != (ev.N != 0) || event.Get("exp").Exists() != (ev.Exp != 0) ||
+				(strictExp && ev.Exp != 0 && event.Get("exp").Raw != fmt.Sprint(ev.Exp)) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (ledger sectSealLedger[A, B]) receipts() ([]*Receipt, bool) {
+	sv := ledger.save
+	state := ledger.state
+	if state != nil && (sv.Sect == nil || sv.Hero == nil) {
+		return nil, false
+	}
+	ids := make(map[string]bool)
+	var chain []*Receipt
+	var head string
+	for index, list := range [][]Receipt{*ledger.archive, sv.Receipts} {
+		for i := range list {
+			r := &list[i]
+			report := ledger.report(r)
+			if index == 1 && report == nil {
+				continue
+			}
+			if report == nil || state == nil || ids[r.Id] || len(chain) >= 2 ||
+				r.At < 0 || r.At < sv.Sect.Created || r.At > sv.Hero.Last {
+				return nil, false
+			}
+			if len(chain) > 0 {
+				prev := chain[len(chain)-1]
+				if r.At/86400 != prev.At/86400+1 || report.Solves != ledger.report(prev).Solves+1 || report.Previous != head {
+					return nil, false
+				}
+			}
+			digest, err := r.sectSealDigest()
+			if err != nil {
+				return nil, false
+			}
+			head = digest
+			ids[r.Id] = true
+			chain = append(chain, r)
+		}
+	}
+	for i := range sv.Receipts {
+		if r := &sv.Receipts[i]; ids[r.Id] && ledger.report(r) == nil {
+			return nil, false
+		}
+	}
+	for _, archive := range sv.dailyReceiptArchives() {
+		if archive == ledger.archive {
+			continue
+		}
+		for i := range *archive {
+			if r := &(*archive)[i]; ids[r.Id] || ledger.report(r) != nil {
+				return nil, false
+			}
+		}
+	}
+	// 仅在存档时间确已跨过保留窗口时，才允许缺少道印指向的收据或前驱。
+	if state != nil {
+		asOf := max(sv.Seen, sv.Hero.Last, sv.Sect.Last)
+		for i := range sv.Receipts {
+			asOf = max(asOf, sv.Receipts[i].At)
+		}
+		day, err := time.Parse(time.DateOnly, state.Day)
+		if err != nil || day.Unix() > sv.Hero.Last || int64(state.Solves) > day.Unix()/86400-sv.Sect.Created/86400+1 ||
+			(len(chain) == 0 && asOf/86400 <= day.Unix()/86400+1) ||
+			(len(chain) == 1 && asOf/86400 <= day.Unix()/86400 && ledger.report(chain[0]).Previous != "") {
+			return nil, false
+		}
+	}
+	if len(chain) > 0 {
+		last := chain[len(chain)-1]
+		if time.Unix(last.At, 0).UTC().Format(time.DateOnly) != state.Day || ledger.report(last).Solves != state.Solves || head != state.Head {
+			return nil, false
+		}
+	}
+	return chain, true
+}
+
+func (sv *Save) sectSealAvailable(gameDay string) bool {
+	h, res := sv.Hero, sv.Sect.Res
+	week, _ := WeekOf(gameDay)
+	if week == "" || h.Day > gameDay || sv.dailyAheadOf(gameDay) || h.Tower.aheadOf(week) ||
+		(h.Weekly != nil && h.Weekly.Week > week) || res.Stone < 0 || res.Ore < 0 || res.Herb < 0 || res.Rep < 0 ||
+		h.Realm < 0 || h.Realm > MaxRealm || h.Layer < 1 || h.Layer > MaxLayer || !(h.Exp >= 0 && h.Exp <= ExpNeed(h.Realm, h.Layer)) {
+		return false
+	}
+	return true
+}
+
+func (sv *Save) sectSealFull(now int64) bool {
+	// 闭关先于奖励结算。只在副本上推进修为，容量不足时不动收据、时间或资源。
+	preview := *sv.Hero
+	preview.tick(sv.Sect, now)
+	top := Cost{Stone: sectSealTopStone, Rep: sectSealTopRep}
+	return top.cappedByStock(sv.Sect.Res) != top || !(preview.expCapacity() >= sectSealTopExp)
+}
+
+func (reward sectSealReward) matches(events []Ev) bool {
+	gains := []Ev{
+		{K: "res", S: "stone", N: reward.Stone},
+		{K: "res", S: "rep", N: reward.Rep},
+		{K: "hero_exp", N: int(reward.Exp), Exp: reward.Exp},
+	}
+	n := len(events) - len(gains)
+	return n >= 0 && validHeroSettlement(events[:n]) && slices.Equal(events[n:], gains)
+}
+
+func (sv *Save) grantSectSealReward(reward sectSealReward, now int64, gameDay string) ([]Ev, error) {
+	events, err := sv.HeroApply(HeroAction{Type: "sync"}, now, gameDay, 0)
+	if err != nil {
+		return nil, err
+	}
+	if !(sv.Hero.expCapacity() >= reward.Exp) {
+		return nil, ErrItemLimit
+	}
+	events = append(events, sv.Hero.addExp(reward.Exp)...)
+	events = append(events, sv.Sect.gain(Cost{Stone: reward.Stone, Rep: reward.Rep})...)
+	return append(events, Ev{K: "hero_exp", N: int(reward.Exp), Exp: reward.Exp}), nil
+}

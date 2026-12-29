@@ -2,7 +2,6 @@ package wendao
 
 import (
 	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"slices"
@@ -14,12 +13,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-const (
-	arrayAlignMaxSteps = 10
-	arrayAlignTopStone = 36
-	arrayAlignTopRep   = 12
-	arrayAlignTopExp   = 30
-)
+const arrayAlignMaxSteps = 10
 
 // ArrayAlignMove is one turn of one of the three coupled eyes. Dir is +1 or -1.
 type ArrayAlignMove struct {
@@ -162,11 +156,9 @@ func (a ArrayAlignAction) sum() (string, error) {
 	}{"array_align", a})
 }
 
-type ArrayAlignReward struct {
-	Stone int     `json:"stone"`
-	Rep   int     `json:"rep"`
-	Exp   float64 `json:"exp"`
-}
+type ArrayAlignReward = sectSealReward
+type ArrayAlignState = sectSealState
+type ArrayAlignReport = sectSealReport[ArrayAlignAction, [3]int]
 
 type ArrayAlignResult struct {
 	Final  [3]int           `json:"final"`
@@ -184,7 +176,7 @@ func arrayAlignResult(initial [3]int, opt int, moves []ArrayAlignMove) ArrayAlig
 	// 三个阵眼的净步数模 8 唯一。多走的步数只能成对抵消。
 	switch len(moves) - opt {
 	case 0:
-		result.Tier, result.Reward = "supreme", ArrayAlignReward{arrayAlignTopStone, arrayAlignTopRep, arrayAlignTopExp}
+		result.Tier, result.Reward = "supreme", ArrayAlignReward{sectSealTopStone, sectSealTopRep, sectSealTopExp}
 	case 2:
 		result.Tier, result.Reward = "refined", ArrayAlignReward{24, 8, 20}
 	case 4:
@@ -193,40 +185,12 @@ func arrayAlignResult(initial [3]int, opt int, moves []ArrayAlignMove) ArrayAlig
 	return result
 }
 
-type ArrayAlignState struct {
-	Day    string `json:"day"`
-	Solves int    `json:"solves"`
-	Head   string `json:"head"`
-	MAC    string `json:"mac"`
-}
-
-func (s ArrayAlignState) payload() string { return fmt.Sprintf("%s:%d:%s", s.Day, s.Solves, s.Head) }
-
-type ArrayAlignReport struct {
-	Action   ArrayAlignAction `json:"action"`
-	Initial  [3]int           `json:"initial"`
-	Solves   int              `json:"solves"`
-	Previous string           `json:"previous,omitempty"`
-	Reward   ArrayAlignReward `json:"reward"`
-	Events   []Ev             `json:"events,omitempty"`
-	MAC      string           `json:"mac"`
-}
-
 func (r Receipt) arrayAlignPayload() (string, error) {
 	report := *r.ArrayAlign
 	report.MAC = ""
 	r.ArrayAlign = &report
 	data, err := common.Marshal(r)
 	return string(data), err
-}
-
-func (r *Receipt) arrayAlignDigest() (string, error) {
-	data, err := common.Marshal(r)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:]), nil
 }
 
 type ArrayAlignView struct {
@@ -265,116 +229,16 @@ func hasArrayAlignKey(data string) bool {
 	}
 }
 
-func validArrayAlignMAC(value string) bool {
-	if len(value) != 64 {
-		return false
+func (sv *Save) arrayAlignLedger() sectSealLedger[ArrayAlignAction, [3]int] {
+	return sectSealLedger[ArrayAlignAction, [3]int]{
+		save: sv, name: "array_align", state: sv.ArrayAlign, archive: &sv.ArrayAlignArchive,
+		report:       func(r *Receipt) *ArrayAlignReport { return r.ArrayAlign },
+		validReceipt: func(r Receipt) bool { return r.arrayAlignView() != nil },
 	}
-	_, err := hex.DecodeString(value)
-	return err == nil
-}
-
-func hasArrayAlignField(item gjson.Result) bool {
-	found := false
-	item.ForEach(func(k, _ gjson.Result) bool {
-		found = strings.EqualFold(k.Str, "array_align")
-		return !found
-	})
-	return found
 }
 
 func (sv *Save) validArrayAlignEnvelope(data string) bool {
-	seen := make(map[string]bool)
-	if !utf8.ValidString(data) {
-		return false
-	}
-	valid := true
-	gjson.Parse(data).ForEach(func(key, value gjson.Result) bool {
-		name := strings.ToLower(strings.ReplaceAll(key.Str, "ſ", "s"))
-		if name != "array_align" && name != "array_align_archive" && name != "receipts" && !strings.HasSuffix(name, "_archive") {
-			return true
-		}
-		if seen[name] || name != key.Str {
-			valid = false
-			return false
-		}
-		seen[name] = true
-		switch name {
-		case "array_align":
-			state := sv.ArrayAlign
-			if state == nil || !validRelicFields(value, "day", "solves", "head", "mac") || state.Solves <= 0 ||
-				!validArrayAlignMAC(state.Head) || !validArrayAlignMAC(state.MAC) {
-				valid = false
-				return false
-			}
-			_, err := time.Parse(time.DateOnly, state.Day)
-			valid = err == nil
-		case "array_align_archive":
-			valid = sv.ArrayAlign != nil && value.IsArray() && sv.validArrayAlignReceipts(value, sv.ArrayAlignArchive, true)
-		case "receipts":
-			valid = value.Type == gjson.Null && sv.ArrayAlign == nil || value.IsArray() && sv.validArrayAlignReceipts(value, sv.Receipts, false)
-		default:
-			value.ForEach(func(_, item gjson.Result) bool {
-				valid = !hasArrayAlignField(item)
-				return valid
-			})
-		}
-		return valid
-	})
-	if !valid {
-		return false
-	}
-	_, ok := sv.arrayAlignReceipts()
-	return ok
-}
-
-func (sv *Save) validArrayAlignReceipts(raw gjson.Result, list []Receipt, archive bool) bool {
-	items := raw.Array()
-	if len(items) != len(list) {
-		return false
-	}
-	for i, item := range items {
-		r := &list[i]
-		report := r.ArrayAlign
-		if report == nil {
-			if archive || hasArrayAlignField(item) {
-				return false
-			}
-			continue
-		}
-		body := item.Get("array_align")
-		reward := body.Get("reward")
-		// 固定数组解码会截断多余元素、为缺项和 null 补零。
-		initial := body.Get("initial")
-		phases := initial.Array()
-		if !initial.IsArray() || len(phases) != 3 {
-			return false
-		}
-		for _, phase := range phases {
-			if phase.Type != gjson.Number || phase.Raw == "-0" {
-				return false
-			}
-		}
-		if sv.ArrayAlign == nil || !item.Get("at").Exists() || !validRelicFields(item, "id", "sum", "at", "array_align") ||
-			!validRelicFields(body, "action", "initial", "solves", "previous", "reward", "events", "mac") ||
-			!validRelicFields(body.Get("action"), "request_id", "expected_day", "moves") ||
-			!validRelicFields(reward, "stone", "rep", "exp") || !reward.Get("exp").Exists() || !validArrayAlignMAC(report.MAC) ||
-			(report.Previous != "" && !validArrayAlignMAC(report.Previous)) ||
-			body.Get("previous").Exists() != (report.Previous != "") || r.arrayAlignView() == nil {
-			return false
-		}
-		events := body.Get("events").Array()
-		if len(events) != len(report.Events) {
-			return false
-		}
-		for j, event := range events {
-			ev := report.Events[j]
-			if !validRelicFields(event, "k", "s", "n", "exp") || event.Get("s").Exists() != (ev.S != "") ||
-				event.Get("n").Exists() != (ev.N != 0) || event.Get("exp").Exists() != (ev.Exp != 0) {
-				return false
-			}
-		}
-	}
-	return true
+	return sv.arrayAlignLedger().validEnvelope(data)
 }
 
 func (r Receipt) arrayAlignView() *ArrayAlignView {
@@ -397,13 +261,7 @@ func (r Receipt) arrayAlignView() *ArrayAlignView {
 	if sum, err := a.sum(); err != nil || sum != r.Sum {
 		return nil
 	}
-	gains := []Ev{
-		{K: "res", S: "stone", N: report.Reward.Stone},
-		{K: "res", S: "rep", N: report.Reward.Rep},
-		{K: "hero_exp", N: int(report.Reward.Exp), Exp: report.Reward.Exp},
-	}
-	n := len(report.Events) - len(gains)
-	if n < 0 || !validHeroSettlement(report.Events[:n]) || !slices.Equal(report.Events[n:], gains) {
+	if !report.Reward.matches(report.Events) {
 		return nil
 	}
 	v := newArrayAlignView(a.ExpectedDay, report.Solves, report.Initial, opt)
@@ -411,89 +269,12 @@ func (r Receipt) arrayAlignView() *ArrayAlignView {
 	return v
 }
 
-func (sv *Save) arrayAlignReceipts() ([]*Receipt, bool) {
-	state := sv.ArrayAlign
-	if state != nil && (sv.Sect == nil || sv.Hero == nil) {
-		return nil, false
-	}
-	ids := make(map[string]bool)
-	var chain []*Receipt
-	var head string
-	for index, list := range [][]Receipt{sv.ArrayAlignArchive, sv.Receipts} {
-		for i := range list {
-			r := &list[i]
-			if index == 1 && r.ArrayAlign == nil {
-				continue
-			}
-			if r.ArrayAlign == nil || state == nil || ids[r.Id] || len(chain) >= 2 ||
-				r.At < 0 || r.At < sv.Sect.Created || r.At > sv.Hero.Last {
-				return nil, false
-			}
-			if len(chain) > 0 {
-				prev := chain[len(chain)-1]
-				if r.At/86400 != prev.At/86400+1 || r.ArrayAlign.Solves != prev.ArrayAlign.Solves+1 || r.ArrayAlign.Previous != head {
-					return nil, false
-				}
-			}
-			digest, err := r.arrayAlignDigest()
-			if err != nil {
-				return nil, false
-			}
-			head = digest
-			ids[r.Id] = true
-			chain = append(chain, r)
-		}
-	}
-	for i := range sv.Receipts {
-		if r := &sv.Receipts[i]; ids[r.Id] && r.ArrayAlign == nil {
-			return nil, false
-		}
-	}
-	for _, archive := range sv.dailyReceiptArchives() {
-		if archive == &sv.ArrayAlignArchive {
-			continue
-		}
-		for i := range *archive {
-			if r := &(*archive)[i]; ids[r.Id] || r.ArrayAlign != nil {
-				return nil, false
-			}
-		}
-	}
-	// 仅在存档时间确已跨过保留窗口时，才允许缺少道印指向的收据或前驱。
-	if state != nil {
-		asOf := max(sv.Seen, sv.Hero.Last, sv.Sect.Last)
-		for i := range sv.Receipts {
-			asOf = max(asOf, sv.Receipts[i].At)
-		}
-		day, err := time.Parse(time.DateOnly, state.Day)
-		if err != nil || day.Unix() > sv.Hero.Last || int64(state.Solves) > day.Unix()/86400-sv.Sect.Created/86400+1 ||
-			(len(chain) == 0 && asOf/86400 <= day.Unix()/86400+1) ||
-			(len(chain) == 1 && asOf/86400 <= day.Unix()/86400 && chain[0].ArrayAlign.Previous != "") {
-			return nil, false
-		}
-	}
-	if len(chain) > 0 {
-		last := chain[len(chain)-1].ArrayAlign
-		if last.Action.ExpectedDay != state.Day || last.Solves != state.Solves || head != state.Head {
-			return nil, false
-		}
-	}
-	return chain, true
-}
-
 func (sv *Save) ArrayAlignViewForDay(userID int, now int64, gameDay string) *ArrayAlignView {
 	return sv.arrayAlignViewForDay(userID, now, gameDay, loadArrayAlignKeys())
 }
 
 func (sv *Save) arrayAlignViewForDay(userID int, now int64, gameDay string, keys arrayAlignKeyList) *ArrayAlignView {
-	if sv == nil || sv.Hero == nil || sv.Sect == nil || len(keys) == 0 {
-		return nil
-	}
-	h, res := sv.Hero, sv.Sect.Res
-	week, _ := WeekOf(gameDay)
-	if week == "" || h.Day > gameDay || sv.dailyAheadOf(gameDay) || h.Tower.aheadOf(week) ||
-		(h.Weekly != nil && h.Weekly.Week > week) || res.Stone < 0 || res.Ore < 0 || res.Herb < 0 || res.Rep < 0 ||
-		h.Realm < 0 || h.Realm > MaxRealm || h.Layer < 1 || h.Layer > MaxLayer || !(h.Exp >= 0 && h.Exp <= ExpNeed(h.Realm, h.Layer)) {
+	if sv == nil || sv.Hero == nil || sv.Sect == nil || len(keys) == 0 || !sv.sectSealAvailable(gameDay) {
 		return nil
 	}
 	state := sv.ArrayAlign
@@ -508,7 +289,7 @@ func (sv *Save) arrayAlignViewForDay(userID int, now int64, gameDay string, keys
 	if day == "" {
 		return nil
 	}
-	chain, ok := sv.arrayAlignReceipts()
+	chain, ok := sv.arrayAlignLedger().receipts()
 	if !ok {
 		return nil
 	}
@@ -538,11 +319,7 @@ func (sv *Save) arrayAlignViewForDay(userID int, now int64, gameDay string, keys
 	if last == yesterday {
 		v.History = latest
 	}
-	// 闭关先于奖励结算。只在副本上推进修为，容量不足时不动收据、时间或资源。
-	preview := *h
-	preview.tick(sv.Sect, now)
-	top := Cost{Stone: arrayAlignTopStone, Rep: arrayAlignTopRep}
-	v.Full = top.cappedByStock(res) != top || !(preview.expCapacity() >= arrayAlignTopExp)
+	v.Full = sv.sectSealFull(now)
 	return v
 }
 
@@ -592,19 +369,12 @@ func (sv *Save) ApplyArrayAlign(a ArrayAlignAction, userID int, now int64, gameD
 		}
 		return nil, nil, err
 	}
-	events, err := sv.HeroApply(HeroAction{Type: "sync"}, now, gameDay, 0)
+	events, err := sv.grantSectSealReward(result.Reward, now, gameDay)
 	if err != nil {
 		return nil, nil, err
 	}
-	reward := result.Reward
-	if !(sv.Hero.expCapacity() >= reward.Exp) {
-		return nil, nil, ErrItemLimit
-	}
-	events = append(events, sv.Hero.addExp(reward.Exp)...)
-	events = append(events, sv.Sect.gain(Cost{Stone: reward.Stone, Rep: reward.Rep})...)
-	events = append(events, Ev{K: "hero_exp", N: int(reward.Exp), Exp: reward.Exp})
 	a.Moves = slices.Clone(a.Moves)
-	report := &ArrayAlignReport{Action: a, Initial: v.Initial, Solves: v.Solves + 1, Reward: reward, Events: slices.Clone(events)}
+	report := &ArrayAlignReport{Action: a, Initial: v.Initial, Solves: v.Solves + 1, Reward: result.Reward, Events: slices.Clone(events)}
 	if v.History != nil {
 		report.Previous = sv.ArrayAlign.Head
 	}
@@ -615,7 +385,7 @@ func (sv *Save) ApplyArrayAlign(a ArrayAlignAction, userID int, now int64, gameD
 		return nil, nil, err
 	}
 	report.MAC = arrayAlignMAC(keys[0], userID, "receipt", payload)
-	head, err := r.arrayAlignDigest()
+	head, err := r.sectSealDigest()
 	if err != nil {
 		return nil, nil, err
 	}

@@ -36,6 +36,7 @@ import { WendaoSuspense } from '../wendao/shell';
 import { manualEventSentence } from './manual';
 import OfficersPanel from './OfficersPanel';
 import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
+import BellChimeCard from './BellChimeCard';
 import SpiritSpringCard from './SpiritSpringCard';
 import PatrolBountyCard from './PatrolBountyCard';
 import SectThemePanel from './SectThemePanel';
@@ -217,6 +218,7 @@ const Overview = ({
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
       <SectEconomyPanel sect={sect} outposts={outposts} />
       <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
+      <BellChimeCard sect={sect} busy={busy} onRefresh={onArrayRefresh} />
       <SpiritSpringCard sect={sect} busy={busy} act={act} />
       <PatrolBountyCard
         sect={sect}

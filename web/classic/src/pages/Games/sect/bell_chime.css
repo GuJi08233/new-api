@@ -1,0 +1,237 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-bell-chime {
+  --chime-paper: #fffbf1;
+  --chime-ink: #292b33;
+  --chime-bronze: #77440c;
+  --chime-muted: #515362;
+  --chime-yu: #594295;
+  --chime-shang: #8c3637;
+  --chime-gong: #116058;
+  --chime-line: #ccad7c;
+  contain: layout style;
+  margin: 0.85rem 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--chime-ink);
+  border: 1px solid var(--chime-line);
+  border-radius: 14px;
+  background: var(--chime-paper);
+}
+:is(html.dark, body.dark, body[theme-mode='dark']) .sc-bell-chime {
+  --chime-paper: #1c2532;
+  --chime-ink: #fff5e0;
+  --chime-bronze: #ffca77;
+  --chime-muted: #c3ccda;
+  --chime-yu: #c8b9ff;
+  --chime-shang: #ffb3ad;
+  --chime-gong: #81dfc9;
+  --chime-line: #a2875a;
+}
+.sc-bell-chime button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+  color: var(--chime-ink);
+  background: var(--chime-paper);
+  padding: 0.45rem 0.7rem;
+  border-radius: 9px;
+  border: 1px solid var(--chime-line);
+  cursor: pointer;
+}
+.sc-bell-chime button:enabled:hover {
+  border-color: currentColor;
+}
+.sc-bell-chime button:disabled {
+  opacity: 1;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.sc-bell-chime button:disabled:not([data-note]) {
+  color: var(--chime-muted);
+}
+.sc-bell-chime button:focus-visible {
+  outline: 3px solid var(--chime-ink);
+  outline-offset: 2px;
+}
+.sc-bell-chime .sc-bell-chime-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  gap: 0.1rem 0.7rem;
+  padding: 0.65rem 0.9rem;
+  text-align: start;
+  border: 0;
+  border-radius: inherit;
+}
+.sc-bell-chime-toggle > svg,
+.sc-bell-chime-toggle > span:last-child {
+  color: var(--chime-bronze);
+  grid-row: 1 / 3;
+}
+.sc-bell-chime-toggle > span:last-child {
+  grid-column: 3;
+  font-size: 1.25rem;
+}
+.sc-bell-chime-toggle strong + span {
+  font-size: 0.875rem;
+  color: var(--chime-muted);
+}
+.sc-bell-chime-session {
+  border-top: 1px solid var(--chime-line);
+  padding: 0.85rem;
+  line-height: 1.55;
+}
+.sc-bell-chime-session p {
+  margin: 0 0 0.65rem;
+}
+.sc-bell-chime-session > button {
+  min-height: 44px;
+}
+.sc-bell-chime-legend,
+.sc-bell-chime-metrics,
+.sc-bell-chime-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem 0.65rem;
+}
+.sc-bell-chime [data-note='0'] {
+  color: var(--chime-yu);
+}
+.sc-bell-chime [data-note='1'] {
+  color: var(--chime-shang);
+}
+.sc-bell-chime [data-note='2'] {
+  color: var(--chime-gong);
+}
+.sc-bell-chime-ring {
+  position: relative;
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  margin: 0.35rem auto;
+  display: grid;
+  place-items: center;
+  color: var(--chime-bronze);
+}
+.sc-bell-chime-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--chime-line);
+  pointer-events: none;
+}
+.sc-bell-chime-ring > strong {
+  font-size: clamp(1rem, 5vw, 1.3rem);
+  font-variant-numeric: tabular-nums;
+}
+.sc-bell-chime .sc-bell-chime-strike {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 25%;
+  aspect-ratio: 1;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  touch-action: manipulation;
+  transition: box-shadow 0.15s ease;
+}
+.sc-bell-chime-strike svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke: #563207;
+  transition: transform 0.15s ease;
+  transform-origin: 50% 12%;
+}
+.sc-bell-chime-strike text {
+  fill: var(--chime-paper);
+}
+.sc-bell-chime-strike:enabled:hover,
+.sc-bell-chime-strike:enabled:focus-visible {
+  box-shadow: 0 0 0 3px var(--chime-line);
+}
+.sc-bell-chime-strike:enabled:active svg {
+  transform: rotate(9deg);
+}
+.sc-bell-chime-metrics {
+  font-variant-numeric: tabular-nums;
+}
+.sc-bell-chime-controls {
+  margin: 0.75rem 0;
+}
+.sc-bell-chime-controls button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  flex: 1 1 auto;
+}
+.sc-bell-chime-controls button svg {
+  flex-shrink: 0;
+}
+.sc-bell-chime-controls .sc-bell-chime-submit:enabled {
+  background: var(--chime-gong);
+  color: var(--chime-paper);
+  border-color: var(--chime-gong);
+}
+.sc-bell-chime-session .sc-bell-chime-tier {
+  text-align: center;
+  color: var(--chime-bronze);
+  margin-bottom: 0;
+}
+.sc-bell-chime-result {
+  display: grid;
+  gap: 0.2rem;
+}
+.sc-bell-chime-result strong {
+  color: var(--chime-gong);
+}
+.sc-bell-chime-history,
+.sc-bell-chime-marks {
+  margin-top: 0.65rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--chime-line);
+  color: var(--chime-muted);
+}
+@media (max-width: 420px) {
+  .sc-bell-chime-controls .sc-bell-chime-submit {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-bell-chime .sc-bell-chime-strike,
+  .sc-bell-chime-strike svg {
+    transition: none;
+  }
+  .sc-bell-chime-strike:enabled:active svg {
+    transform: none;
+  }
+}

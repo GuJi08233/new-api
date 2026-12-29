@@ -19,13 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { USER_DATA_EVENT } from '../../../../helpers/data';
 import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
 
 const dayMs = 86400000;
 
-// 四象、九宫与八卦共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
+// 四象、九宫、八卦与晨钟共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
 export function useDailySeal(
-  { userId, get, post, onRefresh, pending, confirmed },
+  { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch },
   puzzle,
   retry,
 ) {
@@ -40,7 +41,7 @@ export function useDailySeal(
   const [expired, setExpired] = useState(false);
   const [epoch, setEpoch] = useState(() => Math.floor(Date.now() / dayMs));
   const session = useRef(null);
-  const expiredDay = useRef('');
+  const mountEpoch = useRef(epoch);
   // 翻译函数可以随渲染或语言切换而改变，不能因此中断提交、重建锁或循环读盘。
   const callbacks = useRef({ t, onRefresh });
   useLayoutEffect(() => {
@@ -53,6 +54,13 @@ export function useDailySeal(
     const { signal } = abort;
     const config = { signal, timeout: 15000 };
     const expires = (epoch + 1) * dayMs;
+    // 初次读盘以服务器日期为准。观察到 UTC 换日后，即使首读未完成或卡片曾折叠，
+    // 也要等服务器切日才能重新开盘。
+    if (firstOpenEpoch) firstOpenEpoch.current ??= epoch;
+    const minimumDay =
+      epoch > (firstOpenEpoch?.current ?? mountEpoch.current)
+        ? new Date(epoch * dayMs).toISOString().slice(0, 10)
+        : '';
     const path = '/api/game/wendao/' + puzzle.slug;
     const channel = 'wendao:' + puzzle.slug + ':' + userId;
     let locked = false;
@@ -74,11 +82,6 @@ export function useDailySeal(
       const now = Date.now();
       if (now >= expires) {
         abort.abort();
-        // 客户端可能比服务器先过 UTC 零点。保留昨日战报，但不能重新开放旧盘。
-        const last = confirmed.current?.day;
-        if (last && last < new Date(now).toISOString().slice(0, 10)) {
-          expiredDay.current = last;
-        }
         setView((prev) => (prev?.done ? prev : (prev?.history ?? null)));
         setEpoch(Math.floor(now / dayMs));
         return false;
@@ -108,6 +111,7 @@ export function useDailySeal(
               path + (puzzle.submitPath ?? '/settle'),
               body,
               config,
+              active,
             );
             if (!active(response)) return;
             const result = response?.data?.[puzzle.result];
@@ -128,10 +132,10 @@ export function useDailySeal(
         }
         if (!active()) return;
         if (!next) {
-          const response = await get(path, callbacks.current.t, config);
+          const response = await get(path, callbacks.current.t, config, active);
           if (!active(response)) return;
           next = response?.data;
-          if (!puzzle.validate(next, start) || next.day <= expiredDay.current) {
+          if (!puzzle.validate(next, start) || next.day < minimumDay) {
             setError('retry');
             return;
           }
@@ -183,6 +187,7 @@ export function useDailySeal(
     session.current = run;
     refresh();
     globalThis.window?.addEventListener?.('storage', onStorage);
+    globalThis.window?.addEventListener?.(USER_DATA_EVENT, active);
     globalThis.window?.addEventListener?.('online', refresh);
     globalThis.document?.addEventListener?.('visibilitychange', active);
     return () => {
@@ -190,10 +195,21 @@ export function useDailySeal(
       clearTimeout(timer);
       session.current = null;
       globalThis.window?.removeEventListener?.('storage', onStorage);
+      globalThis.window?.removeEventListener?.(USER_DATA_EVENT, active);
       globalThis.window?.removeEventListener?.('online', refresh);
       globalThis.document?.removeEventListener?.('visibilitychange', active);
     };
-  }, [epoch, expired, get, post, pending, confirmed, userId, puzzle]);
+  }, [
+    epoch,
+    expired,
+    get,
+    post,
+    pending,
+    confirmed,
+    firstOpenEpoch,
+    userId,
+    puzzle,
+  ]);
 
   return {
     view,

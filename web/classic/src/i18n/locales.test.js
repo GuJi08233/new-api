@@ -13706,3 +13706,41 @@ test('R31-EO 幻形顾问七语位于受保护的 63 键之后，插值与字形
     }
   }
 });
+
+test('R31-EM 宗门晨钟七语覆盖音阶、交互与战报，保留原游戏区块和占位符', () => {
+  const prefix = 'games.wendao.bellChime.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/BellChimeCard.jsx'),
+    'utf8',
+  );
+  const expected = [
+    ...new Set([...source.matchAll(/'games\.wendao\.bellChime\.[\w.]+'/g)]
+      .map(([literal]) => literal.slice(1, -1))),
+    ...['supreme', 'refined', 'steady'].map((tier) => prefix + 'tier.' + tier),
+  ];
+  expect(expected).toHaveLength(28);
+  const { translation: cn } = readLocale('zh-CN').data;
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys.toSorted(), lang).toEqual(expected.toSorted());
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(interpolationMultiset(cn[key]));
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).toBeTruthy();
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(/[门钟调谐领赏点设邻宫铜从顺时针为达销请齐鸣绕余长实灵声听间计确认]/u);
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

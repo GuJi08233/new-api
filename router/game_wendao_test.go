@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWendaoArrayAlignRoutesRequireLogin(t *testing.T) {
+func TestWendaoArrayAlignAndBellChimeRoutesRequireLogin(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	engine := gin.New()
 	engine.Use(sessions.Sessions("session", cookie.NewStore([]byte("array-align-test-cookie"))))
@@ -25,6 +25,9 @@ func TestWendaoArrayAlignRoutesRequireLogin(t *testing.T) {
 		{http.MethodGet, "/api/game/wendao/array-align"},
 		{http.MethodPost, "/api/game/wendao/array-align"},
 		{http.MethodPost, "/api/game/wendao/array-align/solve"},
+		{http.MethodGet, "/api/game/wendao/bell-chime"},
+		{http.MethodPost, "/api/game/wendao/bell-chime"},
+		{http.MethodPost, "/api/game/wendao/bell-chime/solve"},
 	} {
 		req := httptest.NewRequest(route.method, route.path, nil)
 		rec := httptest.NewRecorder()

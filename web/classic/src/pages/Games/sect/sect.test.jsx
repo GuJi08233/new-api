@@ -3272,6 +3272,30 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('宗门概览展示折叠的晨钟并沿用主角同步回调', () => {
+    const syncTravelHero = mock();
+    const { value } = makeShell({ syncTravelHero });
+    let tree;
+    try {
+      act(() => {
+        tree = create(wrap(<Sect />, value));
+      });
+      const overview = tree.root.findByProps({ className: 'sc-overview' });
+      const toggle = overview.findByProps({ className: 'sc-bell-chime-toggle' });
+      expect(toggle.props['aria-expanded']).toBe(false);
+      expect(
+        overview.findAllByProps({ className: 'sc-bell-chime-ring' }),
+      ).toHaveLength(0);
+      expect(
+        overview
+          .findAllByProps({ onRefresh: syncTravelHero })
+          .some((node) => node.findAllByType('button').includes(toggle)),
+      ).toBe(true);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
   test('护山大阵面板挂载八卦轮转卡片且折叠时不发请求', () => {
     const get = mock();
     const post = mock();

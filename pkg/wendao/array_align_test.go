@@ -211,6 +211,28 @@ func TestArrayAlignSaveSchemaSignedHistoryAndRotation(t *testing.T) {
 	assert.Equal(t, 2, fourth.Solves)
 }
 
+func TestArrayAlignSaveAcceptsLegacyExpNumbers(t *testing.T) {
+	s := relicFixture(t)
+	v := s.ArrayAlignViewForDay(42, relicNow, relicDay)
+	require.NotNil(t, v)
+	a := ArrayAlignAction{"legacy", relicDay, arrayAlignSolution(v.Initial)}
+	want, events, err := s.ApplyArrayAlign(a, 42, relicNow, relicDay)
+	require.NoError(t, err)
+	raw, err := s.Encode()
+	require.NoError(t, err)
+	// 旧版按解码后的 float64 生成签名，JSON 数字的等价写法不应使旧档失效。
+	for _, alt := range []string{"30.0", "3e1"} {
+		legacy := strings.ReplaceAll(raw, `"exp":30}`, `"exp":`+alt+"}")
+		require.NotEqual(t, raw, legacy)
+		parsed, err := ParseSave(legacy)
+		require.NoError(t, err)
+		got, replay, err := parsed.ApplyArrayAlign(a, 42, relicNow, relicDay)
+		require.ErrorIs(t, err, ErrReplayed)
+		assert.Equal(t, want, got)
+		assert.Equal(t, events, replay)
+	}
+}
+
 func TestArrayAlignInvalidProgressCannotSettle(t *testing.T) {
 	s := relicFixture(t)
 	start := s.ArrayAlignViewForDay(42, relicNow, relicDay)
@@ -231,21 +253,21 @@ func TestArrayAlignInvalidProgressCannotSettle(t *testing.T) {
 	assert.Nil(t, s.ArrayAlignViewForDay(42, relicNow, relicDay))
 }
 
-func TestDailyReceiptArchivesRetainAllEighteenThroughNextUTCDate(t *testing.T) {
+func TestDailyReceiptArchivesRetainAllNineteenThroughNextUTCDate(t *testing.T) {
 	s := &Save{}
 	reports := []Receipt{
 		{ArenaDrill: &ArenaDrillState{}}, {RelicDig: &RelicDigState{}}, {TalismanSeal: &TalismanSealState{}}, {PillRefine: &PillRefineResult{}},
 		{VeinBreath: &VeinBreathReport{}}, {SteleCipher: &SteleCipherResult{}}, {RealmCompass: &RealmCompassResult{}}, {GardenBrew: &GardenBrewResult{}},
 		{ForgeTemper: &ForgeTemperResult{}}, {StarObservatory: &StarObservatoryState{}}, {MarketAppraise: &MarketAppraiseResult{}}, {MeridianFlow: &MeridianFlowState{}},
 		{SpiritGraft: &SpiritGraftReport{}}, {HeartLamp: &HeartLampReport{}}, {BeastLure: &BeastLureReport{}}, {TribulationWard: &TribulationWardReport{}},
-		{TowerSeal: &TowerSealReport{}}, {ArrayAlign: &ArrayAlignReport{}},
+		{TowerSeal: &TowerSealReport{}}, {ArrayAlign: &ArrayAlignReport{}}, {BellChime: &BellChimeReport{}},
 	}
 	for i := range reports {
 		reports[i].Id, reports[i].At, reports[i].Sum = strconv.Itoa(i), relicNow, "original"
 	}
 	s.Receipts = reports
 	require.NoError(t, s.Admit("tomorrow", "new", relicNow+86400))
-	require.Len(t, s.dailyReceiptArchives(), 18)
+	require.Len(t, s.dailyReceiptArchives(), 19)
 	for _, archive := range s.dailyReceiptArchives() {
 		require.Len(t, *archive, 1)
 	}
