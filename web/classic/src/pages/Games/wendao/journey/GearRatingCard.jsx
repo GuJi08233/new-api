@@ -26,19 +26,16 @@ import {
   ownGearField,
 } from '../cave/text';
 import GearRatingAdvisorPanel from './GearRatingAdvisorPanel';
+import {
+  gearRatingRecommendation,
+  gearRatingTier,
+} from './gear_rating_advisor';
 import './gear_rating.css';
 
 const BUILD_KEYS = ['burst', 'ward', 'flow'];
 // Snapshot identity is stable across StrictMode renders and build toggles.
 // The weak reader caches failed reads too, without retaining old snapshots.
 const readRating = gearSnapshotReader(null);
-const RECOMMENDATION_KEYS = [
-  'equip_empty_slot',
-  'complete_2pc_set',
-  'complete_4pc_set',
-  'upgrade_lowest_slot',
-  'all_optimal',
-];
 
 function meterValue(value, cap = 100) {
   return Math.max(0, Math.min(cap, gearInteger(value)));
@@ -63,12 +60,15 @@ const GearRatingCard = React.memo(function GearRatingCard(props) {
     [rating],
   );
   const score = meterValue(value.score);
-  const grade = ['S', 'A', 'B', 'C'].includes(value.grade) ? value.grade : 'C';
+  const grade = gearRatingTier(value.score)?.grade ?? 'C';
+  const recommendation = gearRatingRecommendation(
+    value.score,
+    value.equipped_slots,
+    value.best_set_pieces,
+    value.affix_coverage,
+  );
   const equippedSlots = meterValue(value.equipped_slots, 4);
   const bestSetPieces = meterValue(value.best_set_pieces, 4);
-  const recommendation = RECOMMENDATION_KEYS.includes(value.recommendation)
-    ? value.recommendation
-    : 'equip_empty_slot';
   const buildsByKey = useMemo(() => {
     if (!expanded) return null;
     const rows = gearRows(
@@ -143,13 +143,15 @@ const GearRatingCard = React.memo(function GearRatingCard(props) {
         </span>
       </div>
 
-      <p
-        className='gear-rating-recommendation'
-        data-testid='gear-rating-recommendation'
-      >
-        <span aria-hidden='true'>✦</span>
-        {t(`wendao.gearRating.recommendation.${recommendation}`)}
-      </p>
+      {recommendation && value.recommendation === recommendation && (
+        <p
+          className='gear-rating-recommendation'
+          data-testid='gear-rating-recommendation'
+        >
+          <span aria-hidden='true'>✦</span>
+          {t(`wendao.gearRating.recommendation.${recommendation}`)}
+        </p>
+      )}
 
       <GearRatingAdvisorPanel rating={value} />
 

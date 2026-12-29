@@ -88,11 +88,20 @@ function ratingGains(score, slots, pieces, coverage) {
   return { gains: Object.freeze(gains), missing: Object.freeze(missing) };
 }
 
-export function deriveGearRatingAdvisor(rating) {
-  const score = ownGearField(rating, 'score');
-  const slots = ownGearField(rating, 'equipped_slots');
-  const pieces = ownGearField(rating, 'best_set_pieces');
-  const coverage = ownGearField(rating, 'affix_coverage');
+// A compact card can still show the right grade from the score alone.
+const tiers = [
+  Object.freeze({ grade: 'C', nextGrade: 'B', target: 50 }),
+  Object.freeze({ grade: 'B', nextGrade: 'A', target: 75 }),
+  Object.freeze({ grade: 'A', nextGrade: 'S', target: 90 }),
+  Object.freeze({ grade: 'S', nextGrade: null, target: 100 }),
+];
+
+export function gearRatingTier(score) {
+  if (!within(score, 100)) return null;
+  return tiers.find((tier) => score < tier.target || !tier.nextGrade);
+}
+
+export function gearRatingRecommendation(score, slots, pieces, coverage) {
   if (
     !within(score, 100) ||
     !within(slots, SLOTS) ||
@@ -101,6 +110,28 @@ export function deriveGearRatingAdvisor(rating) {
     (!slots && (score || coverage))
   )
     return null;
+
+  if (!slots) return 'equip_empty_slot';
+  if (pieces < 2) return 'complete_2pc_set';
+  if (pieces < SLOTS) return 'complete_4pc_set';
+  if (score === 100 && coverage === 100) return 'all_optimal';
+  return 'upgrade_lowest_slot';
+}
+
+export function deriveGearRatingAdvisor(rating) {
+  const score = ownGearField(rating, 'score');
+  const slots = ownGearField(rating, 'equipped_slots');
+  const pieces = ownGearField(rating, 'best_set_pieces');
+  const coverage = ownGearField(rating, 'affix_coverage');
+  const tier = gearRatingTier(score);
+  const expected = gearRatingRecommendation(score, slots, pieces, coverage);
+  if (!tier || !expected) return null;
+  // Compact snapshots can omit labels. Unreadable or contradictory labels
+  // must not produce a goal that disagrees with the visible rating.
+  const grade = ownGearField(rating, 'grade', null);
+  const recommendation = ownGearField(rating, 'recommendation', null);
+  if (grade !== undefined && grade !== tier.grade) return null;
+  if (recommendation !== undefined && recommendation !== expected) return null;
 
   const estimate = slots ? ratingGains(score, slots, pieces, coverage) : null;
   if (slots && !estimate) return null;
@@ -125,17 +156,9 @@ export function deriveGearRatingAdvisor(rating) {
     }
   }
 
-  const [nextGrade, target] =
-    score < 50
-      ? ['B', 50]
-      : score < 75
-        ? ['A', 75]
-        : score < 90
-          ? ['S', 90]
-          : [null, 100];
   return Object.freeze({
-    nextGrade,
-    gap: target - score,
+    nextGrade: tier.nextGrade,
+    gap: tier.target - score,
     empty: SLOTS - slots,
     coverage,
     nextSet,

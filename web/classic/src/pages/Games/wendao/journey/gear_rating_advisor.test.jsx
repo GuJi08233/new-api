@@ -157,6 +157,8 @@ test('缺失、继承、越界或无法同时满足评分和覆盖率的数据�
     { ...rating, score: NaN },
     { ...rating, score: Number.MAX_SAFE_INTEGER + 1 },
     { ...rating, score: 101 },
+    { ...rating, grade: 'S' },
+    { ...rating, recommendation: 'all_optimal' },
     { ...rating, equipped_slots: 5 },
     { ...rating, equipped_slots: 3 },
     { ...rating, best_set_pieces: -1 },
@@ -360,6 +362,35 @@ test('评分卡与顾问共享原始读数，流派对照独立展开，显示�
     i18n.t(prefix + 'unavailable'),
   );
   expect(tree.root.findAllByType('dl')).toHaveLength(0);
+});
+
+test('精简评分不假报 C 级或空槽，评级和建议冲突时不生成报告', () => {
+  render(<GearRatingCard rating={rating} />);
+  expect(find('grade').props.className).toContain('is-a');
+  expect(text(find('card'))).not.toContain(
+    i18n.t('wendao.gearRating.recommendation.equip_empty_slot'),
+  );
+  const toggle = find('advisor-toggle');
+  click(toggle);
+  expect(text(find('advisor-report'))).toContain('距 S 级还差 4 分');
+  const broken = mock(() => {
+    throw Error('missing grade');
+  });
+  for (const source of [
+    { ...rating, grade: 'S' },
+    { ...rating, recommendation: 'all_optimal' },
+    Object.defineProperty({ ...rating }, 'grade', { get: broken }),
+  ]) {
+    render(<GearRatingCard rating={source} />);
+    expect(find('advisor-toggle')).toBe(toggle);
+    expect(toggle.props['aria-expanded']).toBe(false);
+    click(toggle);
+    expect(text(find('advisor-report'))).toContain(
+      i18n.t(prefix + 'unavailable'),
+    );
+    expect(tree.root.findAllByType('dl')).toHaveLength(0);
+  }
+  expect(broken).toHaveBeenCalledTimes(1);
 });
 
 test('重开流派对照不重试坏读数，稀疏数组不使用原型行', () => {
