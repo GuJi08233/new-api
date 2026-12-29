@@ -21,65 +21,121 @@ import { gearAffixWeight } from '../cave/text';
 import { content, skillOf } from '../doufa/engine';
 
 // pkg/wendao/forge.go: a short rule response is not a lower level cap.
-const MAX_REFINE = 10;
+export const MAX_REFINE = 10;
 const EMPTY = Object.freeze([]);
-const list = (value) => (Array.isArray(value) ? value : EMPTY);
+const MAX_SNAPSHOT_ROWS = 4096;
+
+// A missing compact-map entry has a default. A broken accessor does not.
+function own(source, key, array = false) {
+  if (source === undefined) return undefined;
+  if (!source || typeof source !== 'object') return null;
+  try {
+    if (Array.isArray(source) !== array) return null;
+    return Object.hasOwn(source, key) ? source[key] : undefined;
+  } catch {
+    return null;
+  }
+}
+
+function list(value, invalid = EMPTY) {
+  if (value === undefined) return EMPTY;
+  const length = own(value, 'length', true);
+  return Number.isSafeInteger(length) &&
+    length >= 0 &&
+    length <= MAX_SNAPSHOT_ROWS
+    ? value
+    : invalid;
+}
+
 export const isTalismanId = (id) =>
   typeof id === 'string' &&
   /^[a-z][a-z0-9_]*$/.test(id) &&
-  id !== 'constructor';
+  id !== 'constructor' &&
+  id !== 'prototype';
 const amount = (n, fallback = 0) =>
   Number.isSafeInteger(n) && n >= 0 ? n : fallback;
 
 // Both the API snapshot and the component's flat props go through this
 // boundary. Retain stable rule/collection references, never the clock or hero.
 export function talismanView(input) {
-  const { hero, res, rare, rules, arms = hero?.arms, sects } = input ?? {};
-  const flat = hero || rules || arms || res || rare ? {} : (input ?? {});
-  const refine = rules?.refine;
+  const hero = own(input, 'hero');
+  const rules = own(input, 'rules');
+  const res = own(input, 'res');
+  const rare = own(input, 'rare');
+  const arms = own(input, 'arms') ?? own(hero, 'arms');
+  const sects = own(input, 'sects');
+  const flat =
+    input != null &&
+    hero === undefined &&
+    rules === undefined &&
+    !arms &&
+    !res &&
+    !rare;
+  const owner = flat ? input : hero;
+  const refine = flat ? input : own(rules, 'refine');
+  const path = flat ? input : own(hero, 'path');
+  const sheet = flat ? input : own(hero, 'sheet');
+  const loadout = flat ? input : own(arms, 'loadout');
+  const forgeCosts = flat
+    ? own(input, 'forgeCosts')
+    : own(own(own(rules, 'cave'), 'costs'), 'forge');
   return {
-    steps: list(refine?.steps ?? flat.steps),
-    kinds: refine?.kinds ?? flat.kinds,
-    hpPerLevel: amount(refine?.hp ?? flat.hpPerLevel) || 3,
-    blockPerLevel: amount(refine?.block ?? flat.blockPerLevel) || 2,
-    edgeStep: amount(refine?.edge_step ?? flat.edgeStep) || 5,
-    edgeCap: amount(refine?.strength_max ?? flat.edgeCap, 3),
-    blessStep: amount(refine?.bless ?? flat.blessStep) || 10,
-    armRules: list(rules?.arm_comprehend ?? flat.armRules),
-    rewards: list(rules?.nodes ?? flat.rewards),
-    forgeCosts: list(rules?.cave?.costs?.forge ?? flat.forgeCosts),
+    steps: list(own(refine, 'steps')),
+    kinds: own(refine, 'kinds'),
+    hpPerLevel: amount(own(refine, flat ? 'hpPerLevel' : 'hp')) || 3,
+    blockPerLevel: amount(own(refine, flat ? 'blockPerLevel' : 'block')) || 2,
+    edgeStep: amount(own(refine, flat ? 'edgeStep' : 'edge_step')) || 5,
+    edgeCap: amount(own(refine, flat ? 'edgeCap' : 'strength_max'), 3),
+    blessStep: amount(own(refine, flat ? 'blessStep' : 'bless')) || 10,
+    armRules: list(
+      flat ? own(input, 'armRules') : own(rules, 'arm_comprehend'),
+    ),
+    rewards: list(flat ? own(input, 'rewards') : own(rules, 'nodes'), null),
+    forgeCosts: list(forgeCosts),
     sects: list(sects),
-    relics: list(hero?.relics ?? flat.relics),
-    worn: list(hero?.worn ?? flat.worn),
-    levels: hero?.refine ?? flat.levels,
-    blessings: hero?.bless ?? flat.blessings,
-    bonuses: list(hero?.relic_bonuses ?? flat.bonuses),
-    edgeTotal: amount(hero?.refine_bonus?.strength ?? flat.edgeTotal, null),
-    forge: amount(hero?.cave?.forge ?? flat.forge),
-    roomCap: amount(hero?.room_cap ?? flat.roomCap),
-    realm: amount(hero?.realm ?? flat.realm),
-    inBattle: Boolean(hero?.battle ?? flat.inBattle),
-    nodes: hero?.nodes ?? flat.nodes,
-    weapons: list(arms?.weapons ?? flat.weapons),
-    skills: list(arms?.skills ?? flat.skills),
-    equipped: list(arms?.loadout?.weapons ?? flat.equipped),
-    spell: arms?.loadout?.skill ?? flat.spell,
-    sect: hero?.identity === 'disciple' ? hero.path?.sect : flat.sect,
-    rank: amount(hero?.path?.rank ?? flat.rank),
-    merit: amount(hero?.path?.merit ?? flat.merit),
-    stone: amount(res?.stone ?? flat.stone),
-    ore: amount(res?.ore ?? flat.ore),
-    essence: amount(hero?.essence ?? flat.essence),
-    lingzhi: amount(rare?.lingzhi ?? flat.lingzhi),
-    lotus: amount(rare?.lotus ?? flat.lotus),
-    hp: amount(hero?.max_hp ?? flat.hp),
-    strength: amount(hero?.strength ?? flat.strength),
-    block: amount(hero?.block ?? flat.block),
-    guardBuff: amount(hero?.buffs?.jingang?.power ?? flat.guardBuff),
-    hpCap: amount(hero?.sheet?.hp_cap ?? flat.hpCap, 999),
-    strengthCap: amount(hero?.sheet?.strength_cap ?? flat.strengthCap, 10),
-    blockCap: amount(hero?.sheet?.block_cap ?? flat.blockCap, 99),
-    mods: hero?.fight_mods ?? flat.mods,
+    relics: list(own(owner, 'relics'), null),
+    worn: list(own(owner, 'worn')),
+    levels: own(owner, flat ? 'levels' : 'refine'),
+    blessings: own(owner, flat ? 'blessings' : 'bless'),
+    bonuses: list(own(owner, flat ? 'bonuses' : 'relic_bonuses')),
+    edgeTotal: amount(
+      flat
+        ? own(input, 'edgeTotal')
+        : own(own(hero, 'refine_bonus'), 'strength'),
+      null,
+    ),
+    forge: amount(own(flat ? input : own(hero, 'cave'), 'forge')),
+    roomCap: amount(own(owner, flat ? 'roomCap' : 'room_cap')),
+    realm: amount(own(owner, 'realm')),
+    inBattle: Boolean(own(owner, flat ? 'inBattle' : 'battle')),
+    nodes: own(owner, 'nodes'),
+    weapons: list(own(flat ? input : arms, 'weapons')),
+    skills: list(own(flat ? input : arms, 'skills')),
+    equipped: list(own(loadout, flat ? 'equipped' : 'weapons')),
+    spell: own(loadout, flat ? 'spell' : 'skill'),
+    sect:
+      flat || own(hero, 'identity') === 'disciple'
+        ? own(path, 'sect')
+        : undefined,
+    rank: amount(own(path, 'rank')),
+    merit: amount(own(path, 'merit')),
+    stone: amount(own(flat ? input : res, 'stone')),
+    ore: amount(own(flat ? input : res, 'ore')),
+    essence: amount(own(owner, 'essence')),
+    lingzhi: amount(own(flat ? input : rare, 'lingzhi')),
+    lotus: amount(own(flat ? input : rare, 'lotus')),
+    hp: amount(own(owner, flat ? 'hp' : 'max_hp')),
+    strength: amount(own(owner, 'strength')),
+    block: amount(own(owner, 'block')),
+    guardBuff: amount(
+      flat
+        ? own(input, 'guardBuff')
+        : own(own(own(hero, 'buffs'), 'jingang'), 'power'),
+    ),
+    hpCap: amount(own(sheet, flat ? 'hpCap' : 'hp_cap'), 999),
+    strengthCap: amount(own(sheet, flat ? 'strengthCap' : 'strength_cap'), 10),
+    blockCap: amount(own(sheet, flat ? 'blockCap' : 'block_cap'), 99),
+    mods: own(owner, flat ? 'mods' : 'fight_mods'),
   };
 }
 
@@ -119,65 +175,154 @@ function refineGain(view, kind, delta, worn, edgeRoom) {
   };
 }
 
-// Both tables currently charge only stone and ore. Never present a partial
-// price or silently ignore an unrecognized material in a corrupted response.
-function validCost(cost) {
-  return (
-    amount(cost?.stone) > 0 &&
-    amount(cost?.ore) > 0 &&
-    Object.keys(cost).every((key) => key === 'stone' || key === 'ore')
-  );
+// One cache per report, including aliases (e.g. two nodes sharing a record).
+// Missing compact-map entries have defaults. An unreadable entry does not.
+function snapshotReader() {
+  const cache = new WeakMap();
+  return (source, key, list = false) => {
+    if (source === undefined) return undefined;
+    if (!source || typeof source !== 'object') return null;
+    let fields = cache.get(source);
+    if (!fields) {
+      fields = new Map();
+      cache.set(source, fields);
+    }
+    if (fields.has(key)) return fields.get(key);
+    const value = own(source, key, list);
+    fields.set(key, value);
+    return value;
+  };
 }
 
-function relicPlans(view) {
-  const { kinds, edgeStep, steps } = view;
-  const max = MAX_REFINE;
-  if (!steps.length || steps.length > max) return [];
-  // Every relic uses the same RefineStepOf table. Validate it once. A missing
-  // high-rank rare must not make an unaffordable attempt look free.
+function rows(source, read, limit = MAX_SNAPSHOT_ROWS) {
+  if (source === undefined) return [];
+  const length = read(source, 'length', true);
+  if (!Number.isSafeInteger(length) || length < 0 || length > limit)
+    return null;
+  return Array.from({ length }, (_, i) => read(source, i, true));
+}
+
+// The planner also needs these fields while the advisor is folded. Share a
+// plain projection so opening either panel cannot consume an accessor twice.
+// Leave chapter and clear records for the collection report alone.
+const snapshots = new WeakSet();
+
+export function readTalismanCollection(input, shared) {
+  // Only reuse projections created here. A similarly shaped API field or
+  // inherited React prop must never bypass the snapshot boundary.
+  if (snapshots.has(shared)) return shared;
+  const read = snapshotReader();
+  const hero = read(input, 'hero');
+  const rules = read(input, 'rules');
+  const flat = hero === undefined && rules === undefined;
+  const owner = flat ? input : hero;
+  const relics =
+    rows(read(owner, 'relics'), read)?.filter(isTalismanId) ?? null;
+  const worn = rows(read(owner, 'worn'), read)?.filter(isTalismanId) ?? [];
+  const saved = read(owner, flat ? 'levels' : 'refine');
+  const levels = Object.create(null);
+  for (const id of relics ?? []) levels[id] = read(saved, id);
+
+  const nodes = rows(
+    read(flat ? input : rules, flat ? 'rewards' : 'nodes'),
+    read,
+  );
+  const rewards = nodes && [];
+  const seen = new Set();
+  for (const node of nodes ?? EMPTY) {
+    const id = read(node, 'id');
+    const relic = read(node, 'relic');
+    if (!isTalismanId(id) || !isTalismanId(relic) || seen.has(id)) continue;
+    seen.add(id);
+    rewards.push({
+      id,
+      relic,
+      get chapter() {
+        return read(node, 'chapter');
+      },
+    });
+  }
+
+  // Both views stop at the first unverified RefineStepOf quote. A short
+  // response can prove a next step, but never a lower maximum rank.
+  const refine = flat ? input : read(rules, 'refine');
+  const steps = rows(read(refine, 'steps'), read, MAX_REFINE) ?? EMPTY;
   const quotes = [];
   for (const [i, step] of steps.entries()) {
     const level = i + 1;
-    const cost = step?.cost;
+    const cost = materialCost(read(step, 'cost'), read);
+    const chance = read(step, 'chance');
     const rare = level >= 9 ? 'lotus' : level >= 6 ? 'lingzhi' : undefined;
     if (
-      step?.level !== level ||
-      !validCost(cost) ||
-      !amount(step.chance) ||
-      step.chance > 100 ||
-      step.rare !== rare
-    ) {
+      read(step, 'level') !== level ||
+      !cost ||
+      !amount(chance) ||
+      chance > 100 ||
+      read(step, 'rare') !== rare
+    )
       break;
-    }
     quotes.push({
       level,
-      chance: step.chance,
+      chance,
       rare,
       attempt: rare ? { ...cost, [rare]: 1 } : cost,
     });
   }
+  const snapshot = {
+    relics,
+    worn,
+    levels,
+    rewards,
+    quotes,
+    hasSteps: steps.length > 0,
+    nodes: read(owner, 'nodes'),
+    read,
+  };
+  snapshots.add(snapshot);
+  return snapshot;
+}
+
+// Reject unknown materials and keep only the values we actually validated.
+function materialCost(cost, read) {
+  const stone = read(cost, 'stone');
+  const ore = read(cost, 'ore');
+  if (!amount(stone) || !amount(ore)) return null;
+  try {
+    if (Object.keys(cost).some((key) => key !== 'stone' && key !== 'ore'))
+      return null;
+  } catch {
+    return null;
+  }
+  return { stone, ore };
+}
+
+function relicPlans(view, collection) {
+  const { kinds, edgeStep } = view;
+  const { read, quotes, levels } = collection;
+  const max = MAX_REFINE;
+  if (!collection.hasSteps) return [];
   // Building starts at the current forge, independently of the relic level.
   const expansion = [];
   let stone = 0;
   let ore = 0;
   for (let i = view.forge; i < max; i++) {
-    const cost = view.forgeCosts?.[i];
-    if (!validCost(cost)) break;
+    const cost = materialCost(read(view.forgeCosts, i, true), read);
+    if (!cost) break;
     stone += cost.stone;
     ore += cost.ore;
     if (!Number.isSafeInteger(stone) || !Number.isSafeInteger(ore)) break;
     expansion[i] = { stone, ore };
   }
-  const owned = new Set(view.relics.filter(isTalismanId));
-  const worn = new Set(view.worn.filter(isTalismanId));
+  const owned = new Set(collection.relics);
+  const worn = new Set(collection.worn);
   const bonuses = new Map();
-  for (const bonus of view.bonuses) {
-    if (worn.has(bonus?.id)) bonuses.set(bonus.id, bonus);
+  for (const bonus of rows(view.bonuses, read) ?? EMPTY) {
+    const id = read(bonus, 'id');
+    if (worn.has(id)) bonuses.set(id, bonus);
   }
   const rewards = new Map();
-  for (const node of view.rewards) {
-    if (isTalismanId(node?.relic) && isTalismanId(node.id))
-      rewards.set(node.relic, node.id);
+  for (const node of collection.rewards ?? EMPTY) {
+    if (!rewards.has(node.relic)) rewards.set(node.relic, node.id);
   }
   let edgeTotal = view.edgeTotal;
   if (edgeTotal === null) {
@@ -185,9 +330,10 @@ function relicPlans(view) {
     for (const id of worn) {
       if (
         owned.has(id) &&
-        (kinds?.[id] ?? bonuses.get(id)?.refine_kind) === 'edge'
+        (read(kinds, id) ?? read(bonuses.get(id), 'refine_kind')) === 'edge'
       ) {
-        edgeTotal += Math.floor(amount(view.levels?.[id]) / edgeStep);
+        const level = amount(levels[id]);
+        if (level <= max) edgeTotal += Math.floor(level / edgeStep);
       }
     }
   }
@@ -195,18 +341,18 @@ function relicPlans(view) {
   const plans = [];
   for (const id of new Set([...owned, ...rewards.keys()])) {
     const active = worn.has(id) && owned.has(id);
-    const saved = owned.has(id) ? view.levels?.[id] : undefined;
+    const saved = owned.has(id) ? levels[id] : undefined;
     const level = Math.min(max, amount(saved));
     const validLevel = saved === undefined || saved === level;
     const canRefine = owned.has(id) && !view.inBattle && validLevel;
-    const route = kinds?.[id] ?? bonuses.get(id)?.refine_kind;
+    const route = read(kinds, id) ?? read(bonuses.get(id), 'refine_kind');
     const kind = ['guard', 'edge'].includes(route) ? route : 'vital';
     const unit = kind === 'guard' ? view.blockPerLevel : view.hpPerLevel;
     const points = (n) =>
       kind === 'edge' ? Math.floor(n / edgeStep) : unit * n;
     const current = points(level);
     const bless = owned.has(id)
-      ? Math.min(100, amount(view.blessings?.[id]))
+      ? Math.min(100, amount(read(view.blessings, id)))
       : 0;
     const cost = { stone: 0, ore: 0, lingzhi: 0, lotus: 0 };
     const path = [];
@@ -261,6 +407,7 @@ function relicPlans(view) {
       kind,
       active,
       level,
+      validLevel,
       max,
       current,
       path,
@@ -270,7 +417,7 @@ function relicPlans(view) {
       maxUpgrades,
       owned: owned.has(id),
       source: rewards.get(id),
-      passive: active ? bonuses.get(id)?.mods : null,
+      passive: active ? read(bonuses.get(id), 'mods') : null,
       done: validLevel && level === max,
       eligible: canRefine && !!next && next.level <= view.forge,
       coverage: next?.total.coverage ?? 0,
@@ -302,10 +449,12 @@ export function isComprehendRule(rule) {
   );
 }
 
-export function meetsComprehendGate(view, rule) {
+export function meetsComprehendGate(view, rule, read = own) {
   return (
     view.realm >= rule.min_realm ||
-    Boolean(rule.alt_node && amount(view.nodes?.[rule.alt_node]?.clears))
+    Boolean(
+      rule.alt_node && amount(read(read(view.nodes, rule.alt_node), 'clears')),
+    )
   );
 }
 
@@ -329,7 +478,7 @@ function combatStats(kind, id, mods) {
   };
 }
 
-function armPlans(view, kind) {
+function armPlans(view, kind, read) {
   const weapon = kind === 'weapon';
   const owned = new Set(
     (weapon ? view.weapons : view.skills).filter(isTalismanId),
@@ -377,7 +526,8 @@ function armPlans(view, kind) {
       !done && rule
         ? budget(view, { stone: rule.stone, essence: rule.essence })
         : null;
-    const gate = !view.inBattle && !!rule && meetsComprehendGate(view, rule);
+    const gate =
+      !view.inBattle && !!rule && meetsComprehendGate(view, rule, read);
     const sources = offers.get(id) ?? EMPTY;
     const exchange = sources.find((offer) => offer.eligible);
     const trade =
@@ -432,12 +582,13 @@ function armPlans(view, kind) {
   return plans;
 }
 
-export function deriveTalismanCodex(input) {
+export function deriveTalismanCodex(input, snapshot) {
   const view = talismanView(input);
+  const collection = readTalismanCollection(view, snapshot);
   return {
-    relics: relicPlans(view),
-    weapons: armPlans(view, 'weapon'),
-    skills: armPlans(view, 'skill'),
+    relics: relicPlans(view, collection),
+    weapons: armPlans(view, 'weapon', collection.read),
+    skills: armPlans(view, 'skill', collection.read),
   };
 }
 

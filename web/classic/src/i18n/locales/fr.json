@@ -22464,6 +22464,18 @@
     "games.wendao.swordStance.loading": "Vérification des postures…",
     "games.wendao.swordStance.full": "Il faut de la place pour 10 points de cultivation. Passez au palier suivant, puis actualisez.",
     "games.wendao.swordStance.refresh": "Actualiser les postures",
-    "games.wendao.swordStance.retry": "Impossible de vérifier les postures. Actualisez et réessayez."
+    "games.wendao.swordStance.retry": "Impossible de vérifier les postures. Actualisez et réessayez.",
+    "games.wendao.talismanCodexAdvisor.title": "Guide de collection et d’étude des trésors",
+    "games.wendao.talismanCodexAdvisor.empty": "Aucun trésor à étudier pour le moment.",
+    "games.wendao.talismanCodexAdvisor.collected": "Trésors obtenus",
+    "games.wendao.talismanCodexAdvisor.missing": "Trésors manquants",
+    "games.wendao.talismanCodexAdvisor.complete": "Tous les trésors de ce volume sont réunis.",
+    "games.wendao.talismanCodexAdvisor.chapter": "Prochain objectif · Trouver les trésors restants à {{chapter}} ({{n}})",
+    "games.wendao.talismanCodexAdvisor.next": "Prochain objectif · Réunir {{n}} trésors sur {{total}}",
+    "games.wendao.talismanCodexAdvisor.priority": "Visez d’abord {{relic}}, récompense de votre première victoire à {{node}}.",
+    "games.wendao.talismanCodexAdvisor.noSource": "Aucune récompense de première victoire confirmée.",
+    "games.wendao.talismanCodexAdvisor.ranks": "Trésors par rang de raffinage",
+    "games.wendao.talismanCodexAdvisor.unknown": "Rang inconnu",
+    "games.wendao.talismanCodexAdvisor.study": "Étudiez les conditions de raffinage de {{relic}} de +{{rank}} à +{{next}}"
   }
 }

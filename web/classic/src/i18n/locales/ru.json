@@ -22484,6 +22484,18 @@
     "games.wendao.swordStance.loading": "Сверяем стойки…",
     "games.wendao.swordStance.full": "Нужно место для 10 очков развития. Совершите прорыв и обновите данные.",
     "games.wendao.swordStance.refresh": "Обновить стойки",
-    "games.wendao.swordStance.retry": "Не удалось проверить стойки. Обновите данные и повторите попытку."
+    "games.wendao.swordStance.retry": "Не удалось проверить стойки. Обновите данные и повторите попытку.",
+    "games.wendao.talismanCodexAdvisor.title": "Сбор и изучение артефактов",
+    "games.wendao.talismanCodexAdvisor.empty": "Пока нет записей об артефактах.",
+    "games.wendao.talismanCodexAdvisor.collected": "Собрано",
+    "games.wendao.talismanCodexAdvisor.missing": "Не хватает",
+    "games.wendao.talismanCodexAdvisor.complete": "Все артефакты этого тома собраны.",
+    "games.wendao.talismanCodexAdvisor.chapter": "Следующая цель · {{chapter}}. Осталось собрать {{n}}",
+    "games.wendao.talismanCodexAdvisor.next": "Следующая цель · Собрать {{n}} из {{total}}",
+    "games.wendao.talismanCodexAdvisor.priority": "Сначала найдите «{{relic}}». Награда за первое прохождение «{{node}}».",
+    "games.wendao.talismanCodexAdvisor.noSource": "Нет подтверждённых наград за первое прохождение.",
+    "games.wendao.talismanCodexAdvisor.ranks": "Артефакты по рангу закалки",
+    "games.wendao.talismanCodexAdvisor.unknown": "Ранг неизвестен",
+    "games.wendao.talismanCodexAdvisor.study": "Изучите условия закалки «{{relic}}» с +{{rank}} до +{{next}}"
   }
 }

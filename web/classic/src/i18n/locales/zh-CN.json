@@ -22523,6 +22523,18 @@
     "games.wendao.swordStance.loading": "正在核对剑谱…",
     "games.wendao.swordStance.full": "修为余量不足 10 点，请先突破再刷新。",
     "games.wendao.swordStance.refresh": "刷新剑谱",
-    "games.wendao.swordStance.retry": "未能确认剑谱，请刷新后重试。"
+    "games.wendao.swordStance.retry": "未能确认剑谱，请刷新后重试。",
+    "games.wendao.talismanCodexAdvisor.title": "灵符收集与研习顾问",
+    "games.wendao.talismanCodexAdvisor.empty": "暂无可供研习的法宝记录。",
+    "games.wendao.talismanCodexAdvisor.collected": "已收录",
+    "games.wendao.talismanCodexAdvisor.missing": "待收集",
+    "games.wendao.talismanCodexAdvisor.complete": "本卷法宝已全部收齐。",
+    "games.wendao.talismanCodexAdvisor.chapter": "下一目标 · {{chapter}}还差 {{n}} 件即可集齐",
+    "games.wendao.talismanCodexAdvisor.next": "下一目标 · 收录 {{n}} / {{total}} 件",
+    "games.wendao.talismanCodexAdvisor.priority": "优先收集「{{relic}}」，可在首次通关「{{node}}」时获得。",
+    "games.wendao.talismanCodexAdvisor.noSource": "暂无可确认的首通来源。",
+    "games.wendao.talismanCodexAdvisor.ranks": "已收录法宝 · 按祭炼品阶",
+    "games.wendao.talismanCodexAdvisor.unknown": "品阶未知",
+    "games.wendao.talismanCodexAdvisor.study": "研习建议 · 查看「{{relic}}」从 +{{rank}} 升至 +{{next}} 的祭炼条件"
   }
 }

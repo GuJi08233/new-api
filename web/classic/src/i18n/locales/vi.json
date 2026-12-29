@@ -22952,6 +22952,18 @@
     "games.wendao.swordStance.loading": "Đang kiểm tra kiếm phổ…",
     "games.wendao.swordStance.full": "Cần đủ chỗ cho 10 điểm tu vi. Hãy đột phá rồi tải lại.",
     "games.wendao.swordStance.refresh": "Tải lại kiếm phổ",
-    "games.wendao.swordStance.retry": "Chưa xác nhận được kiếm phổ. Hãy tải lại rồi thử lại."
+    "games.wendao.swordStance.retry": "Chưa xác nhận được kiếm phổ. Hãy tải lại rồi thử lại.",
+    "games.wendao.talismanCodexAdvisor.title": "Cẩm nang sưu tầm và nghiên cứu pháp bảo",
+    "games.wendao.talismanCodexAdvisor.empty": "Chưa có ghi chép về pháp bảo để nghiên cứu.",
+    "games.wendao.talismanCodexAdvisor.collected": "Đã sưu tầm",
+    "games.wendao.talismanCodexAdvisor.missing": "Còn thiếu",
+    "games.wendao.talismanCodexAdvisor.complete": "Đã thu thập đủ pháp bảo trong quyển này.",
+    "games.wendao.talismanCodexAdvisor.chapter": "Mục tiêu tiếp theo · Thu thập {{n}} món còn lại ở {{chapter}}",
+    "games.wendao.talismanCodexAdvisor.next": "Mục tiêu tiếp theo · Thu thập {{n}} / {{total}} món",
+    "games.wendao.talismanCodexAdvisor.priority": "Ưu tiên {{relic}}. Vượt ải {{node}} lần đầu để nhận.",
+    "games.wendao.talismanCodexAdvisor.noSource": "Chưa xác định được phần thưởng vượt ải lần đầu.",
+    "games.wendao.talismanCodexAdvisor.ranks": "Pháp bảo theo cấp tế luyện",
+    "games.wendao.talismanCodexAdvisor.unknown": "Chưa rõ cấp",
+    "games.wendao.talismanCodexAdvisor.study": "Xem điều kiện tế luyện {{relic}} từ +{{rank}} lên +{{next}}"
   }
 }

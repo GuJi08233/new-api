@@ -22424,6 +22424,18 @@
     "games.wendao.swordStance.loading": "剣譜を確認中…",
     "games.wendao.swordStance.full": "修為を10受け取る余地がありません。突破してから更新してください。",
     "games.wendao.swordStance.refresh": "剣譜を更新",
-    "games.wendao.swordStance.retry": "剣譜を確認できません。更新して再挑戦してください。"
+    "games.wendao.swordStance.retry": "剣譜を確認できません。更新して再挑戦してください。",
+    "games.wendao.talismanCodexAdvisor.title": "霊符の収集と研究ガイド",
+    "games.wendao.talismanCodexAdvisor.empty": "研究できる法宝の記録がありません。",
+    "games.wendao.talismanCodexAdvisor.collected": "収集した法宝",
+    "games.wendao.talismanCodexAdvisor.missing": "未収集の法宝",
+    "games.wendao.talismanCodexAdvisor.complete": "この巻の法宝はすべて収集済みです。",
+    "games.wendao.talismanCodexAdvisor.chapter": "次の目標は{{chapter}}の法宝をあと{{n}}個集めること",
+    "games.wendao.talismanCodexAdvisor.next": "次の収集目標 · {{n}} / {{total}} 個",
+    "games.wendao.talismanCodexAdvisor.priority": "まずは「{{node}}」の初回クリアで「{{relic}}」を入手しましょう。",
+    "games.wendao.talismanCodexAdvisor.noSource": "初回クリアの入手先を確認できません。",
+    "games.wendao.talismanCodexAdvisor.ranks": "収集した法宝の祭錬段階",
+    "games.wendao.talismanCodexAdvisor.unknown": "段階は不明",
+    "games.wendao.talismanCodexAdvisor.study": "研究の手引き · 「{{relic}}」の +{{rank}} から +{{next}} への祭錬条件を確認"
   }
 }

@@ -83,6 +83,13 @@ test.each([
   ],
   [
     'world',
+    'TalismanCodexAdvisorPanel',
+    'talisman_codex_advisor',
+    '.wd-talisman-advisor',
+    'button',
+  ],
+  [
+    'world',
     'TalismanCodexPanel',
     'talisman_codex',
     '.wd-tc-panel',
@@ -394,7 +401,7 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
-        if (name === 'divination_advisor') {
+        if (name === 'divination_advisor' || name === 'talisman_codex_advisor') {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -546,6 +553,7 @@ test.each([
       name === 'array_advisor' ||
       name === 'activity_advisor' ||
       name === 'mastery_advisor' ||
+      name === 'talisman_codex_advisor' ||
       name === 'divination_advisor'
     ) {
       expect(stylesheet).toStartWith(header);
@@ -768,6 +776,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/MeditationAdvisorPanel.jsx',
     'wendao/world/meditation_advisor.js',
     'wendao/world/meditation_advisor.test.jsx',
+    'wendao/world/TalismanCodexAdvisorPanel.jsx',
+    'wendao/world/talisman_codex_advisor.js',
+    'wendao/world/talisman_codex_advisor.test.jsx',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/world/DivinationCard.jsx',
@@ -1249,6 +1260,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/TravelAdvisorPanel.jsx',
     'wendao/world/travel_advisor.js',
     'wendao/world/travel_snapshot.js',
+    'wendao/world/TalismanCodexAdvisorPanel.jsx',
+    'wendao/world/talisman_codex_advisor.js',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',

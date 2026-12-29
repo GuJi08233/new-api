@@ -38,8 +38,10 @@ import { getNodeText } from '../journey/text';
 import {
   deriveTalismanCodex,
   rankTalismans,
+  readTalismanCollection,
   talismanView,
 } from './talisman_codex';
+import TalismanCodexAdvisorPanel from './TalismanCodexAdvisorPanel';
 import './talisman_codex.css';
 
 function Materials({ t, labels, budget }) {
@@ -86,6 +88,8 @@ function refineStat(t, kind, n) {
 
 function Refinement({ t, labels, plan, view }) {
   const { active, kind, level, current, next, full, path } = plan;
+  if (!plan.validLevel)
+    return <p>{t('games.wendao.talismanCodexAdvisor.unknown')}</p>;
   const passive = modifiers(t, plan.passive);
   const targets = next === full ? [next] : [next, full];
   return (
@@ -265,7 +269,16 @@ function Guide({ t, input, id: guideId }) {
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState('value');
   const [selection, setSelection] = useState(null);
-  const codex = useMemo(() => deriveTalismanCodex(view), [view]);
+  const { relics, worn, levels, rewards, steps, nodes } = view;
+  const collection = useMemo(
+    () =>
+      readTalismanCollection({ relics, worn, levels, rewards, steps, nodes }),
+    [relics, worn, levels, rewards, steps, nodes],
+  );
+  const codex = useMemo(
+    () => deriveTalismanCodex(view, collection),
+    [view, collection],
+  );
   const labels = useMemo(
     () => ({
       ...getResourceNames(t),
@@ -296,11 +309,13 @@ function Guide({ t, input, id: guideId }) {
     () => (page ? rankTalismans(codex[page], sort) : []),
     [codex, page, sort],
   );
+  const advisor = <TalismanCodexAdvisorPanel collection={collection} />;
   if (!page)
     return (
-      <p id={guideId} className='wd-tc-body'>
-        {t('wendao.talismanCodex.empty')}
-      </p>
+      <div id={guideId} className='wd-tc-body'>
+        {advisor}
+        <p>{t('wendao.talismanCodex.empty')}</p>
+      </div>
     );
   const refining = page === 'relics';
   const selected =
@@ -309,6 +324,7 @@ function Guide({ t, input, id: guideId }) {
       : rows[0]?.id;
   return (
     <div id={guideId} className='wd-tc-body'>
+      {advisor}
       {[
         [categories, page, setCategory],
         [sorts, sort, setSort],
@@ -358,6 +374,7 @@ function Guide({ t, input, id: guideId }) {
       {!rows.length && <p>{t('wendao.talismanCodex.empty')}</p>}
       {rows.map((plan, index) => {
         const { id, active, done, owned, level, max, maxUpgrades } = plan;
+        const unknownRank = refining && !plan.validLevel;
         const open = selected === id;
         const detailId = guideId + '-' + page + '-' + id;
         const name = refining ? labels.relics[id]?.name : labels.names[id];
@@ -391,18 +408,26 @@ function Guide({ t, input, id: guideId }) {
                   {name || id}
                 </strong>
                 <span>
-                  {level} / {max}{' '}
+                  {unknownRank ? (
+                    t('games.wendao.talismanCodexAdvisor.unknown')
+                  ) : (
+                    <>
+                      {level} / {max}
+                    </>
+                  )}{' '}
                   {active && <> · {t('wendao.talismanCodex.active')}</>}
                 </span>
               </span>
               <span className='wd-tc-line'>
                 <span>
-                  {refining
-                    ? refineStat(t, plan.kind, plan.current) +
-                      (plan.next
-                        ? ' → +' + (plan.current + plan.next.delta)
-                        : '')
-                    : t('wendao.talismanCodex.stats', plan.stats)}
+                  {unknownRank
+                    ? null
+                    : refining
+                      ? refineStat(t, plan.kind, plan.current) +
+                        (plan.next
+                          ? ' → +' + (plan.current + plan.next.delta)
+                          : '')
+                      : t('wendao.talismanCodex.stats', plan.stats)}
                 </span>
                 <b
                   className={
@@ -417,7 +442,11 @@ function Guide({ t, input, id: guideId }) {
                 </b>
               </span>
               <span className='wd-tc-track' aria-hidden>
-                <span style={{ width: (100 * level) / max + '%' }} />
+                <span
+                  style={{
+                    width: (unknownRank ? 0 : (100 * level) / max) + '%',
+                  }}
+                />
               </span>
               {open ? (
                 <ChevronUp size={16} aria-hidden />

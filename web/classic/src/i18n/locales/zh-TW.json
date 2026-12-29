@@ -22460,6 +22460,18 @@
     "games.wendao.swordStance.loading": "正在核對劍譜…",
     "games.wendao.swordStance.full": "修為餘量不足 10 點，請先突破再重新整理。",
     "games.wendao.swordStance.refresh": "重新整理劍譜",
-    "games.wendao.swordStance.retry": "未能確認劍譜，請重新整理後再試。"
+    "games.wendao.swordStance.retry": "未能確認劍譜，請重新整理後再試。",
+    "games.wendao.talismanCodexAdvisor.title": "靈符收集與研習顧問",
+    "games.wendao.talismanCodexAdvisor.empty": "暫無可供研習的法寶紀錄。",
+    "games.wendao.talismanCodexAdvisor.collected": "已收錄",
+    "games.wendao.talismanCodexAdvisor.missing": "待收集",
+    "games.wendao.talismanCodexAdvisor.complete": "本卷法寶已全部收齊。",
+    "games.wendao.talismanCodexAdvisor.chapter": "下一目標 · {{chapter}}還差 {{n}} 件即可集齊",
+    "games.wendao.talismanCodexAdvisor.next": "下一目標 · 收錄 {{n}} / {{total}} 件",
+    "games.wendao.talismanCodexAdvisor.priority": "優先收集「{{relic}}」，可於首次通關「{{node}}」時獲得。",
+    "games.wendao.talismanCodexAdvisor.noSource": "暫無可確認的首通來源。",
+    "games.wendao.talismanCodexAdvisor.ranks": "已收錄法寶 · 按祭煉品階",
+    "games.wendao.talismanCodexAdvisor.unknown": "品階未知",
+    "games.wendao.talismanCodexAdvisor.study": "研習建議 · 查看「{{relic}}」從 +{{rank}} 升至 +{{next}} 的祭煉條件"
   }
 }

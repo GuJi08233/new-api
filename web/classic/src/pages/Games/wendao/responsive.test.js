@@ -464,3 +464,28 @@ test('剑意辨势窄屏可换行，触控至少 44px，明暗主题所有文字
     }
   }
 });
+
+
+test('灵符顾问允许窄屏标题、品阶与长译文换行并保留 44px 触控区域', () => {
+  const panel = breakpointStyles('./world/talisman_codex_advisor.css');
+  expect(panel['.wd-talisman-advisor']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(panel['.wd-talisman-advisor button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+  });
+  expect(panel['.wd-talisman-advisor button strong']['min-width']).toBe('0');
+  expect(panel['.wd-tca-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(panel['.wd-tca-ranks']['flex-wrap']).toBe('wrap');
+});
+
+test('图鉴选中项用正文墨色保持深色渐变背景上的可读性', () => {
+  const panel = breakpointStyles('./world/talisman_codex.css');
+  expect(panel[".wd-tc-tabs button[aria-pressed='true']"]).toMatchObject({
+    color: 'var(--wd-ink)',
+    'border-color': 'var(--wd-tc-accent)',
+  });
+});

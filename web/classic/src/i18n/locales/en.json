@@ -22578,6 +22578,18 @@
     "games.wendao.swordStance.loading": "Checking stances…",
     "games.wendao.swordStance.full": "You need room for 10 cultivation. Break through, then refresh.",
     "games.wendao.swordStance.refresh": "Refresh stances",
-    "games.wendao.swordStance.retry": "Couldn’t confirm your stances. Refresh and try again."
+    "games.wendao.swordStance.retry": "Couldn’t confirm your stances. Refresh and try again.",
+    "games.wendao.talismanCodexAdvisor.title": "Relic collection and study guide",
+    "games.wendao.talismanCodexAdvisor.empty": "No relic records to study yet.",
+    "games.wendao.talismanCodexAdvisor.collected": "Collected",
+    "games.wendao.talismanCodexAdvisor.missing": "Missing",
+    "games.wendao.talismanCodexAdvisor.complete": "All relics in this volume collected.",
+    "games.wendao.talismanCodexAdvisor.chapter": "Next goal · Collect the remaining {{n}} in {{chapter}}",
+    "games.wendao.talismanCodexAdvisor.next": "Next goal · Collect {{n}} of {{total}}",
+    "games.wendao.talismanCodexAdvisor.priority": "Aim for {{relic}} first. Clear {{node}} for the first time to obtain it.",
+    "games.wendao.talismanCodexAdvisor.noSource": "No first-clear source confirmed.",
+    "games.wendao.talismanCodexAdvisor.ranks": "Collected relics by refinement rank",
+    "games.wendao.talismanCodexAdvisor.unknown": "Unknown rank",
+    "games.wendao.talismanCodexAdvisor.study": "Study the requirements to refine {{relic}} from +{{rank}} to +{{next}}"
   }
 }

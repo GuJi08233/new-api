@@ -82,6 +82,8 @@ import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
 import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
+import TalismanCodexAdvisorPanel from './world/TalismanCodexAdvisorPanel';
+import * as talismanAdvisor from './world/talisman_codex_advisor';
 import SwordStanceCard from './doufa/SwordStanceCard';
 import { swordStancePuzzle } from './doufa/sword_stance';
 import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
@@ -5943,6 +5945,82 @@ test('剑意辨势折叠零读盘与校验，展开后每秒心跳零重绘', as
   } finally {
     act(() => tree?.unmount());
     validate.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+
+test('R32-EU 灵符顾问折叠零派生，展开后仅响应收集与祭炼快照', () => {
+  const clock = testClock();
+  const render = spyOn(TalismanCodexAdvisorPanel, 'type');
+  const derive = spyOn(talismanAdvisor, 'deriveTalismanCodexAdvisor');
+  const rules = {
+    refine: {
+      steps: [{ level: 1, chance: 100, cost: { stone: 10, ore: 2 } }],
+    },
+    nodes: [{ id: 'c1_boss', relic: 'jade' }],
+  };
+  const start = { relics: [], nodes: {} };
+  const collected = { ...start, relics: ['jade'] };
+  function Parent({ snapshot, stone }) {
+    const now = useWendaoNow();
+    const view = talismanView({
+      rules,
+      hero: { ...snapshot, now },
+      res: { stone },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <TalismanCodexPanel {...view} />
+      </>
+    );
+  }
+  const page = (snapshot, stone = 0) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} stone={stone} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(start));
+    });
+    const find = (id) =>
+      tree.root.findByProps({ 'data-testid': 'talisman-codex-' + id });
+    act(() => find('toggle').props.onClick());
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => find('advisor-toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const open = find('advisor-report').props;
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(start, 100)));
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(find('advisor-report').props).toBe(open);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(collected)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.talismanCodexAdvisor.complete'),
+    );
+    act(() => tree.update(page({ ...collected, refine: { jade: 1 } })));
+    expect(derive).toHaveBeenCalledTimes(3);
+    act(() => find('advisor-toggle').props.onClick());
+    act(() => tree.update(page(start)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
     render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
