@@ -247,9 +247,9 @@
 
 #### 每日小玩法收据归档
 
-[收据目录](../pkg/wendao/receipt.go)的 `dailyReceiptArchives()` 与 `archiveDailyReceipt` 覆盖下表全部 **26 项**每日小玩法。通用窗口保留最近 32 张、未满 24 小时的收据。因容量或时限移出窗口的每日玩法收据，仍按 UTC 保留当日和前一日的记录。重试沿用原 `request_id`、`expected_day` 和操作参数，同号换参会被拒绝。逐步重放的反馈与当前盘面分开，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
+[收据目录](../pkg/wendao/receipt.go)的 `dailyReceiptArchives()` 与 `archiveDailyReceipt` 覆盖下表全部 **27 项**每日小玩法。通用窗口保留最近 32 张、未满 24 小时的收据。因容量或时限移出窗口的每日玩法收据，仍按 UTC 保留当日和前一日的记录。重试沿用原 `request_id`、`expected_day` 和操作参数，同号换参会被拒绝。逐步重放的反馈与当前盘面分开，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
 
-下表按轮次排列。[存档](../pkg/wendao/save.go)中的归档字段在收据字段后加 `_archive`，例如八卦轮转的 `array_align_archive`。提交均用 `POST`，路径省略 [`/api/game/wendao`](../controller/game_wendao.go) 前缀。走[主角动作](../controller/game_wendao_hero.go)或[宗门动作](../controller/game_sect.go)时，`action` 填表中的收据字段名。
+下表按轮次排列。[存档](../pkg/wendao/save.go)中的归档字段在收据字段后加 `_archive`，例如八卦轮转的 `array_align_archive` 和灵灯照殿的 `lantern_hall_archive`。提交均用 `POST`，路径省略 [`/api/game/wendao`](../controller/game_wendao.go) 前缀。走[主角动作](../controller/game_wendao_hero.go)或[宗门动作](../controller/game_sect.go)时，`action` 填表中的收据字段名。
 
 | 轮次 | 玩法与收据字段 | 提交路径 | 操作要点 |
 | --- | --- | --- | --- |
@@ -279,12 +279,13 @@
 | R34-GB | 世界 · [玉盘归位](../pkg/wendao/qi_slide.go)（`qi_slide`） | `/qi-slide/solve`、`/qi-slide` | 每步将一枚正交相邻的玉片滑入空格，须恰用最短的 4–8 步排成 `[1..8, 0]`，每日可得 10 点修为。 |
 | R34-GC | 洞府丹室 · [丹秤鉴真](../pkg/wendao/pill_balance.go)（`pill_balance`） | `/pill-balance/probe`、`/pill-balance/settle` | 最多称两次，在九枚灵丹中找出唯一偏重的伪丹，每个 UTC 日可揭晓一次。 |
 | R34-GD | 宗门概览 · [灵符数织](../pkg/wendao/rune_nonogram.go)（`rune_nonogram`） | `/rune-nonogram/solve`、`/rune-nonogram` | 按行列线索点亮 4×4 符盘，连续亮格段之间至少留一格。任一符合线索的解均可，每日首次通过得 10 点修为。 |
+| R35-GS | 世界 · [灵灯照殿](../pkg/wendao/lantern_hall.go)（`lantern_hall`） | `/lantern-hall/solve`、`/lantern-hall` | 在 4×4 盘面放灯，照亮所有空格。两灯不能互照，数字墙上下左右紧邻的灯数须与数字相符。每个 UTC 日首次通过得 10 点修为。 |
 
 [器室淬锋](../controller/game_wendao_cave.go)与[观星](../controller/game_wendao_world.go)各有独立路径。主角动作 `forge_temper` 仍用于[温炉共鸣](../pkg/wendao/forge_pity.go)。[八卦轮转](../web/classic/src/pages/Games/sect/ArrayAlignCard.jsx)使用 `/array-align/solve`，服务端也接受 `/array-align`。
 
 #### 问道顾问面板
 
-[问道与宗门](../web/classic/src/pages/Games/)共有 **92 个非测试 `*Advisor*.jsx` 文件**，包括 91 个 `*AdvisorPanel.jsx` 和星渊塔的 `TowerClimbAdvisor.jsx`。其中 [Round 29](#round-29-顾问) 新增 15 个，[Round 30](#round-30-顾问) 新增 7 个，[Round 31](#round-31-顾问) 新增 5 个，[Round 32](#round-32-顾问) 新增 4 个，[Round 33](#round-33-顾问) 新增 25 个，[Round 34](#round-34-顾问) 新增 11 个。顾问使用现有快照提供建议和试算，实际派遣、兑换或领奖仍需另行操作。
+[问道](../web/classic/src/pages/Games/wendao/index.jsx)与[宗门](../web/classic/src/pages/Games/sect/index.jsx)共有 **93 个非测试 `*Advisor*.jsx` 文件**，包括 92 个 `*AdvisorPanel.jsx` 和星渊塔的 `TowerClimbAdvisor.jsx`。其中 [Round 29](#round-29-顾问) 新增 15 个，[Round 30](#round-30-顾问) 新增 7 个，[Round 31](#round-31-顾问) 新增 5 个，[Round 32](#round-32-顾问) 新增 4 个，[Round 33](#round-33-顾问) 新增 25 个，[Round 34](#round-34-顾问) 新增 11 个，[Round 35](#round-35-顾问) 新增 1 个。顾问使用现有快照提供建议和试算，实际派遣、兑换或领奖仍需另行操作。
 
 上面的灵兽协同、藏宝库周限兑和经脉冲关规划属于 `Guide` 或 `Codex` 面板，单独列在 Round 20–24 表中。历练页的[剑诀秘录](../web/classic/src/pages/Games/wendao/doufa/BuildGuidePanel.jsx)可检查流派构筑，R25-CM 九幽秘境的[九幽灾劫推演与祝福图鉴](../web/classic/src/pages/Games/wendao/doufa/RiftCodexPanel.jsx)可试算劫数收益、比较祝福搭配。
 
@@ -420,6 +421,12 @@
 | R34-GN | 宗门灵田 · 灵植图鉴 | [灵植图鉴 · 收集缺口与季产规划](../web/classic/src/pages/Games/sect/GardenAlmanacAdvisorPanel.jsx) | 核对累计收获茬数、下一档缺口和未领奖励，按田况规划本季与下季收成，不核对种子库存 |
 | R34-GO | 宗门概览 · 山门周度考核碑 | [周考冲分路线与缺项](../web/classic/src/pages/Games/sect/SectWeeklyExamAdvisorPanel.jsx) | 按五项事务本周得分估算各档差额和所需次数，标明领取与仓位状态，不推断事务是否开放 |
 
+##### Round 35 顾问
+
+| 轮次 | 查看位置 | 面板 | 可查看的内容 |
+| --- | --- | --- | --- |
+| R35-GP | 风云榜 · 修为榜、法器榜、星渊榜 | [镜像切磋收益与配对顾问](../web/classic/src/pages/Games/wendao/duel/SparAdvisorPanel.jsx) | 按名次预览对手，比较境界、层数和流派，估算镜像生命与伤害倍率。核对今日剩余有奖胜场、预计收益及战斗、游历、闭关占用。选择对手只更新预览 |
+
 ### 问道恢复与性能
 
 - **恢复与退出边界**：九幽秘境在两间房之间保存进度，已发出的战斗房刷新或离开后重进需消耗 1 次退路（界面明确提示剩余退路与用尽后果并在消耗前确认）；世界斗法契约接下即消耗次数，放弃前二次确认且不退次数，若本页已保留完成录像则优先提供原样重交。
@@ -430,6 +437,15 @@
 - **R34-AUDIT-GO** 在[每日盘面](../pkg/wendao/element_picks.go)的回拨检查中计入归档收据时间。[存档校验失败](../controller/game_wendao_daily_test.go)时，接口向玩家返回通用提示，避免暴露私有盘面与解码细节。
 - **R34-AUDIT-DOUFA** 保留进行中的[周天试炼](../pkg/wendao/weekly.go)快照。[契约](../pkg/wendao/duel.go)胜场结算核对开局强度，镜像切磋核对敌方编组，校验失败保留对局。活跃礼盒和路引按库存余量结算，详见[容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
 - **数值与升级工具**：见 [斗法数值模拟](../scripts/wendao-balance/README.md)、[存档表升级演练](../scripts/wendao-upgrade/README.md) 与 [整站升级演练](../scripts/wendao-site-upgrade/README.md)。
+
+#### Wave 35 重试与结算
+
+核对重试参数时，可用 **R35-DOCS-SYNC** 整理的[收据归档](#每日小玩法收据归档)按字段查找提交路径，再到[接口速查](../pkg/wendao/world.md#接口速查)查看请求与响应。计入灵灯照殿的读盘、提交和兼容路径后，问道共有 131 个请求方法与路径组合。
+
+- **R35-AUDIT-FE-R34** 让[玉盘归位](../web/classic/src/pages/Games/wendao/world/qi_slide.test.jsx)、[丹秤鉴真](../web/classic/src/pages/Games/wendao/cave/pill_balance.test.jsx)和[灵符数织](../web/classic/src/pages/Games/sect/rune_nonogram.test.jsx)用同一份输入快照生成请求编号和提交内容。玉盘与数织跨日读盘时，焦点从棋盘移到加载提示，跳过昨日战报。
+- **R35-AUDIT-SECT-ALLIANCE** 在[派遣结算](../pkg/wendao/sect.go)前核对任务、队伍和弟子归属，两队共用弟子时拒绝结算。[仙盟祈愿](../pkg/wendao/alliance_wish_test.go)拒绝过期请求时不占用编号。
+- **R35-AUDIT-WORLD-CODEX** 在[博物总览](../pkg/wendao/codex_hub_test.go)的秘卷进度中排除未解锁和无效的秘卷，同一流派只计一次。[一键收丹](../pkg/wendao/elixir_test.go)遇到损坏的丹方时保留整批丹炉和随机数状态。
+- **R35-FIX-CTRL-SECT** 在[仙盟领奖](../controller/game_sect_alliance_test.go)时核对整笔实收，分块请求也按 `request_id` 判重。[论剑](../controller/game_sect_arena_test.go)未能记入战绩时回滚对局和双方评分，合法的零收益对局仍可结算。
 
 ## 稳定性、安全与管理诊断
 
