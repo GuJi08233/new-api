@@ -1730,6 +1730,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/QiSlideCard.jsx',
     'wendao/world/qi_slide.js',
     'wendao/world/qi_slide.test.jsx',
+    'wendao/world/LanternHallCard.jsx',
+    'wendao/world/lantern_hall.js',
+    'wendao/world/lantern_hall.test.jsx',
     'wendao/cave/PillBalanceCard.jsx',
     'wendao/cave/pill_balance.js',
     'wendao/cave/pill_balance.test.jsx',
@@ -1821,11 +1824,17 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 });
 
 test.each([
-  ['wendao/world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
+  [
+    'wendao/world',
+    'StarObservatoryCard',
+    'star_observatory',
+    '.wd-observatory',
+  ],
   ['wendao/world', 'TalismanSealCard', 'talisman_seal', '.wd-seal'],
   ['wendao/world', 'HeartLampCard', 'heart_lamp', '.wd-lamp'],
   ['wendao/world', 'VeinBreathCard', 'vein_breath', '.wd-breath'],
   ['wendao/world', 'QiSlideCard', 'qi_slide', '.cv-qi-slide'],
+  ['wendao/world', 'LanternHallCard', 'lantern_hall', '.wd-lantern'],
   ['wendao/cave', 'MeridianFlowCard', 'meridian_flow', '.wd-flow'],
   ['wendao/cave', 'BeastLureCard', 'beast_lure', '.wd-lure'],
   ['wendao/cave', 'SpiritGraftCard', 'spirit_graft', '.wd-graft'],
@@ -1853,6 +1862,7 @@ test.each([
       'relic_dig',
       'vein_breath',
       'qi_slide',
+      'lantern_hall',
       'meridian_flow',
       'spirit_graft',
       'heart_lamp',
@@ -1869,7 +1879,20 @@ test.each([
       'four_palace',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort', 'qi_slide', 'pill_balance', 'rune_nonogram'].includes(name))
+    if (
+      [
+        'array_align',
+        'bell_chime',
+        'sword_stance',
+        'four_palace',
+        'yin_yang_flip',
+        'jade_sort',
+        'qi_slide',
+        'lantern_hall',
+        'pill_balance',
+        'rune_nonogram',
+      ].includes(name)
+    )
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -1891,11 +1914,7 @@ test.each([
       if (name === 'talisman_seal' || strict) {
         expect(code, file).not.toContain('WendaoClockContext');
       }
-      if (
-        name === 'star_observatory' ||
-        name === 'talisman_seal' ||
-        strict
-      ) {
+      if (name === 'star_observatory' || name === 'talisman_seal' || strict) {
         const header =
           readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
             '*/',
@@ -2091,6 +2110,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/QiSlideCard.jsx',
     'wendao/world/qi_slide.js',
     'wendao/world/qi_slide.test.jsx',
+    'wendao/world/LanternHallCard.jsx',
+    'wendao/world/lantern_hall.js',
+    'wendao/world/lantern_hall.test.jsx',
     'wendao/cave/PillBalanceCard.jsx',
     'wendao/cave/pill_balance.js',
     'wendao/cave/pill_balance.test.jsx',
@@ -2363,6 +2385,7 @@ test.each([
   ['wendao/cave/beast_formation', '.cv-formation'],
   ['wendao/world/leyline_gather', '.wd-leyline'],
   ['wendao/world/qi_slide', '.cv-qi-slide', ['.cv-qi-slide button']],
+  ['wendao/world/lantern_hall', '.wd-lantern', ['.wd-lantern button']],
   ['sect/rune_nonogram', '.sc-rune', ['.sc-rune button']],
   ['wendao/daily_planner', '.wd-planner-card'],
   ['wendao/daily_planner', '.wd-planner-modal'],

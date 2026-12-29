@@ -87,6 +87,7 @@ import MeditationPanel from './MeditationPanel';
 import HeartLampCard from './HeartLampCard';
 import VeinBreathCard from './VeinBreathCard';
 import QiSlideCard from './QiSlideCard';
+import LanternHallCard from './LanternHallCard';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
 import TravelPanel, { TravelLootNotice, travelElapsed } from './TravelPanel';
@@ -830,6 +831,10 @@ const WorldPage = () => {
         onAction={openCurioBox}
       />
       <QiSlideCard
+        busy={Boolean(busy || book.active || hero.battle)}
+        onRefresh={syncTravelHero}
+      />
+      <LanternHallCard
         busy={Boolean(busy || book.active || hero.battle)}
         onRefresh={syncTravelHero}
       />

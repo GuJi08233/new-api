@@ -296,6 +296,8 @@ import PillBalanceCard from './cave/PillBalanceCard';
 import { pillBalancePuzzle } from './cave/pill_balance';
 import QiSlideCard from './world/QiSlideCard';
 import { qiSlidePuzzle } from './world/qi_slide';
+import LanternHallCard from './world/LanternHallCard';
+import { lanternHallPuzzle } from './world/lantern_hall';
 import CodexHubAdvisorPanel from './CodexHubAdvisorPanel';
 import * as codexHub from './codex_hub_advisor';
 import * as contractsAdvisor from './duel/contracts_advisor';
@@ -8778,5 +8780,16 @@ test('R34-GD 灵符数织折叠时不读盘，展开后心跳不重绘或重新�
     { rowClues: [[1], [1], [1], [3]], colClues: [[1], [1], [1, 1], [2]] },
     'sc-rune',
     'sc-rune-grid',
+  );
+});
+
+test('R35-GS 灵灯照殿折叠零读盘零校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '灵灯照殿',
+    LanternHallCard,
+    lanternHallPuzzle,
+    { initial: [-2, -2, 1, -2, -2, -2, -2, -2, -2, -2, 1, -2, -2, -2, -1, -1] },
+    'wd-lantern',
+    'wd-lantern-grid',
   );
 });

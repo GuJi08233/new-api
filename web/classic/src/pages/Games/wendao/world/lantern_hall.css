@@ -1,0 +1,240 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-lantern {
+  --lh-paper: #fffbf2;
+  --lh-wash: #eee9de;
+  --lh-ink: #36281c;
+  --lh-muted: #5e5146;
+  --lh-accent: #785012;
+  --lh-line: #978264;
+  --lh-glow: #ffe49b;
+  --lh-flame: #69320c;
+  --lh-warning: #9c251a;
+  --lh-blush: #ffe4db;
+  --lh-wall: #282631;
+  --lh-chalk: #fff3d1;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--lh-line);
+  border-radius: 14px;
+  color: var(--lh-ink);
+  background: var(--lh-paper);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+:is(html.dark, body.dark, body[theme-mode='dark']) .wd-lantern {
+  --lh-paper: #211e28;
+  --lh-wash: #342e38;
+  --lh-ink: #fff6db;
+  --lh-muted: #d8cbbd;
+  --lh-accent: #ffce79;
+  --lh-line: #aa9070;
+  --lh-glow: #60431a;
+  --lh-flame: #ffe5a4;
+  --lh-warning: #ffb7a5;
+  --lh-blush: #5e2527;
+  --lh-wall: #0c0c12;
+  --lh-chalk: #fff3d1;
+}
+
+.wd-lantern button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--lh-line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--lh-ink);
+  background: var(--lh-paper);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: none;
+}
+
+.wd-lantern button:enabled:not([aria-disabled='true']):hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.wd-lantern button:focus-visible,
+.wd-lantern [data-cell]:focus-visible,
+.wd-lantern [data-recover]:focus-visible {
+  outline: 3px solid var(--lh-accent);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.wd-lantern button:disabled,
+.wd-lantern button[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--lh-muted);
+  background: var(--lh-wash);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.wd-lantern .wd-lantern-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+}
+
+.wd-lantern-toggle > svg {
+  grid-row: 1 / 3;
+  color: var(--lh-accent);
+}
+
+.wd-lantern-toggle > svg:last-child {
+  grid-column: 3;
+}
+
+.wd-lantern-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-lantern-toggle > span,
+.wd-lantern-keys {
+  font-size: 0.875rem;
+  color: var(--lh-muted);
+}
+
+.wd-lantern-session,
+.wd-lantern-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.wd-lantern-session {
+  max-width: 410px;
+  margin: auto;
+  padding: 6px 3% 14px;
+  text-align: center;
+}
+
+.wd-lantern-session p {
+  margin: 0;
+}
+
+.wd-lantern-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  grid-template-rows: repeat(4, minmax(44px, 1fr));
+  gap: 5px;
+  width: min(100%, 308px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.wd-lantern .wd-lantern-cell,
+.wd-lantern-wall {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+  font:
+    bold 1.25rem/1 system-ui,
+    sans-serif;
+}
+
+.wd-lantern-wall {
+  color: var(--lh-chalk);
+  background: var(--lh-wall);
+  box-shadow: inset 0 0 0 1px var(--lh-line);
+}
+
+.wd-lantern .wd-lantern-cell[data-lit='true'],
+.wd-lantern .wd-lantern-cell[aria-pressed='true'] {
+  color: var(--lh-flame);
+  background: var(--lh-glow);
+}
+
+.wd-lantern .wd-lantern-cell[aria-pressed='true'] {
+  border: 2px solid currentColor;
+}
+
+.wd-lantern .wd-lantern-cell[data-conflict='true'],
+.wd-lantern .wd-lantern-wall[data-conflict='true'] {
+  color: var(--lh-warning);
+  background: var(--lh-blush);
+}
+
+.wd-lantern-wall svg,
+.wd-lantern-grid b {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 14px;
+}
+
+.wd-lantern-progress,
+.wd-lantern-receipt {
+  color: var(--lh-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-lantern-progress span {
+  display: block;
+}
+
+.wd-lantern-progress[data-conflict='true'],
+.wd-lantern [role='alert'] {
+  color: var(--lh-warning);
+}
+
+.wd-lantern-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wd-lantern-actions svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+
+.wd-lantern .wd-lantern-submit:enabled {
+  color: var(--lh-paper);
+  background: var(--lh-accent);
+  border-color: var(--lh-accent);
+  font-weight: bold;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-lantern * {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}
