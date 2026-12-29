@@ -66,6 +66,8 @@ import { armsAdvisorView } from './world/arms_advisor';
 import TalismanCodexPanel from './world/TalismanCodexPanel';
 import { talismanView } from './world/talisman_codex';
 import AllianceMentorPanel from '../sect/AllianceMentorPanel';
+import AllianceMentorAdvisorPanel from '../sect/AllianceMentorAdvisorPanel';
+import * as allianceMentorAdvisor from '../sect/alliance_mentor_advisor';
 import AllianceVaultGuide from '../sect/AllianceVaultGuide';
 import DiscipleAdvisorPanel from '../sect/DiscipleAdvisorPanel';
 import SectGardenAdvisorPanel from '../sect/SectGardenAdvisorPanel';
@@ -4953,6 +4955,105 @@ test('八卦轮转折叠零派生与请求，展开后每秒心跳零重绘且�
       expect(board.props).toBe(before);
       expect(reads).toBe(1);
     }
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('仙盟传道顾问折叠零派生，展开后心跳和回调变化零重绘，选帖和回包才更新', () => {
+  const clock = testClock();
+  const render = spyOn(AllianceMentorAdvisorPanel, 'type');
+  const derive = spyOn(allianceMentorAdvisor, 'deriveAllianceMentorAdvisor');
+  const initial = {
+    day: '2023-11-14',
+    postable: true,
+    learnable: true,
+    posts: [{ user_id: 2, element: 4, learners: 0 }],
+  };
+  const names = { 2: '云岫' };
+  function Parent({ view }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <AllianceMentorPanel
+          mentor={view}
+          allianceId={7}
+          self={1}
+          names={names}
+          utcDay={new Date(now * 1000).toISOString().slice(0, 10)}
+          onRefresh={() => {}}
+          onAction={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (view) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent view={view} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'alliance-mentor-advisor-toggle',
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    act(() => tree.root.findByProps({ 'data-element': 1 }).props.onClick());
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = () =>
+      tree.root.findByProps({
+        'data-testid': 'alliance-mentor-advisor-report',
+      });
+    const before = report().props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([
+      String(clock.getSnapshot()),
+    ]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report().props).toBe(before);
+    act(() =>
+      tree.root
+        .findByProps({ className: 'sc-mentor-wall' })
+        .findByType('button')
+        .props.onClick(),
+    );
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(derive.mock.results[1].value.focus.selected).toBe(true);
+    act(() => tree.root.findByProps({ 'data-element': 0 }).props.onClick());
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(derive.mock.results[2].value.focus.matched).toBe(true);
+    act(() =>
+      tree.update(page({ ...initial, learned: true, learnable: false })),
+    );
+    expect(derive).toHaveBeenCalledTimes(4);
+    expect(derive.mock.results[3].value.learnRemaining).toBe(0);
+    act(() => toggle.props.onClick());
+    derive.mockClear();
+    act(() => tree.update(page(initial)));
+    clock.tick(86400);
+    expect(derive).not.toHaveBeenCalled();
+    expect(
+      tree.root.findAllByProps({
+        'data-testid': 'alliance-mentor-advisor-panel',
+      }),
+    ).toHaveLength(0);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

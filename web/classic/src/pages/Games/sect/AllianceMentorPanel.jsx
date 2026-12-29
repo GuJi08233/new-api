@@ -17,14 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, RefreshCw, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './alliance_mentor.css';
+import AllianceMentorAdvisorPanel from './AllianceMentorAdvisorPanel';
+import { readAllianceMentorWall } from './alliance_mentor_advisor';
 
 function AllianceMentorPanel({
   mentor,
   allianceId,
+  memberContribution,
+  hasHero,
   self,
   names,
   utcDay,
@@ -33,44 +37,33 @@ function AllianceMentorPanel({
   onRefresh,
 }) {
   const { t } = useTranslation();
-  const [element, setElement] = useState(0);
-  const [target, setTarget] = useState(null);
   const refreshedDay = useRef(null);
-  const stale = Boolean(mentor?.day && utcDay && utcDay !== mentor.day);
+  const wall = useMemo(
+    () =>
+      readAllianceMentorWall({
+        mentor,
+        allianceId,
+        self,
+        names,
+        utcDay,
+        memberContribution,
+        has_hero: hasHero,
+      }),
+    [mentor, allianceId, self, names, utcDay, memberContribution, hasHero],
+  );
+  const stale = wall.status === 'stale';
   useEffect(() => {
-    if (!stale || busy || !onRefresh || refreshedDay.current === utcDay) return;
+    if (!stale) {
+      refreshedDay.current = null;
+      return;
+    }
+    if (busy || !onRefresh || refreshedDay.current === utcDay) return;
     refreshedDay.current = utcDay;
     onRefresh();
   }, [stale, busy, utcDay, onRefresh]);
 
   if (!mentor) return null;
-  const locked = stale || mentor.locked || !mentor.day || !(allianceId > 0);
-  const posts = locked ? [] : (mentor.posts ?? []);
-  const selected = posts.find(
-    (post) => post.user_id === target && target !== self,
-  );
-  const matched = selected && mentor.generates[selected.element] === element;
-  const reward = mentor.learned
-    ? mentor.gain
-    : matched
-      ? mentor.bonus_reward
-      : mentor.reward;
-  const canLearn =
-    !busy && mentor.learnable && !mentor.learned && !mentor.stock_full;
-  const canPost = !busy && mentor.postable && !mentor.posted;
-  const body = {
-    element,
-    expected_day: mentor.day,
-    expected_alliance_id: allianceId,
-  };
-  const elements = [
-    t('wendao.allianceMentor.element.0'),
-    t('wendao.allianceMentor.element.1'),
-    t('wendao.allianceMentor.element.2'),
-    t('wendao.allianceMentor.element.3'),
-    t('wendao.allianceMentor.element.4'),
-  ];
-
+  const locked = wall.status !== 'ready' || !allianceId;
   return (
     <section
       className='sc-alliance-mentor'
@@ -94,151 +87,201 @@ function AllianceMentorPanel({
       {locked ? (
         <p role='status'>{t('wendao.allianceMentor.locked')}</p>
       ) : (
-        <>
-          <div className='sc-mentor-record' role='status'>
-            <strong>
-              {t('wendao.allianceMentor.taught', {
-                today: mentor.taught_today,
-                total: mentor.total_taught,
-              })}
-            </strong>
-            {mentor.taught_today > 0 && (
-              <span>
-                {t('wendao.allianceMentor.feedback', {
-                  stone: mentor.feedback?.stone ?? 0,
-                  herb: mentor.feedback?.herb ?? 0,
-                })}
-              </span>
-            )}
-          </div>
-          <div className='sc-mentor-form'>
-            <div
-              className='sc-mentor-elements'
-              role='group'
-              aria-label={t('wendao.allianceMentor.choose')}
-            >
-              {[0, 2, 1, 3, 4].map((id) => (
-                <button
-                  key={id}
-                  type='button'
-                  data-element={id}
-                  aria-pressed={element === id}
-                  disabled={!canPost && !canLearn}
-                  onClick={() => setElement(id)}
-                >
-                  {elements[id]}
-                </button>
-              ))}
-            </div>
-            <button
-              className='sc-mentor-action'
-              type='button'
-              disabled={!canPost}
-              onClick={() => onAction('mentor_post', body)}
-            >
-              {mentor.posted
-                ? t('wendao.allianceMentor.posted')
-                : t('wendao.allianceMentor.post', {
-                    element: elements[element],
-                  })}
-            </button>
-          </div>
-          <h5>{t('wendao.allianceMentor.wall')}</h5>
-          {posts.length ? (
-            <ul
-              className='sc-mentor-wall'
-              aria-label={t('wendao.allianceMentor.wall')}
-              tabIndex={0}
-            >
-              {posts.map((post) => {
-                const own = post.user_id === self;
-                const next = mentor.generates[post.element];
-                return (
-                  <li key={post.user_id}>
-                    <button
-                      type='button'
-                      aria-pressed={selected === post}
-                      disabled={own || !canLearn}
-                      onClick={() => setTarget(post.user_id)}
-                    >
-                      <strong>
-                        {own
-                          ? t('wendao.allianceMentor.mine')
-                          : names?.[post.user_id] || `#${post.user_id}`}
-                      </strong>
-                      <span
-                        className={
-                          element === next && !own && canLearn
-                            ? 'is-match'
-                            : undefined
-                        }
-                      >
-                        {elements[post.element]} → {elements[next]}
-                      </span>
-                      <span>
-                        {t('wendao.allianceMentor.learners', {
-                          n: post.learners,
-                        })}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p>{t('wendao.allianceMentor.empty')}</p>
-          )}
-          <div className='sc-mentor-foot'>
-            <div aria-live='polite'>
-              {!mentor.learned && mentor.stock_full ? (
-                <strong>{t('wendao.allianceMentor.full')}</strong>
-              ) : (
-                <>
-                  {reward?.bonus_pct > 0 && (
-                    <strong className='is-match'>
-                      <Sparkles size={15} aria-hidden='true' />{' '}
-                      {t('wendao.allianceMentor.bonus', {
-                        pct: reward.bonus_pct,
-                      })}
-                    </strong>
-                  )}
-                  {reward && (
-                    <span>
-                      {t('wendao.allianceMentor.reward', {
-                        stone: reward.stone ?? 0,
-                        herb: reward.herb ?? 0,
-                        ore: reward.ore ?? 0,
-                        essence: reward.essence,
-                        contribution: reward.contribution,
-                      })}
-                    </span>
-                  )}
-                </>
-              )}
-            </div>
-            <button
-              type='button'
-              className='sc-mentor-action'
-              disabled={!canLearn || !selected}
-              onClick={() =>
-                onAction('mentor_learn', {
-                  ...body,
-                  target_user_id: selected.user_id,
-                })
-              }
-            >
-              {mentor.learned
-                ? t('wendao.allianceMentor.learned')
-                : selected
-                  ? t('wendao.allianceMentor.learn', {
-                      element: elements[element],
-                    })
-                  : t('wendao.allianceMentor.select')}
-            </button>
-          </div>
-        </>
+        <MentorActions
+          key={allianceId + '/' + self + '/' + wall.day}
+          wall={wall}
+          allianceId={allianceId}
+          busy={busy}
+          onAction={onAction}
+          t={t}
+        />
       )}
     </section>
+  );
+}
+
+// Keep the choice only while this UTC wall is valid. A locked or unreadable
+// snapshot unmounts the actions, even if a later refresh restores the same IDs.
+function MentorActions({ wall, allianceId, busy, onAction, t }) {
+  const [element, setElement] = useState(0);
+  const [target, setTarget] = useState(null);
+  const posts = wall.rows;
+  const selected = posts.find(
+    (post) => post !== wall.own && post.userId === target,
+  );
+  const advisorWall = useMemo(
+    () => ({ ...wall, element, selected }),
+    [wall, element, selected],
+  );
+  const matched = selected?.next === element;
+  const preview = matched ? wall.bonus : wall.reward;
+  const reward = wall.learned ? wall.gain : wall.canLearn ? preview : null;
+  const contributionBlocked =
+    !wall.learned && (wall.gap > 0 || (matched && wall.bonusGap > 0));
+  const canLearn = !busy && wall.canLearn;
+  const canPost = !busy && wall.canPost;
+  const body = {
+    element,
+    expected_day: wall.day,
+    expected_alliance_id: allianceId,
+  };
+  const elements = [
+    t('wendao.allianceMentor.element.0'),
+    t('wendao.allianceMentor.element.1'),
+    t('wendao.allianceMentor.element.2'),
+    t('wendao.allianceMentor.element.3'),
+    t('wendao.allianceMentor.element.4'),
+  ];
+
+  return (
+    <>
+      {(wall.total != null || (wall.feedback && wall.taught > 0)) && (
+        <div className='sc-mentor-record' role='status'>
+          {wall.total != null && (
+            <strong>
+              {t('wendao.allianceMentor.taught', {
+                today: wall.taught,
+                total: wall.total,
+              })}
+            </strong>
+          )}
+          {wall.taught > 0 && wall.feedback && (
+            <span>
+              {t('wendao.allianceMentor.feedback', {
+                stone: wall.feedback.stone,
+                herb: wall.feedback.herb,
+              })}
+            </span>
+          )}
+        </div>
+      )}
+      <AllianceMentorAdvisorPanel wall={advisorWall} busy={busy} />
+      <div className='sc-mentor-form'>
+        <div
+          className='sc-mentor-elements'
+          role='group'
+          aria-label={t('wendao.allianceMentor.choose')}
+        >
+          {[0, 2, 1, 3, 4].map((id) => (
+            <button
+              key={id}
+              type='button'
+              data-element={id}
+              aria-pressed={element === id}
+              disabled={!canPost && !canLearn}
+              onClick={() => setElement(id)}
+            >
+              {elements[id]}
+            </button>
+          ))}
+        </div>
+        <button
+          className='sc-mentor-action'
+          type='button'
+          disabled={!canPost}
+          onClick={() => onAction('mentor_post', body)}
+        >
+          {wall.posted
+            ? t('wendao.allianceMentor.posted')
+            : t('wendao.allianceMentor.post', {
+                element: elements[element],
+              })}
+        </button>
+      </div>
+      <h5>{t('wendao.allianceMentor.wall')}</h5>
+      {posts.length ? (
+        <ul
+          className='sc-mentor-wall'
+          aria-label={t('wendao.allianceMentor.wall')}
+          tabIndex={0}
+        >
+          {posts.map((post) => {
+            const own = post === wall.own;
+            const next = post.next;
+            return (
+              <li key={post.userId}>
+                <button
+                  type='button'
+                  aria-pressed={selected === post}
+                  disabled={own || !canLearn}
+                  onClick={() => setTarget(post.userId)}
+                >
+                  <strong>
+                    {own ? t('wendao.allianceMentor.mine') : post.name}
+                  </strong>
+                  <span
+                    className={
+                      element === next && !own && canLearn && !wall.bonusGap
+                        ? 'is-match'
+                        : undefined
+                    }
+                  >
+                    {elements[post.element]} → {elements[next]}
+                  </span>
+                  <span>
+                    {t('wendao.allianceMentor.learners', {
+                      n: post.learners,
+                    })}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p>{t('wendao.allianceMentor.empty')}</p>
+      )}
+      <div className='sc-mentor-foot'>
+        <div aria-live='polite'>
+          {!wall.learned && wall.stockFull ? (
+            <strong>{t('wendao.allianceMentor.full')}</strong>
+          ) : contributionBlocked ? (
+            <strong>
+              {wall.gap
+                ? t('games.wendao.allianceMentorAdvisor.limit', {
+                    gap: wall.gap,
+                  })
+                : t('games.wendao.allianceMentorAdvisor.bonusLimit', {
+                    gap: wall.bonusGap,
+                  })}
+            </strong>
+          ) : (
+            <>
+              {reward?.bonus_pct > 0 && (
+                <strong className='is-match'>
+                  <Sparkles size={15} aria-hidden='true' />{' '}
+                  {t('wendao.allianceMentor.bonus', {
+                    pct: reward.bonus_pct,
+                  })}
+                </strong>
+              )}
+              {reward?.essence != null && (
+                <span>{t('wendao.allianceMentor.reward', reward)}</span>
+              )}
+            </>
+          )}
+        </div>
+        <button
+          type='button'
+          className='sc-mentor-action'
+          disabled={!canLearn || !selected || contributionBlocked}
+          onClick={() =>
+            onAction('mentor_learn', {
+              ...body,
+              target_user_id: selected.userId,
+            })
+          }
+        >
+          {wall.learned
+            ? t('wendao.allianceMentor.learned')
+            : selected
+              ? t('wendao.allianceMentor.learn', {
+                  element: elements[element],
+                })
+              : t('wendao.allianceMentor.select')}
+        </button>
+      </div>
+    </>
   );
 }
 

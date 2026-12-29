@@ -5751,6 +5751,13 @@ test('Alliance mentor lessons have matching elements, rewards and placeholders i
       expect(value.replace(INTERPOLATION_RE, ''), context).not.toMatch(/[{}]/);
       if (lang === 'zh-TW') {
         expect(value, context).not.toMatch(/[门传发墙选灵铁仓奖参计]/);
+      } else if (lang === 'ja') {
+        // The five element names share their readings with leyline gathering.
+        const text = value.replace(INTERPOLATION_RE, '');
+        expect(text, context).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        if (!key.startsWith(prefix + 'element.'))
+          expect(text, context).toMatch(/\p{Script=Han}/u);
+        expect(text, context).not.toMatch(/[传顾问请灵师选额奖贡还发获领满优级预墙换库]/u);
       } else if (lang !== 'zh-CN') {
         expect(value, context).not.toMatch(/\p{Script=Han}/u);
       }
@@ -13171,6 +13178,79 @@ test('R30-EE 八卦轮转七语覆盖全部阵眼控件，占位符一致且文�
         expect(text, label).not.toMatch(/[护阵动镇让门归连东龙顺对应销盘领稳灵仅确认档级无继续战报实铁为计请腾间暂况两换]/u);
       } else if (lang !== 'zh-CN') {
         expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('R30-EJ 仙盟传道顾问七语逐键对应，保留插值、日文字形与繁体，位于受保护区块之后', () => {
+  const prefix = 'games.wendao.allianceMentorAdvisor.';
+  const panel = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/sect/AllianceMentorAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      panel.matchAll(
+        /\bt\(\s*['"](games\.wendao\.allianceMentorAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  const fields = {
+    learnLeft: ['remaining'],
+    postLeft: ['remaining'],
+    switch: ['element'],
+    limit: ['gap'],
+    bonusLimit: ['gap'],
+    empty: ['gap'],
+    publish: ['from', 'next'],
+    published: ['from', 'next'],
+    gifts: ['bonusHerb', 'bonusStone', 'herb', 'stone'],
+  };
+  const cn = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(cn).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(25);
+  expect(used).toEqual(new Set(expected));
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const id = key.slice(prefix.length);
+      const label = lang + ' · ' + id;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(fields[id] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(
+          /[传顾问请灵师选额奖贡还发获领满优级预墙换库]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[传顾问请灵师选额奖贡还发获领满优级预墙换库义体暂仅参时应礼实为数门余对点变创报仓间腾响区]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
       }
     }
   }

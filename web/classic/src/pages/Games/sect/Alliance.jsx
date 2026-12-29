@@ -535,9 +535,10 @@ const AllianceHome = ({
       />
 
       <AllianceMentorPanel
-        key={view.mentor?.day}
         mentor={view.mentor}
+        hasHero={view.has_hero}
         allianceId={alliance.id}
+        memberContribution={member.contribution}
         names={view.names}
         self={view.self}
         utcDay={utcDay}

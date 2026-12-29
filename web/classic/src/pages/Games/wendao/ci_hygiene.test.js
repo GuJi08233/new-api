@@ -115,6 +115,13 @@ test.each([
   ],
   [
     'sect',
+    'AllianceMentorAdvisorPanel',
+    'alliance_mentor_advisor',
+    '.sc-alliance-mentor-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'WishAdvisorPanel',
     'wish_advisor',
     '.sc-wish-advisor',
@@ -336,7 +343,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'wish_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
+        if (['haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -393,6 +400,8 @@ test.each([
         expect(buttons[property]).toMatch(/^\d+px$/);
         expect(parseInt(buttons[property], 10)).toBeGreaterThanOrEqual(44);
       }
+    }
+    if (name === 'banquet_advisor' || name === 'alliance_mentor_advisor') {
       // A more specific transition can otherwise override the reduce rule.
       css.walkDecls('transition', (decl) => {
         if (decl.value === 'none') return;
@@ -414,7 +423,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'wish_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -499,6 +508,38 @@ test.each([
     }
   },
 );
+
+test('仙盟传道顾问在两套主题的纸面与高亮底色上保持 4.5:1 文字对比度', () => {
+  const css = parse(
+    readFileSync(join(games, 'sect/alliance_mentor_advisor.css'), 'utf8'),
+  );
+  const themes = [];
+  css.walkRules((rule) => {
+    const palette = {};
+    rule.walkDecls(/^--am-(page|tint|ink|jade|seal)$/, ({ prop, value }) => {
+      expect(value).toMatch(/^#[0-9a-f]{6}$/i);
+      const [r, g, b] = value.slice(1).match(/../g).map((hex) => {
+        const channel = parseInt(hex, 16) / 255;
+        return channel <= 0.04045
+          ? channel / 12.92
+          : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      palette[prop] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    });
+    if (palette['--am-page'] != null) themes.push(palette);
+  });
+  expect(themes).toHaveLength(2);
+  for (const palette of themes) {
+    for (const fg of ['--am-ink', '--am-jade', '--am-seal']) {
+      for (const bg of ['--am-page', '--am-tint']) {
+        const a = palette[fg];
+        const b = palette[bg];
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        expect(ratio, fg + ' / ' + bg).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+});
 
 test('祈愿池刷新、许愿、领取和点香保留 44px 触控区域', () => {
   const sheet = parse(
@@ -693,6 +734,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/AllianceWishPanel.jsx',
     'sect/AllianceGiftPanel.jsx',
     'sect/AllianceMentorPanel.jsx',
+    'sect/AllianceMentorAdvisorPanel.jsx',
+    'sect/alliance_mentor_advisor.js',
+    'sect/alliance_mentor_advisor.test.jsx',
     'sect/GardenAlmanacPanel.jsx',
     'sect/GardenWardCard.jsx',
     'sect/GardenBrewCard.jsx',
@@ -1048,6 +1092,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/alliance_advisor.js',
     'sect/AllianceBossAdvisorPanel.jsx',
     'sect/alliance_boss_advisor.js',
+    'sect/AllianceMentorAdvisorPanel.jsx',
+    'sect/alliance_mentor_advisor.js',
     'sect/AstrolabeAdvisorPanel.jsx',
     'sect/astrolabe_advisor.js',
     'sect/BanquetAdvisorPanel.jsx',

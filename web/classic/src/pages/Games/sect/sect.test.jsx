@@ -5327,3 +5327,114 @@ test('仙盟祈愿顾问按 UTC 换日，心跳保持报告，跨日停用旧榜
     act(() => tree?.unmount());
   }
 });
+
+test('仙盟传道顾问使用 UTC 传功墙，局部回包显示实收，换日仅由原面板刷新', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { value } = makeShell();
+  const sect = value.sectState.sect;
+  const day = '2023-11-14';
+  const mentor = {
+    day,
+    postable: true,
+    learnable: true,
+    posts: [{ user_id: 2, element: 4, learners: 2 }],
+    generates: [2, 3, 1, 4, 0],
+  };
+  const view = {
+    day: '2023-11-13',
+    self: 1,
+    alliance: { id: 7, level: 1, leader_id: 2 },
+    member: { contribution: Number.MAX_SAFE_INTEGER - 7 },
+    members: [],
+    names: { 2: '云岫' },
+    rules: { max_level: 5, bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 0, max_hp: 100 },
+    mentor,
+  };
+  const fresh = { day: '2023-11-15', posts: [], postable: true };
+  getSpy
+    .mockResolvedValueOnce({ data: { success: true, data: view } })
+    .mockResolvedValueOnce({
+      data: { success: true, data: { ...view, mentor: fresh } },
+    });
+  const post = mock().mockResolvedValueOnce({
+    alliance_id: 7,
+    member_contribution: Number.MAX_SAFE_INTEGER - 1,
+    mentor: {
+      ...mentor,
+      learned: true,
+      learnable: false,
+      gain: { stone: 1, essence: 2, contribution: 6, bonus_pct: 0 },
+    },
+  });
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const page = (at) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Alliance sect={sect} now={at} post={post} />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(BASE_NOW));
+    });
+    const toggle = () =>
+      tree.root.findByProps({
+        'data-testid': 'alliance-mentor-advisor-toggle',
+      });
+    const report = () =>
+      tree.root.findByProps({
+        'data-testid': 'alliance-mentor-advisor-report',
+      });
+    expect(toggle().props['aria-expanded']).toBe(false);
+    act(() => toggle().props.onClick());
+    const before = report().props;
+    expect(textOf(report())).toContain('相生顿悟还需腾出 1 点');
+    expect(textOf(report())).toContain('改用土参悟');
+    act(() => tree.update(page(BASE_NOW + 1)));
+    expect(report().props).toBe(before);
+    expect(post).not.toHaveBeenCalled();
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    act(() =>
+      tree.root
+        .findByProps({ className: 'sc-mentor-wall' })
+        .findByType('button')
+        .props.onClick(),
+    );
+    act(() => tree.root.findByProps({ 'data-element': 4 }).props.onClick());
+    const actions = () =>
+      tree.root.findAllByProps({ className: 'sc-mentor-action' });
+    await act(async () => actions()[1].props.onClick());
+    expect(post.mock.calls).toEqual([
+      [
+        '/api/game/wendao/alliance/action',
+        {
+          action: 'mentor_learn',
+          expected_alliance_id: 7,
+          expected_day: day,
+          target_user_id: 2,
+          element: 4,
+        },
+        expect.any(Function),
+      ],
+    ]);
+    expect(textOf(report())).toContain('今日请教 · 剩 0 次');
+    expect(textOf(report())).toContain('今日参悟实收');
+    expect(textOf(report())).toContain('灵石 +1 · 灵草 +0');
+    expect(textOf(report())).not.toContain('优先请教');
+    expect(actions()[0].props.disabled).toBe(false);
+    expect(actions()[1].props.disabled).toBe(true);
+    await act(async () => tree.update(page(BASE_NOW + 86400)));
+    expect(getSpy).toHaveBeenCalledTimes(2);
+    expect(toggle().props['aria-expanded']).toBe(false);
+    act(() => toggle().props.onClick());
+    expect(textOf(report())).toContain('今日请教 · 剩 1 次');
+    expect(textOf(report())).not.toContain('云岫');
+    expect(post).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .sc-alliance-mentor {
   contain: layout style;
   margin-block: 14px;
@@ -24,7 +43,7 @@
 .sc-alliance-mentor > header {
   color: #fff3d9;
   background:
-    radial-gradient(ellipse at top right, #477e79, transparent 70%), #183e44;
+    radial-gradient(ellipse at top right, #40736d, transparent 70%), #183e44;
 }
 
 .sc-alliance-mentor > header > svg {
@@ -191,6 +210,13 @@
   cursor: default;
 }
 
-.sc-alliance-mentor button:disabled:not(.sc-mentor-wall button) {
-  opacity: 0.65;
+.sc-alliance-mentor .sc-mentor-action:disabled,
+.sc-mentor-elements button:disabled {
+  color: var(--wd-ink, #2b2824);
+  background: var(--wd-paper-2, #ebe3d1);
+  border-color: var(--wd-line-2, #c9b894);
+}
+
+.sc-mentor-elements button:disabled[aria-pressed='true'] {
+  border-bottom-color: var(--element-color);
 }

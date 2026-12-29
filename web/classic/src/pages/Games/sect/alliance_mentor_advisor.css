@@ -1,0 +1,197 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-alliance-mentor-advisor {
+  --am-page: #fffaf0;
+  --am-tint: #e0efe8;
+  --am-ink: #233936;
+  --am-jade: #165448;
+  --am-seal: #853a1c;
+  --am-line: #a1bdb1;
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 10px 12px 0;
+  border: 1px solid var(--am-line);
+  border-radius: 10px;
+  color: var(--am-ink);
+  background: var(--am-page);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+html.dark .sc-alliance-mentor-advisor,
+body[theme-mode='dark'] .sc-alliance-mentor-advisor {
+  --am-page: #172724;
+  --am-tint: #233e38;
+  --am-ink: #f6f2e5;
+  --am-jade: #9bf1d4;
+  --am-seal: #ffc58e;
+  --am-line: #567c6f;
+}
+
+.sc-alliance-mentor-advisor button {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--am-tint);
+  color: var(--am-jade);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-alliance-mentor-advisor button:disabled {
+  cursor: default;
+}
+
+.sc-alliance-mentor-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 15px/1.5 var(--wd-serif, serif);
+}
+
+.sc-alliance-mentor-advisor button:hover,
+.sc-am-extra,
+.sc-am-choice b,
+.sc-am-teach h5 {
+  color: var(--am-seal);
+}
+
+.sc-alliance-mentor-advisor button:focus-visible,
+.sc-am-study ol:focus-visible {
+  outline: 2px solid var(--am-jade);
+  outline-offset: -3px;
+}
+
+.sc-alliance-mentor-advisor button svg {
+  flex: none;
+}
+
+.sc-alliance-mentor-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-alliance-mentor-advisor button svg {
+    transition: transform 160ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-alliance-mentor-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-am-report,
+.sc-am-study,
+.sc-am-teach {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sc-am-report {
+  padding: 10px 12px;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-am-report h5 {
+  margin: 0;
+  font: 700 15px/1.5 var(--wd-serif, serif);
+}
+
+.sc-am-study h5,
+.sc-am-choice strong,
+.sc-am-study [aria-current='true'] {
+  color: var(--am-jade);
+}
+
+.sc-am-choice,
+.sc-am-study li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.sc-am-study ol {
+  margin: 0;
+  padding: 2px;
+  max-height: 12em;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sc-am-study li {
+  border-inline-start: 3px solid transparent;
+  padding: 4px 7px;
+}
+
+.sc-am-study bdi {
+  flex: 1 1 90px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.sc-am-study [aria-current='true'] {
+  border-color: currentColor;
+  border-radius: 3px;
+  background: var(--am-tint);
+}
+
+.sc-am-teach,
+.sc-am-report > span {
+  border-top: 1px solid var(--am-line);
+  padding-top: 8px;
+}
+
+@container (min-width: 620px) {
+  .sc-am-report {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: 16px;
+  }
+
+  .sc-am-teach {
+    padding: 0 0 0 16px;
+    border: 0;
+    border-inline-start: 1px solid var(--am-line);
+  }
+
+  .sc-am-report > span {
+    grid-column: 1 / -1;
+  }
+}

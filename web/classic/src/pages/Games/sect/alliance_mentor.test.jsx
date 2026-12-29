@@ -190,3 +190,171 @@ test('跨日先隐藏旧帖，忙碌结束后只刷新一次，回拨时不开�
     rendered.unmount();
   }
 });
+
+test('传道顾问跟随手选同门和五行，折叠不改选择与原有请求', () => {
+  const onAction = mock();
+  const data = {
+    ...mentor,
+    posts: [...mentor.posts, { user_id: 3, element: 4, learners: 1 }],
+  };
+  const tree = create(panel({ mentor: data, onAction }));
+  try {
+    const toggle = tree.root.findByProps({
+      'data-testid': 'alliance-mentor-advisor-toggle',
+    });
+    const chosen = () =>
+      tree.root
+        .findByProps({ 'aria-current': true })
+        .findByType('bdi')
+        .children.join('');
+    const wall = tree.root.findByProps({ className: 'sc-mentor-wall' });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    expect(chosen()).toBe('#3');
+    const author = wall.findAllByType('button')[0];
+    act(() => author.props.onClick());
+    expect(chosen()).toBe('云岫');
+    expect(JSON.stringify(tree.toJSON())).toContain('改用水参悟');
+    const water = tree.root.findByProps({ 'data-element': 2 });
+    act(() => water.props.onClick());
+    expect(JSON.stringify(tree.toJSON())).not.toContain('改用水参悟');
+    act(() => toggle.props.onClick());
+    expect(water.props['aria-pressed']).toBe(true);
+    expect(author.props['aria-pressed']).toBe(true);
+    expect(onAction).not.toHaveBeenCalled();
+    const [post, learn] = tree.root.findAllByProps({
+      className: 'sc-mentor-action',
+    });
+    post.props.onClick();
+    learn.props.onClick();
+    const body = { expected_alliance_id: 7, expected_day: day, element: 2 };
+    expect(onAction.mock.calls).toEqual([
+      ['mentor_post', body],
+      ['mentor_learn', { ...body, target_user_id: 2 }],
+    ]);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('精简传功墙可选金系，盟贡只够普通参悟时不提交相生组合，坏墙不保留旧选择', () => {
+  const compact = {
+    day,
+    postable: true,
+    learnable: true,
+    posts: [{ user_id: 2, element: 4 }],
+  };
+  const props = {
+    mentor: compact,
+    memberContribution: Number.MAX_SAFE_INTEGER - 6,
+  };
+  const tree = create(panel(props));
+  try {
+    const learn = () =>
+      tree.root.findAllByProps({ className: 'sc-mentor-action' })[1];
+    act(() => tree.root.findByType('li').findByType('button').props.onClick());
+    expect(learn().props.disabled).toBe(true);
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'alliance-mentor-advisor-toggle' })
+        .props.onClick(),
+    );
+    expect(JSON.stringify(tree.toJSON())).toContain('相生顿悟还需腾出 2 点');
+    act(() => tree.root.findByProps({ 'data-element': 4 }).props.onClick());
+    expect(learn().props.disabled).toBe(false);
+    act(() => tree.update(panel({ mentor: { ...compact, posts: [null] } })));
+    expect(tree.root.findAllByType('button')).toHaveLength(1);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('云岫');
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('展开和手选使用同一份已验证的墙，失效后恢复时清除旧选择', () => {
+  const posts = mock(() => mentor.posts);
+  const data = {
+    ...mentor,
+    get posts() {
+      return posts();
+    },
+  };
+  const props = { mentor: data, names: { 2: '云岫' } };
+  const tree = create(panel(props));
+  try {
+    const learn = () =>
+      tree.root.findAllByProps({ className: 'sc-mentor-action' })[1];
+    const toggle = () =>
+      tree.root.findByProps({
+        'data-testid': 'alliance-mentor-advisor-toggle',
+      });
+    act(() => tree.root.findByType('li').findByType('button').props.onClick());
+    act(() => toggle().props.onClick());
+    expect(learn().props.disabled).toBe(false);
+    expect(posts).toHaveBeenCalledTimes(1);
+    act(() =>
+      tree.update(
+        panel({
+          mentor: {
+            get day() {
+              throw new Error('bad day');
+            },
+          },
+        }),
+      ),
+    );
+    expect(tree.root.findAllByType('button')).toHaveLength(1);
+    act(() => tree.update(panel(props)));
+    expect(toggle().props['aria-expanded']).toBe(false);
+    expect(learn().props.disabled).toBe(true);
+    expect(
+      tree.root.findByType('li').findByType('button').props['aria-pressed'],
+    ).toBe(false);
+    act(() => tree.root.findByType('li').findByType('button').props.onClick());
+    act(() => tree.update(panel({ ...props, allianceId: 9 })));
+    expect(learn().props.disabled).toBe(true);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('换日刷新恢复后，回拨再进入同一 UTC 日可重新刷新一次', () => {
+  const onRefresh = mock();
+  const tomorrow = '2027-01-06';
+  const page = (utcDay, wallDay) =>
+    panel({ utcDay, mentor: { ...mentor, day: wallDay }, onRefresh });
+  const tree = create(page(day, day));
+  try {
+    act(() => tree.update(page(tomorrow, day)));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(tomorrow, tomorrow)));
+    act(() => tree.update(page(day, day)));
+    act(() => tree.update(page(tomorrow, day)));
+    act(() => tree.update(page(tomorrow, day)));
+    expect(onRefresh).toHaveBeenCalledTimes(2);
+    expect(tree.root.findAllByType('button')).toHaveLength(1);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('精简墙不会把缺失的回礼、累计次数或不可领取的预览显示为实收', () => {
+  const data = {
+    day,
+    taught_today: 1,
+    posts: [{ user_id: 1, element: 4 }],
+    reward: mentor.reward,
+  };
+  const tree = create(panel({ mentor: data }));
+  try {
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'alliance-mentor-advisor-toggle' })
+        .props.onClick(),
+    );
+    const text = JSON.stringify(tree.toJSON());
+    expect(text).not.toMatch(/已收回礼|累计 1 次|还没有盟友参悟此帖|灵石 \+80/);
+    expect(text).toContain('1 次参悟');
+  } finally {
+    act(() => tree.unmount());
+  }
+});
