@@ -24329,7 +24329,7 @@
     "games.wendao.sparAdvisor.current": "Rank {{rank}} · current opponent",
     "games.wendao.sparAdvisor.you": "You · {{realm}}, layer {{layer}} · {{style}}",
     "games.wendao.sparAdvisor.mirror": "Mirror · {{realm}}, layer {{layer}} · {{style}}",
-    "games.wendao.sparAdvisor.gap": "Mirror minus you · realms {{realms}} · layers {{layers}}",
+    "games.wendao.sparAdvisor.gap": "Mirror compared with you · realms {{realms}} · layers {{layers}}",
     "games.wendao.sparAdvisor.sameStyle": "Same style",
     "games.wendao.sparAdvisor.otherStyle": "Different styles",
     "games.wendao.sparAdvisor.scale": "Estimated mirror HP {{hp}}% · damage {{damage}}%",
@@ -24339,7 +24339,7 @@
     "games.wendao.sparAdvisor.high": "Higher risk · Dodge heavy hits first or choose a closer match.",
     "games.wendao.sparAdvisor.noPlayer": "Your profile is incomplete. The gap and risk can’t be estimated.",
     "games.wendao.sparAdvisor.missing": "Opponent data is missing. Unverifiable matchups are omitted.",
-    "games.wendao.sparAdvisor.reset": "Spar as often as you like. Wins beyond the daily cap earn nothing. Finish before the 00:00 UTC rollover.",
+    "games.wendao.sparAdvisor.reset": "Spar as often as you like. Wins beyond the daily cap earn no rewards. This preview closes at 00:00 UTC. Finish your fight before the daily reset at midnight server time.",
     "games.wendao.sparAdvisor.basis": "Preview only. Risk uses the cultivation gap on this board. Up to two layers apart in the same realm counts as close. Storage limits may reduce the final reward."
   }
 }

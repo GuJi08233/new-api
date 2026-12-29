@@ -24221,7 +24221,7 @@
     "games.wendao.sparAdvisor.high": "風險較高 · 優先避開重擊，求穩可選修為更接近的對手。",
     "games.wendao.sparAdvisor.noPlayer": "我方資料暫缺，無法計算修為差距與風險。",
     "games.wendao.sparAdvisor.missing": "對手資料暫缺，無法計算的配對未列出。",
-    "games.wendao.sparAdvisor.reset": "切磋次數不限，超過每日有獎勝場上限後無獎。留意 UTC 00:00 換日，提前結束戰鬥。",
+    "games.wendao.sparAdvisor.reset": "切磋次數不限，超過每日有獎勝場上限後無獎。預覽會在 UTC 00:00 收起。請在伺服器午夜重設前結束戰鬥。",
     "games.wendao.sparAdvisor.basis": "僅供預覽。風險僅依榜單修為差分級，同境相差兩層以內視為接近。實際獎勵受庫存上限影響，以結算為準。"
   }
 }

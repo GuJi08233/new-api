@@ -155,9 +155,25 @@ export function deriveSparAdvisor(snapshot, day) {
   const data = read(snapshot, 'data');
   const board = read(snapshot, 'board');
   const book = read(world, 'duelBook');
-  const current =
+  // RollSaveDaily resets the duel book and sect tasks at server-local
+  // midnight. The hero and sect can refresh independently of the book.
+  const bookDay = read(book, 'day');
+  const tide = read(hero, 'tide');
+  const sect = read(read(snapshot, 'sectState'), 'sect');
+  const calendar = read(sect, 'daily');
+  const resetAt = read(calendar, 'reset_at');
+  let current =
     integer(day, 0, LAST_DAY) &&
-    read(book, 'day') === new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
+    bookDay === new Date(day * MS_PER_DAY).toISOString().slice(0, 10) &&
+    (tide == null || read(tide, 'day') === bookDay);
+  if (current && calendar != null) {
+    // DailyView.reset_at is the next midnight in UTC−12 through UTC+14.
+    const midnight = (day + 1) * 86400;
+    current =
+      read(calendar, 'day') === bookDay &&
+      integer(resetAt, midnight - 14 * 3600, midnight + 12 * 3600) &&
+      resetAt % 60 === 0;
+  }
   const wins = read(book, 'spar_wins');
   const limit = read(book, 'spar_limit');
   const daily =
@@ -168,10 +184,11 @@ export function deriveSparAdvisor(snapshot, day) {
   const active = current ? read(book, 'active') : null;
   const activeId = read(active, 'kind') === 'spar' ? read(active, 'id') : null;
   const player = profile(read, hero);
+  const battle = read(hero, 'battle');
   const conflicts = [];
   let uncertain = !current || !player;
   for (const [kind, ...values] of [
-    ['battle', active, read(hero, 'battle')],
+    ['battle', active, battle],
     ['travel', read(hero, 'travel'), read(read(world, 'travel'), 'active')],
     [
       'meditation',
@@ -185,6 +202,8 @@ export function deriveSparAdvisor(snapshot, day) {
   }
   return {
     daily,
+    resetAt: current ? resetAt : null,
+    duelOnly: record(active) && !record(battle),
     player,
     conflicts,
     uncertain,

@@ -91,6 +91,8 @@ test('只承认同一 UTC 日的有效领奖计数，显式零与缺省分开', 
     false,
     '',
     '1',
+    '3',
+    Number.MAX_SAFE_INTEGER + 1,
     -1,
     0.5,
     4,
@@ -274,8 +276,7 @@ afterEach(() => {
   act(() => tree?.unmount());
 });
 
-function mount(props) {
-  let seconds = (day + 1) * 86400 - 1;
+function mount(props, seconds = (day + 1) * 86400 - 1) {
   const listeners = new Set();
   const clock = {
     getSnapshot: () => seconds,
@@ -349,6 +350,72 @@ test('切换榜上预览只影响本地对比，优先展示当前对手并提�
   expect(tree.root.findAllByType('button')).toHaveLength(1);
 });
 
+test('服务器先于 UTC 换日，旧契约的胜场、奖励与当前对手即时失效', () => {
+  const reset = (day + 1) * 86400 - 8 * 3600;
+  const ui = mount(
+    {
+      ...withBook({ ...book, active: { kind: 'spar', id: '7' } }),
+      sectState: { sect: { daily: { day: book.day, reset_at: reset } } },
+    },
+    reset - 1,
+  );
+  expect(ui.text()).toContain('剩余有奖次数 2');
+  expect(ui.text()).toContain('当前对手');
+  ui.midnight();
+  expect(ui.button().props['aria-expanded']).toBe(true);
+  expect(ui.text()).toContain('今日领奖数据暂缺');
+  expect(ui.text()).not.toMatch(
+    /已领奖胜场|剩余有奖次数|预计灵石|当前对手|战斗或斗法进行中/,
+  );
+  expect(ui.text()).toContain('预计镜像生命 146%');
+});
+
+test('服务器日期冲突或换日时间不可核对时，不显示已领、可领或奖满', () => {
+  const trap = mock(() => {
+    throw new Error('unreadable reset');
+  });
+  const reset = (day + 1) * 86400;
+  for (const daily of [
+    { day: '2027-01-01', reset_at: reset + 86400 },
+    { day: book.day },
+    { day: book.day, reset_at: reset + 1 },
+    { day: book.day, reset_at: reset + 86400 },
+    { day: book.day, reset_at: String(reset) },
+    { day: book.day, reset_at: Number.MAX_SAFE_INTEGER + 1 },
+    Object.defineProperty({ day: book.day }, 'reset_at', { get: trap }),
+  ]) {
+    const report = advise({ sectState: { sect: { daily } } });
+    expect(report.daily).toBeNull();
+  }
+  expect(trap).not.toHaveBeenCalled();
+});
+
+test('服务器换日后仍保留主角自身的战斗占用，折叠重开不恢复过期数字', () => {
+  const reset = (day + 1) * 86400 - 8 * 3600;
+  const ui = mount(
+    {
+      hero: { ...hero, battle: {} },
+      sectState: { sect: { daily: { day: book.day, reset_at: reset } } },
+    },
+    reset - 1,
+  );
+  ui.click();
+  ui.midnight();
+  ui.click();
+  expect(ui.text()).toContain('战斗或斗法进行中');
+  expect(ui.text()).toContain('今日领奖数据暂缺');
+  expect(ui.text()).not.toMatch(/剩余有奖次数|预计灵石/);
+});
+
+test('宗门日历未加载时，更新过的主角天象也能排除过期契约', () => {
+  const ui = mount({
+    hero: { ...hero, tide: { day: '2027-01-01' } },
+    ...withBook({ ...book, spar_wins: 3 }),
+  });
+  expect(ui.text()).toContain('今日领奖数据暂缺');
+  expect(ui.text()).not.toMatch(/剩余有奖次数 0|已达上限/);
+});
+
 test('超额后清楚显示无奖，不留下单场收益预期', () => {
   const ui = mount(withBook({ ...book, spar_wins: 3 }));
   expect(ui.text()).toContain('剩余有奖次数 0');
@@ -404,6 +471,11 @@ test('R35-GP 七语文案位于保护区之后，插值和字形完整', () => {
       import.meta.url,
     );
     const { translation } = JSON.parse(readFileSync(file, 'utf8'));
+    const reset = translation[prefix + 'reset'];
+    expect(reset, lang).toMatch(/UTC 00:00|00:00 UTC/);
+    expect(reset, lang).toMatch(
+      /服务器|伺服器|サーバー|server|serveur|сервер|máy chủ/iu,
+    );
     const keys = Object.keys(translation);
     const labels = keys.filter((key) => key.startsWith(prefix));
     expect(new Set(labels), lang).toEqual(used);

@@ -24203,7 +24203,7 @@
     "games.wendao.runeNonogram.total": "Grilles résolues au total · {{n}}",
     "games.wendao.sparAdvisor.title": "Duels contre un reflet et récompenses",
     "games.wendao.sparAdvisor.wins": "Victoires récompensées aujourd’hui {{wins}} / {{limit}}",
-    "games.wendao.sparAdvisor.left": "Victoires encore récompensées {{n}}",
+    "games.wendao.sparAdvisor.left": "Victoires pouvant encore rapporter une récompense · {{n}}",
     "games.wendao.sparAdvisor.unknown": "Le solde des victoires récompensées est inconnu. Consultez le tableau des primes.",
     "games.wendao.sparAdvisor.spent": "Plafond atteint. Les prochaines victoires du jour ne rapporteront rien.",
     "games.wendao.sparAdvisor.battle": "Terminez le combat ou le duel en cours avant un nouvel entraînement.",
@@ -24215,7 +24215,7 @@
     "games.wendao.sparAdvisor.current": "Rang {{rank}} · adversaire actuel",
     "games.wendao.sparAdvisor.you": "Vous · {{realm}}, niveau {{layer}} · {{style}}",
     "games.wendao.sparAdvisor.mirror": "Reflet · {{realm}}, niveau {{layer}} · {{style}}",
-    "games.wendao.sparAdvisor.gap": "Reflet moins vous · royaumes {{realms}} · niveaux {{layers}}",
+    "games.wendao.sparAdvisor.gap": "Écart du reflet par rapport à vous · royaumes {{realms}} · niveaux {{layers}}",
     "games.wendao.sparAdvisor.sameStyle": "Même école",
     "games.wendao.sparAdvisor.otherStyle": "Écoles différentes",
     "games.wendao.sparAdvisor.scale": "PV estimés du reflet {{hp}} % · dégâts {{damage}} %",
@@ -24225,7 +24225,7 @@
     "games.wendao.sparAdvisor.high": "Risque élevé · Évitez les coups puissants ou choisissez un adversaire plus proche de votre niveau.",
     "games.wendao.sparAdvisor.noPlayer": "Profil incomplet. Impossible d’estimer l’écart et le risque.",
     "games.wendao.sparAdvisor.missing": "Données adverses manquantes. Les duels impossibles à évaluer sont omis.",
-    "games.wendao.sparAdvisor.reset": "Duels illimités, sans récompense au-delà du plafond quotidien. Terminez avant la réinitialisation à 00:00 UTC.",
+    "games.wendao.sparAdvisor.reset": "Les duels sont illimités. Au-delà du plafond quotidien, les victoires ne rapportent plus de récompenses. Cet aperçu se ferme à 00:00 UTC. Terminez le combat avant la réinitialisation à minuit, heure du serveur.",
     "games.wendao.sparAdvisor.basis": "Aperçu uniquement. Le risque dépend de l’écart de progression au classement. Deux niveaux d’écart ou moins dans un même royaume indiquent un duel équilibré. La capacité de stockage peut réduire les gains."
   }
 }

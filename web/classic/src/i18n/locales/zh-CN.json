@@ -24284,7 +24284,7 @@
     "games.wendao.sparAdvisor.high": "风险较高 · 优先避开重击，求稳可选修为更近的对手。",
     "games.wendao.sparAdvisor.noPlayer": "我方数据暂缺，修为差距与风险不可计算。",
     "games.wendao.sparAdvisor.missing": "对手数据暂缺，无法计算的配对未列出。",
-    "games.wendao.sparAdvisor.reset": "切磋次数不限，超过每日有奖胜场上限后无奖。留意 UTC 00:00 换日，提前结束战斗。",
+    "games.wendao.sparAdvisor.reset": "切磋次数不限，超过每日有奖胜场上限后无奖。预览在 UTC 00:00 收起。请在服务器午夜重置前结束战斗。",
     "games.wendao.sparAdvisor.basis": "只读预览。风险仅按榜单修为差分级，同境相差两层以内视为接近。实际奖励受库存上限影响，以结算为准。"
   }
 }

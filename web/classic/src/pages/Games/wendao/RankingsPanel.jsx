@@ -1011,6 +1011,7 @@ const RankingsPanel = ({ visible, onClose }) => {
             key={tab}
             hero={hero}
             world={shell.worldState}
+            sectState={shell.sectState}
             board={tab}
             data={data}
           />

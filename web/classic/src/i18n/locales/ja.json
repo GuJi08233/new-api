@@ -24185,7 +24185,7 @@
     "games.wendao.sparAdvisor.high": "危険度は高めです。大技を避けるか、実力が近い相手を選びましょう。",
     "games.wendao.sparAdvisor.noPlayer": "あなたの情報が足りないため、差と危険度は計算できません。",
     "games.wendao.sparAdvisor.missing": "相手の情報が不足しています。計算できない組み合わせは表示されません。",
-    "games.wendao.sparAdvisor.reset": "手合わせの回数は無制限です。報酬は一日の上限までです。UTC 00:00 の日付変更前に戦闘を終えましょう。",
+    "games.wendao.sparAdvisor.reset": "手合わせは何度でもできますが、報酬には一日の上限があります。プレビューは UTC 00:00 に閉じます。サーバー時刻の午前0時にリセットされる前に戦闘を終えましょう。",
     "games.wendao.sparAdvisor.basis": "確認専用です。危険度は順位表の修行の差だけで判定し、同じ境界で二層差以内なら互角とみなします。所持上限により実際の報酬が減る場合があります。"
   }
 }

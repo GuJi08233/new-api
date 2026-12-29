@@ -42,6 +42,15 @@ const signed = (n) => (n > 0 ? '+' + n : String(n));
 function SparReport({ getReport, toggle, setExpanded, t }) {
   const day = useWendaoNow(utcDay);
   const [openedDay] = useState(day);
+  const report = day === openedDay ? getReport(day) : null;
+  const resetAt = report?.resetAt;
+  const expired = useWendaoNow(
+    (seconds) =>
+      resetAt != null &&
+      (!Number.isSafeInteger(seconds) ||
+        seconds >= resetAt ||
+        resetAt - seconds > 25 * 3600),
+  );
   const [selection, setSelection] = useState(null);
   const picker = useRef(null);
   // The rankings can also discard their rows at the weekly boundary. Move
@@ -65,12 +74,12 @@ function SparReport({ getReport, toggle, setExpanded, t }) {
   }, [day, openedDay, setExpanded]);
 
   if (day !== openedDay) return null;
-  const report = getReport(openedDay);
-  const { daily, player, candidates, partial, conflicts, uncertain } = report;
+  const { player, candidates, partial, conflicts, uncertain } = report;
+  const daily = expired ? null : report.daily;
   const match =
     (selection?.report === report &&
       candidates.find((item) => item.rank === selection.rank)) ||
-    candidates.find((item) => item.current) ||
+    (!expired && candidates.find((item) => item.current)) ||
     candidates[0];
   const classes = getClassText(t);
   const realms = getRealmNames(t);
@@ -104,12 +113,17 @@ function SparReport({ getReport, toggle, setExpanded, t }) {
           {t('games.wendao.sparAdvisor.spent')}
         </strong>
       )}
-      {conflicts.map((kind) => (
-        <strong className='wd-spar-warning' key={kind}>
-          {activities[kind]}
-        </strong>
-      ))}
-      {uncertain && <p>{t('games.wendao.sparAdvisor.occupied')}</p>}
+      {conflicts.map((kind) => {
+        if (expired && kind === 'battle' && report.duelOnly) return null;
+        return (
+          <strong className='wd-spar-warning' key={kind}>
+            {activities[kind]}
+          </strong>
+        );
+      })}
+      {(uncertain || expired) && (
+        <p>{t('games.wendao.sparAdvisor.occupied')}</p>
+      )}
       {match && (
         <>
           <label>
@@ -123,7 +137,7 @@ function SparReport({ getReport, toggle, setExpanded, t }) {
             >
               {candidates.map(({ rank, current }) => (
                 <option key={rank} value={rank}>
-                  {current
+                  {current && !expired
                     ? t('games.wendao.sparAdvisor.current', { rank })
                     : t('games.wendao.sparAdvisor.rank', { rank })}
                 </option>
