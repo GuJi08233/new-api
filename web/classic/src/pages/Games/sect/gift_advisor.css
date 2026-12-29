@@ -1,0 +1,181 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-gift-advisor {
+  --gift-paper: #fffaf1;
+  --gift-wash: #f7ebd8;
+  --gift-ink: #3b2c23;
+  --gift-red: #87351f;
+  --gift-jade: #205849;
+  --gift-line: #d7bda1;
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  margin: 0 14px 12px;
+  min-width: 0;
+  border: 1px solid var(--gift-line);
+  border-radius: 10px;
+  background: var(--gift-paper);
+  color: var(--gift-ink);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+body[theme-mode='dark'] .sc-gift-advisor,
+html.dark .sc-gift-advisor {
+  --gift-paper: #211f1b;
+  --gift-wash: #382b23;
+  --gift-ink: #f6ebdb;
+  --gift-red: #ffbb99;
+  --gift-jade: #97dfc5;
+  --gift-line: #876854;
+}
+
+.sc-gift-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--gift-wash);
+  color: var(--gift-red);
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+  touch-action: manipulation;
+}
+
+.sc-gift-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 15px/1.5 var(--wd-serif, serif);
+}
+
+.sc-alliance-gift .sc-gift-advisor button:disabled {
+  opacity: 1;
+  color: var(--gift-ink);
+  cursor: wait;
+}
+
+.sc-gift-advisor button:enabled:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sc-gift-advisor button:focus-visible,
+.sc-alliance .sc-gift-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+.sc-gift-advisor svg {
+  flex: none;
+}
+
+.sc-gift-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-gift-advisor button svg {
+    transition: transform 160ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-gift-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-gift-report,
+.sc-gift-details,
+.sc-gift-donation,
+.sc-gift-quotas > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
+.sc-gift-report {
+  gap: 10px;
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-gift-quotas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container (max-width: 410px) {
+  .sc-gift-quotas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sc-gift-quotas > div {
+  align-content: start;
+  padding: 7px 10px;
+  border: 1px solid var(--gift-line);
+  border-radius: 8px;
+}
+
+.sc-gift-quotas strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gift-red);
+}
+
+.sc-gift-quotas > div:last-child strong,
+.sc-gift-donation strong {
+  color: var(--gift-jade);
+}
+
+.sc-gift-report ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  padding-inline-start: 30px;
+  border-radius: 8px;
+  background: var(--gift-wash);
+  list-style: decimal;
+}
+
+.sc-gift-report li::marker,
+.sc-gift-donation b {
+  font-weight: 700;
+  color: var(--gift-red);
+}
+
+.sc-gift-donation {
+  padding-top: 8px;
+  border-top: 1px dashed var(--gift-line);
+}

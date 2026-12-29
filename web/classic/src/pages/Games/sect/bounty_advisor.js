@@ -90,37 +90,50 @@ export function bountyBoard(source, offset) {
   return rows;
 }
 
-function assistsAvailable(view) {
-  const self = memberId(view.self ?? view.member);
-  const limit =
-    view.assistLimit ??
-    view.assist_limit ??
-    view.rules?.assist_limit ??
-    ASSIST_LIMIT;
-  const used = view.assistUsed ?? view.assist_used ?? 0;
-  const ids = view.assistedIds ?? view.assisted_ids ?? [];
-  if (
-    !self ||
-    !Array.isArray(view.members) ||
-    !Array.isArray(ids) ||
-    !valid(used) ||
-    !valid(limit) ||
-    ids.length > ASSIST_LIMIT
-  )
-    return 0;
-  const assisted = new Set(ids.map(memberId));
-  if (assisted.has(0)) return 0;
-  const left = Math.min(limit, ASSIST_LIMIT) - Math.max(used, assisted.size);
-  if (left <= 0) return 0;
-  const targets = new Set();
-  for (const member of view.members.slice(0, MAX_MEMBERS)) {
-    const id = memberId(member);
-    if (id && id !== self && !assisted.has(id)) targets.add(id);
+// A missing roster still leaves the daily quota known. Only count actions
+// when we can also establish that there are distinct eligible allies.
+export function allianceAssistQuota(view) {
+  try {
+    const self = memberId(view.self ?? view.member);
+    const limit =
+      view.assistLimit ??
+      view.assist_limit ??
+      view.rules?.assist_limit ??
+      ASSIST_LIMIT;
+    const used = view.assistUsed ?? view.assist_used ?? 0;
+    const ids = view.assistedIds ?? view.assisted_ids ?? [];
+    if (!Array.isArray(ids) || !valid(used) || !valid(limit)) return null;
+    const length = ids.length;
+    if (!valid(length) || length > ASSIST_LIMIT) return null;
+    const assisted = new Set();
+    for (let i = 0; i < length; i++) {
+      const id = memberId(ids[i]);
+      if (!id || id === self) return null;
+      assisted.add(id);
+    }
+    const left = Math.max(
+      0,
+      Math.min(limit, ASSIST_LIMIT) - Math.max(used, assisted.size),
+    );
+    if (!left || !self) return { left, available: 0 };
+    const members = view.members;
+    if (!Array.isArray(members)) return { left, available: 0 };
+    const targets = new Set();
+    for (let i = 0; i < Math.min(members.length, MAX_MEMBERS); i++) {
+      const id = memberId(members[i]);
+      if (id && id !== self && !assisted.has(id)) targets.add(id);
+    }
+    // A reduced response can omit previously assisted IDs. Do not promise a
+    // target who may already have used today's one assist from this player.
+    const unknown = Math.max(0, used - assisted.size);
+    return {
+      left,
+      available: Math.min(left, Math.max(0, targets.size - unknown)),
+    };
+  } catch {
+    // A broken roster must not take down the gift or bounty board.
+    return null;
   }
-  // A reduced response can omit previously assisted IDs. Do not promise a
-  // target who may already have used today's one assist from this player.
-  const unknown = Math.max(0, used - assisted.size);
-  return Math.min(left, Math.max(0, targets.size - unknown));
 }
 
 function attackAvailable(view) {
@@ -200,7 +213,7 @@ export function deriveBountyAdvisor(snapshot) {
     snapshot.inventory ?? snapshot.resources ?? snapshot.sect?.res;
   const assistReward = snapshot.assistReward ?? snapshot.rules?.assist_reward;
   const capacities = {
-    assist: assistsAvailable(snapshot),
+    assist: allianceAssistQuota(snapshot)?.available ?? 0,
     attack: attackAvailable(snapshot),
   };
   const report = emptyReport('ready');

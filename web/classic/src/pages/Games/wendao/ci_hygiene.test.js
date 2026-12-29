@@ -122,6 +122,13 @@ test.each([
   ],
   [
     'sect',
+    'GiftAdvisorPanel',
+    'gift_advisor',
+    '.sc-gift-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'WishAdvisorPanel',
     'wish_advisor',
     '.sc-wish-advisor',
@@ -357,7 +364,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['almanac_advisor', 'haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
+        if (['almanac_advisor', 'haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'collection_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -441,7 +448,7 @@ test.each([
         }
       }
     }
-    if (name === 'banquet_advisor' || name === 'alliance_mentor_advisor' || name === 'almanac_advisor') {
+    if (name === 'banquet_advisor' || name === 'alliance_mentor_advisor' || name === 'almanac_advisor' || name === 'gift_advisor') {
       // A more specific transition can otherwise override the reduce rule.
       css.walkDecls('transition', (decl) => {
         if (decl.value === 'none') return;
@@ -463,7 +470,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -896,6 +903,10 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/BountyAdvisorPanel.jsx',
     'sect/bounty_advisor.js',
     'sect/bounty_advisor.test.jsx',
+    'sect/AllianceGiftPanel.jsx',
+    'sect/GiftAdvisorPanel.jsx',
+    'sect/gift_advisor.js',
+    'sect/gift_advisor.test.jsx',
     'sect/WishAdvisorPanel.jsx',
     'sect/wish_advisor.js',
     'sect/wish_advisor.test.jsx',
@@ -1148,6 +1159,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/banquet_advisor.js',
     'sect/BountyAdvisorPanel.jsx',
     'sect/bounty_advisor.js',
+    'sect/AllianceGiftPanel.jsx',
+    'sect/GiftAdvisorPanel.jsx',
+    'sect/gift_advisor.js',
     'sect/WishAdvisorPanel.jsx',
     'sect/wish_advisor.js',
     'sect/OutpostAdvisorPanel.jsx',
@@ -1943,4 +1957,49 @@ test('游戏中心九十款小游戏的无 DOM 测试隔离 Semi UI，无限动�
     }
   }
   expect(leaks).toEqual([]);
+});
+
+test('灵礼匣标题渐变与顾问两种主题的正文、提示和按钮对比度至少为 4.5', () => {
+  const luminance = (hex) => {
+    const [r, g, b] = hex.match(/[a-f0-9]{2}/gi).map((pair) => {
+      const channel = parseInt(pair, 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const check = (foreground, background) => {
+    const a = luminance(foreground);
+    const b = luminance(background);
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    expect(ratio, foreground + ' / ' + background).toBeGreaterThanOrEqual(4.5);
+  };
+  const chest = parse(
+    readFileSync(join(games, 'sect/alliance_gift.css'), 'utf8'),
+  );
+  const header = {};
+  chest.walkRules('.sc-alliance-gift > header', (rule) => {
+    rule.walkDecls(({ prop, value }) => {
+      header[prop] = value;
+    });
+  });
+  for (const stop of header.background.match(/#[a-f0-9]{6}/gi))
+    check(header.color, stop);
+  const advisor = parse(
+    readFileSync(join(games, 'sect/gift_advisor.css'), 'utf8'),
+  );
+  const themes = [];
+  advisor.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--gift-/, ({ prop, value }) => {
+      colors[prop.slice(7)] = value;
+    });
+    if (colors.paper) themes.push(colors);
+  });
+  expect(themes).toHaveLength(2);
+  for (const { paper, wash, ink, red, jade } of themes) {
+    for (const text of [ink, red, jade]) check(text, paper);
+    for (const text of [ink, red]) check(text, wash);
+  }
 });

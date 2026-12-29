@@ -13337,3 +13337,65 @@ test('R30-EL 典籍顾问七语键与插值对应，日语含汉字假名，繁�
     }
   }
 });
+
+test('R30-EI 灵礼顾问七语覆盖全部文案、占位符一致且日文和繁中用字正确', () => {
+  const prefix = 'games.wendao.giftAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/GiftAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.giftAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const variables = {
+    sendLeft: ['n'],
+    sendReward: ['contribution'],
+    claimLeft: ['limit', 'n'],
+    reward: ['herb', 'stone'],
+    claim: ['herb', 'stone'],
+    assist: ['contribution', 'rep', 'stone', 'times'],
+    donate: ['funds'],
+    pool: ['n'],
+    potential: ['herb', 'stone'],
+    assistLeft: ['left'],
+    maximum: ['maximum'],
+  };
+  expect(used.size).toBe(30);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of keys) {
+      const id = key.slice(prefix.length);
+      const label = lang + ' · ' + id;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(variables[id] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(/[灵靈额奖贡领仓库赠满帮还请换]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[灵礼赠顾问额奖贡献领仓库满帮还请换数发仅体获进声资余暂条记录点单为们门费后计铁变写调过够与]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+    }
+  }
+});

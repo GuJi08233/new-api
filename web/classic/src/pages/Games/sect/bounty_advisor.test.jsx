@@ -331,6 +331,19 @@ test('互助受三次日限、不同同门和已助名单共同约束，精简�
     [{ members: null }, 0],
     [{ member: null }, 0],
     [{ members: [7, 8, 8, 9], assisted_ids: [8] }, 1],
+    [{ assisted_ids: [7] }, 0],
+    [
+      {
+        members: [
+          {
+            get user_id() {
+              throw Error('unreadable');
+            },
+          },
+        ],
+      },
+      0,
+    ],
     [{ day: '2026-12-31', assist_used: 0, assisted_ids: [] }, 3],
   ]) {
     const row = advisor.deriveBountyAdvisor({ ...input, ...extra }).rows[0];

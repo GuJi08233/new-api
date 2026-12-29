@@ -5631,3 +5631,164 @@ test('药圃黄历顾问随 UTC 换日停用旧建议，不影响收获和图鉴
     act(() => tree?.unmount());
   }
 });
+
+test('灵礼顾问跟随捐献输入与精简收据，投赠和领取仍绑定原盟号与 UTC 日期', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { gamePostOnce } = await import('../common/api');
+  const { value } = makeShell();
+  const sect = { ...value.sectState.sect, res: { stone: 10, herb: 2, ore: 3 } };
+  const day = '2027-01-05';
+  const time = Date.UTC(2027, 0, 5) / 1000;
+  const gift = { day, claimable: true, remaining: 1, claimed: 0 };
+  const view = {
+    day: '2027-01-04',
+    self: 1,
+    alliance: { id: 7, level: 1, leader_id: 2 },
+    member: { contribution: 9 },
+    rules: { bonus_per_level: 0.03 },
+    gift,
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
+  const sent = { ...gift, sent: true, remaining: 2, recent: [1, 2] };
+  const post = mock()
+    .mockResolvedValueOnce({
+      alliance_id: 7,
+      member_contribution: 11,
+      gift: sent,
+    })
+    .mockResolvedValueOnce({
+      alliance_id: 7,
+      gift: { ...sent, claimed: 1, remaining: 1, claimable: false },
+    });
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const page = (at) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Alliance sect={sect} now={at} post={post} />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(time));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'gift-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const report = () =>
+      tree.root.findByProps({ 'data-testid': 'gift-advisor-report' });
+    expect(textOf(report())).toContain('领取额度剩 3/3');
+    expect(textOf(report())).toContain('最多可捐 21 盟资');
+    const before = report().props;
+    act(() => tree.update(page(time + 1)));
+    expect(report().props).toBe(before);
+    const ore = tree.root
+      .findByProps({ className: 'sc-donate-grid' })
+      .findAllByType('input')[2];
+    act(() => ore.props.onChange({ target: { valueAsNumber: 3 } }));
+    expect(textOf(report())).toContain('盟资与盟贡各 +9');
+    expect(post).not.toHaveBeenCalled();
+
+    const actions = tree.root.findByProps({
+      className: 'sc-alliance-gift-actions',
+    });
+    const [send, claim] = actions.findAllByType('button');
+    await act(async () => send.props.onClick());
+    expect(textOf(report())).toContain('免费投赠剩 0 次');
+    expect(send.props.disabled).toBe(true);
+    await act(async () => claim.props.onClick());
+    expect(textOf(report())).toContain('领取额度剩 2/3');
+    expect(textOf(report())).toContain('只能领同门的礼');
+    expect(claim.props.disabled).toBe(true);
+    const path = '/api/game/wendao/sect/alliance/gift/';
+    const body = { expected_day: day, expected_alliance_id: 7 };
+    expect(post.mock.calls).toEqual([
+      [path + 'send', body, gamePostOnce],
+      [path + 'claim', body, expect.any(Function)],
+    ]);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+test('灵礼回执兼容残缺成员行，捐献不提交超额、非安全整数或库存变动前的草稿', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { value } = makeShell();
+  const day = '2027-01-05';
+  const time = Date.UTC(2027, 0, 5) / 1000;
+  const gift = { day, remaining: 1, claimable: true };
+  const view = {
+    day,
+    self: 1,
+    alliance: {
+      id: 7,
+      level: 1,
+      leader_id: 2,
+      funds: Number.MAX_SAFE_INTEGER - 6,
+    },
+    member: { contribution: 1 },
+    members: [null, { user_id: 1, contribution: 1 }, { user_id: 2 }],
+    rules: { bonus_per_level: 0.03 },
+    assist_used: 0,
+    gift,
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
+  const post = mock().mockResolvedValueOnce({
+    alliance_id: 7,
+    member_contribution: 3,
+    gift: { ...gift, sent: true },
+  });
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const page = (ore) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <Alliance
+          sect={{ ...value.sectState.sect, res: { ore } }}
+          now={time}
+          post={post}
+        />
+      </I18nextProvider>,
+      value,
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(Number.MAX_SAFE_INTEGER));
+    });
+    const send = tree.root
+      .findByProps({ className: 'sc-alliance-gift-actions' })
+      .findAllByType('button')[0];
+    await act(async () => send.props.onClick());
+    expect(send.props.disabled).toBe(true);
+    const assist = tree.root.findByProps({
+      className: 'sc-alliance-btn sc-assist-btn is-solid',
+    });
+    expect(assist.props.disabled).toBe(true);
+    const card = tree.root.findByProps({ className: 'sc-donate-card' });
+    const setOre = (valueAsNumber) =>
+      act(() =>
+        card
+          .findAllByType('input')[2]
+          .props.onChange({ target: { valueAsNumber } }),
+      );
+    const donate = card.findByType('button');
+    setOre(Number.MAX_SAFE_INTEGER);
+    expect(donate.props.disabled).toBe(true);
+    expect(textOf(card)).toContain('折合 — 盟资');
+    setOre(3);
+    expect(donate.props.disabled).toBe(true);
+    setOre(2);
+    expect(donate.props.disabled).toBe(false);
+    act(() => tree.update(page(1)));
+    expect(donate.props.disabled).toBe(true);
+    expect(post).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

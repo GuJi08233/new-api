@@ -17,16 +17,55 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Gift, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import './alliance_gift.css';
+import GiftAdvisorPanel from './GiftAdvisorPanel';
+import { validDay } from './alliance_advisor';
+import { allianceCreditRoom, readGiftChest } from './gift_advisor';
+
+function giftResources(res) {
+  try {
+    if (!res || typeof res !== 'object' || Array.isArray(res)) return null;
+    const { stone, herb, ore, rep } = res;
+    // Any safe renown balance has space for all three assists. Its ordinary
+    // changes should not invalidate the report on every parent render.
+    return {
+      stone,
+      herb,
+      ore,
+      rep: Number.isSafeInteger(rep) && rep >= 0 ? 0 : rep,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function senderName(names, id) {
+  try {
+    const name = names?.[id];
+    return typeof name === 'string' ? name : null;
+  } catch {
+    return null;
+  }
+}
 
 function AllianceGiftPanel({
   gift,
   names,
   self,
   utcDay,
+  res,
+  donation,
+  memberContribution,
+  allianceFunds,
+  members,
+  assistUsed,
+  assistLimit,
+  assistedIds,
+  assistReward,
+  assistExpired,
   busy = false,
   onSend,
   onClaim,
@@ -34,25 +73,81 @@ function AllianceGiftPanel({
 }) {
   const { t } = useTranslation();
   const refreshedDay = useRef(null);
-  const expired = Boolean(gift?.day && utcDay > gift.day);
+  const resources = giftResources(res);
+  const hasStock = resources != null;
+  const { stone, herb, ore, rep } = resources ?? {};
+  const stock = useMemo(
+    () => (hasStock ? { stone, herb, ore, rep } : null),
+    [hasStock, stone, herb, ore, rep],
+  );
+  const chest = useMemo(
+    () => readGiftChest(gift, self, stock),
+    [gift, self, stock],
+  );
+  const snapshot = useMemo(
+    () => ({
+      gift,
+      self,
+      utcDay,
+      donation,
+      memberContribution,
+      allianceFunds,
+      res: stock,
+      members,
+      assistUsed,
+      assistLimit,
+      assistedIds,
+      assistReward,
+      assistExpired,
+    }),
+    [
+      gift,
+      self,
+      utcDay,
+      donation,
+      memberContribution,
+      allianceFunds,
+      stock,
+      members,
+      assistUsed,
+      assistLimit,
+      assistedIds,
+      assistReward,
+      assistExpired,
+    ],
+  );
 
   // 复用宗门的服务器时钟。跨日先清掉昨日展示，待在途操作结束再取一次今日礼池。
   useEffect(() => {
-    if (!expired || busy || !onRefresh || refreshedDay.current === utcDay)
+    if (
+      busy ||
+      !onRefresh ||
+      typeof utcDay !== 'string' ||
+      refreshedDay.current === utcDay
+    )
       return;
+    // Even a date-only receipt needs to refresh on the next UTC day.
+    try {
+      const day = gift?.day;
+      if (!validDay(day) || !validDay(utcDay) || utcDay <= day) return;
+    } catch {
+      return;
+    }
     refreshedDay.current = utcDay;
     onRefresh();
-  }, [expired, busy, utcDay, onRefresh]);
+  }, [gift, busy, utcDay, onRefresh]);
 
   if (!gift) return null;
-  const sent = !expired && gift.sent;
-  const claimed = expired ? 0 : (gift.claimed ?? 0);
-  const limit = gift.claim_limit ?? 3;
-  const remaining = expired ? 0 : (gift.remaining ?? 0);
-  const recent = expired ? [] : (gift.recent ?? []);
-  const disabled = busy || expired || !gift.day;
-  const canClaim =
-    gift.claimable && !gift.stock_full && claimed < limit && remaining > 0;
+  const current = chest && (utcDay == null || utcDay === chest.day);
+  const {
+    sent,
+    claimed = 0,
+    remaining = 0,
+    recent = [],
+  } = current ? chest : {};
+  const limit = current ? chest.limit : 3;
+  const disabled = busy || !current;
+  const room = allianceCreditRoom(memberContribution);
 
   return (
     <section
@@ -77,13 +172,23 @@ function AllianceGiftPanel({
         )}
       </header>
       <div className='sc-alliance-gift-stats' role='status'>
-        <strong>{t('wendao.allianceGift.remaining', { n: remaining })}</strong>
-        <span>
-          {sent
-            ? t('wendao.allianceGift.sent')
-            : t('wendao.allianceGift.unsent')}
-        </span>
-        <span>{t('wendao.allianceGift.claimed', { n: claimed, limit })}</span>
+        {!chest ? (
+          <span>{t('games.wendao.giftAdvisor.unavailable')}</span>
+        ) : (
+          <>
+            <strong>
+              {t('wendao.allianceGift.remaining', { n: remaining })}
+            </strong>
+            <span>
+              {sent
+                ? t('wendao.allianceGift.sent')
+                : t('wendao.allianceGift.unsent')}
+            </span>
+            <span>
+              {t('wendao.allianceGift.claimed', { n: claimed, limit })}
+            </span>
+          </>
+        )}
       </div>
       {recent.length ? (
         <ul
@@ -97,45 +202,51 @@ function AllianceGiftPanel({
                 name:
                   id === self
                     ? t('wendao.allianceGift.you')
-                    : names?.[id] || t('wendao.allianceGift.ally'),
+                    : senderName(names, id) || t('wendao.allianceGift.ally'),
               })}
             </li>
           ))}
         </ul>
-      ) : (
+      ) : current && !sent && !remaining && !claimed && chest.sendable ? (
         <p className='sc-alliance-gift-feed'>
           {t('wendao.allianceGift.empty')}
         </p>
-      )}
+      ) : null}
       <div className='sc-alliance-gift-actions'>
         <button
           type='button'
-          disabled={disabled || Boolean(sent) || gift.sendable === false}
-          onClick={() => onSend?.({ expected_day: gift.day })}
+          disabled={
+            disabled ||
+            !chest.sendable ||
+            room == null ||
+            room < chest.contribution
+          }
+          onClick={() => onSend?.({ expected_day: chest.day })}
         >
           {t('wendao.allianceGift.send')}
           <span>
             {t('wendao.allianceGift.bonus', {
-              contribution: gift.contribution,
+              contribution: current ? chest.contribution : '—',
             })}
           </span>
         </button>
         <button
           type='button'
-          disabled={disabled || !canClaim}
-          onClick={() => onClaim?.({ expected_day: gift.day })}
+          disabled={disabled || !chest.claimable}
+          onClick={() => onClaim?.({ expected_day: chest.day })}
         >
           {t('wendao.allianceGift.claim')}
           <span>
-            {gift.stock_full
+            {current && chest.stockFull
               ? t('wendao.allianceGift.full')
               : t('wendao.allianceGift.reward', {
-                  stone: gift.reward?.stone,
-                  herb: gift.reward?.herb,
+                  stone: current ? chest.reward.stone : '—',
+                  herb: current ? chest.reward.herb : '—',
                 })}
           </span>
         </button>
       </div>
+      <GiftAdvisorPanel snapshot={snapshot} disabled={busy} />
     </section>
   );
 }

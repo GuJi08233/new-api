@@ -47,6 +47,11 @@ import { allianceAdvisorView, teamSize } from './alliance_advisor';
 import AllianceBanquetPanel from './AllianceBanquetPanel';
 import AllianceWishPanel from './AllianceWishPanel';
 import AllianceGiftPanel from './AllianceGiftPanel';
+import {
+  allianceAssistCapacity,
+  allianceCreditRoom,
+  donationInputLimit,
+} from './gift_advisor';
 import AllianceMentorPanel from './AllianceMentorPanel';
 import AllianceBountyPanel from './AllianceBountyPanel';
 import AllianceAstrolabePanel from './AllianceAstrolabePanel';
@@ -260,6 +265,7 @@ export const AllianceMemberList = ({
   busy,
   assistUsed = 0,
   assistLimit = 3,
+  assistBlocked = false,
   assistedIds = [],
   onAssist,
   onKick,
@@ -304,7 +310,9 @@ export const AllianceMemberList = ({
                   <button
                     type='button'
                     className='sc-alliance-btn sc-assist-btn is-solid'
-                    disabled={busy || assisted || assistExhausted}
+                    disabled={
+                      busy || assisted || assistExhausted || assistBlocked
+                    }
                     onClick={() => onAssist?.(row.user_id)}
                   >
                     <Sparkles size={12} aria-hidden />
@@ -379,20 +387,20 @@ const AllianceHome = ({
     [heroEssence, home, refreshVault, sect, utcDay, view],
   );
   // Only the reset boundary changes this snapshot during a heartbeat.
-  const banquetExpired =
+  const gameDayExpired =
     sect?.daily?.reset_at > 0 && now >= sect.daily.reset_at;
   const banquetAdvisorSnapshot = useMemo(
     () => ({
       banquet: view.banquet,
       day: view.day,
       gameDay: sect?.daily?.day,
-      expired: banquetExpired,
+      expired: gameDayExpired,
       alliance: { level: alliance.level },
       resources: sect?.res,
     }),
     [
       alliance.level,
-      banquetExpired,
+      gameDayExpired,
       sect?.daily?.day,
       sect?.res,
       view.banquet,
@@ -400,7 +408,34 @@ const AllianceHome = ({
     ],
   );
   const attacked = Boolean(view.day && member.attack_day >= view.day);
-  const giftFunds = (gift.stone || 0) + (gift.herb || 0) + 3 * (gift.ore || 0);
+  const giftFunds = gift.stone + gift.herb + 3 * gift.ore;
+  // The form submits immediately. Only the advisor reserves room for
+  // earlier steps of its plan. Recheck the draft when stock changes.
+  const limits = {
+    stone: donationInputLimit(sect.res?.stone),
+    herb: donationInputLimit(sect.res?.herb),
+    ore: donationInputLimit(sect.res?.ore),
+  };
+  const creditRoom = Math.min(
+    allianceCreditRoom(member.contribution) ?? 0,
+    allianceCreditRoom(alliance.funds) ?? 0,
+  );
+  const assistBlocked = useMemo(
+    () =>
+      allianceAssistCapacity(
+        sect.res,
+        view.rules?.assist_reward,
+        creditRoom,
+      ) === 0,
+    [sect.res, view.rules?.assist_reward, creditRoom],
+  );
+  const canDonate =
+    Number.isSafeInteger(giftFunds) &&
+    giftFunds > 0 &&
+    giftFunds <= creditRoom &&
+    gift.stone <= limits.stone &&
+    gift.herb <= limits.herb &&
+    gift.ore <= limits.ore;
   const pending =
     member.pending_stone > 0 ||
     member.pending_rep > 0 ||
@@ -526,8 +561,21 @@ const AllianceHome = ({
       <AllianceGiftPanel
         gift={view.gift}
         names={view.names}
-        self={view.self}
+        self={view.self ?? member.user_id}
         utcDay={utcDay}
+        res={sect?.res}
+        donation={gift}
+        memberContribution={member.contribution}
+        allianceFunds={alliance.funds}
+        members={view.members}
+        assistUsed={view.assist_used}
+        assistLimit={view.assist_limit ?? view.rules?.assist_limit}
+        assistedIds={view.assisted_ids}
+        assistReward={view.rules?.assist_reward}
+        assistExpired={
+          gameDayExpired ||
+          Boolean(sect?.daily?.day && view.day && sect.daily.day !== view.day)
+        }
         busy={busy}
         onSend={sendGift}
         onClaim={claimGift}
@@ -673,14 +721,14 @@ const AllianceHome = ({
                 type='number'
                 inputMode='numeric'
                 min={0}
-                max={sect.res?.[key] || 0}
+                max={limits[key]}
                 step={1}
                 value={gift[key]}
                 onChange={(event) => {
                   const value = event.target.valueAsNumber;
                   const amount = Math.min(
-                    sect.res?.[key] || 0,
-                    Math.max(0, Math.trunc(value || 0)),
+                    limits[key],
+                    Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0,
                   );
                   setGift((previous) => ({ ...previous, [key]: amount }));
                 }}
@@ -690,13 +738,15 @@ const AllianceHome = ({
         </div>
         <div className='sc-building-foot'>
           <span className='sc-muted'>
-            {t('折合 {{n}} 盟资（玄铁一份折 3 点）', { n: giftFunds })}
+            {t('折合 {{n}} 盟资（玄铁一份折 3 点）', {
+              n: Number.isSafeInteger(giftFunds) ? giftFunds : '—',
+            })}
           </span>
           <span className='sc-spacer' />
           <button
             type='button'
             className='sc-alliance-btn is-solid'
-            disabled={busy || giftFunds <= 0}
+            disabled={busy || !canDonate}
             onClick={async () => {
               if (await act('donate', gift))
                 setGift({ stone: 0, herb: 0, ore: 0 });
@@ -768,6 +818,7 @@ const AllianceHome = ({
         {t('成员')}
       </h4>
       <AllianceMemberList
+        assistBlocked={assistBlocked}
         members={view.members}
         names={view.names}
         selfId={view.self}
@@ -1009,8 +1060,11 @@ const Alliance = ({ sect, now, busy, post, onSect, onEvents }) => {
             )
               return current;
             const contribution =
-              data.member_contribution ?? current.member.contribution;
-            const members = current.members
+              data.member_contribution ?? current.member?.contribution;
+            const members = (
+              Array.isArray(current.members) ? current.members : []
+            )
+              .filter(Boolean)
               .map((row) =>
                 row.user_id === current.self ? { ...row, contribution } : row,
               )

@@ -168,6 +168,9 @@ import BanquetAdvisorPanel from '../sect/BanquetAdvisorPanel';
 import * as banquetAdvisor from '../sect/banquet_advisor';
 import BountyAdvisorPanel from '../sect/BountyAdvisorPanel';
 import * as bountyAdvisor from '../sect/bounty_advisor';
+import AllianceGiftPanel from '../sect/AllianceGiftPanel';
+import GiftAdvisorPanel from '../sect/GiftAdvisorPanel';
+import * as giftAdvisor from '../sect/gift_advisor';
 import AllianceWishPanel from '../sect/AllianceWishPanel';
 import * as wishAdvisor from '../sect/wish_advisor';
 import OutpostAdvisorPanel from '../sect/OutpostAdvisorPanel';
@@ -5225,6 +5228,91 @@ test('黄历顾问折叠零派生，展开后父级秒级心跳零重绘，仅�
     act(() => toggle.props.onClick());
     act(() => tree.update(page(initial)));
     expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('灵礼顾问折叠零派生，展开后心跳零重绘，库存、额度和 UTC 换日按需重算', () => {
+  const midnight = Date.UTC(2027, 0, 6) / 1000;
+  const clock = testClock(midnight - 10);
+  const render = spyOn(GiftAdvisorPanel, 'type');
+  const derive = spyOn(giftAdvisor, 'deriveGiftAdvisor');
+  const gift = { day: '2027-01-05', remaining: 1, claimable: true };
+  const initial = { gift, res: { stone: 3, herb: 5, ore: 2 } };
+  function Parent(props) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <AllianceGiftPanel
+          {...props}
+          res={{ ...props.res, rep: time }}
+          utcDay={new Date(time * 1000).toISOString().slice(0, 10)}
+          onClaim={() => {}}
+          names={{}}
+        />
+      </>
+    );
+  }
+  const page = (props) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent {...props} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(initial));
+    });
+    clock.tick();
+    act(() => tree.update(page({ ...initial, memberContribution: 5 })));
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'gift-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([
+      String(midnight - 7),
+    ]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+
+    let props = { ...initial, memberContribution: 5 };
+    for (const [change, expected] of [
+      [{ res: { stone: 4, herb: 5, ore: 2 } }, { donation: { maximum: 15 } }],
+      [{ donation: { ore: 3 } }, { donation: { error: 'short' } }],
+      [{ memberContribution: Number.MAX_SAFE_INTEGER }, { canSend: false }],
+      [{ gift: { ...gift, claimed: 3 } }, { canClaim: false, claimLeft: 0 }],
+    ]) {
+      props = { ...props, ...change };
+      render.mockClear();
+      derive.mockClear();
+      act(() => tree.update(page(props)));
+      clock.tick();
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(derive.mock.results[0].value).toMatchObject(expected);
+    }
+    derive.mockClear();
+    clock.tick(3);
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[0].value.status).toBe('stale');
+    act(() => toggle.props.onClick());
+    derive.mockClear();
+    act(() => tree.update(page(initial)));
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

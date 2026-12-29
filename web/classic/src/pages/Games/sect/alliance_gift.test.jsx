@@ -173,3 +173,167 @@ test('跨 UTC 零点立即重置旧展示，空闲时只刷新一次并用新日
     rendered.unmount();
   }
 });
+
+test('精简礼匣展开顾问不触发操作，沿用原始投赠和领取参数，忙碌时只锁控件', () => {
+  const onSend = mock();
+  const onClaim = mock();
+  const onRefresh = mock();
+  const props = {
+    gift: { day, remaining: 1, claimable: true },
+    res: { stone: 1, herb: 2, ore: 3 },
+    onSend,
+    onClaim,
+    onRefresh,
+  };
+  const tree = create(panel(props));
+  try {
+    const toggle = tree.root.findByProps({
+      'data-testid': 'gift-advisor-toggle',
+    });
+    expect(toggle.props['aria-expanded']).toBe(false);
+    act(() => toggle.props.onClick());
+    const content = () => JSON.stringify(tree.toJSON());
+    expect(content()).toContain('预计入库灵石 +20、灵草 +5');
+    expect(content()).toContain('最多可捐 12 盟资');
+    expect(content()).not.toContain('今日还无人投赠');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onClaim).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+    const [send, claim] = actions(tree);
+    expect(send.props.disabled).toBe(false);
+    expect(claim.props.disabled).toBe(false);
+    send.props.onClick();
+    claim.props.onClick();
+    expect(onSend.mock.calls).toEqual([[{ expected_day: day }]]);
+    expect(onClaim.mock.calls).toEqual([[{ expected_day: day }]]);
+    act(() => tree.update(panel({ ...props, busy: true })));
+    expect(
+      tree.root
+        .findAllByType('button')
+        .every((button) => button.props.disabled),
+    ).toBe(true);
+    expect(content()).toContain('领取额度剩 3/3');
+    act(() => tree.update(panel({ ...props, gift: null })));
+    expect(tree.toJSON()).toBeNull();
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('摘要缺失或异常时保留礼匣，过期报告只提示刷新，直到新日期快照到达', () => {
+  const onRefresh = mock();
+  const next = '2027-01-06';
+  const props = {
+    gift: { ...gift, recent: { length: 1 } },
+    utcDay: day,
+    onRefresh,
+  };
+  const tree = create(panel(props));
+  try {
+    const toggle = tree.root.findByProps({
+      'data-testid': 'gift-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const content = () => JSON.stringify(tree.toJSON());
+    expect(content()).toContain('免费投赠剩 1 次');
+    act(() => tree.update(panel({ ...props, utcDay: next })));
+    expect(content()).toContain('礼匣日期已变化');
+    expect(content()).not.toContain('免费投赠剩');
+    expect(content()).not.toContain('灵石 +20');
+    expect(content()).not.toContain('今日还无人投赠');
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    act(() =>
+      tree.update(
+        panel({
+          ...props,
+          utcDay: next,
+          gift: {
+            day: next,
+            recent: [1, null, 1, -1],
+            remaining: 1,
+            claimable: false,
+          },
+        }),
+      ),
+    );
+    expect(content()).toContain('免费投赠剩 0 次');
+    expect(content()).toContain('只能领同门的礼');
+    expect(actions(tree).every((button) => button.props.disabled)).toBe(true);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('原礼匣与顾问共同拒绝残缺资格、贡献溢出和双满仓', () => {
+  const tree = create(panel({ gift: { day } }));
+  try {
+    const toggle = tree.root.findByProps({
+      'data-testid': 'gift-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const content = () => JSON.stringify(tree.toJSON());
+    const unavailable = () => {
+      expect(actions(tree).every((button) => button.props.disabled)).toBe(true);
+      expect(content()).toContain('暂无可靠的礼匣记录');
+    };
+    unavailable();
+    const broken = {
+      get day() {
+        throw Error('bad day');
+      },
+    };
+    act(() => tree.update(panel({ gift: broken })));
+    unavailable();
+    const max = '9223372036854775807';
+    const ready = { day, remaining: 1, claimable: true, recent: [2] };
+    act(() =>
+      tree.update(
+        panel({
+          gift: ready,
+          res: { stone: max, herb: max },
+          memberContribution: Number.MAX_SAFE_INTEGER - 1,
+        }),
+      ),
+    );
+    expect(actions(tree).every((button) => button.props.disabled)).toBe(true);
+    expect(content()).toContain('灵石和灵草都已满');
+    expect(content()).toContain('盟贡额度不足');
+    act(() =>
+      tree.update(
+        panel({
+          gift: ready,
+          res: {
+            get stone() {
+              throw Error('bad stock');
+            },
+          },
+          names: {
+            get 2() {
+              throw Error('bad name');
+            },
+          },
+          memberContribution: Number.MAX_SAFE_INTEGER - 2,
+        }),
+      ),
+    );
+    expect(actions(tree)[0].props.disabled).toBe(false);
+    expect(content()).toContain('一位同门投赠了一份灵礼');
+    expect(content()).not.toContain('预计入库');
+  } finally {
+    act(() => tree.unmount());
+  }
+});
+
+test('只有日期的礼匣禁止投赠，跨 UTC 日仍能自动取回完整礼匣', () => {
+  const onRefresh = mock();
+  const props = { gift: { day }, onRefresh };
+  const tree = create(panel({ ...props, utcDay: day }));
+  try {
+    expect(actions(tree)[0].props.disabled).toBe(true);
+    act(() => tree.update(panel({ ...props, utcDay: '2027-01-06' })));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree.unmount());
+  }
+});

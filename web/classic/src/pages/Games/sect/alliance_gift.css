@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .sc-alliance-gift {
   margin-block: 14px;
   overflow: hidden;
@@ -21,7 +40,7 @@
 
 .sc-alliance-gift > header {
   color: #fff2d7;
-  background: linear-gradient(120deg, #713729, #994632 70%, #ae613e);
+  background: linear-gradient(120deg, #713729, #91432f 70%, #98462e);
 }
 
 .sc-alliance-gift > header > svg {
@@ -80,7 +99,7 @@
 
 .sc-alliance-gift-feed li::before {
   content: '✦';
-  color: #ad7437;
+  color: currentColor;
   margin-inline-end: 8px;
 }
 
@@ -107,6 +126,17 @@
 }
 
 .sc-alliance-gift button:disabled {
-  opacity: 0.6;
+  opacity: 1;
   cursor: default;
+}
+
+.sc-alliance-gift > header button:disabled,
+.sc-alliance-gift-actions button:disabled {
+  border: 1px dashed currentColor;
+  cursor: not-allowed;
+}
+
+.sc-alliance-gift-actions button:disabled {
+  background: var(--wd-paper-2, #ebe3d1);
+  color: var(--wd-ink-2, #5c5750);
 }
