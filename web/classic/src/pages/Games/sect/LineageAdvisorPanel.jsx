@@ -17,8 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Network } from 'lucide-react';
+import { lazyAdvisorReport } from '../wendao/advisor_report';
 import { useTranslation } from 'react-i18next';
 import { deriveLineageAdvisor } from './lineage_advisor';
 import { discipleName } from './text';
@@ -150,6 +151,10 @@ const LineageAdvisorPanel = React.memo(function LineageAdvisorPanel(snapshot) {
   const { t, i18n } = useTranslation();
   const id = useId();
   const [expanded, setExpanded] = useState(false);
+  const getReport = useMemo(
+    () => lazyAdvisorReport(deriveLineageAdvisor, snapshot),
+    [snapshot],
+  );
   return (
     <section
       className='sc-lineage-advisor'
@@ -172,7 +177,7 @@ const LineageAdvisorPanel = React.memo(function LineageAdvisorPanel(snapshot) {
       <div id={id} hidden={!expanded} className='sc-la-body'>
         {expanded && (
           <LineageReport
-            report={deriveLineageAdvisor(snapshot)}
+            report={getReport()}
             t={t}
             language={i18n.resolvedLanguage || i18n.language}
           />

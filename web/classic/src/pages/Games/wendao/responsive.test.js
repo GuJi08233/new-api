@@ -176,7 +176,6 @@ test('手机导航、页签、弹窗和高频面板的触控高度至少 40px', 
     '.wd-confirm-btn',
     ".wd-phone button[role='tab']",
     '.wd-phone .wd-rank-tab',
-    '.wd-phone .wd-codex-tab',
     '.wd-phone .wd-sheet-panel .semi-button',
   ]) {
     expect(mobile[selector]['min-height']).toBe('40px');
@@ -1559,6 +1558,31 @@ test('R33-FZ 契约比较卡允许窄屏换行，双主题的优先级和风险�
       'min-height': '44px',
       'white-space': 'normal',
     });
+  }
+});
+
+test('图鉴宿主的称号、分类和领取按钮可触控，奖励和进度文字对比度足够', () => {
+  const css = breakpointStyles('./wendao.css');
+  for (const selector of [
+    ".wd-phone .wd-codex button[role='tab']",
+    '.wd-codex-title-chip',
+    '.wd-codex-tab',
+    '.wd-codex-claim',
+    '.wd-codex .wd-path-secondary',
+  ]) expect(css[selector]['min-height']).toBe('44px');
+  expect(css['.wd-codex']['overflow-wrap']).toBe('anywhere');
+  for (const mode of ['', 'html.dark ']) {
+    const theme = css[mode + '.wd-page'];
+    for (const selector of [
+      '.wd-codex-hint',
+      '.wd-codex-title-badge',
+      '.wd-codex-step-num',
+      '.wd-codex-done-label',
+      '.wd-codex-lock-label',
+    ]) {
+      const ink = css[selector].color.slice(4, -1);
+      expectTextContrast(rgbChannels(theme[ink]), rgbChannels(theme['--wd-paper-2']));
+    }
   }
 });
 

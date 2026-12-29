@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Spin } from '@douyinfe/semi-ui';
 import {
   Castle,
@@ -46,6 +46,8 @@ import { getBeastNames, getSkillNames, getWeaponNames } from './doufa/text';
 import { getHeroTitle, getTitleNames } from './journey/text';
 import DaoCardModal from './DaoCardModal';
 import DuelRun from './duel/DuelRun';
+import { useWendaoNow } from './context';
+import { rankingsWeekIndex, readRankingsWeek } from './rankings_advisor';
 import RankingsAdvisorPanel from './RankingsAdvisorPanel';
 import PhoneSheet from './Sheet';
 import { useWendao } from './store';
@@ -372,10 +374,19 @@ const RankingsPanel = ({ visible, onClose }) => {
   const hero = shell?.heroState?.hero || null;
   const hasHero = Boolean(hero);
   const [tab, setTab] = useState('realm');
-  const [boards, setBoards] = useState({});
+  const week = useMemo(() => readRankingsWeek(hero), [hero]);
+  const period = useWendaoNow((now) => rankingsWeekIndex(week, now));
+  const [boards, setBoards] = useState({ period });
   const sequence = useRef(0);
   const requests = useRef({});
-  const { data, loading = false, error } = boards[tab] || {};
+  const { data, loading = false, error } =
+    (boards.period === period && boards[tab]) || {};
+  useEffect(() => {
+    // A late legacy response can populate every tab. Retire its entire
+    // request map before starting the first request of the new week.
+    requests.current = {};
+    setBoards({ period });
+  }, [period]);
   const [sparTarget, setSparTarget] = useState(null);
   const [daoTarget, setDaoTarget] = useState(null);
   const [daoResponse, setDaoResponse] = useState(null);
@@ -409,7 +420,7 @@ const RankingsPanel = ({ visible, onClose }) => {
       `/api/game/wendao/rankings?board=${tab}`,
       t,
     );
-    if (latest[tab].id !== id) return;
+    if (latest !== requests.current || latest[tab].id !== id) return;
     latest[tab] = { id };
     if (!Array.isArray(data?.[tab]) || (data.board && data.board !== tab)) {
       setBoards((prev) => ({

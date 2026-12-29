@@ -29,7 +29,7 @@ const knownElement = (element) =>
 // sparse arrays. Never invoke a snapshot's iterator, coercion or array methods.
 function snapshotReader() {
   const cache = new WeakMap();
-  return (source, key) => {
+  return (source, key, onFailure) => {
     if (!source || typeof source !== 'object') return;
     let fields = cache.get(source);
     if (!fields) {
@@ -40,7 +40,7 @@ function snapshotReader() {
       try {
         fields.set(key, Object.hasOwn(source, key) ? source[key] : undefined);
       } catch {
-        fields.set(key, undefined);
+        fields.set(key, onFailure);
       }
     }
     return fields.get(key);
@@ -115,7 +115,7 @@ export function readGearSetSnapshot(input, { plans = false } = {}) {
         gear[key] = read(source, key);
       }
       gear.base = affix(read(source, 'base'));
-      const affixes = read(source, 'affixes') ?? [];
+      const affixes = read(source, 'affixes', false) ?? [];
       const list = entries(affixes, read);
       // slotPlan must reject a malformed or sparse affix list. Treating it
       // as empty would produce a false positive infusion recommendation.

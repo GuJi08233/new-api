@@ -229,6 +229,12 @@ export function createBeastReader() {
   return { read, items };
 }
 
+const snapshotOwners = new WeakMap();
+
+export function isBeastSynergySnapshot(snapshot, hero) {
+  return snapshotOwners.has(snapshot) && snapshotOwners.get(snapshot) === hero;
+}
+
 export function beastSynergySnapshot(
   hero,
   { read, items } = createBeastReader(),
@@ -269,7 +275,7 @@ export function beastSynergySnapshot(
     });
   }
   const activeIds = items(read(bonds, 'active_ids'));
-  return {
+  const snapshot = Object.freeze({
     available: !!(history || bonds || isArray(source)),
     beasts,
     eggs,
@@ -278,7 +284,9 @@ export function beastSynergySnapshot(
     items,
     live: items(read(bonds, 'bonds')).map(record).filter(Boolean),
     combat: combatBondGoals(history, beasts, activeIds, read),
-  };
+  });
+  snapshotOwners.set(snapshot, hero);
+  return snapshot;
 }
 
 export function evaluateBeastSynergy(

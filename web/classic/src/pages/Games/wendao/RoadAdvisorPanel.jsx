@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useCallback, useId, useMemo, useState } from 'react';
 import { ChevronDown, Flag, Milestone } from 'lucide-react';
+import { lazyAdvisorReport } from './advisor_report';
 import { useTranslation } from 'react-i18next';
 import { deriveRoadAdvisor } from './road_advisor';
 import './road_advisor.css';
@@ -110,10 +111,11 @@ const RoadAdvisorPanel = React.memo(function RoadAdvisorPanel(view) {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   const toggle = useCallback(() => setExpanded((open) => !open), []);
-  const report = useMemo(
-    () => (expanded ? deriveRoadAdvisor(view) : null),
-    [expanded, view],
+  const getReport = useMemo(
+    () => lazyAdvisorReport(deriveRoadAdvisor, view),
+    [view],
   );
+  const report = expanded ? getReport() : null;
   return (
     <section
       className='rd-road-advisor'

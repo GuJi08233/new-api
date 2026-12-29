@@ -234,8 +234,8 @@ export function readAlchemyCodexAdvisor(input) {
   };
 }
 
-export function deriveAlchemyCodexAdvisor(input, shared) {
-  const view = shared ?? readAlchemyCodexAdvisor(input);
+export function deriveAlchemyCodexAdvisor(input) {
+  const view = readAlchemyCodexAdvisor(input);
   if (!view) return null;
   const { read, hero, recipes: normalized } = view;
   const recipeRows = [];

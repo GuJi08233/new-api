@@ -437,6 +437,7 @@ test('弹窗、建议和分享共用首次读取，不访问未知 getter，复�
   render(modal);
   const share = () => tree.root.findByType('textarea').props.value;
   const original = share();
+  expect(original).not.toContain('__proto__');
   expect(original).toContain('12 this week');
   toggle();
   expect(content(find('report'))).toContain('Floor 12');
@@ -514,9 +515,11 @@ test('新周报或重开弹窗不沿用旧复制状态，迟到的复制结果�
   const statuses = () => tree.root.findAllByProps({ role: 'status' });
   try {
     render(<WeeklyDigestModal open digest={digest} />);
+    toggle();
     const first = copy();
     const next = { ...digest, week: '2026-W53' };
     render(<WeeklyDigestModal open digest={next} />);
+    expect(find('toggle').props['aria-expanded']).toBe(false);
     await act(async () => {
       finish();
       await first;

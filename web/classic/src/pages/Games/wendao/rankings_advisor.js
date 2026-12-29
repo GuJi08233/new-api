@@ -87,6 +87,24 @@ function settlement(read, hero) {
   return null;
 }
 
+// Board responses have no calendar. Anchor the cache to the server's
+// Monday when available, otherwise use Monday 00:00 UTC.
+export function rankingsWeekIndex(week, seconds) {
+  const now = count(seconds) ? Math.max(week?.now ?? 0, seconds) : week?.now;
+  if (!now) return null;
+  const monday = week?.ends ?? -3 * DAY;
+  return Math.round((monday + 3 * DAY) / (7 * DAY)) +
+    Math.floor((now - monday) / (7 * DAY));
+}
+
+export function readRankingsWeek(hero) {
+  try {
+    return settlement(snapshotReader(), hero);
+  } catch {
+    return null;
+  }
+}
+
 export function rankingsWeekWindow(week, clock) {
   if (!week) return 'unknown';
   const time = count(clock) ? Math.max(week.now, clock) : week.now;

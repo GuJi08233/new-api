@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { memo, useId, useMemo, useState } from 'react';
 import { ChevronDown, PieChart } from 'lucide-react';
+import { lazyAdvisorReport } from '../advisor_report';
 import { useTranslation } from 'react-i18next';
 import * as advisor from './damage_breakdown_advisor';
 import './damage_breakdown_advisor.css';
@@ -85,10 +86,11 @@ export default memo(function DamageBreakdownAdvisorPanel({ snapshot }) {
   const { t } = useTranslation();
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  const report = useMemo(
-    () => (expanded ? advisor.deriveDamageBreakdownAdvisor(snapshot) : null),
-    [expanded, snapshot],
+  const getReport = useMemo(
+    () => lazyAdvisorReport(advisor.deriveDamageBreakdownAdvisor, snapshot),
+    [snapshot],
   );
+  const report = expanded ? getReport() : null;
   return (
     <span
       className='wd-damage-advisor'

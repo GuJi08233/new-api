@@ -26,6 +26,7 @@ import {
   resonanceAt,
 } from './meridian_codex';
 
+const chartOwners = new WeakMap();
 const maxLevel = MAX_MERIDIAN_LEVEL * MERIDIAN_IDS.length;
 
 function record(value) {
@@ -239,11 +240,11 @@ export function readMeridianResonance(hero) {
       // The summary is the sum of the validated active sets, never an override.
       summary[key] = (summary[key] ?? 0) + amount;
     }
-    return { id, required, target, progress, stage, state, bonus };
+    return Object.freeze({ id, required, target, progress, stage, state, bonus });
   });
-  return {
-    levels,
-    sets,
+  const chart = Object.freeze({
+    levels: Object.freeze(levels),
+    sets: Object.freeze(sets),
     summary,
     total_level:
       aggregate ?? MERIDIAN_IDS.reduce((sum, id) => sum + levels[id], 0),
@@ -252,14 +253,16 @@ export function readMeridianResonance(hero) {
       ({ id, state }) => id === 'grand_cycle' && state === 'grand',
     ),
     canPlan: raw ? reliable : aggregate === 0 && !hasSummary,
-  };
+  });
+  chartOwners.set(chart, hero);
+  return chart;
 }
 
-export function deriveMeridianResonanceAdvisor(
-  hero,
-  chart = readMeridianResonance(hero),
-) {
-  const { levels, sets, canPlan } = chart;
+export function deriveMeridianResonanceAdvisor(hero, chart) {
+  const { levels, sets, canPlan } =
+    chartOwners.has(chart) && (hero === undefined || chartOwners.get(chart) === hero)
+      ? chart
+      : readMeridianResonance(hero);
   const active = sets.filter((set) => set.stage > 0).length;
   const grand = sets.filter((set) => set.stage === 2).length;
   const nodes = MERIDIAN_IDS.map((id) => ({

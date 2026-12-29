@@ -167,7 +167,7 @@ const DailyPanel = ({
     />
   );
   const status = dailyClaimStatus(daily);
-  if (!status) return chests || null;
+  if (!status || typeof daily.chest !== 'boolean') return chests || null;
   const names = getDailyTaskText(t);
   if (!daily.tasks.every((task) => Object.hasOwn(names, task.key)))
     return chests || null;

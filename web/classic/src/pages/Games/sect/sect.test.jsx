@@ -1016,6 +1016,25 @@ describe('每日宝箱连签倒计时', () => {
     }
   });
 
+  test('领取状态缺失、继承、冲突或读取失败时，功课和开箱入口保持关闭', () => {
+    const task = { key: 'harvest', need: 1, have: 1 };
+    const broken = mock(() => {
+      throw Error('claimed');
+    });
+    for (const daily of [
+      { tasks: [task], chest: false },
+      { tasks: [Object.assign(Object.create({ claimed: false }), task)], chest: false },
+      { tasks: [Object.defineProperty({ ...task }, 'claimed', { get: broken })], chest: false },
+      { tasks: [{ ...task, claimed: false }], chest: true },
+      { tasks: [{ ...task, claimed: true }] },
+    ]) {
+      const tree = create(wrap(<DailyPanel sect={{ daily }} now={BASE_NOW} />, {}));
+      expect(tree.root.findAllByType('button')).toHaveLength(0);
+      tree.unmount();
+    }
+    expect(broken).toHaveBeenCalledTimes(1);
+  });
+
   test('没有功课或任务为空时不展示面板', () => {
     for (const daily of [undefined, { tasks: [] }]) {
       const tree = create(wrap(<DailyPanel sect={{ daily }} />, {}));

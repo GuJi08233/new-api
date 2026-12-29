@@ -25,6 +25,8 @@ import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
 import fr from '../../../i18n/locales/fr.json';
 
+import { WendaoContext } from './context';
+
 const i18n = i18next.createInstance();
 let WeeklyDigestModal;
 let buildWeeklyDigestText;
@@ -195,4 +197,42 @@ describe('WeeklyDigestModal', () => {
       'Select the text above',
     );
   });
+});
+
+test('跨 UTC 日刷新含今日活跃的周报，过期数据和建议不会留到新周', async () => {
+  const midnight = Date.parse('2026-12-28T00:00:00Z') / 1000;
+  const page = (now) => wrap(
+    <WendaoContext.Provider value={{ now }}>
+      <WeeklyDigestModal open />
+    </WendaoContext.Provider>,
+  );
+  const first = Promise.withResolvers();
+  const next = Promise.withResolvers();
+  get.mockClear();
+  get.mockImplementationOnce(async () => {
+    first.resolve();
+    return { data: { success: true, data: digest } };
+  }).mockImplementationOnce(() => next.promise);
+  let renderer;
+  try {
+    act(() => {
+      renderer = create(page(midnight - 2));
+    });
+    await act(() => first.promise);
+    const toggle = () => renderer.root.findByProps({ 'data-testid': 'weekly-digest-advisor-toggle' });
+    act(() => toggle().props.onClick());
+    await act(async () => renderer.update(page(midnight - 1)));
+    expect(toggle().props['aria-expanded']).toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
+    await act(async () => renderer.update(page(midnight)));
+    expect(renderer.root.findAllByType('textarea')).toHaveLength(0);
+    expect(get).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      next.resolve({ data: { success: true, data: { ...digest, week: '2026-W53', tower_week: 0 } } });
+    });
+    expect(toggle().props['aria-expanded']).toBe(false);
+    expect(renderer.root.findByType('textarea').props.value).toContain('2026-W53');
+  } finally {
+    act(() => renderer?.unmount());
+  }
 });

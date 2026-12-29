@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Button, Spin } from '@douyinfe/semi-ui';
 import {
   Award,
   BookMarked,
@@ -245,7 +244,7 @@ const CodexPanel = () => {
   if (!heroState?.loaded && !heroState?.error) {
     return (
       <div className='wd-quick-empty'>
-        <Spin spinning />
+        <span role='status'>{t('加载中')}</span>
       </div>
     );
   }
@@ -296,7 +295,7 @@ const CodexPanel = () => {
         </div>
         <button
           type='button'
-          className='wd-path-secondary min-h-[40px] justify-between'
+          className='wd-path-secondary justify-between'
           aria-haspopup='dialog'
           data-testid='journey-memoir-open'
           onClick={() => setMemoirOpen(true)}
@@ -471,16 +470,16 @@ const CodexPanel = () => {
 
               <div className='wd-codex-card-action'>
                 {state === 'claimable' ? (
-                  <Button
-                    theme='solid'
-                    size='small'
-                    loading={busyId === item.id}
-                    disabled={Boolean(busyId)}
+                  <button
+                    className='wd-codex-claim'
+                    type='button'
+                    aria-busy={busyId === item.id}
+                    disabled={titleBusy || Boolean(busyId)}
                     data-testid={`codex-claim-${item.id}`}
                     onClick={() => claimAchieve(item.id)}
                   >
-                    {t('领取')}
-                  </Button>
+                    {busyId === item.id ? t('加载中') : t('领取')}
+                  </button>
                 ) : state === 'claimed' ? (
                   <span className='wd-codex-done-label'>{t('已领')}</span>
                 ) : (
@@ -497,4 +496,4 @@ const CodexPanel = () => {
   );
 };
 
-export default CodexPanel;
+export default React.memo(CodexPanel);

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { BEAST_KINDS, currentBeastBonds } from '../cave/beast_advisor';
-import { beastSynergySnapshot } from './beast_synergy';
+import { beastSynergySnapshot, isBeastSynergySnapshot } from './beast_synergy';
 
 // pkg/wendao: BeastSlots(MaxRoomLevel) = 1 + 14 / 4 (integer division).
 const MAX_BEAST_SLOTS = 4;
@@ -78,10 +78,10 @@ function bondGroup(rows, plan) {
   return { rows, active, total, gain };
 }
 
-export function deriveBeastSynergyAdvisor(
-  hero,
-  snapshot = beastSynergySnapshot(hero),
-) {
+export function deriveBeastSynergyAdvisor(hero, prepared) {
+  const snapshot = isBeastSynergySnapshot(prepared, hero)
+    ? prepared
+    : beastSynergySnapshot(hero);
   if (!snapshot.available) return null;
   const { beasts, eggs, bonds, live, items, read } = snapshot;
   const combat = snapshot.combat.map((row) => ({ ...row }));

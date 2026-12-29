@@ -8084,3 +8084,46 @@ test('R33-FG 玉简归序折叠零读盘与校验，展开后每秒心跳零重�
     'cv-jade-swaps',
   );
 });
+
+test.each([
+  ['road', RoadAdvisorPanel, 'road', 'points'],
+  ['damage', DamageBreakdownAdvisorPanel, 'snapshot', 'weaponDmg'],
+  ['beasts', BeastSynergyAdvisorPanel, 'hero', 'beasts'],
+  ['history', RiftHistoryAdvisorPanel, 'history', '0'],
+  ['lineage', LineageAdvisorPanel, 'sect', 'disciples'],
+  ['economy', SectEconomyAdvisorPanel, 'sect', 'founded'],
+  ['theme', SectThemeAdvisorPanel, 'sect', 'courtyard_themes'],
+  ['vault', AllianceVaultAdvisorPanel, 'view', 'alliance'],
+])('%s 同一快照反复展开不重试失败的 getter，折叠换档保持惰性', (name, Panel, prop, field) => {
+  const read = mock(() => {
+    throw Error('unreadable');
+  });
+  const snapshot = () => Object.defineProperty(
+    prop === 'history' ? [] : Object.create(null), field, { get: read },
+  );
+  const page = (data) => (
+    <I18nextProvider i18n={i18n}>
+      <Panel {...{ [prop]: data }} />
+    </I18nextProvider>
+  );
+  let tree;
+  const toggle = () => act(() => tree.root.findByType('button').props.onClick());
+  try {
+    act(() => {
+      tree = create(page(snapshot()));
+    });
+    expect(read).not.toHaveBeenCalled();
+    toggle();
+    expect(read).toHaveBeenCalledTimes(1);
+    toggle();
+    toggle();
+    expect(read).toHaveBeenCalledTimes(1);
+    toggle();
+    act(() => tree.update(page(snapshot())));
+    expect(read).toHaveBeenCalledTimes(1);
+    toggle();
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});

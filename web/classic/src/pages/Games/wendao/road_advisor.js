@@ -93,7 +93,8 @@ function readRoadProgress(road, rules, read, forCards = false) {
       : maxValue,
     1,
   );
-  const claimedMask = safeInt(read(road, 'claimed', 0), 0, ROAD_CLAIM_MASK);
+  const mask = read(road, 'claimed');
+  const claimedMask = safeInt(mask === MISSING ? 0 : mask, 0, ROAD_CLAIM_MASK);
   const tiers = [];
   if (points === null || maxPoints === null || claimedMask === null)
     return { points, maxPoints, tiers };
@@ -121,13 +122,17 @@ function readRoadProgress(road, rules, read, forCards = false) {
     if (threshold === null && !stateOnly) continue;
 
     // Static RoadTierSpec rows carry no per-player state.
-    let claimed = Boolean(claimedMask & (1 << id));
-    let unlocked = threshold !== null && points >= threshold;
-    if (!fromRules) {
-      claimed = read(raw, 'claimed', forCards ? MISSING : claimed);
-      unlocked = read(raw, 'unlocked', forCards ? MISSING : unlocked);
-    }
-    if (typeof claimed !== 'boolean' || typeof unlocked !== 'boolean') continue;
+    const received = Boolean(claimedMask & (1 << id));
+    const reached = threshold !== null && points >= threshold;
+    const claimed = fromRules ? received : read(raw, 'claimed', forCards ? MISSING : received);
+    const unlocked = fromRules ? reached : read(raw, 'unlocked', forCards ? MISSING : reached);
+    if (
+      typeof claimed !== 'boolean' ||
+      typeof unlocked !== 'boolean' ||
+      (claimed && !unlocked) ||
+      (mask !== MISSING && claimed !== received) ||
+      (!stateOnly && unlocked !== reached)
+    ) continue;
     seen.add(id);
     tiers.push({
       raw,
@@ -165,13 +170,14 @@ export function roadPanelSnapshot(road, rules) {
     read,
     true,
   );
+  const pending = tiers.filter((tier) => tier.unlocked && !tier.claimed);
   const month = read(road, 'month');
   return {
     month: typeof month === 'string' ? month : '',
     points,
     max_points: maxPoints,
     tier: safeInt(read(road, 'tier'), 0, ROAD_FINAL_TIER + 1) ?? 0,
-    claimable: safeInt(read(road, 'claimable'), 0, tiers.length) ?? 0,
+    claimable: read(road, 'claimable') === pending.length ? pending.length : 0,
     sources: roadAmounts(read(rules, 'sources'), read),
     tiers: tiers.map(({ raw, ...tier }) => ({
       ...tier,

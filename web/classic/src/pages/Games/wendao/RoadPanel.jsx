@@ -301,7 +301,7 @@ const RoadPanel = () => {
         </div>
       </div>
 
-      <RoadAdvisorPanel road={snapshot} invalid={invalid} />
+      <RoadAdvisorPanel key={month} road={snapshot} invalid={invalid} />
 
       <ol className='wd-road-list' data-testid='road-tier-list'>
         {tiers.map((tier) => {

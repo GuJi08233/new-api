@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Scale } from 'lucide-react';
+import { lazyAdvisorReport } from '../wendao/advisor_report';
 import { useTranslation } from 'react-i18next';
 import { deriveSectEconomyAdvisor } from './sect_economy_advisor';
 import './sect_economy_advisor.css';
@@ -186,10 +187,11 @@ const SectEconomyAdvisorPanel = React.memo(function SectEconomyAdvisorPanel({
   const { t, i18n } = useTranslation();
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  const report = useMemo(
-    () => (expanded ? deriveSectEconomyAdvisor(sect, outposts, utcDay) : null),
-    [expanded, sect, outposts, utcDay],
+  const getReport = useMemo(
+    () => lazyAdvisorReport(deriveSectEconomyAdvisor, sect, outposts, utcDay),
+    [sect, outposts, utcDay],
   );
+  const report = expanded ? getReport() : null;
   return (
     <section
       className='sc-economy-advisor'

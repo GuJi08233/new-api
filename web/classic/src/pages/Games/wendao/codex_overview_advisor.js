@@ -18,10 +18,14 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { PILLS, RARES, RESOURCES } from '../sect/text';
+import { getCodexTitleNames } from './journey/text';
 import { CODEX_TARGETS } from './journey/codex_targets';
 
 // AchieveView currently has 50 milestones. Bound the scan before reading slots.
 const MAX_SNAPSHOT_ROWS = 4096;
+const codexTitles = getCodexTitleNames((key) => key);
+const isTitle = (id) =>
+  typeof id === 'string' && Object.hasOwn(codexTitles, id);
 const categories = Object.keys(CODEX_TARGETS);
 const milestoneCount = Object.values(CODEX_TARGETS).reduce(
   (sum, targets) => sum + Object.keys(targets).length,
@@ -57,7 +61,7 @@ export function readCodexOverview(hero, includeTitle = true) {
   if (isCount(length) && length <= milestoneCount) {
     for (let i = 0; i < length; i++) {
       const id = codexField(titles, i, true);
-      if (isCodexId(id)) unlockedTitles.add(id);
+      if (isTitle(id)) unlockedTitles.add(id);
     }
   }
   const count = (key) => {
@@ -65,7 +69,7 @@ export function readCodexOverview(hero, includeTitle = true) {
     return isCount(n) && n <= (validTotal ? total : milestoneCount) ? n : 0;
   };
   return {
-    activeTitle: isCodexId(activeTitle) ? activeTitle : '',
+    activeTitle: isTitle(activeTitle) ? activeTitle : '',
     source: codexField(achieves, 'items'),
     total: validTotal || total === undefined ? total : null,
     doneCount: count('done'),
@@ -77,11 +81,17 @@ export function readCodexOverview(hero, includeTitle = true) {
 
 // Only read known reward keys. Enumerating a snapshot can invoke unrelated
 // getters or proxy traps, and rendering directly would read counts repeatedly.
-function rewardCounts(source, keys) {
+function rewardCounts(source, keys, cache) {
   const counts = Object.create(null);
-  if (!source) return counts;
+  if (!source || typeof source !== 'object') return counts;
+  let fields = cache.get(source);
+  if (!fields) {
+    fields = new Map();
+    cache.set(source, fields);
+  }
   for (const key of keys) {
-    const amount = codexField(source, key);
+    if (!fields.has(key)) fields.set(key, codexField(source, key));
+    const amount = fields.get(key);
     if (isCount(amount) && amount > 0) counts[key] = amount;
   }
   return counts;
@@ -94,8 +104,8 @@ export function readCodexItems(source, withRewards = true) {
   if (!isCount(length) || length > MAX_SNAPSHOT_ROWS) return null;
 
   const seen = new WeakSet();
-  const ids = new Set();
-  const items = [];
+  const byId = new Map();
+  const rewards = new WeakMap();
   for (let i = 0; i < length; i++) {
     const row = codexField(source, i, true);
     if (!row || typeof row !== 'object' || seen.has(row)) continue;
@@ -104,7 +114,6 @@ export function readCodexItems(source, withRewards = true) {
     const category = codexField(row, 'category');
     if (
       !isCodexId(id) ||
-      ids.has(id) ||
       !categories.includes(category) ||
       !Object.hasOwn(CODEX_TARGETS[category], id)
     )
@@ -131,23 +140,30 @@ export function readCodexItems(source, withRewards = true) {
           done !== (progress === target)))
     )
       continue;
-    ids.add(id);
-    const item = { id, category, done, claimed, progress, target };
-    if (!withRewards) {
-      items.push(item);
-      continue;
+    // Conflicting copies must never produce a claim button. Keep a
+    // known incomplete milestone over a conflicting completion notice.
+    if (byId.has(id)) {
+      const previous = byId.get(id);
+      if (!previous || !previous.done) continue;
+      if (done) {
+        if (previous.claimed !== claimed) byId.set(id, null);
+        continue;
+      }
     }
+    const item = { id, category, done, claimed, progress, target };
+    byId.set(id, item);
+    if (!withRewards) continue;
     const title = codexField(row, 'title');
     const essence = codexField(row, 'essence');
-    items.push({
-      ...item,
-      title: isCodexId(title) ? title : '',
+    Object.assign(item, {
+      title: isTitle(title) ? title : '',
       essence: isCount(essence) ? essence : 0,
-      reward: rewardCounts(codexField(row, 'reward'), RESOURCES),
-      pills: rewardCounts(codexField(row, 'pills'), PILLS),
-      rare: rewardCounts(codexField(row, 'rare'), RARES),
+      reward: rewardCounts(codexField(row, 'reward'), RESOURCES, rewards),
+      pills: rewardCounts(codexField(row, 'pills'), PILLS, rewards),
+      rare: rewardCounts(codexField(row, 'rare'), RARES, rewards),
     });
   }
+  const items = [...byId.values()].filter(Boolean);
   return { items, partial: items.length !== length };
 }
 

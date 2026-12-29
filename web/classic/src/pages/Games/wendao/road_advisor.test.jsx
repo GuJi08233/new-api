@@ -290,3 +290,22 @@ test('折叠不派生，展开后普通更新不重绘顾问报告', () => {
     derive.mockRestore();
   }
 });
+
+test('路引档位与门槛、位图矛盾时，卡片和顾问都不能推断可领', () => {
+  const tier = { tier: 0, points: 100, unlocked: true, claimed: false };
+  for (const changes of [
+    { points: 99 },
+    { claimed: 1 },
+    { tiers: [{ ...tier, unlocked: false, claimed: true }] },
+  ]) {
+    const road = { points: 100, claimable: 1, tiers: [tier], ...changes };
+    const snapshot = advisor.roadPanelSnapshot(road);
+    expect(snapshot.tiers).toHaveLength(0);
+    expect(snapshot.claimable).toBe(0);
+    expect(deriveRoadAdvisor({ road }).status).toBe('unavailable');
+  }
+  const claimed = { ...tier, claimed: true };
+  expect(advisor.roadPanelSnapshot({
+    points: 100, claimable: 1, tiers: [claimed],
+  }).claimable).toBe(0);
+});

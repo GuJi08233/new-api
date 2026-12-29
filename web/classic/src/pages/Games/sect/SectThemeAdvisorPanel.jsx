@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Palette } from 'lucide-react';
+import { lazyAdvisorReport } from '../wendao/advisor_report';
 import { useTranslation } from 'react-i18next';
 import { deriveSectThemeAdvisor } from './sect_theme_advisor';
 import './sect_theme_advisor.css';
@@ -106,10 +107,11 @@ const SectThemeAdvisorPanel = React.memo(function SectThemeAdvisorPanel({
   const { t } = useTranslation();
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  const report = useMemo(
-    () => (expanded ? deriveSectThemeAdvisor(sect, hall) : null),
-    [expanded, sect, hall],
+  const getReport = useMemo(
+    () => lazyAdvisorReport(deriveSectThemeAdvisor, sect, hall),
+    [sect, hall],
   );
+  const report = expanded ? getReport() : null;
   return (
     <section
       className='sc-theme-advisor'

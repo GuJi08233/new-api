@@ -71,30 +71,36 @@ export function readDailySheet(daily) {
 // pkg/wendao/daily.go. Keep the original indexes for individual claims and
 // rerolls. A missing slot must never count towards opening the chest.
 export function dailyClaimStatus(daily) {
-  const tasks = daily?.tasks;
-  if (!Array.isArray(tasks) || !tasks.length || tasks.length > 3) return null;
+  const chest = dailyField(daily, 'chest');
+  const tasks = dailySlots(dailyField(daily, 'tasks'), 3);
+  if (!tasks?.length) return null;
   const seen = new Set();
   let claimed = 0;
   let claimableCount = 0;
-  for (const task of tasks) {
+  for (const row of tasks) {
+    const key = dailyField(row, 'key');
+    const need = dailyField(row, 'need');
+    const have = dailyField(row, 'have');
+    const received = dailyField(row, 'claimed');
     if (
-      typeof task?.key !== 'string' ||
-      seen.has(task.key) ||
-      !Number.isSafeInteger(task.need) ||
-      task.need <= 0 ||
-      !Number.isSafeInteger(task.have) ||
-      task.have < 0 ||
-      task.have > task.need ||
-      (task.claimed !== undefined && typeof task.claimed !== 'boolean') ||
-      (task.claimed && task.have !== task.need)
+      typeof key !== 'string' ||
+      seen.has(key) ||
+      !Number.isSafeInteger(need) ||
+      need <= 0 ||
+      !Number.isSafeInteger(have) ||
+      have < 0 ||
+      have > need ||
+      typeof received !== 'boolean' ||
+      (received && have !== need) ||
+      (chest === true && !received)
     )
       return null;
-    seen.add(task.key);
-    if (task.claimed) claimed++;
-    else if (task.have === task.need) claimableCount++;
+    seen.add(key);
+    if (received) claimed++;
+    else if (have === need) claimableCount++;
   }
   return {
     claimableCount,
-    chestReady: !daily.chest && claimed === tasks.length,
+    chestReady: chest === false && claimed === tasks.length,
   };
 }

@@ -1962,8 +1962,6 @@ html.dark .wd-phone .wd-toast-pill.is-success {
   .wd-phone button[role='tab'],
   .wd-phone .semi-tabs-tab,
   .wd-phone .wd-rank-tab,
-  .wd-phone .wd-codex-tab,
-  .wd-phone .wd-codex-title-chip,
   .wd-phone .wd-sheet-panel .semi-button,
   .wd-phone .wd-dao-card-player {
     min-height: 40px;
@@ -2478,6 +2476,8 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 
 /* ---------- 仙途图鉴与称号 (CodexPanel) ---------- */
 .wd-codex {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2497,6 +2497,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-codex-summary-top {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2615,7 +2616,8 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
+  min-height: 44px;
+  max-width: 100%;
   padding: 3px 10px;
   border: 1px solid var(--wd-line-2);
   border-radius: 999px;
@@ -2639,14 +2641,18 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 .wd-codex-title-chip.is-active {
   border-color: var(--wd-red);
   background: var(--wd-red-soft);
-  color: var(--wd-red);
+  color: var(--wd-ink);
 }
 
 .wd-codex-hint {
   margin: 0;
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.wd-phone .wd-codex button[role='tab'] {
+  min-height: 44px;
 }
 
 .wd-codex-tabs {
@@ -2672,7 +2678,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: 44px;
   padding: 4px 10px;
   border: 0;
   border-radius: 7px;
@@ -2735,10 +2741,6 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
     var(--wd-red-soft) 0%,
     var(--wd-paper-2) 60%
   );
-}
-
-.wd-codex-card.is-claimed {
-  opacity: 0.78;
 }
 
 .wd-codex-card-main {
@@ -2810,7 +2812,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   border: 1px solid color-mix(in srgb, var(--wd-gold) 50%, transparent);
   border-radius: 999px;
   background: var(--wd-gold-soft);
-  color: var(--wd-gold);
+  color: var(--wd-ink);
   font-family: var(--wd-serif);
   font-size: 10px;
   font-weight: 700;
@@ -2848,12 +2850,43 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-codex-step-num {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
 }
 
 .wd-codex-card-action {
   flex: none;
+  max-width: 42%;
+}
+
+.wd-codex .wd-path-secondary,
+.wd-codex-claim {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-codex-claim {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wd-codex-claim:disabled {
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  cursor: wait;
+}
+
+.wd-codex button:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: -2px;
 }
 
 .wd-codex-done-label {
@@ -2862,13 +2895,13 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--wd-jade-soft);
-  color: var(--wd-jade);
+  color: var(--wd-ink);
   font-size: 11px;
   font-weight: 700;
 }
 
 .wd-codex-lock-label {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
   font-weight: 600;
 }

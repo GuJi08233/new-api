@@ -10692,9 +10692,7 @@ test('R28-DK travel advisor labels and placeholders match across seven locales',
       expect(text, label).not.toMatch(/[{}]/u);
       if (lang === 'ja') {
         expect(text, label).toMatch(/\p{Script=Han}/u);
-        if (key !== prefix + 'exp') {
-          expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
-        }
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
         expect(text, label).not.toMatch(
           /[历顾问图鉴风录归时灵获发锁开为炼练进预计达节齐选还资页]/u,
         );
@@ -15775,7 +15773,7 @@ test('RoadAdvisor has complete seven-language translations after the protected g
       expect(text, context).not.toMatch(/[{}]/);
       if (lang === 'ja') {
         expect(text, context).toMatch(
-          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
         );
       } else if (lang === 'zh-TW') {
         expect(text, context).not.toMatch(
