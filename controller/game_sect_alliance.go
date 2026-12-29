@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package controller
 
 import (
@@ -351,7 +370,7 @@ func getSectAlliance(c *gin.Context) {
 	}
 	view, err := sectAllianceView(c.GetInt("id"), false)
 	if err != nil {
-		common.ApiError(c, err)
+		respondAllianceError(c, err)
 		return
 	}
 	common.ApiSuccess(c, view)
@@ -361,7 +380,7 @@ func getSectAlliance(c *gin.Context) {
 func respondSectAlliance(c *gin.Context, extra gin.H) {
 	view, err := sectAllianceView(c.GetInt("id"), true)
 	if err != nil {
-		common.ApiError(c, err)
+		respondAllianceError(c, err)
 		return
 	}
 	for key, value := range extra {

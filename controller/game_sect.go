@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package controller
 
 import (
@@ -129,8 +148,27 @@ func newSectSeed() (uint64, error) {
 	return uint64(high)<<32 | uint64(low), err
 }
 
+// 存档解码和校验错误可能包含字段路径或原值，总览和各玩法只返回公开提示。
+func wendaoSaveErrorMessage(err error) string {
+	var field *json.UnmarshalTypeError
+	var syntax *json.SyntaxError
+	switch {
+	case errors.Is(err, wendao.ErrNewerSave):
+		return i18n.MsgGameWendaoNewerSave
+	case errors.Is(err, wendao.ErrStaleState):
+		return i18n.MsgGameWendaoStaleState
+	case errors.Is(err, wendao.ErrInvalidSave), errors.As(err, &field), errors.As(err, &syntax):
+		return i18n.MsgGamePlayFailed
+	}
+	return ""
+}
+
 // respondSectError 把规则包的错误写成响应。
 func respondSectError(c *gin.Context, err error) {
+	if message := wendaoSaveErrorMessage(err); message != "" {
+		common.ApiErrorI18n(c, message)
+		return
+	}
 	switch {
 	case errors.Is(err, wendao.ErrCost):
 		common.ApiErrorI18n(c, i18n.MsgGameSectResources)
@@ -146,14 +184,10 @@ func respondSectError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgGameShopNoItem)
 	case errors.Is(err, wendao.ErrItemLimit):
 		common.ApiErrorI18n(c, i18n.MsgGameShopItemLimit)
-	case errors.Is(err, wendao.ErrNewerSave):
-		common.ApiErrorI18n(c, i18n.MsgGameWendaoNewerSave)
 	case errors.Is(err, wendao.ErrRequestReused):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoRequestReused)
 	case errors.Is(err, wendao.ErrTideChanged):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoTideChanged)
-	case errors.Is(err, wendao.ErrStaleState):
-		common.ApiErrorI18n(c, i18n.MsgGameWendaoStaleState)
 	case errors.Is(err, wendao.ErrBattleMoved):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoBattleMoved)
 	default:

@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package wendao
 
 import (
@@ -337,4 +356,22 @@ func TestHeartLampKeysAndLegacy(t *testing.T) {
 	common.CryptoSecret = ""
 	_, _, err = s.ApplyHeartLamp(a, 7, relicNow, relicDay)
 	assert.ErrorIs(t, err, ErrStaleState)
+}
+
+func TestHeartLampCannotRewindWeeklyTrials(t *testing.T) {
+	s := relicFixture(t)
+	clearChapters(s.Hero, 1)
+	s.Hero.Weekly = s.Hero.weeklyAt("2024-01-08")
+	require.NotNil(t, s.Hero.Weekly)
+	s.Hero.Weekly.Cleared[0] = true
+	before, err := s.Encode()
+	require.NoError(t, err)
+	assert.Nil(t, s.HeartLampViewForDay(1, relicNow, relicDay))
+	_, _, err = s.ApplyHeartLamp(HeartLampAction{"probe", relicDay, nil}, 1, relicNow, relicDay)
+	assert.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, "2024-W02", s.Hero.Weekly.Week)
+	assert.True(t, s.Hero.Weekly.Cleared[0])
+	after, err := s.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
 }

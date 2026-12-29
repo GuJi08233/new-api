@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package wendao
 
 import (
@@ -65,6 +84,10 @@ func (a *HeroAction) validElementRequest() bool {
 // 五行盘都用 UTC 日期，不能让回拨的时钟或截断的领取日期开放新盘。
 func (sv *Save) elementBoardDay(userID int, now int64, lastDay string) string {
 	if userID <= 0 || now < 0 || sv.Sect == nil || sv.ActivityClockAhead(now) || sv.Sect.Created > now {
+		return ""
+	}
+	// 有些操作只记收据，不推进 Seen、Hero.Last 或 Sect.Last。回拨时不能补领旧盘或重放过期奖励。
+	if sv.latestReceiptAt() > now {
 		return ""
 	}
 	day := time.Unix(now, 0).UTC().Format(time.DateOnly)

@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package wendao
 
 import (
@@ -150,59 +169,79 @@ func RequestSum(request any) (string, error) {
 	return hex.EncodeToString(sum[:16]), nil
 }
 
-func (s *Save) archiveDailyReceipt(r *Receipt) {
+func (s *Save) dailyArchiveFor(r *Receipt) *[]Receipt {
 	switch {
 	case r.ArenaDrill != nil:
-		s.ArenaDrillArchive = append(s.ArenaDrillArchive, *r)
+		return &s.ArenaDrillArchive
 	case r.SteleCipher != nil:
-		s.SteleCipherArchive = append(s.SteleCipherArchive, *r)
+		return &s.SteleCipherArchive
 	case r.ForgeTemper != nil:
-		s.ForgeTemperArchive = append(s.ForgeTemperArchive, *r)
+		return &s.ForgeTemperArchive
 	case r.VeinBreath != nil:
-		s.VeinBreathArchive = append(s.VeinBreathArchive, *r)
+		return &s.VeinBreathArchive
 	case r.RelicDig != nil:
-		s.RelicDigArchive = append(s.RelicDigArchive, *r)
+		return &s.RelicDigArchive
 	case r.MeridianFlow != nil:
-		s.MeridianFlowArchive = append(s.MeridianFlowArchive, *r)
+		return &s.MeridianFlowArchive
 	case r.BeastLure != nil:
-		s.BeastLureArchive = append(s.BeastLureArchive, *r)
+		return &s.BeastLureArchive
 	case r.SpiritGraft != nil:
-		s.SpiritGraftArchive = append(s.SpiritGraftArchive, *r)
+		return &s.SpiritGraftArchive
 	case r.HeartLamp != nil:
-		s.HeartLampArchive = append(s.HeartLampArchive, *r)
+		return &s.HeartLampArchive
 	case r.TribulationWard != nil:
-		s.TribulationWardArchive = append(s.TribulationWardArchive, *r)
+		return &s.TribulationWardArchive
 	case r.TowerSeal != nil:
-		s.TowerSealArchive = append(s.TowerSealArchive, *r)
+		return &s.TowerSealArchive
 	case r.ArrayAlign != nil:
-		s.ArrayAlignArchive = append(s.ArrayAlignArchive, *r)
+		return &s.ArrayAlignArchive
 	case r.BellChime != nil:
-		s.BellChimeArchive = append(s.BellChimeArchive, *r)
+		return &s.BellChimeArchive
 	case r.FourPalace != nil:
-		s.FourPalaceArchive = append(s.FourPalaceArchive, *r)
+		return &s.FourPalaceArchive
 	case r.SwordStance != nil:
-		s.SwordStanceArchive = append(s.SwordStanceArchive, *r)
+		return &s.SwordStanceArchive
 	case r.YinYangFlip != nil:
-		s.YinYangFlipArchive = append(s.YinYangFlipArchive, *r)
+		return &s.YinYangFlipArchive
 	case r.JadeSort != nil:
-		s.JadeSortArchive = append(s.JadeSortArchive, *r)
+		return &s.JadeSortArchive
 	case r.QiSlide != nil:
-		s.QiSlideArchive = append(s.QiSlideArchive, *r)
+		return &s.QiSlideArchive
 	case r.PillBalance != nil:
-		s.PillBalanceArchive = append(s.PillBalanceArchive, *r)
+		return &s.PillBalanceArchive
 	case r.TalismanSeal != nil:
-		s.TalismanSealArchive = append(s.TalismanSealArchive, *r)
+		return &s.TalismanSealArchive
 	case r.StarObservatory != nil:
-		s.StarObservatoryArchive = append(s.StarObservatoryArchive, *r)
+		return &s.StarObservatoryArchive
 	case r.RealmCompass != nil:
-		s.RealmCompassArchive = append(s.RealmCompassArchive, *r)
+		return &s.RealmCompassArchive
 	case r.MarketAppraise != nil:
-		s.MarketAppraiseArchive = append(s.MarketAppraiseArchive, *r)
+		return &s.MarketAppraiseArchive
 	case r.GardenBrew != nil:
-		s.GardenBrewArchive = append(s.GardenBrewArchive, *r)
+		return &s.GardenBrewArchive
 	case r.PillRefine != nil:
-		s.PillRefineArchive = append(s.PillRefineArchive, *r)
+		return &s.PillRefineArchive
 	}
+	return nil
+}
+
+func (s *Save) archiveDailyReceipt(r *Receipt) {
+	if archive := s.dailyArchiveFor(r); archive != nil {
+		*archive = append(*archive, *r)
+	}
+}
+
+// 只读判重与 Admit 使用相同的保留期，避免在验盘或试算前改动收据。
+// 昨日超过 24 小时的收据即使尚未移出通用窗口，也只有每日玩法仍占用编号。
+func (s *Save) retainedReceipt(id string, now int64) *Receipt {
+	r := s.Receipt(id)
+	if r == nil {
+		r = s.archivedReceipt(id)
+	}
+	if r == nil || r.At/86400 < now/86400-1 || (now-r.At >= ReceiptTTL && s.dailyArchiveFor(r) == nil) {
+		return nil
+	}
+	return r
 }
 
 // 归档查询、清理和跨玩法收据归属校验共用同一目录。
@@ -219,6 +258,17 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 		&s.QiSlideArchive,
 		&s.PillBalanceArchive,
 	}
+}
+
+// 试投等操作只推进收据时间。即使回拨后的普通操作挤出了试投，归档仍能证明清理窗口曾推进到哪一天。
+func (s *Save) latestReceiptAt() int64 {
+	var latest int64
+	for _, list := range append(s.dailyReceiptArchives(), &s.Receipts) {
+		for i := range *list {
+			latest = max(latest, (*list)[i].At)
+		}
+	}
+	return latest
 }
 
 func (s *Save) archivedReceipt(id string) *Receipt {

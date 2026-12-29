@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package controller
 
 import (
@@ -349,6 +368,8 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 	editWendao(t, player, func(save *wendao.Save) {
 		active := save.Hero.Battle.Fight
 		require.NotNil(t, active)
+		// 固定在旧夹具把坐标差误作方向时会超时的出生点。
+		active.Seed = 20
 		active.Setup.Room, active.Setup.Waves = "glade", [][]doufa.Group{{{Foe: "slime", N: 1}}}
 		active.Setup.Scale = scale
 		active.Issued = wendaoNow().Unix() - 3600
@@ -360,35 +381,16 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 	require.NoError(t, err)
 	var inputs []int
 	for !fight.Over {
-		dx, dy := -1, -1
-		for _, foe := range fight.Foes {
-			if foe.HP > 0 {
-				dx, dy = 0, 0
-				if foe.X > fight.P.X {
-					dx = 1
-				} else if foe.X < fight.P.X {
-					dx = -1
-				}
-				if foe.Y > fight.P.Y {
-					dy = 1
-				} else if foe.Y < fight.P.Y {
-					dy = -1
-				}
-				break
-			}
+		// 原地等敌人靠近，胜局留足提前提交校验所需的帧数后再自动瞄准普攻。
+		buttons := 0
+		if win && fight.Tick >= 5*doufa.FPS {
+			buttons = doufa.BtnAttack
 		}
-		input := doufa.Pack(dx, dy, 0)
-		if win {
-			// 先拉扯过最短对局校验阈值，再贴脸普攻，保证任意随机种子都能稳赢且触发过快拦截测试。
-			if len(inputs) < 200 {
-				input = doufa.Pack(-dx, -dy, 0)
-			} else {
-				input = doufa.Pack(dx, dy, doufa.BtnAttack)
-			}
-		}
+		input := doufa.Pack(-1, -1, buttons)
 		inputs = append(inputs, input)
 		fight.Step(input)
 	}
+	require.Less(t, fight.Tick, doufa.MaxTicks, "胜负都应由战斗决定")
 	require.Equal(t, win, fight.Won)
 	return map[string]any{"inputs": doufa.EncodeInputs(inputs), "seed": active.Seed, "issued": active.Issued, "battle_token": save.Hero.Battle.Token}, fight
 }
@@ -603,6 +605,10 @@ func TestHeroStartRequiresDuelVersion(t *testing.T) {
 func TestWendaoJourneyReplaySettlesOnce(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, sectSettings())
+	// 提前提交按收包时刻判断。固定服务端时钟，避免写入测试存档的耗时被算进战斗。
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return time.Date(2026, 1, 4, 12, 0, 0, 0, time.Local) }
+	t.Cleanup(func() { wendaoNow = previous })
 	player := env.player(19, gameTestIpA)
 	path := "/api/game/wendao/hero"
 	player.ok(http.MethodPost, path+"/action", map[string]any{"action": "create", "class": dungeon.ClassWarrior})
@@ -620,10 +626,10 @@ func TestWendaoJourneyReplaySettlesOnce(t *testing.T) {
 	bad["inputs"] = doufa.EncodeInputs([]int{doufa.Pack(-1, -1, doufa.BtnAttack)})
 	player.fails(http.MethodPost, path+"/clear", bad)
 	// 把服务端发出时间改回现在，即使操作记录确实能赢，也不能在相应时间之前交。
-	now := common.GetTimestamp()
+	now := wendaoNow().Unix()
 	editWendao(t, player, func(save *wendao.Save) { save.Hero.Battle.Fight.Issued = now })
 	tooFast := map[string]any{"inputs": request["inputs"], "seed": request["seed"], "issued": now, "battle_token": request["battle_token"]}
-	player.fails(http.MethodPost, path+"/clear", tooFast)
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameReplayInvalid), player.fails(http.MethodPost, path+"/clear", tooFast))
 	editWendao(t, player, func(save *wendao.Save) { save.Hero.Battle.Fight.Issued = request["issued"].(int64) })
 
 	before := player.ok(http.MethodGet, path, nil)

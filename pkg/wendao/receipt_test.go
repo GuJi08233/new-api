@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package wendao
 
 import (
@@ -78,4 +97,121 @@ func TestAdmitReplayClearsExpiredReceiptsOnEitherSide(t *testing.T) {
 	assert.Equal(t, []string{"retry", "last"}, receiptIds(save))
 	require.NotNil(t, save.Receipt("retry"))
 	assert.Equal(t, &HeroFightResult{Won: true, Kills: 4}, save.Receipt("retry").HeroFight)
+}
+
+// 试投只记收据，不推进主角、宗门或心跳。跨 UTC 午夜回拨后，其他玩法也不能再结算旧盘。
+func TestDailyPuzzleRejectsRollbackPastBeastLureProbe(t *testing.T) {
+	const midnight = relicNow + 86400
+	const tomorrow = "2024-01-02"
+	s := relicFixture(t)
+	s.Hero.Last = midnight - 1
+	board := s.ArrayAlignViewForDay(42, midnight-1, relicDay)
+	require.NotNil(t, board)
+	align := ArrayAlignAction{"late", relicDay, arrayAlignSolution(board.Initial)}
+	probe := BeastLureAction{"probe", tomorrow, BeastLureRecipe{0, 1, 2, 3}}
+	_, _, err := s.ApplyBeastLure(probe, false, 42, midnight, tomorrow)
+	require.NoError(t, err)
+	for _, window := range []string{"recent", "archive"} {
+		if window == "archive" {
+			// 回拨后普通请求挤出试投，唯一能证明跨日的时间戳在专属归档。
+			for i := range ReceiptKeep {
+				require.NoError(t, s.Admit(fmt.Sprintf("other-%d", i), "other", midnight-1))
+			}
+			require.Len(t, s.BeastLureArchive, 1)
+		}
+		before, err := s.Encode()
+		require.NoError(t, err)
+		assert.Nil(t, s.HeartLampViewForDay(42, midnight-1, relicDay), window)
+		assert.Nil(t, s.TribulationWardViewForDay(42, midnight-1, relicDay), window)
+		assert.Nil(t, s.TowerSealViewForDay(42, midnight-1, relicDay), window)
+		assert.Nil(t, s.ArrayAlignViewForDay(42, midnight-1, relicDay), window)
+		_, _, err = s.ApplyArrayAlign(align, 42, midnight-1, relicDay)
+		require.ErrorIs(t, err, ErrStaleState, window)
+		after, err := s.Encode()
+		require.NoError(t, err)
+		assert.Equal(t, before, after, window)
+	}
+	next := s.ArrayAlignViewForDay(42, midnight, tomorrow)
+	require.NotNil(t, next)
+	assert.Equal(t, tomorrow, next.Day)
+	_, _, err = s.ApplyArrayAlign(align, 42, midnight, tomorrow)
+	assert.ErrorIs(t, err, ErrStaleState)
+}
+
+func TestArchivedProbePreservesSaveAfterDailyReceiptExpiry(t *testing.T) {
+	const midnight = relicNow + 2*86400
+	const day = "2024-01-03"
+	for _, puzzle := range []string{"array_align", "tower_seal"} {
+		t.Run(puzzle, func(t *testing.T) {
+			s := relicFixture(t)
+			if puzzle == "array_align" {
+				v := s.ArrayAlignViewForDay(42, relicNow, relicDay)
+				require.NotNil(t, v)
+				_, _, err := s.ApplyArrayAlign(ArrayAlignAction{"first", relicDay, arrayAlignSolution(v.Initial)}, 42, relicNow, relicDay)
+				require.NoError(t, err)
+			} else {
+				_, _, err := s.ApplyTowerSeal(TowerSealAction{"first", relicDay, [][2]int{}}, 42, relicNow, relicDay)
+				require.NoError(t, err)
+			}
+			// 第三天试投清掉第一天的收据，回拨后普通操作又把试投挤入归档。
+			probe := BeastLureAction{"probe", day, BeastLureRecipe{0, 1, 2, 3}}
+			_, _, err := s.ApplyBeastLure(probe, false, 42, midnight, day)
+			require.NoError(t, err)
+			for i := range ReceiptKeep {
+				require.NoError(t, s.Admit(fmt.Sprintf("other-%d", i), "other", midnight-1))
+			}
+			raw, err := s.Encode()
+			require.NoError(t, err)
+			loaded, err := ParseSave(raw)
+			require.NoError(t, err)
+			require.Len(t, loaded.BeastLureArchive, 1)
+			assert.Nil(t, loaded.ArrayAlignViewForDay(42, midnight-1, "2024-01-02"))
+			assert.Nil(t, loaded.TowerSealViewForDay(42, midnight-1, "2024-01-02"))
+			require.NotNil(t, loaded.ArrayAlignViewForDay(42, midnight, day))
+			require.NotNil(t, loaded.TowerSealViewForDay(42, midnight, day))
+			_, _, err = loaded.ApplyBeastLure(probe, false, 42, midnight, day)
+			assert.ErrorIs(t, err, ErrReplayed)
+			assert.Equal(t, s.Sect.Res, loaded.Sect.Res)
+			assert.Equal(t, s.Hero.Exp, loaded.Hero.Exp)
+		})
+	}
+}
+
+// 普通操作的编号在 24 小时后可复用，昨日的每日玩法仍保留至 UTC 次日结束。
+func TestDailyPuzzlesRespectOrdinaryReceiptTTL(t *testing.T) {
+	const now = relicNow + ReceiptTTL
+	const day = "2024-01-02"
+	s := relicFixture(t)
+	probe := BeastLureAction{"probe", relicDay, BeastLureRecipe{0, 1, 2, 3}}
+	_, _, err := s.ApplyBeastLure(probe, false, 42, relicNow, relicDay)
+	require.NoError(t, err)
+	for _, id := range []string{"palace", "stance", "flip", "jade"} {
+		require.NoError(t, s.Admit(id, "ordinary", relicNow))
+	}
+	s.Hero.Last = now
+	_, _, err = s.ApplyJadeSort(jadeSortWin(s.JadeSortViewForDay(42, now, day), "probe"), 42, now, day)
+	require.ErrorIs(t, err, ErrRequestReused)
+	raw, err := s.Encode()
+	require.NoError(t, err)
+	for _, id := range []string{"palace", "stance", "flip", "jade"} {
+		t.Run(id, func(t *testing.T) {
+			save, err := ParseSave(raw)
+			require.NoError(t, err)
+			switch id {
+			case "palace":
+				_, _, err = save.ApplyFourPalace(fourPalaceWin(t, save.FourPalaceViewForDay(42, now, day), id), 42, now, day)
+			case "stance":
+				_, _, err = save.ApplySwordStance(swordStanceWin(save.SwordStanceViewForDay(42, now, day), id), 42, now, day)
+			case "flip":
+				_, _, err = save.ApplyYinYangFlip(yinYangFlipWin(save.YinYangFlipViewForDay(42, now, day), id), 42, now, day)
+			case "jade":
+				_, _, err = save.ApplyJadeSort(jadeSortWin(save.JadeSortViewForDay(42, now, day), id), 42, now, day)
+			}
+			require.NoError(t, err)
+			require.Len(t, save.Receipts, 1)
+			assert.Equal(t, now, save.Receipts[0].At)
+			_, _, err = save.ApplyBeastLure(probe, false, 42, now, day)
+			assert.ErrorIs(t, err, ErrReplayed)
+		})
+	}
 }
