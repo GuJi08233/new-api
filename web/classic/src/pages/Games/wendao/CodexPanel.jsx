@@ -43,6 +43,7 @@ import {
   getTitleNames,
 } from './journey/text';
 import DaoTitlePanel, { isDaoTitle } from './DaoTitlePanel';
+import { readDaoTitleSlot } from './dao_title_advisor';
 import { useWendao } from './store';
 
 export { CODEX_CATEGORIES, getCodexCategoryNames, getCodexText };
@@ -93,9 +94,12 @@ const CodexPanel = () => {
   const [titleBusy, setTitleBusy] = useState(false);
   const busyRef = useRef(false);
 
-  const hero = heroState?.hero || null;
+  const { hero, seals, worn, codexTitle } = useMemo(
+    () => readDaoTitleSlot(heroState),
+    [heroState],
+  );
   const achieves = hero?.achieves || null;
-  const activeTitle = hero?.title || '';
+  const activeTitle = worn ?? codexTitle ?? '';
 
   const categoryNames = useMemo(() => getCodexCategoryNames(t), [t]);
   const codexText = useMemo(() => getCodexText(t), [t]);
@@ -295,7 +299,7 @@ const CodexPanel = () => {
       )}
 
       <DaoTitlePanel
-        titles={hero.dao_titles}
+        titles={seals}
         activeTitle={activeTitle}
         busy={titleBusy || Boolean(busyId)}
         onEquip={selectTitle}

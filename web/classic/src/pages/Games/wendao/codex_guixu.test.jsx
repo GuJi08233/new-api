@@ -618,6 +618,53 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     });
   });
 
+  test('图鉴只读取主角自己的道号与佩戴字段，损坏字段不影响旧称号', () => {
+    const ctx = makeContext();
+    const hero = ctx.heroState.hero;
+    const rows = [
+      { id: 'dao_initiate', progress: 1, target: 1, unlocked: true },
+    ];
+    const broken = mock(() => {
+      throw Error('unavailable title');
+    });
+    Object.defineProperty(hero, 'dao_titles', { get: broken });
+    const renderer = create(wrap(ctx, <CodexPanel />));
+    const active = () =>
+      renderer.root.findByProps({ 'data-testid': 'codex-active-title' })
+        .children;
+    expect(active()).toEqual(['重铸封印']);
+    expect(broken).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAllByType('article')).toHaveLength(0);
+    const next = { ...hero, dao_titles: rows };
+    Object.defineProperty(next, 'title', { get: broken });
+    ctx.heroState = { ...ctx.heroState, hero: next };
+    act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+    expect(broken).toHaveBeenCalledTimes(2);
+    expect(active()).toEqual(['未佩戴（沿用默认）']);
+    expect(renderer.root.findByProps({ 'aria-pressed': false })).toBeDefined();
+    for (const title of ['__proto__', 'unknown', ['dao_initiate']]) {
+      ctx.heroState = {
+        ...ctx.heroState,
+        hero: Object.assign(Object.create({ dao_titles: rows }), {
+          ...hero,
+          title,
+        }),
+      };
+      act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+      expect(active()).toEqual(['未佩戴（沿用默认）']);
+      expect(renderer.root.findAllByType('article')).toHaveLength(0);
+    }
+    ctx.heroState = Object.defineProperty({ loaded: true }, 'hero', {
+      get: broken,
+    });
+    act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+    expect(broken).toHaveBeenCalledTimes(3);
+    expect(renderer.root.findByType('p').children).toEqual([
+      '选定道途踏入仙途后，即可开启仙途图鉴与称号',
+    ]);
+    renderer.unmount();
+  });
+
   test('CodexPanel 佩戴或卸下成就碑道号均发送 equip_title，并回写主角', async () => {
     const ctx = makeContext();
     const id = 'dao_initiate';
