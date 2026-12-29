@@ -1,0 +1,164 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-garden-almanac-advisor {
+  --garden-accent: #235e4b;
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line);
+  border-radius: 12px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+html.dark .sc-garden-almanac-advisor,
+body[theme-mode='dark'] .sc-garden-almanac-advisor {
+  --garden-accent: #9bdab6;
+}
+
+.sc-garden-almanac-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-garden-almanac-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-garden-almanac-advisor button:focus-visible {
+  outline: 2px solid var(--garden-accent);
+  outline-offset: -3px;
+}
+
+.sc-garden-almanac-advisor button svg {
+  flex: none;
+  color: var(--garden-accent);
+}
+
+.sc-garden-almanac-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-garden-almanac-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.sc-garden-almanac-report :is(h4, p, dl, dd, ol) {
+  margin: 0;
+  padding: 0;
+}
+
+.sc-garden-almanac-report h4 {
+  padding-top: 8px;
+  border-top: 1px dashed var(--wd-line-2);
+  font: 700 14px/1.5 var(--wd-serif);
+}
+
+.sc-garden-almanac-report p {
+  color: var(--wd-ink-2);
+}
+
+.sc-garden-almanac-report strong {
+  color: var(--garden-accent);
+}
+
+.sc-garden-almanac-report dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.sc-garden-almanac-report dl > div {
+  min-width: 0;
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--wd-paper-2);
+}
+
+.sc-garden-almanac-report dt {
+  font-weight: 700;
+}
+
+.sc-garden-almanac-report li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 5px 0;
+}
+
+.sc-garden-almanac-report li + li {
+  border-top: 1px solid var(--wd-line);
+}
+
+.sc-garden-almanac-report li > * {
+  min-width: 0;
+}
+
+@container (min-width: 460px) {
+  .sc-garden-almanac-report dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 720px) {
+  .sc-garden-almanac-report dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-garden-almanac-advisor button svg {
+    transition: transform 150ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-garden-almanac-advisor button svg {
+    transition: none;
+  }
+}

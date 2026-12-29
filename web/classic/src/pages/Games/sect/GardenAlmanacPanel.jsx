@@ -21,6 +21,8 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AlmanacAdvisorPanel from './AlmanacAdvisorPanel';
 import { almanacCalendar } from './almanac_advisor';
+import GardenAlmanacAdvisorPanel from './GardenAlmanacAdvisorPanel';
+import { GARDEN_ALMANAC_TIERS as TIERS } from './garden_almanac_advisor';
 import {
   gardenAlmanacOf,
   gardenRows,
@@ -29,16 +31,11 @@ import {
 } from './sect_garden_advisor';
 import './garden_almanac.css';
 
-// garden_almanac.go identifies a reward by crop and its original tier index.
-// Compact lists can omit tiers or contain holes, so array position is unsafe.
-const TIERS = [
-  { key: 'first', target: 1 },
-  { key: 'familiar', target: 10 },
-  { key: 'master', target: 30 },
-];
 const amount = (value) =>
   Number.isSafeInteger(value) && value > 0 ? value : 0;
 
+// garden_almanac.go identifies a reward by crop and its original tier index.
+// Compact lists can omit tiers or contain holes, so array position is unsafe.
 function almanacEntries(data) {
   let rows;
   try {
@@ -122,8 +119,14 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
   const data = almanac ?? gardenAlmanacOf(sect);
   const entries = useMemo(() => almanacEntries(data), [data]);
   let termKey;
+  let dayKey;
+  let targetKey;
   try {
-    termKey = almanacCalendar(data, view, utcDayIndex).term?.key;
+    const calendar = almanacCalendar(data, view, utcDayIndex);
+    termKey = calendar.term?.key;
+    if (utcDayIndex == null) dayKey = calendar.day;
+    if (sect)
+      targetKey = Object.getOwnPropertyDescriptor(sect, 'created')?.value;
   } catch {
     // An unreadable term must not hide independently earned rewards.
   }
@@ -174,6 +177,20 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
         bumper={view.bumper}
         waterBumper={view.waterBumper}
         res={view.res}
+      />
+
+      <GardenAlmanacAdvisorPanel
+        almanac={data}
+        dayKey={dayKey}
+        targetKey={targetKey}
+        utcDayIndex={utcDayIndex}
+        day={view.day}
+        snapshotAt={view.snapshotAt}
+        founded={view.founded}
+        field={view.field}
+        hall={view.hall}
+        plots={view.plots}
+        crops={view.crops}
       />
 
       <div className='wendao-almanac-heading'>

@@ -227,6 +227,13 @@ test.each([
   ],
   [
     'sect',
+    'GardenAlmanacAdvisorPanel',
+    'garden_almanac_advisor',
+    '.sc-garden-almanac-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'AlmanacAdvisorPanel',
     'almanac_advisor',
     '.sc-almanac-advisor',
@@ -637,6 +644,7 @@ test.each([
           name === 'damage_breakdown_advisor' ||
           name === 'newbie_track_advisor' ||
           name === 'daily_planner_advisor' ||
+          name === 'garden_almanac_advisor' ||
           name === 'agenda_report_advisor' ||
           name === 'tribulation_advisor' ||
           name === 'dao_title_advisor' ||
@@ -840,6 +848,7 @@ test.each([
       name === 'road_advisor' ||
       name === 'newbie_track_advisor' ||
       name === 'daily_planner_advisor' ||
+      name === 'garden_almanac_advisor' ||
       name === 'agenda_report_advisor' ||
       name === 'weekly_digest_advisor' ||
       name === 'journey_memoir_advisor' ||
@@ -1482,6 +1491,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/alliance_mentor_advisor.js',
     'sect/alliance_mentor_advisor.test.jsx',
     'sect/GardenAlmanacPanel.jsx',
+    'sect/GardenAlmanacAdvisorPanel.jsx',
+    'sect/garden_almanac_advisor.js',
+    'sect/garden_almanac_advisor.test.jsx',
     'sect/GardenWardCard.jsx',
     'sect/GardenBrewCard.jsx',
     'sect/MarketAppraiseCard.jsx',
@@ -1960,6 +1972,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/meridian_codex.js',
     'sect/SectAlchemyAdvisorPanel.jsx',
     'sect/sect_alchemy_advisor.js',
+    'sect/GardenAlmanacAdvisorPanel.jsx',
+    'sect/garden_almanac_advisor.js',
     'sect/AlmanacAdvisorPanel.jsx',
     'sect/almanac_advisor.js',
     'sect/SectGardenAdvisorPanel.jsx',

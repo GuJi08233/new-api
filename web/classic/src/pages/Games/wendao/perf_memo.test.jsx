@@ -166,6 +166,8 @@ import SectArenaAdvisorPanel from '../sect/SectArenaAdvisorPanel';
 import { sectArenaAdvisorView } from '../sect/sect_arena_advisor';
 import RelicDigCard from './journey/RelicDigCard';
 import GardenAlmanacPanel from '../sect/GardenAlmanacPanel';
+import GardenAlmanacAdvisorPanel from '../sect/GardenAlmanacAdvisorPanel';
+import * as gardenAlmanacAdvisor from '../sect/garden_almanac_advisor';
 import AlmanacAdvisorPanel from '../sect/AlmanacAdvisorPanel';
 import * as almanacAdvisor from '../sect/almanac_advisor';
 import SectAlchemyAdvisorPanel from '../sect/SectAlchemyAdvisorPanel';
@@ -5509,6 +5511,74 @@ test('黄历顾问折叠零派生，展开后父级秒级心跳零重绘，仅�
     act(() => toggle.props.onClick());
     act(() => tree.update(page(initial)));
     expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R34-GN 灵植图鉴顾问折叠零读取，展开后心跳零重绘，跨日先收起再等展开', () => {
+  const day = '2026-12-25';
+  const at = Date.parse(day) / 1000;
+  const clock = testClock(at);
+  const render = spyOn(GardenAlmanacAdvisorPanel, 'type');
+  const derive = spyOn(gardenAlmanacAdvisor, 'deriveGardenAlmanacAdvisor');
+  const ripe = mock(() => at);
+  const plots = [
+    Object.defineProperty({ crop: 'qingcao' }, 'ripe', { get: ripe }),
+  ];
+  const data = { ...almanac, day, entries: [{ key: 'qingcao', count: 9 }] };
+  function Parent({ garden }) {
+    const tick = useWendaoNow();
+    return (
+      <>
+        <time>{tick}</time>
+        <GardenAlmanacPanel
+          sect={{ day, snapshotAt: at, plots, garden_almanac: garden }}
+          utcDayIndex={Math.floor(tick / 86400)}
+          busy={tick % 2 === 0}
+          act={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (garden) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent garden={garden} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(data));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'garden-almanac-advisor-toggle',
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    expect(ripe).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(at + 3)]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(ripe).toHaveBeenCalledTimes(1);
+    const updated = { ...data, entries: [{ key: 'qingcao', count: 10 }] };
+    act(() => tree.update(page(updated)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    clock.tick(86400);
+    expect(toggle.props['aria-expanded']).toBe(false);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(ripe).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();
