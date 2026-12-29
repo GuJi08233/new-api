@@ -55,7 +55,13 @@ export const CAVE_TODO_KEYS = new Set([
   'lure',
 ]);
 
-const VALID_CAVE_VIEWS = new Set(['rooms', 'furnace', 'forge', 'beasts']);
+const VALID_CAVE_VIEWS = new Set([
+  'rooms',
+  'furnace',
+  'forge',
+  'beasts',
+  'meridian',
+]);
 
 const HEARTBEAT_INTERVAL = 60 * 1000;
 const AGENDA_SETTLE_MS = 800;

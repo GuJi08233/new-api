@@ -2348,3 +2348,65 @@ test('灵灯照殿四列触控、明暗主题亮格、冲突及提交首帧的�
     }
   }
 });
+
+test('R36-GW 游艺录 320px 单列、44px 控件、键盘焦点、减弱动效和双主题 4.5:1', () => {
+  const file = './daily_games_hub.css';
+  const css = breakpointStyles(file);
+  expect(css['.wd-games-hub']).toMatchObject({
+    contain: 'layout style',
+    'container-type': 'inline-size',
+    'container-name': 'daily-games',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(css['.wd-games-list']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(css['.wd-games-item']['min-width']).toBe('0');
+  expect(css['.wd-games-controls']['flex-wrap']).toBe('wrap');
+  const wide = breakpointStyles(
+    file,
+    'container',
+    'daily-games (min-width: 560px)',
+  );
+  expect(wide['.wd-games-list']['grid-template-columns']).toBe(
+    'repeat(2, minmax(0, 1fr))',
+  );
+  for (const button of [
+    '.wd-phone .wd-hud-left .wd-games-trigger',
+    '.wd-phone .wd-games-hub button',
+  ]) {
+    expect(css[button]).toMatchObject({
+      'min-width': '44px',
+      'min-height': '44px',
+      'box-sizing': 'border-box',
+      'overflow-wrap': 'anywhere',
+      'white-space': 'normal',
+    });
+  }
+  const reduced = breakpointStyles(
+    file,
+    'media',
+    '(prefers-reduced-motion: reduce)',
+  );
+  for (const button of [
+    '.wd-phone .wd-games-trigger',
+    '.wd-phone .wd-games-hub button',
+  ]) {
+    expect(css[button + ':focus-visible'].outline).toContain('solid');
+    expect(reduced[button].transition).toBe('none');
+  }
+  expect(reduced['.wd-phone .wd-games-hub'].animation).toBe('none');
+  expect(css['.wd-phone .wd-games-item button']).toMatchObject({
+    color: 'var(--wd-paper)',
+    background: 'var(--hub-jade)',
+  });
+  expectPaperContrast((prefix) => {
+    const colors = css[prefix + '.wd-games-hub'];
+    expect(css[prefix + '.wd-games-trigger']['--hub-jade']).toBe(
+      colors['--hub-jade'],
+    );
+    return [colors['--hub-jade'], colors['--hub-cinnabar']];
+  });
+});

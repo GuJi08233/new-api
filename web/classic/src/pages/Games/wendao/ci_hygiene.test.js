@@ -3626,3 +3626,32 @@ test('R35-GP 镜像顾问保留许可头，只读榜单与共享时钟，无请�
     }
   }
 });
+
+test('R36-GW 问道游艺录保留许可头，只读快照，无 Semi、网络、轮询或游戏写操作', () => {
+  const header =
+    readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
+      '*/',
+      1,
+    )[0] + '*/';
+  for (const name of [
+    'DailyGamesHubPanel.jsx',
+    'daily_games_hub.js',
+    'daily_games_hub.test.jsx',
+    'daily_games_hub.css',
+  ]) {
+    const file = 'wendao/' + name;
+    const source = readFileSync(join(games, file), 'utf8');
+    expect(source, file).toStartWith(header);
+    if (name.endsWith('.css')) {
+      expect(unguardedAnimations(parse(source))).toEqual([]);
+      continue;
+    }
+    expect(semiImportChain(file), file).toBeUndefined();
+    expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
+    if (name.endsWith('.test.jsx')) continue;
+    expect(source, file).not.toMatch(
+      /\b(?:gameGet|gamePost\w*|fetch|XMLHttpRequest|axios|dailyPuzzleApi|localStorage|sessionStorage|patchState|refreshAgenda|sync\w+State|syncTravelHero|setBalance|useWendao|Date\.now|setInterval|setTimeout|requestAnimationFrame)\b|\.balance\b|common\/api|@douyinfe\/semi-|\/api\/game\//,
+    );
+    if (name === 'daily_games_hub.js') expect(importsOf(file)).toEqual([]);
+  }
+});

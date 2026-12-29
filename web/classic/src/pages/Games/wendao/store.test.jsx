@@ -31,6 +31,7 @@ import {
   mock,
   test,
 } from 'bun:test';
+import { dailyGames } from './daily_games_hub';
 
 const i18n = i18next.createInstance();
 
@@ -423,6 +424,12 @@ afterEach(async () => {
 });
 
 describe('normalizeWendaoTarget 与 todoPartOf / todoDockPart 洞府升格规则', () => {
+  test('游艺录的全部跳转保留原有锚点、子页和页签', () => {
+    for (const { id, target } of dailyGames) {
+      expect(normalizeWendaoTarget(target), id).toEqual(target);
+    }
+  });
+
   test('旧 journey/cave 目标统一升格为 cave 主标签并校验合法 view', () => {
     expect(
       normalizeWendaoTarget({ part: 'journey', tab: 'cave', view: 'furnace' }),
@@ -1430,7 +1437,7 @@ describe('单哨兵 Browser Back 守卫、.df-arena 观测、确认提交保护�
     expect(
       Boolean(
         win.history.state?.__wendaoGuard ||
-          win.history.state?.usr?.__wendaoGuard,
+        win.history.state?.usr?.__wendaoGuard,
       ),
     ).toBe(true);
 
@@ -1443,7 +1450,7 @@ describe('单哨兵 Browser Back 守卫、.df-arena 观测、确认提交保护�
     expect(
       Boolean(
         win.history.state?.__wendaoGuard ||
-          win.history.state?.usr?.__wendaoGuard,
+        win.history.state?.usr?.__wendaoGuard,
       ),
     ).toBe(true);
 
@@ -1508,7 +1515,7 @@ describe('单哨兵 Browser Back 守卫、.df-arena 观测、确认提交保护�
     expect(
       Boolean(
         win.history.state?.__wendaoGuard ||
-          win.history.state?.usr?.__wendaoGuard,
+        win.history.state?.usr?.__wendaoGuard,
       ),
     ).toBe(true);
   });

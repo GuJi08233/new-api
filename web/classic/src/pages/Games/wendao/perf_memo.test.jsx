@@ -26,6 +26,8 @@ import en from '../../../i18n/locales/en.json';
 import { WendaoClockContext, WendaoContext, useWendaoNow } from './context';
 import RankingsAdvisorPanel from './RankingsAdvisorPanel';
 import * as rankingsAdvisor from './rankings_advisor';
+import DailyGamesHubPanel from './DailyGamesHubPanel';
+import * as gamesHub from './daily_games_hub';
 import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
 import DailyPlannerAdvisorPanel from './DailyPlannerAdvisorPanel';
 import * as dailyPlannerAdvisor from './daily_planner_advisor';
@@ -8957,4 +8959,76 @@ test('R35-GS 灵灯照殿折叠零读盘零校验，展开后每秒心跳零重�
     'wd-lantern',
     'wd-lantern-grid',
   );
+});
+
+test('R36-GW 游艺录只在展开时读盘，同日秒跳不重绘，筛选不重算，跨日关闭停订', () => {
+  const clock = testClock(86396);
+  const time = spyOn(clock, 'getSnapshot');
+  const derive = spyOn(gamesHub, 'deriveDailyGamesHub');
+  const render = spyOn(DailyGamesHubPanel, 'type');
+  const inspect = mock(Reflect.getOwnPropertyDescriptor);
+  const hero = new Proxy(
+    {
+      now: 86396,
+      relic_dig: { day: '1970-01-01', done: true },
+    },
+    { getOwnPropertyDescriptor: inspect },
+  );
+  const shell = { heroState: { hero } };
+  const page = (state) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoContext.Provider value={state}>
+        <WendaoClockContext.Provider value={clock}>
+          <DailyGamesHubPanel />
+        </WendaoClockContext.Provider>
+      </WendaoContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(shell));
+    });
+    const trigger = () =>
+      tree.root.findByProps({ 'data-testid': 'wendao-hud-daily-games' });
+    clock.tick();
+    expect(time).not.toHaveBeenCalled();
+    expect(inspect).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    expect(clock.listeners.size).toBe(0);
+    act(() => trigger().props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(inspect).toHaveBeenCalled();
+    expect(clock.listeners.size).toBe(1);
+    const list = tree.root.findByType('ul').props;
+    inspect.mockClear();
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(shell)));
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(tree.root.findByType('ul').props).toBe(list);
+    act(() =>
+      tree.root
+        .findByProps({ role: 'group' })
+        .findAllByType('button')[1]
+        .props.onClick(),
+    );
+    expect(tree.root.findAllByType('li')).toHaveLength(7);
+    clock.tick();
+    expect(trigger().props['aria-expanded']).toBe(false);
+    expect(clock.listeners.size).toBe(0);
+    expect(inspect).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    time.mockClear();
+    act(() => tree.update(page({ ...shell })));
+    clock.tick();
+    expect(time).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    time.mockRestore();
+    derive.mockRestore();
+    render.mockRestore();
+  }
 });

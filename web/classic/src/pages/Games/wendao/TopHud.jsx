@@ -43,6 +43,7 @@ import { useWendaoState, useWendaoNow } from './store';
 import WeeklyDigestModal from './WeeklyDigestModal';
 import CodexHubModal from './CodexHubModal';
 import { DailyPlannerCard } from './DailyPlannerModal';
+import DailyGamesHubPanel from './DailyGamesHubPanel';
 
 const SOUND_TOOLTIP_POSITION = 'bottomRight';
 
@@ -207,6 +208,7 @@ const HudContent = React.memo(function HudContent({
                 </span>
               </button>
               <DailyPlannerCard compact />
+              <DailyGamesHubPanel />
             </>
           )}
         </div>
