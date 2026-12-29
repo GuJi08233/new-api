@@ -277,6 +277,8 @@ import * as gapAdvisor from '../sect/sect_daily_gap_advisor';
 import { ContractList } from './duel/Contracts';
 import ContractsAdvisorPanel from './duel/ContractsAdvisorPanel';
 import CodexHubModal from './CodexHubModal';
+import PillBalanceCard from './cave/PillBalanceCard';
+import { pillBalancePuzzle } from './cave/pill_balance';
 import QiSlideCard from './world/QiSlideCard';
 import { qiSlidePuzzle } from './world/qi_slide';
 import CodexHubAdvisorPanel from './CodexHubAdvisorPanel';
@@ -8399,5 +8401,16 @@ test('R34-GB 玉盘归位折叠零读盘与校验，展开后每秒心跳零重�
     { initial: [0, 1, 3, 4, 2, 6, 7, 5, 8], par: 4 },
     'cv-qi-slide',
     'cv-qi-slide-grid',
+  );
+});
+
+test('R34-GC 丹秤鉴真折叠时不请求，展开后心跳不重绘或重新校验', async () => {
+  await verifyYinYangFlipMemo(
+    '丹秤鉴真',
+    PillBalanceCard,
+    pillBalancePuzzle,
+    { probes: [] },
+    'cv-balance',
+    'cv-balance-pills',
   );
 });

@@ -1868,3 +1868,32 @@ test('玉盘归位三列触控、焦点及双主题启用、禁用和提交文�
     expectTextContrast(rgbChannels(palette['--qi-paper']), rgbChannels(palette['--qi-accent']));
   }
 });
+
+test('丹秤窄屏三列可换行，两种主题的盘面和按钮文字对比度均达标', () => {
+  const css = breakpointStyles('./cave/pill_balance.css');
+  expect(css['.cv-balance']).toMatchObject({
+    'overflow-wrap': 'anywhere',
+    'min-width': '0',
+    container: 'balance / inline-size',
+  });
+  expect(css['.cv-balance-pills']['grid-template-columns']).toBe(
+    'repeat(3, minmax(0, 1fr))',
+  );
+  expect(css['.cv-balance button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.cv-balance button:focus-visible'].outline).toContain('solid');
+  expect(css['.cv-balance button:disabled'].opacity).toBe('1');
+  const themes = Object.values(css).filter((style) => style['--pb-paper']);
+  expect(themes).toHaveLength(2);
+  for (const theme of themes) {
+    for (const fg of ['--pb-ink', '--pb-jade', '--pb-rust', '--pb-brass']) {
+      for (const bg of ['--pb-paper', '--pb-wash']) {
+        expectTextContrast(rgbChannels(theme[fg]), rgbChannels(theme[bg]));
+      }
+    }
+  }
+});

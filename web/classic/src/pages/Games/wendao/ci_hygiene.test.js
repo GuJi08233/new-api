@@ -1644,6 +1644,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/QiSlideCard.jsx',
     'wendao/world/qi_slide.js',
     'wendao/world/qi_slide.test.jsx',
+    'wendao/cave/PillBalanceCard.jsx',
+    'wendao/cave/pill_balance.js',
+    'wendao/cave/pill_balance.test.jsx',
     'wendao/cave/JadeSortCard.jsx',
     'wendao/cave/jade_sort.js',
     'wendao/cave/jade_sort.test.jsx',
@@ -1748,6 +1751,7 @@ test.each([
   ['sect', 'BellChimeCard', 'bell_chime', '.sc-bell-chime'],
   ['wendao/doufa', 'SwordStanceCard', 'sword_stance', '.df-sword'],
   ['wendao/cave', 'YinYangFlipCard', 'yin_yang_flip', '.cv-flip'],
+  ['wendao/cave', 'PillBalanceCard', 'pill_balance', '.cv-balance'],
   ['wendao/cave', 'JadeSortCard', 'jade_sort', '.cv-jade'],
   ['wendao/journey', 'FourPalaceCard', 'four_palace', '.jn-palace'],
 ])(
@@ -1770,10 +1774,11 @@ test.each([
       'sword_stance',
       'yin_yang_flip',
       'jade_sort',
+      'pill_balance',
       'four_palace',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort', 'qi_slide'].includes(name))
+    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort', 'qi_slide', 'pill_balance'].includes(name))
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -1985,6 +1990,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/QiSlideCard.jsx',
     'wendao/world/qi_slide.js',
     'wendao/world/qi_slide.test.jsx',
+    'wendao/cave/PillBalanceCard.jsx',
+    'wendao/cave/pill_balance.js',
+    'wendao/cave/pill_balance.test.jsx',
     'wendao/cave/JadeSortCard.jsx',
     'wendao/cave/jade_sort.js',
     'sect/BellChimeCard.jsx',
@@ -2233,6 +2241,11 @@ test.each([
   ['wendao/doufa/spar_bounty', '.df-spar'],
   ['wendao/doufa/sword_stance', '.df-sword', ['.df-sword button']],
   ['wendao/cave/yin_yang_flip', '.cv-flip', ['.cv-flip button']],
+  [
+    'wendao/cave/pill_balance',
+    '.cv-balance',
+    ['.cv-balance-beam', '.cv-balance-pan'],
+  ],
   ['wendao/cave/jade_sort', '.cv-jade', ['.cv-jade-toggle svg:last-child']],
   ['wendao/journey/four_palace', '.jn-palace', ['.jn-palace button']],
   ['wendao/doufa/build_guide', '.wd-build-guide'],

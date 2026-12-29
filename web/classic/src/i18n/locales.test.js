@@ -17309,3 +17309,54 @@ test('R34-GE 图鉴补全顾问七语键与插值齐全，位于受保护的 63 
     }
   }
 });
+
+test('R34-GC 丹秤鉴真七语覆盖卡片用词、插值和保护区边界', () => {
+  const prefix = 'games.wendao.pillBalance.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/PillBalanceCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.pillBalance\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const variables = {
+    pill: ['n', 'where'],
+    place: ['side'],
+    probe: ['n'],
+    settle: ['n'],
+    history: ['n'],
+    record: ['left', 'result', 'right'],
+    candidates: ['list'],
+    reveal: ['day', 'pick', 'target'],
+    reward: ['exp', 'herb'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).toBeTruthy();
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[鉴伪盘灵称两选击余为请开药数对换间过证认经录组获实号结]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
