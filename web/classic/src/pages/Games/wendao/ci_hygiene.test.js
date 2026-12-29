@@ -545,6 +545,13 @@ test.each([
   ['journey', 'GearAdvisorPanel', 'gear_advisor', '.jn-gear-advisor', 'button'],
   [
     'journey',
+    'GearRatingAdvisorPanel',
+    'gear_rating_advisor',
+    '.jn-gear-rating-advisor',
+    'button',
+  ],
+  [
+    'journey',
     'TransmogAdvisorPanel',
     'transmog_advisor',
     '.jn-transmog-advisor',
@@ -637,6 +644,7 @@ test.each([
           name === 'forge_codex_advisor' ||
           name === 'talisman_codex_advisor' ||
           name === 'gear_set_advisor' ||
+          name === 'gear_rating_advisor' ||
           name === 'meridian_resonance_advisor' ||
           name === 'alchemy_codex_advisor'
         ) {
@@ -825,6 +833,7 @@ test.each([
       name === 'sect_steward_advisor' ||
       name === 'talisman_codex_advisor' ||
       name === 'gear_set_advisor' ||
+      name === 'gear_rating_advisor' ||
       name === 'beast_bonds_advisor' ||
       name === 'meridian_resonance_advisor' ||
       name === 'artifact_compare_advisor' ||
@@ -1423,6 +1432,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/collection_advisor.js',
     'wendao/journey/collection_advisor.test.jsx',
     'wendao/journey/GearRatingCard.jsx',
+    'wendao/journey/GearRatingAdvisorPanel.jsx',
+    'wendao/journey/gear_rating_advisor.js',
+    'wendao/journey/gear_rating_advisor.test.jsx',
     'wendao/journey/ArtifactComparePanel.jsx',
     'wendao/journey/ArtifactCompareAdvisorPanel.jsx',
     'wendao/journey/artifact_compare_advisor.js',
@@ -2047,6 +2059,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/build_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
+    'wendao/journey/GearRatingAdvisorPanel.jsx',
+    'wendao/journey/gear_rating_advisor.js',
     'wendao/journey/ArtifactCompareAdvisorPanel.jsx',
     'wendao/journey/artifact_compare_advisor.js',
     'wendao/journey/TransmogAdvisorPanel.jsx',
