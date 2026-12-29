@@ -21462,6 +21462,24 @@
     "games.wendao.allianceMentorAdvisor.gifts": "Par élève, recevez jusqu’à {{stone}} pierres spirituelles et {{herb}} herbes, ou {{bonusStone}} pierres et {{bonusHerb}} herbes en cas d’éveil.",
     "games.wendao.allianceMentorAdvisor.gone": "Vous avez déjà publié aujourd’hui. Changer d’alliance ne rétablit pas ce droit.",
     "games.wendao.allianceMentorAdvisor.wallFull": "Le tableau est complet. Attendez qu’une place se libère.",
-    "games.wendao.allianceMentorAdvisor.rules": "Les gains dépendent des réserves des deux joueurs. Le maître de secte garde l’essence jusqu’à la création du héros. Les leçons ne donnent directement ni cultivation ni affinité."
+    "games.wendao.allianceMentorAdvisor.rules": "Les gains dépendent des réserves des deux joueurs. Le maître de secte garde l’essence jusqu’à la création du héros. Les leçons ne donnent directement ni cultivation ni affinité.",
+    "games.wendao.tomeAdvisor.title": "Atelier des manuels · Guide d’étude et de progression",
+    "games.wendao.tomeAdvisor.progress": "Rangs cumulés · {{level}} / {{max}}",
+    "games.wendao.tomeAdvisor.before": "Le don dépend du rang total au moment de la révision. Effectuez d’abord les améliorations prévues.",
+    "games.wendao.tomeAdvisor.after": "Gain du jour · {{stone}} pierres spirituelles et {{exp}} points de méditation. Toute amélioration prendra effet à la prochaine révision.",
+    "games.wendao.tomeAdvisor.expired": "Le jour a changé en UTC. Actualisez le suivi des révisions. La progression des sceaux est conservée.",
+    "games.wendao.tomeAdvisor.increment": "Un rang de plus augmente le plafond par révision de {{stone}} pierres spirituelles et de {{exp}} points d’expérience de méditation.",
+    "games.wendao.tomeAdvisor.claimable": "Sceau disponible · {{seal}}",
+    "games.wendao.tomeAdvisor.nextSeal": "{{seal}} · Rangs à gagner · {{n}}",
+    "games.wendao.tomeAdvisor.route": "Rangs visés et coût total. Priorité aux parcours réalisables avec vos réserves, puis au moindre coût en pierres spirituelles.",
+    "games.wendao.tomeAdvisor.priority": "Progression et priorités par manuel",
+    "games.wendao.tomeAdvisor.pages": "Pour compléter un manuel, augmentez son rang. Aucune page éparse à réunir.",
+    "games.wendao.tomeAdvisor.newVolume": "Rédiger un manuel d’une nouvelle école",
+    "games.wendao.tomeAdvisor.mastered": "Maîtrise complète",
+    "games.wendao.tomeAdvisor.estimate": "Estimation des matériaux · Coût à confirmer",
+    "games.wendao.tomeAdvisor.payback": "Révisions pour récupérer les pierres au gain supplémentaire maximal · {{n}}",
+    "games.wendao.tomeAdvisor.method": "Conseil uniquement. Les coûts confirmés et couverts par vos réserves passent en premier, puis les coûts en pierres les plus bas. Le calcul ne compte que les pierres supplémentaires des révisions.",
+    "games.wendao.tomeAdvisor.partial": "Détails des manuels incomplets ou incompatibles avec le rang total. Actualisez pour voir le parcours.",
+    "games.wendao.tomeAdvisor.unavailable": "Données d’étude insuffisantes. Actualisez pour réessayer."
   }
 }

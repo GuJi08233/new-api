@@ -50,3 +50,33 @@ export function manualEventSentence(ev, t) {
   }
   return '';
 }
+
+export function manualEffectText(school, bonus, t) {
+  const values = bonus ?? {};
+  switch (school) {
+    case 'sword':
+      return t('games.wendao.sectManualAdvisor.effect.sword', {
+        combat: values.combat_pct ?? 0,
+      });
+    case 'alchemy':
+      return t('games.wendao.sectManualAdvisor.effect.alchemy', {
+        double: values.double_pill_pct ?? 0,
+        quality: values.alchemy_score ?? 0,
+      });
+    case 'body':
+      return t('games.wendao.sectManualAdvisor.effect.body', {
+        mission: values.mission_pct ?? 0,
+        injury: values.injury_reduce_pct ?? 0,
+      });
+    case 'spirit':
+      return t('games.wendao.sectManualAdvisor.effect.spirit', {
+        cultivate: values.cultivate_pct ?? 0,
+      });
+    case 'array':
+      return t('games.wendao.sectManualAdvisor.effect.array', {
+        production: values.prod_pct ?? 0,
+      });
+    default:
+      return '';
+  }
+}

@@ -200,6 +200,16 @@ const Overview = ({
     );
   const hall = sect.buildings.find((b) => b?.key === 'hall')?.level || 1;
   const log = Array.isArray(sect.log) ? sect.log : [];
+  // Compact views can omit reset_at. Only the rollover flag crosses React.memo.
+  const study = sect.tome_study;
+  const tomeExpired =
+    Number.isSafeInteger(study?.reset_at) && study.reset_at > 0
+      ? dailyExpired(study, now)
+      : Number.isSafeInteger(now) &&
+        now > 0 &&
+        typeof study?.day === 'string' &&
+        study.day.length === 10 &&
+        Date.parse(study.day) / 86400000 !== Math.floor(now / 86400);
   return (
     <div className='sc-overview'>
       {brief}
@@ -225,7 +235,7 @@ const Overview = ({
       <WendaoSuspense>
         <ManualPanel
           sect={sect}
-          tomeExpired={dailyExpired(sect.tome_study, now)}
+          tomeExpired={tomeExpired}
           manualRules={manualRules}
           busy={busy}
           act={act}

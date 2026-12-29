@@ -1,7 +1,26 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .sc-tome {
   --sc-tome-seal-ink: color-mix(
     in srgb,
-    var(--wd-red, #a43425) 72%,
+    var(--wd-red, #a43425) 58%,
     var(--wd-ink, #302921)
   );
   container-type: inline-size;
@@ -118,7 +137,8 @@
   font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 140ms ease;
+  /* Switch the foreground and background together, including on theme changes. */
+  transition: none;
 }
 
 @media (hover: hover) {
@@ -168,15 +188,5 @@
 @container (max-width: 300px) {
   .sc-tome-tiers li {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-[data-motion='lite'] .sc-tome button {
-  transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sc-tome button {
-    transition: none;
   }
 }

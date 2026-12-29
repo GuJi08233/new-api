@@ -21,7 +21,7 @@ import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Lock, ScrollText, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getRareText, getResourceNames } from './text';
-import { schoolLabel } from './manual';
+import { manualEffectText, schoolLabel } from './manual';
 import { deriveManualAdvisor } from './sect_manual_advisor';
 import './sect_manual_advisor.css';
 
@@ -29,36 +29,6 @@ function schoolName(school, t) {
   return t(`games.wendao.sectManualAdvisor.school.${school}`, {
     defaultValue: schoolLabel(school, t),
   });
-}
-
-function effectText(school, bonus, t) {
-  const values = bonus ?? {};
-  switch (school) {
-    case 'sword':
-      return t('games.wendao.sectManualAdvisor.effect.sword', {
-        combat: values.combat_pct ?? 0,
-      });
-    case 'alchemy':
-      return t('games.wendao.sectManualAdvisor.effect.alchemy', {
-        double: values.double_pill_pct ?? 0,
-        quality: values.alchemy_score ?? 0,
-      });
-    case 'body':
-      return t('games.wendao.sectManualAdvisor.effect.body', {
-        mission: values.mission_pct ?? 0,
-        injury: values.injury_reduce_pct ?? 0,
-      });
-    case 'spirit':
-      return t('games.wendao.sectManualAdvisor.effect.spirit', {
-        cultivate: values.cultivate_pct ?? 0,
-      });
-    case 'array':
-      return t('games.wendao.sectManualAdvisor.effect.array', {
-        production: values.prod_pct ?? 0,
-      });
-    default:
-      return '';
-  }
 }
 
 function bonusChips(bonuses, t) {
@@ -127,7 +97,7 @@ function Progress({ report, t }) {
           />
           {row.level > 0 && (
             <>
-              <p>{effectText(row.school, row.bonus, t)}</p>
+              <p>{manualEffectText(row.school, row.bonus, t)}</p>
               <small>
                 {t('games.wendao.sectManualAdvisor.remaining', {
                   n: row.remaining,
@@ -164,12 +134,12 @@ function Recommendation({ candidate, labels, t }) {
         {t('games.wendao.sectManualAdvisor.nextLevel', {
           level: candidate.nextLevel,
         })}{' '}
-        {effectText(candidate.school, candidate.nextBonus, t)}
+        {manualEffectText(candidate.school, candidate.nextBonus, t)}
       </p>
       {candidate.gain && (
         <p>
           {t('games.wendao.sectManualAdvisor.gain')} ·{' '}
-          {effectText(candidate.school, candidate.gain, t)}
+          {manualEffectText(candidate.school, candidate.gain, t)}
         </p>
       )}
       <CostList costs={candidate.costs} labels={labels} t={t} />

@@ -21950,6 +21950,24 @@
     "games.wendao.allianceMentorAdvisor.gifts": "Mỗi lượt dạy nhận tối đa {{stone}} linh thạch và {{herb}} linh thảo. Khi tương sinh, tối đa {{bonusStone}} linh thạch và {{bonusHerb}} linh thảo.",
     "games.wendao.allianceMentorAdvisor.gone": "Hôm nay đã đăng bài. Đổi tiên minh không khôi phục lượt đăng.",
     "games.wendao.allianceMentorAdvisor.wallFull": "Bảng truyền công đã đầy. Hãy đợi một chỗ trống.",
-    "games.wendao.allianceMentorAdvisor.rules": "Quà hai bên phụ thuộc vào chỗ trống trong kho. Chưởng môn giữ khí hồn đến khi bạn tạo nhân vật. Truyền công không trực tiếp tăng tu vi hay tình nghĩa."
+    "games.wendao.allianceMentorAdvisor.rules": "Quà hai bên phụ thuộc vào chỗ trống trong kho. Chưởng môn giữ khí hồn đến khi bạn tạo nhân vật. Truyền công không trực tiếp tăng tu vi hay tình nghĩa.",
+    "games.wendao.tomeAdvisor.title": "Tàng Kinh Lâu · Hướng dẫn nghiên cứu và hoàn thiện",
+    "games.wendao.tomeAdvisor.progress": "Tổng số tầng · {{level}} / {{max}}",
+    "games.wendao.tomeAdvisor.before": "Quà tính theo tổng số tầng lúc ôn đọc. Nếu định nâng tầng, hãy nâng trước khi đọc.",
+    "games.wendao.tomeAdvisor.after": "Hôm nay đã nhận {{stone}} linh thạch và {{exp}} tu vi. Nâng tầng sẽ tăng quà từ lần ôn đọc sau.",
+    "games.wendao.tomeAdvisor.expired": "Đã sang ngày mới theo UTC. Hãy tải lại ghi chép ôn đọc. Tiến độ nhận ấn vẫn được giữ.",
+    "games.wendao.tomeAdvisor.increment": "Thêm một tầng sẽ tăng giới hạn mỗi lần ôn đọc thêm {{stone}} linh thạch và {{exp}} tu vi.",
+    "games.wendao.tomeAdvisor.claimable": "Có thể nhận · {{seal}}",
+    "games.wendao.tomeAdvisor.nextSeal": "Còn thiếu {{n}} tầng để nhận {{seal}}",
+    "games.wendao.tomeAdvisor.route": "Tầng mục tiêu và tổng nguyên liệu. Ưu tiên phương án đủ nguyên liệu trong kho, sau đó chọn mức tốn ít linh thạch nhất.",
+    "games.wendao.tomeAdvisor.priority": "Tiến độ từng quyển và thứ tự ưu tiên nâng cấp",
+    "games.wendao.tomeAdvisor.pages": "Nâng tầng để hoàn thiện bí quyển. Không cần thu thập tàn trang riêng.",
+    "games.wendao.tomeAdvisor.newVolume": "Biên soạn bí quyển thuộc một lưu phái chưa chọn",
+    "games.wendao.tomeAdvisor.mastered": "Đã lĩnh ngộ đến tầng tối đa",
+    "games.wendao.tomeAdvisor.estimate": "Nguyên liệu ước tính · Cần xác nhận chi phí",
+    "games.wendao.tomeAdvisor.payback": "Số lần ôn đọc để thu hồi linh thạch nếu nhận đủ phần tăng thêm · {{n}}",
+    "games.wendao.tomeAdvisor.method": "Chỉ để tham khảo. Ưu tiên lựa chọn đã rõ chi phí và đủ nguyên liệu, sau đó xét số linh thạch từ thấp đến cao. Chỉ tính phần linh thạch tăng thêm khi ôn đọc để ước tính hoàn vốn.",
+    "games.wendao.tomeAdvisor.partial": "Chi tiết bí quyển chưa đủ hoặc không khớp tổng số tầng. Hãy tải lại để xem phương án.",
+    "games.wendao.tomeAdvisor.unavailable": "Thiếu thông tin nghiên cứu. Hãy tải lại để kiểm tra."
   }
 }

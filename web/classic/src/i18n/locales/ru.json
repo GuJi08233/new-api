@@ -21482,6 +21482,24 @@
     "games.wendao.allianceMentorAdvisor.gifts": "За ученика можно получить до {{stone}} духовных камней и {{herb}} трав, а при озарении до {{bonusStone}} камней и {{bonusHerb}} трав.",
     "games.wendao.allianceMentorAdvisor.gone": "Сегодня вы уже публиковали урок. Смена союза не вернёт попытку.",
     "games.wendao.allianceMentorAdvisor.wallFull": "Доска заполнена. Дождитесь свободного места.",
-    "games.wendao.allianceMentorAdvisor.rules": "Награды зависят от места на обоих складах. До создания героя эссенцию хранит глава школы. Уроки напрямую не повышают уровень совершенствования или дружбы."
+    "games.wendao.allianceMentorAdvisor.rules": "Награды зависят от места на обоих складах. До создания героя эссенцию хранит глава школы. Уроки напрямую не повышают уровень совершенствования или дружбы.",
+    "games.wendao.tomeAdvisor.title": "Зал создания свитков · Изучение и улучшение",
+    "games.wendao.tomeAdvisor.progress": "Всего рангов · {{level}} / {{max}}",
+    "games.wendao.tomeAdvisor.before": "Дар зависит от суммы рангов на момент чтения. Сначала повысьте ранги, если собирались это сделать.",
+    "games.wendao.tomeAdvisor.after": "Сегодня получено духовных камней — {{stone}}, опыта медитации — {{exp}}. Повышение ранга учтётся при следующем чтении.",
+    "games.wendao.tomeAdvisor.expired": "По UTC начался новый день. Обновите данные о чтении. Прогресс печатей сохранён.",
+    "games.wendao.tomeAdvisor.increment": "Каждый новый ранг повышает лимит награды за чтение на {{stone}} дух. камней и {{exp}} ед. опыта медитации.",
+    "games.wendao.tomeAdvisor.claimable": "Можно получить · {{seal}}",
+    "games.wendao.tomeAdvisor.nextSeal": "До печати «{{seal}}» осталось рангов · {{n}}",
+    "games.wendao.tomeAdvisor.route": "Целевые ранги и общие затраты. В приоритете варианты, на которые хватает запасов, затем минимальный расход духовных камней.",
+    "games.wendao.tomeAdvisor.priority": "Прогресс свитков и порядок улучшений",
+    "games.wendao.tomeAdvisor.pages": "Для завершения свитка повышайте его ранг. Собирать отдельные страницы не нужно.",
+    "games.wendao.tomeAdvisor.newVolume": "Составить свиток новой школы",
+    "games.wendao.tomeAdvisor.mastered": "Освоено полностью",
+    "games.wendao.tomeAdvisor.estimate": "Примерный расход · Уточните стоимость",
+    "games.wendao.tomeAdvisor.payback": "Чтений для возврата камней при максимальной прибавке · {{n}}",
+    "games.wendao.tomeAdvisor.method": "Только рекомендации. Сначала идут доступные улучшения с подтверждённой ценой, затем более дешёвые по камням. Для окупаемости учитываются только дополнительные камни за чтение.",
+    "games.wendao.tomeAdvisor.partial": "Данные свитков неполны или расходятся с суммой рангов. Обновите данные, чтобы увидеть план.",
+    "games.wendao.tomeAdvisor.unavailable": "Недостаточно сведений об изучении. Обновите данные."
   }
 }

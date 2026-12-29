@@ -21422,6 +21422,24 @@
     "games.wendao.allianceMentorAdvisor.gifts": "一人につき霊石{{stone}}個と薬草{{herb}}本まで、相生なら霊石{{bonusStone}}個と薬草{{bonusHerb}}本まで受け取れます。",
     "games.wendao.allianceMentorAdvisor.gone": "本日は投稿済みです。仙盟を移っても投稿回数は戻りません。",
     "games.wendao.allianceMentorAdvisor.wallFull": "伝授板が満杯です。空きが出るまで待ちましょう。",
-    "games.wendao.allianceMentorAdvisor.rules": "双方の報酬は倉庫の空きに応じて決まります。神器の魂はキャラクター作成まで掌門が預かります。修為や親密度は直接増えません。"
+    "games.wendao.allianceMentorAdvisor.rules": "双方の報酬は倉庫の空きに応じて決まります。神器の魂はキャラクター作成まで掌門が預かります。修為や親密度は直接増えません。",
+    "games.wendao.tomeAdvisor.title": "蔵経楼の秘巻を極める手引き",
+    "games.wendao.tomeAdvisor.progress": "秘巻の合計段位 {{level}} / {{max}}",
+    "games.wendao.tomeAdvisor.before": "復習時の合計段位で贈り物が決まります。強化する予定なら先に済ませましょう。",
+    "games.wendao.tomeAdvisor.after": "本日の獲得分は霊石 {{stone}}、修行経験値 {{exp}} です。強化分は次回の復習から反映されます。",
+    "games.wendao.tomeAdvisor.expired": "UTC の日付が変わりました。復習の記録を更新してください。印の進捗は引き継がれます。",
+    "games.wendao.tomeAdvisor.increment": "一段上げると、復習で得られる霊石の上限が {{stone}}、修行経験値の上限が {{exp}} 増えます。",
+    "games.wendao.tomeAdvisor.claimable": "「{{seal}}」を受け取れます",
+    "games.wendao.tomeAdvisor.nextSeal": "「{{seal}}」まであと {{n}} 段",
+    "games.wendao.tomeAdvisor.route": "目標段位と必要な素材の合計です。手持ちで足りる案を優先し、霊石の消費を最小にします。",
+    "games.wendao.tomeAdvisor.priority": "秘巻ごとの進み具合と強化の優先順",
+    "games.wendao.tomeAdvisor.pages": "秘巻は段位を上げると完成します。断片を集める必要はありません。",
+    "games.wendao.tomeAdvisor.newVolume": "未選択の流派で新しい秘巻を編む",
+    "games.wendao.tomeAdvisor.mastered": "最終段位まで修得済み",
+    "games.wendao.tomeAdvisor.estimate": "素材の目安です。費用の確認が必要です",
+    "games.wendao.tomeAdvisor.payback": "復習の増収が上限に達すれば、{{n}} 回で霊石を回収できます。",
+    "games.wendao.tomeAdvisor.method": "参考用の提案です。費用が確定し素材が足りるものを優先し、霊石の少ない順に並べます。回収には復習で増えた霊石だけを数えます。",
+    "games.wendao.tomeAdvisor.partial": "秘巻の詳細が不足しているか、合計段位と一致しません。更新すると補完案を確認できます。",
+    "games.wendao.tomeAdvisor.unavailable": "秘巻の情報が不足しています。更新してご確認ください。"
   }
 }

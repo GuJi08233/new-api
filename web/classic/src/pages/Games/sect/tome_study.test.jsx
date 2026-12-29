@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import { afterEach, beforeAll, expect, mock, test } from 'bun:test';
 import React from 'react';
 import { act, create } from 'react-test-renderer';
@@ -196,4 +215,124 @@ test('partial study results show zero XP and never expose a missing translation 
 test('a legacy view without tome study adds no controls', () => {
   render(undefined);
   expect(tree.toJSON()).toBeNull();
+});
+
+test('the advisor stays read-only through UTC rollover and keeps both original payloads', () => {
+  const library = {
+    hall: 4,
+    manuals: [
+      { id: 1, school: 'array', level: 5 },
+      { id: 2, school: 'body', level: 3 },
+    ],
+  };
+  const submit = render(today, library);
+  const toggle = tree.root.findByProps({
+    'data-testid': 'tome-advisor-toggle',
+  });
+  act(() => toggle.props.onClick());
+  expect(submit).not.toHaveBeenCalled();
+  const [studyButton, , secondSeal] = tree.root.findAllByType('button');
+  act(() => {
+    studyButton.props.onClick();
+    secondSeal.props.onClick();
+  });
+  expect(submit.mock.calls).toEqual([
+    ['tome_study', { expected_day: today.day }],
+    ['tome_milestone_claim', { tier: 2 }],
+  ]);
+  render(studied, library);
+  expect(JSON.stringify(tree.toJSON())).toContain(
+    'Received today · 28 Spirit Stones and 0.5 Cultivation XP',
+  );
+  const claim = render(studied, { ...library, expired: true });
+  const text = JSON.stringify(tree.toJSON());
+  expect(text).not.toContain('0.5 Cultivation XP');
+  expect(text).toContain(en.translation['games.wendao.tomeAdvisor.expired']);
+  expect(text).toContain('Ready to claim · Seal of Harmony');
+  act(() => tree.root.findAllByType('button')[1].props.onClick());
+  expect(claim.mock.calls).toEqual([['tome_milestone_claim', { tier: 2 }]]);
+});
+
+test('compact snapshots retain the original gift and seal controls without inferring any manuals', () => {
+  render(today, { hall: 4 });
+  act(() =>
+    tree.root
+      .findByProps({ 'data-testid': 'tome-advisor-toggle' })
+      .props.onClick(),
+  );
+  expect(tree.root.findAllByType('progress')).toHaveLength(3);
+  expect(JSON.stringify(tree.toJSON())).toContain(
+    en.translation['games.wendao.tomeAdvisor.partial'],
+  );
+  render(undefined, { hall: 4 });
+  expect(tree.toJSON()).toBeNull();
+});
+
+test('malformed milestone records never mount broken claim controls', () => {
+  for (const milestones of [null, [], [null], [{ tier: 1, required: NaN }]]) {
+    render({ ...today, milestones }, { hall: 4 });
+    expect(tree.toJSON()).toBeNull();
+  }
+});
+
+test('invalid thresholds, duplicate tiers and non-boolean flags never enable a claim', () => {
+  const second = today.milestones[1];
+  for (const milestones of [
+    [{ ...second, required: 1 }],
+    [second, { ...second, claimed: true }],
+    [{ ...second, claimable: 'false' }],
+    [{ ...second, claimed: undefined }],
+  ]) {
+    const submit = render({
+      ...today,
+      total_level: milestones[0].required === 1 ? 7 : 8,
+      milestones,
+    });
+    const buttons = tree.root.findAllByType('button').slice(1);
+    for (const button of buttons) act(() => button.props.onClick());
+    expect(submit).not.toHaveBeenCalled();
+  }
+});
+
+test('a compact seal keeps its canonical reward without passing raw options to i18next', () => {
+  render({
+    ...today,
+    milestones: [{ ...today.milestones[1], reward: undefined }],
+  });
+  const text = JSON.stringify(tree.toJSON());
+  expect(text).toContain('Spirit Stones +180 · Spirit Herbs +90');
+  expect(text).not.toContain('{{');
+});
+
+test('invalid dates, totals, missing status and throwing getters cannot submit study', () => {
+  for (const patch of [
+    { day: '2026-02-30' },
+    { total_level: -1 },
+    { total_level: 16 },
+    { total_level: Infinity },
+    { total_level: '8' },
+    { studied_today: undefined },
+    { studied_today: 0 },
+  ]) {
+    const submit = render({ ...today, ...patch });
+    for (const button of tree.root.findAllByType('button')) {
+      if (!button.props['aria-label']) act(() => button.props.onClick());
+    }
+    expect(submit).not.toHaveBeenCalled();
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/Infinity|NaN|undefined/);
+  }
+  render({
+    ...today,
+    get milestones() {
+      throw Error('bad snapshot');
+    },
+  });
+  expect(tree.toJSON()).toBeNull();
+});
+
+test('preview uses rank caps and malformed counters cannot leak into the UI', () => {
+  render({ ...today, days: NaN, exp: Infinity, stone: -100 });
+  const text = JSON.stringify(tree.toJSON());
+  expect(text).toContain('Spirit Stones +28 · Up to 12 Qi');
+  expect(text).not.toMatch(/-100|Infinity|NaN/);
 });

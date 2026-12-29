@@ -21576,6 +21576,24 @@
     "games.wendao.allianceMentorAdvisor.gifts": "Per learner, receive up to {{stone}} spirit stones and {{herb}} herbs, or {{bonusStone}} stones and {{bonusHerb}} herbs with insight.",
     "games.wendao.allianceMentorAdvisor.gone": "You posted today. Changing alliances does not restore a post.",
     "games.wendao.allianceMentorAdvisor.wallFull": "The board is full. Wait for a free slot.",
-    "games.wendao.allianceMentorAdvisor.rules": "Both rewards depend on storage space. The sect leader holds essence until you create a hero. Lessons grant no direct cultivation or affinity points."
+    "games.wendao.allianceMentorAdvisor.rules": "Both rewards depend on storage space. The sect leader holds essence until you create a hero. Lessons grant no direct cultivation or affinity points.",
+    "games.wendao.tomeAdvisor.title": "Manual Hall · Study and completion guide",
+    "games.wendao.tomeAdvisor.progress": "Total ranks · {{level}} / {{max}}",
+    "games.wendao.tomeAdvisor.before": "The gift uses your total rank at study time. Make any planned upgrades first.",
+    "games.wendao.tomeAdvisor.after": "Received today · {{stone}} Spirit Stones and {{exp}} Cultivation XP. Upgrades apply from the next study.",
+    "games.wendao.tomeAdvisor.expired": "A new UTC day has begun. Refresh the study record. Seal progress carries over.",
+    "games.wendao.tomeAdvisor.increment": "One more rank raises the study cap by {{stone}} Spirit Stones and {{exp}} Cultivation XP.",
+    "games.wendao.tomeAdvisor.claimable": "Ready to claim · {{seal}}",
+    "games.wendao.tomeAdvisor.nextSeal": "Next seal · {{seal}} · {{n}} ranks to go",
+    "games.wendao.tomeAdvisor.route": "Target ranks and total cost. Plans within stock come first, then the lowest Spirit Stone cost.",
+    "games.wendao.tomeAdvisor.priority": "Progress and upgrade priorities",
+    "games.wendao.tomeAdvisor.pages": "Complete manuals by raising their ranks. No loose pages are required.",
+    "games.wendao.tomeAdvisor.newVolume": "Compile a manual from an unused school",
+    "games.wendao.tomeAdvisor.mastered": "Fully mastered",
+    "games.wendao.tomeAdvisor.estimate": "Estimated materials · Confirm the cost first",
+    "games.wendao.tomeAdvisor.payback": "Studies to recover the stones at maximum extra yield · {{n}}",
+    "games.wendao.tomeAdvisor.method": "Advice only. Options with confirmed costs and enough materials come first, then lower stone costs. Payback counts only extra stones from study.",
+    "games.wendao.tomeAdvisor.partial": "Manual details are incomplete or differ from the total rank. Refresh to see a plan.",
+    "games.wendao.tomeAdvisor.unavailable": "Study details unavailable. Refresh to check again."
   }
 }

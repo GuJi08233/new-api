@@ -1,0 +1,191 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-tome-advisor {
+  --ta-jade: color-mix(
+    in srgb,
+    var(--wd-jade, #3d7a5a) 52%,
+    var(--wd-ink, #2b2824)
+  );
+  --ta-red: color-mix(
+    in srgb,
+    var(--wd-red, #b23a2a) 62%,
+    var(--wd-ink, #2b2824)
+  );
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 10px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sc-tome-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+
+.sc-tome-advisor button.sc-ta-toggle {
+  padding: 8px 10px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--ta-jade);
+  font: 700 15px/1.45 var(--wd-serif, serif);
+  transition: none;
+}
+
+.sc-tome-advisor button.sc-ta-toggle:enabled:hover {
+  background-color: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-tome-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-ta-toggle strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-ta-toggle svg {
+  flex: none;
+}
+
+.sc-ta-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-ta-report,
+.sc-ta-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+
+.sc-ta-report {
+  padding: 0 10px 10px;
+}
+
+.sc-tome-advisor :is(ul, ol, p, h5) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-ta-overview,
+.sc-ta-plan,
+.sc-ta-option {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-ta-overview {
+  background: var(--wd-jade-soft, #dde8de);
+  border-inline-start: 3px double var(--ta-jade);
+}
+
+.sc-ta-plan > strong,
+.sc-ta-short {
+  color: var(--ta-red);
+}
+
+.sc-ta-overview strong,
+.sc-ta-heading strong,
+.sc-ta-gain,
+.sc-ta-status {
+  color: var(--ta-jade);
+  font-weight: 650;
+}
+
+.sc-ta-heading,
+.sc-ta-materials li,
+.sc-tome-advisor .sc-ta-targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+}
+
+.sc-tome-advisor .sc-ta-targets {
+  justify-content: flex-start;
+  gap: 3px 14px;
+}
+
+.sc-ta-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.sc-ta-option progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin-block: 5px;
+  accent-color: var(--wd-jade, #3d7a5a);
+}
+
+.sc-tome-advisor .sc-ta-materials {
+  margin-block: 5px;
+  border-block-start: 1px dashed var(--wd-line-2, #c5b79a);
+  padding-top: 5px;
+  font-size: 12px;
+}
+
+.sc-ta-note {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-tome-advisor button svg {
+    transition: transform 150ms ease;
+  }
+}
+
+[data-motion='lite'] .sc-tome-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-tome-advisor button svg {
+    transition: none;
+  }
+}

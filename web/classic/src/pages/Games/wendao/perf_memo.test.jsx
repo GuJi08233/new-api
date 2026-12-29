@@ -142,6 +142,9 @@ import * as arrayAlign from '../sect/array_align';
 import ExpeditionAdvisorPanel from '../sect/ExpeditionAdvisorPanel';
 import * as expeditionAdvisor from '../sect/expedition_advisor';
 import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
+import TomeAdvisorPanel from '../sect/TomeAdvisorPanel';
+import TomeStudyPanel from '../sect/TomeStudyPanel';
+import * as tomeAdvisor from '../sect/tome_advisor';
 import SectBuildAdvisorPanel from '../sect/SectBuildAdvisorPanel';
 import * as buildAdvisor from '../sect/sect_build_advisor';
 import SectShopAdvisorPanel from '../sect/SectShopAdvisorPanel';
@@ -1900,6 +1903,96 @@ test('大阵罗盘每秒更新冷却，折叠零派生，展开后心跳零重�
     act(toggle);
     act(() => tree.update(page(1700)));
     expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('典籍顾问折叠零派生，父面板重绘与秒级心跳不刷新，跨日及库存变化才更新', () => {
+  const clock = testClock();
+  const render = spyOn(TomeAdvisorPanel, 'type');
+  const derive = spyOn(tomeAdvisor, 'deriveTomeAdvisor');
+  const manuals = [
+    { id: 1, school: 'spirit', level: 1, next_cost: { stone: 1200 } },
+  ];
+  const study = {
+    day: '2023-11-14',
+    reset_at: clock.getSnapshot() + 4,
+    total_level: 1,
+    studied_today: false,
+    stone: 14,
+    exp: 5,
+    milestones: [
+      {
+        tier: 1,
+        required: 3,
+        claimed: false,
+        claimable: false,
+        reward: { stone: 90, herb: 40 },
+      },
+    ],
+  };
+  const res = { stone: 1200, ore: 400, rep: 140 };
+  function Parent({ stock }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <TomeStudyPanel
+          study={study}
+          hall={4}
+          manuals={manuals}
+          res={stock}
+          expired={time >= study.reset_at}
+          busy={false}
+          act={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (stock) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stock={stock} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(res));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'tome-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'tome-advisor-report',
+    });
+    const props = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(props);
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[1].value.daily.state).toBe('expired');
+    act(() => tree.update(page({ ...res, stone: 0 })));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(derive.mock.results[2].value.recommendations[0].ready).toBe(false);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(res)));
+    expect(derive).toHaveBeenCalledTimes(3);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

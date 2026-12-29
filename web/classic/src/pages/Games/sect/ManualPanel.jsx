@@ -275,6 +275,11 @@ const ManualPanel = ({ sect, manualRules, tomeExpired, busy, act }) => {
       ) : (
         <>
           <TomeStudyPanel
+            hall={view.hall}
+            manuals={view.manuals}
+            res={view.res}
+            rare={view.rare}
+            manualRules={manualRules}
             study={sect.tome_study}
             expired={tomeExpired}
             busy={busy}

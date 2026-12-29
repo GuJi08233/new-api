@@ -3686,6 +3686,103 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('Overview 将秘卷、库存和换日边界传给典籍顾问，保留原精进动作', async () => {
+    const { value } = makeShell();
+    const submit = mock(() => Promise.resolve(true));
+    const sect = makeSect({
+      buildings: [{ key: 'hall', level: 4 }],
+      res: { stone: 4500, ore: 1400, rep: 380 },
+      rare: { zhuguo: 1 },
+      manuals: [
+        {
+          id: 7,
+          name: '青莲剑诀',
+          school: 'sword',
+          level: 3,
+          next_cost: {
+            stone: 4500,
+            ore: 1400,
+            rep: 380,
+            rare: 'zhuguo',
+            rare_n: 2,
+          },
+        },
+      ],
+      tome_study: {
+        day: '2023-11-14',
+        reset_at: BASE_NOW + 1,
+        total_level: 3,
+        studied_today: false,
+        stone: 18,
+        exp: 7,
+        milestones: [
+          {
+            tier: 1,
+            required: 3,
+            claimed: false,
+            claimable: true,
+            reward: { stone: 90, herb: 40 },
+          },
+        ],
+      },
+    });
+    const page = (snapshot, time) =>
+      wrap(
+        <Overview sect={snapshot} now={time} busy={false} act={submit} />,
+        value,
+      );
+    let tree;
+    const byId = (id) => tree.root.findByProps({ 'data-testid': id });
+    try {
+      await act(async () => {
+        tree = create(page(sect, BASE_NOW));
+      });
+      expect(byId('tome-advisor-toggle').props['aria-expanded']).toBe(false);
+      act(() => byId('tome-advisor-toggle').props.onClick());
+      expect(textOf(byId('tome-advisor-volume-7'))).toContain('青莲剑诀');
+      expect(textOf(byId('tome-advisor-volume-7'))).toContain('朱果 × 2');
+      expect(textOf(byId('tome-advisor-volume-7'))).toContain(
+        'games.wendao.sectManualAdvisor.short',
+      );
+      expect(byId('sect-manual-upgrade-7').props.disabled).toBe(true);
+      const compact = {
+        ...sect,
+        tome_study: { ...sect.tome_study, reset_at: undefined },
+      };
+      const midnight = Date.parse('2023-11-15T00:00:00Z') / 1000;
+      act(() => tree.update(page(compact, midnight - 1)));
+      expect(textOf(byId('tome-advisor-report'))).toContain(
+        'games.wendao.tomeAdvisor.before',
+      );
+      act(() => tree.update(page(compact, midnight)));
+      expect(textOf(byId('tome-advisor-report'))).toContain(
+        'games.wendao.tomeAdvisor.expired',
+      );
+      expect(
+        tree.root.findAllByProps({ className: 'sc-tome-daily' }),
+      ).toHaveLength(0);
+      act(() =>
+        tree.update(page({ ...sect, rare: { zhuguo: 2 } }, BASE_NOW + 1)),
+      );
+      expect(textOf(byId('tome-advisor-report'))).toContain(
+        'games.wendao.tomeAdvisor.expired',
+      );
+      expect(textOf(byId('tome-advisor-volume-7'))).not.toContain(
+        'games.wendao.sectManualAdvisor.short',
+      );
+      expect(submit).not.toHaveBeenCalled();
+      expect(byId('sect-manual-upgrade-7').props.disabled).toBe(false);
+      await act(async () => {
+        await byId('sect-manual-upgrade-7').props.onClick();
+      });
+      expect(submit.mock.calls).toEqual([
+        ['upgrade_manual', { id: 7, expected_level: 3 }],
+      ]);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
   test('研习重数过期时只读刷新宗门，不自动按新重数扣料', async () => {
     const { value } = makeShell();
     value.sectState.sect = makeSect({

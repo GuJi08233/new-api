@@ -54,6 +54,9 @@ const DEFAULT_COSTS = [
   { stone: 8000, ore: 2400, rep: 600, rare: 'lingzhi', rare_n: 2 },
 ];
 const BASE_COST_KEYS = ['stone', 'ore', 'rep'];
+const RARE_KEYS = DEFAULT_COSTS.filter((cost) => cost?.rare).map(
+  (cost) => cost.rare,
+);
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 const validHall = (n) =>
   Number.isInteger(n) && n >= 0 && n <= MAX_BUILDING_LEVEL;
@@ -63,21 +66,25 @@ const isRecord = (obj) =>
 
 // A compact quote may omit fields. Never drop a required resource or accept
 // a malformed quote as permission to submit an upgrade.
-function manualCost(quote, target) {
+export function manualLevelCost(quote, target) {
   const base = DEFAULT_COSTS[target];
-  if (!isRecord(quote) || !BASE_COST_KEYS.some((key) => positive(quote[key])))
-    return null;
+  if (!base) return null;
+  if (quote == null) return { ...base };
+  if (!isRecord(quote)) return null;
   const cost = { ...base };
+  let quoted = false;
   for (const key of BASE_COST_KEYS) {
-    if (quote[key] === undefined) continue;
-    if (!positive(quote[key])) return null;
-    cost[key] = quote[key];
+    const amount = quote[key];
+    if (amount === undefined) continue;
+    if (!positive(amount)) return null;
+    cost[key] = amount;
+    quoted = true;
   }
-  if (quote.herb !== undefined && quote.herb !== 0) return null;
-  if ((quote.rare ?? '') !== '' || (quote.rare_n ?? 0) !== 0) {
-    if (!base.rare || quote.rare !== base.rare || !positive(quote.rare_n))
-      return null;
-    cost.rare_n = quote.rare_n;
+  const { herb, rare, rare_n } = quote;
+  if (!quoted || (herb !== undefined && herb !== 0)) return null;
+  if ((rare ?? '') !== '' || (rare_n ?? 0) !== 0) {
+    if (!base.rare || rare !== base.rare || !positive(rare_n)) return null;
+    cost.rare_n = rare_n;
   }
   return cost;
 }
@@ -85,33 +92,32 @@ function manualCost(quote, target) {
 export function manualRulesFor(raw) {
   const maxLevel = limit(raw?.max_level, MANUAL_MAX_LEVEL);
   const schools = [];
-  if (Array.isArray(raw?.schools)) {
-    for (const item of raw.schools.slice(0, MAX_SCAN)) {
-      const base = DEFAULT_SCHOOLS.find((rule) => rule.school === item?.school);
+  const entries = raw?.schools;
+  if (Array.isArray(entries)) {
+    for (const item of entries.slice(0, MAX_SCAN)) {
+      const school = item?.school;
+      const base = DEFAULT_SCHOOLS.find((rule) => rule.school === school);
       if (!base || schools.some((rule) => rule.school === base.school))
         continue;
       const rule = { ...base };
       for (const key of ['primary_per', 'secondary_per']) {
-        if (positive(item[key]) && Number.isSafeInteger(item[key] * maxLevel))
-          rule[key] = item[key];
+        const perLevel = item[key];
+        if (positive(perLevel) && Number.isSafeInteger(perLevel * maxLevel))
+          rule[key] = perLevel;
       }
       schools.push(rule);
       if (schools.length === DEFAULT_SCHOOLS.length) break;
     }
   }
+  const minHall = raw?.min_hall;
+  const upgradeCosts = raw?.upgrade_costs;
   return {
-    minHall:
-      validHall(raw?.min_hall) && raw.min_hall > 0
-        ? raw.min_hall
-        : MANUAL_MIN_HALL,
+    minHall: validHall(minHall) && minHall > 0 ? minHall : MANUAL_MIN_HALL,
     maxManuals: limit(raw?.max_manuals, MANUAL_MAX_MANUALS),
     maxLevel,
     maxNameRunes: limit(raw?.max_name_runes, MAX_NAME_RUNES),
-    authorCost:
-      raw?.author_cost == null
-        ? DEFAULT_COSTS[1]
-        : manualCost(raw.author_cost, 1),
-    upgradeCosts: Array.isArray(raw?.upgrade_costs) ? raw.upgrade_costs : [],
+    authorCost: manualLevelCost(raw?.author_cost, 1),
+    upgradeCosts: Array.isArray(upgradeCosts) ? upgradeCosts : [],
     schools: schools.length ? schools : DEFAULT_SCHOOLS,
   };
 }
@@ -123,30 +129,34 @@ export function manualRecords(raw, rules) {
   if (!Array.isArray(raw)) return manuals;
   for (let i = 0; i < Math.min(raw.length, MAX_SCAN); i++) {
     const item = raw[i];
+    if (!isRecord(item)) continue;
+    const { id, level: rank, school } = item;
     if (
-      !positive(item?.id) ||
-      !positive(item.level) ||
-      !MANUAL_SCHOOLS.includes(item.school) ||
-      manuals.some((m) => m.school === item.school || m.id === item.id)
+      !positive(id) ||
+      !positive(rank) ||
+      !MANUAL_SCHOOLS.includes(school) ||
+      manuals.some((m) => m.school === school || m.id === id)
     )
       continue;
-    const name =
-      typeof item.name === 'string'
-        ? item.name.slice(0, MAX_NAME_RUNES * 2)
-        : '';
-    const level = Math.min(item.level, rules.maxLevel);
+    const { name, author } = item;
+    const level = Math.min(rank, rules.maxLevel);
     // upgrade_costs[0] is the quote for level 2.
     const quote =
       level < rules.maxLevel
         ? (item.next_cost ?? rules.upgradeCosts[level - 1])
         : null;
-    const cost = quote == null ? null : manualCost(quote, level + 1);
-    const rule = manualSchoolRule(item.school, rules);
+    const cost = quote == null ? null : manualLevelCost(quote, level + 1);
+    const rule = manualSchoolRule(school, rules);
     manuals.push({
-      id: item.id,
-      name: Array.from(name).slice(0, MAX_NAME_RUNES).join(''),
-      author: typeof item.author === 'string' ? item.author : '',
-      school: item.school,
+      id,
+      name:
+        typeof name === 'string'
+          ? Array.from(name.slice(0, MAX_NAME_RUNES * 2))
+              .slice(0, MAX_NAME_RUNES)
+              .join('')
+          : '',
+      author: typeof author === 'string' ? author : '',
+      school,
       level,
       bonus: manualEffects(rule, level, item.bonus),
       next_cost: cost,
@@ -166,22 +176,22 @@ export function manualSchoolRule(school, rules) {
 
 export function manualEffects(rule, level, bonus) {
   const [primary, secondary] = EFFECTS[rule.school];
+  const first = bonus?.[primary];
   const values = {
-    [primary]: positive(bonus?.[primary])
-      ? bonus[primary]
-      : rule.primary_per * level,
+    [primary]: positive(first) ? first : rule.primary_per * level,
   };
-  if (secondary)
-    values[secondary] = positive(bonus?.[secondary])
-      ? bonus[secondary]
-      : rule.secondary_per * level;
+  if (secondary) {
+    const second = bonus?.[secondary];
+    values[secondary] = positive(second) ? second : rule.secondary_per * level;
+  }
   return values;
 }
 
 export function manualSnapshotBonuses(snapshot) {
   const bonuses = {};
   for (const key of BONUS_KEYS) {
-    if (positive(snapshot?.[key])) bonuses[key] = snapshot[key];
+    const value = snapshot?.[key];
+    if (positive(value)) bonuses[key] = value;
   }
   return bonuses;
 }
@@ -191,7 +201,20 @@ export function manualStock(inventory, key) {
   // Cost uses omitempty, and an empty rare inventory is an empty map.
   if (!Object.hasOwn(inventory, key)) return 0;
   const n = inventory[key];
-  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  return Number.isSafeInteger(n) && n >= 0 ? Math.max(0, n) : null;
+}
+
+// All candidate purchases and multi-rank routes compare against the same
+// balances. Read only the resources used by the manual rules and Sect.afford.
+export function manualInventory({ res, rare }) {
+  return {
+    res: Object.fromEntries(
+      [...BASE_COST_KEYS, 'herb'].map((key) => [key, manualStock(res, key)]),
+    ),
+    rare: Object.fromEntries(
+      RARE_KEYS.map((key) => [key, manualStock(rare, key)]),
+    ),
+  };
 }
 
 // Sect.afford also compares the herb balance against the zero herb cost.
@@ -234,14 +257,11 @@ export function manualAdvisorView(input, manualRules) {
   };
 }
 
-function makeCandidate(manual, view, rule) {
-  const nextLevel = manual.level + 1;
-  const cost = manual.next_cost ?? DEFAULT_COSTS[nextLevel];
-  const keys = cost.rare ? [...BASE_COST_KEYS, cost.rare] : BASE_COST_KEYS;
-  const costs = keys.map((key) => {
-    const rare = key === cost.rare;
-    const need = rare ? cost.rare_n : cost[key];
-    const have = manualStock(rare ? view.rare : view.res, key);
+// A multi-rank route can require more than one kind of rare herb.
+export function manualMaterials(totals, view) {
+  return Object.entries(totals).map(([key, need]) => {
+    const inventory = BASE_COST_KEYS.includes(key) ? view.res : view.rare;
+    const have = manualStock(inventory, key);
     return {
       key,
       need,
@@ -249,6 +269,14 @@ function makeCandidate(manual, view, rule) {
       gap: have == null ? null : Math.max(0, need - have),
     };
   });
+}
+
+export function manualUpgradeCandidate(manual, view, rule) {
+  const nextLevel = manual.level + 1;
+  const cost = manual.next_cost ?? DEFAULT_COSTS[nextLevel];
+  const { rare, rare_n, ...totals } = cost;
+  if (rare) totals[rare] = rare_n;
+  const costs = manualMaterials(totals, view);
   const nextBonus = manualEffects(rule, nextLevel);
   const gain = {};
   for (const [key, amount] of Object.entries(nextBonus)) {
@@ -294,7 +322,7 @@ export function deriveManualAdvisor(input) {
     }
     if (manual.level < rules.maxLevel && !manual.invalidCost) {
       const rule = manualSchoolRule(manual.school, rules);
-      recommendations.push(makeCandidate(manual, view, rule));
+      recommendations.push(manualUpgradeCandidate(manual, view, rule));
     }
   }
 

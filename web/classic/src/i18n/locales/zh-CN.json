@@ -21521,6 +21521,24 @@
     "games.wendao.allianceMentorAdvisor.gifts": "每次授业最多收灵石 {{stone}}、灵草 {{herb}}。相生时最多收灵石 {{bonusStone}}、灵草 {{bonusHerb}}。",
     "games.wendao.allianceMentorAdvisor.gone": "今日已发帖，换盟不会恢复次数。",
     "games.wendao.allianceMentorAdvisor.wallFull": "传功墙已满，需等一个空位。",
-    "games.wendao.allianceMentorAdvisor.rules": "双方回报受库存限制。未创角时器魂由掌门暂存。传功不直接增加修为或情义。"
+    "games.wendao.allianceMentorAdvisor.rules": "双方回报受库存限制。未创角时器魂由掌门暂存。传功不直接增加修为或情义。",
+    "games.wendao.tomeAdvisor.title": "藏经楼 · 典籍研读与补全顾问",
+    "games.wendao.tomeAdvisor.progress": "藏经总重 {{level}} / {{max}}",
+    "games.wendao.tomeAdvisor.before": "温书按当时的总重结算。若打算精进，可先提升再温书。",
+    "games.wendao.tomeAdvisor.after": "今日实收灵石 {{stone}}、修为 {{exp}}。之后精进，收益从下次温书起提高。",
+    "games.wendao.tomeAdvisor.expired": "UTC 已换日。请刷新温书记录，藏经印进度保留。",
+    "games.wendao.tomeAdvisor.increment": "总重再升一重，每次温书上限增加灵石 {{stone}}、修为 {{exp}}。",
+    "games.wendao.tomeAdvisor.claimable": "可领「{{seal}}」",
+    "games.wendao.tomeAdvisor.nextSeal": "距「{{seal}}」还差 {{n}} 重",
+    "games.wendao.tomeAdvisor.route": "目标重数与合计用料。优先选库存够用的方案，再选灵石花费最低的方案。",
+    "games.wendao.tomeAdvisor.priority": "逐卷进度与加成优先级",
+    "games.wendao.tomeAdvisor.pages": "秘卷按重数补全，无需另集残页。",
+    "games.wendao.tomeAdvisor.newVolume": "选未用的流派编纂新秘卷",
+    "games.wendao.tomeAdvisor.mastered": "已领悟至满重",
+    "games.wendao.tomeAdvisor.estimate": "参考用料 · 待确认报价",
+    "games.wendao.tomeAdvisor.payback": "按温书增收上限计算，约 {{n}} 次收回灵石。",
+    "games.wendao.tomeAdvisor.method": "仅供参考。优先列出用料已确认且库存充足的选项，再按灵石花费从低到高排列。回收次数只计温书多得的灵石。",
+    "games.wendao.tomeAdvisor.partial": "秘卷明细不全或与总重不符。请刷新后查看补全方案。",
+    "games.wendao.tomeAdvisor.unavailable": "研读信息不足，请刷新后查看。"
   }
 }

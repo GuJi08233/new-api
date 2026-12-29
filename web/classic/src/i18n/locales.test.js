@@ -13255,3 +13255,69 @@ test('R30-EJ 仙盟传道顾问七语逐键对应，保留插值、日文字形�
     }
   }
 });
+
+test('R30-EL 典籍顾问七语键与插值对应，日语含汉字假名，繁体无简体残留', () => {
+  const prefix = 'games.wendao.tomeAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/TomeAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.tomeAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const variables = {
+    progress: ['level', 'max'],
+    after: ['exp', 'stone'],
+    increment: ['exp', 'stone'],
+    claimable: ['seal'],
+    nextSeal: ['n', 'seal'],
+    payback: ['n'],
+  };
+  const expected = Object.keys(readLocale('zh-CN').data.translation).filter(
+    (key) => key.startsWith(prefix),
+  );
+  expect(expected).toHaveLength(18);
+  expect(used).toEqual(new Set(expected));
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    // The building that improves combat is separate from the Manual Hall.
+    expect(translation[prefix + 'title'], lang).not.toContain(
+      translation['藏经阁'],
+    );
+    expect(
+      keys.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(/[书读卷顾补灵优满习级领额阶]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[经书读顾问补页残灵领实获优级满仅总库对进从为还预计编够资额费请应选种数换确录显无顺项]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
