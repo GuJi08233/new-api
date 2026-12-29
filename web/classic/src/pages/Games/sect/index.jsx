@@ -67,6 +67,7 @@ import { manualEventSentence } from './manual';
 import { grandArrayEventSentence } from './SectArrayPanel';
 import { expeditionEventSentence } from './expedition';
 import { dailyExpired, dailyPending } from './DailyPanel';
+import { dailyField } from './daily';
 import { expiredRiddleReset as expiredUTCReset } from './DaoRiddleCard';
 import MeritSteleCard from './MeritSteleCard';
 import SectWeeklyExamCard from './SectWeeklyExamCard';
@@ -608,9 +609,13 @@ const SectPage = () => {
     : 0;
   // 各项 UTC 日常与本地功课同时过期时合并为一次同步。
   const meritResetAt = expiredUTCReset(sect?.merit_stele?.day, now);
-  const examResetAt = dailyExpired(sect?.weekly_exam, now)
-    ? sect.weekly_exam.reset_at
-    : 0;
+  const weeklyExam = useMemo(() => dailyField(sect, 'weekly_exam'), [sect]);
+  const examEnd = useMemo(
+    () => dailyField(weeklyExam, 'reset_at'),
+    [weeklyExam],
+  );
+  const hasExamEnd = Number.isSafeInteger(examEnd) && examEnd > 0;
+  const examResetAt = hasExamEnd && now >= examEnd ? examEnd : 0;
   const patrolResetAt = expiredPatrolReset(sect?.patrol_bounty?.day, now);
   const syncResetAt = Math.max(
     expiredResetAt,
@@ -1033,10 +1038,11 @@ const SectPage = () => {
       default:
         return (
           <>
-            {sect.weekly_exam && (
+            {hasExamEnd && (
               <SectWeeklyExamCard
-                exam={sect.weekly_exam}
-                expired={Boolean(examResetAt)}
+                exam={weeklyExam}
+                resetAt={examEnd}
+                expired={Boolean(examResetAt) || examEnd - now > 7 * 86400}
                 busy={busy}
                 act={act}
               />

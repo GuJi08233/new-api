@@ -614,15 +614,20 @@ describe('每日宝箱连签倒计时', () => {
           }),
         },
       });
+    const reset = mock(() => monday);
+    const snapshot = Object.defineProperty({ ...exam }, 'reset_at', {
+      get: reset,
+    });
     let tree;
     await act(async () => {
-      tree = create(render(monday - 2));
+      tree = create(render(monday - 2, snapshot));
     });
     const card = { className: 'sc-exam' };
     // 全局秒表与无关宗门数据变化时复用整张碑，不能随每秒刷新重建按钮。
     const original = tree.root.findByProps(card).props;
-    await act(async () => tree.update(render(monday - 1)));
+    await act(async () => tree.update(render(monday - 1, snapshot)));
     expect(tree.root.findByProps(card).props).toBe(original);
+    expect(reset).toHaveBeenCalledTimes(1);
     const button = tree.root.findByProps(card).findAllByType('button')[0];
     postSpy.mockResolvedValueOnce({
       data: { success: true, data: { events: [] } },
@@ -677,14 +682,16 @@ describe('每日宝箱连签倒计时', () => {
     const summary = advisor.findByType('summary');
     act(() => advisor.props.onToggle({ currentTarget: { open: true } }));
     expect(summary.props['aria-expanded']).toBe(true);
-    await act(async () => tree.update(render(monday)));
+    await act(async () => tree.update(render(monday, updated)));
     expect(tree.root.findAllByProps(card)).toHaveLength(0);
     expect(
-      tree.root.findByProps({ 'data-testid': 'sect-weekly-exam-advisor-toggle' }),
+      tree.root.findByProps({
+        'data-testid': 'sect-weekly-exam-advisor-toggle',
+      }),
     ).toBe(summary);
     expect(summary.props['aria-expanded']).toBe(false);
     expect(advisor.findAllByType('dl')).toHaveLength(0);
-    await act(async () => tree.update(render(monday + 1)));
+    await act(async () => tree.update(render(monday + 1, updated)));
     expect(value.syncSectState).toHaveBeenCalledTimes(1);
     const nextExam = {
       ...exam,
@@ -694,6 +701,16 @@ describe('每日宝箱连签倒计时', () => {
     await act(async () => tree.update(render(monday + 2, nextExam)));
     expect(tree.root.findByProps(card).findByType('summary')).toBe(summary);
     expect(advisor.props.open).toBe(false);
+    // A coherent future week is still not evidence for this week's claims.
+    const future = {
+      ...exam,
+      week: '2027-W01',
+      reset_at: monday + 14 * 86400,
+    };
+    await act(async () => tree.update(render(monday + 3, future)));
+    expect(tree.root.findAllByProps(card)).toHaveLength(0);
+    expect(advisor.props.open).toBe(false);
+    expect(value.syncSectState).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());
   });
 

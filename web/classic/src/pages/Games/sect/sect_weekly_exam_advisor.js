@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { isoWeekFor } from '../wendao/daily_planner';
+import { dailySlots } from './daily';
 
 // WeeklyExamView awards five points per settlement, up to four per subject.
 const subjects = Object.freeze([
@@ -42,27 +43,49 @@ function own(source, key, fallback) {
   return key in source ? undefined : fallback;
 }
 
-function examTiers(rows, score) {
-  if (!Array.isArray(rows) || rows.length !== thresholds.length) return null;
-  const tiers = [];
-  const seen = new Set();
-  let lowerTierFull = false;
-  for (const [index, threshold] of thresholds.entries()) {
-    const row = own(rows, index);
-    if (!record(row) || seen.has(row)) return null;
-    seen.add(row);
+// The card needs the same checked fields for its existing controls. Keep
+// reward data out of the advisor and defer the plan until it is expanded.
+export function readWeeklyExamTier(row, index) {
+  try {
+    if (
+      !record(row) ||
+      !Number.isInteger(index) ||
+      !Object.hasOwn(thresholds, index)
+    )
+      return null;
+    const threshold = thresholds[index];
     const claimed = own(row, 'claimed');
     const claimable = own(row, 'claimable');
     const full = own(row, 'full', false);
+    if (
+      own(row, 'tier') !== index ||
+      own(row, 'threshold') !== threshold ||
+      typeof claimed !== 'boolean' ||
+      typeof claimable !== 'boolean' ||
+      typeof full !== 'boolean'
+    ) {
+      return null;
+    }
+    return frozenRecord({ tier: index, threshold, claimed, claimable, full });
+  } catch {
+    return null;
+  }
+}
+
+function examTiers(raw, score) {
+  const rows = dailySlots(raw, thresholds.length);
+  if (rows?.length !== thresholds.length) return null;
+  const tiers = [];
+  let lowerTierFull = false;
+  for (const [index, threshold] of thresholds.entries()) {
+    const tier = readWeeklyExamTier(rows[index], index);
+    if (!tier) return null;
+    const { claimed, claimable, full } = tier;
     const gap = Math.max(0, threshold - score);
     // Storage may already be full below the threshold. A claim, however,
     // requires agreement between the score and all three server flags.
     const ready = gap === 0 && claimed === false && full === false;
     if (
-      own(row, 'tier') !== index ||
-      own(row, 'threshold') !== threshold ||
-      typeof claimed !== 'boolean' ||
-      typeof full !== 'boolean' ||
       (claimed && (gap > 0 || full)) ||
       // Each larger reward contains at least as much of every resource.
       // WeeklyExamView skips the capacity check for already claimed tiers.
@@ -77,15 +100,14 @@ function examTiers(rows, score) {
   return Object.freeze(tiers);
 }
 
-export function deriveSectWeeklyExamAdvisor(exam, weekKey) {
+export function readWeeklyExamProgress(exam, resetAt) {
   try {
     if (!record(exam)) return null;
     const week = own(exam, 'week');
-    const reset = own(exam, 'reset_at');
+    const reset = resetAt === undefined ? own(exam, 'reset_at') : resetAt;
     if (
       typeof week !== 'string' ||
       !/^\d{4}-W\d{2}$/.test(week) ||
-      (weekKey !== undefined && weekKey !== week) ||
       !Number.isSafeInteger(reset) ||
       reset <= 0 ||
       reset % day !== 0 ||
@@ -104,16 +126,13 @@ export function deriveSectWeeklyExamAdvisor(exam, weekKey) {
     }
 
     const score = own(exam, 'score');
-    const sources = own(exam, 'sources');
-    if (!Array.isArray(sources) || sources.length !== subjects.length)
-      return null;
-    const missing = [];
-    const seen = new Set();
+    const sources = dailySlots(own(exam, 'sources'), subjects.length);
+    if (sources?.length !== subjects.length) return null;
+    const checked = [];
     let total = 0;
     for (const [index, key] of subjects.entries()) {
-      const source = own(sources, index);
-      if (!record(source) || seen.has(source)) return null;
-      seen.add(source);
+      const source = sources[index];
+      if (!record(source)) return null;
       const points = own(source, 'points');
       if (
         own(source, 'key') !== key ||
@@ -127,9 +146,26 @@ export function deriveSectWeeklyExamAdvisor(exam, weekKey) {
         return null;
       }
       total += points;
-      if (points < cap) missing.push({ key, gap: cap - points });
+      checked.push(frozenRecord({ key, points, each, max_points: cap }));
     }
     if (total !== score) return null;
+    return frozenRecord({
+      week,
+      reset_at: reset,
+      score,
+      sources: Object.freeze(checked),
+    });
+  } catch {
+    return null;
+  }
+}
+
+export function deriveSectWeeklyExamAdvisor(exam, weekKey) {
+  try {
+    const progress = readWeeklyExamProgress(exam);
+    if (!progress || (weekKey !== undefined && progress.week !== weekKey))
+      return null;
+    const { week, score, sources } = progress;
     const tiers = examTiers(own(exam, 'tiers'), score);
     if (!tiers) return null;
 
@@ -138,6 +174,9 @@ export function deriveSectWeeklyExamAdvisor(exam, weekKey) {
     const next = tiers.find((tier) => tier.gap > 0) ?? null;
     const actions = next ? next.gap / each : 0;
     let needed = actions;
+    const missing = sources
+      .filter(({ points }) => points < cap)
+      .map(({ key, points }) => ({ key, gap: cap - points }));
     missing.sort((a, b) => b.gap - a.gap);
     const route = missing.map(({ key, gap }) => {
       const remaining = gap / each;

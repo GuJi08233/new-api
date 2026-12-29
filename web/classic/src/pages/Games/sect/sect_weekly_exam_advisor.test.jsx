@@ -381,7 +381,10 @@ test('顾问接入不接收领奖回调，同周更新进度和仓位，换到�
   const panel = render(card(input));
   const summary = panel.findByType('summary');
   expect(tree.root.findByType(SectWeeklyExamAdvisorPanel.type).props).toEqual({
-    exam: input,
+    exam: {
+      ...input,
+      tiers: input.tiers.map((row) => ({ ...row, full: false })),
+    },
     weekKey: input.week,
   });
   toggle(panel, true);
@@ -405,6 +408,65 @@ test('顾问接入不接收领奖回调，同周更新进度和仓位，换到�
   expect(panel.findByType('summary')).toBe(summary);
   expect(panel.props.open).toBe(false);
   expect(submit).not.toHaveBeenCalled();
+});
+
+test('碑面和顾问共用单次读取的领取状态，展开不能把已领取改成可领取', () => {
+  const input = exam();
+  const claimed = mock(() => false).mockReturnValueOnce(true);
+  Object.defineProperty(input.tiers[0], 'claimed', { get: claimed });
+  const submit = mock();
+  const panel = render(<SectWeeklyExamCard exam={input} act={submit} />);
+  toggle(panel, true);
+  expect(textOf(panel)).not.toContain('可领取');
+  const button = tree.root.findAllByType('button')[0];
+  expect(button.props.disabled).toBe(true);
+  act(() => button.props.onClick());
+  expect(submit).not.toHaveBeenCalled();
+  expect(claimed).toHaveBeenCalledTimes(1);
+
+  const full = exam([20, 20, 20, 20, 20]);
+  Object.assign(full.tiers[0], { full: true, claimable: false });
+  render(<SectWeeklyExamCard exam={full} act={submit} />);
+  expect(textOf(panel)).not.toContain('可领取');
+  for (const control of tree.root.findAllByType('button')) {
+    expect(control.props.disabled).toBe(true);
+    act(() => control.props.onClick());
+  }
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test('周考卡不读取原型、稀疏槽或外来数组方法，异常字段不导致整页抛错', () => {
+  const fail = mock(() => {
+    throw Error('unreadable');
+  });
+  const input = exam();
+  const inherited = exam();
+  delete inherited.tiers[0].claimed;
+  Object.setPrototypeOf(
+    inherited.tiers[0],
+    Object.defineProperty({}, 'claimed', { get: fail }),
+  );
+  const sparse = exam();
+  delete sparse.sources[0];
+  const broken = exam();
+  Object.defineProperty(broken.tiers[0], 'claimed', { get: fail });
+  for (const data of [inherited, sparse, broken]) {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <SectWeeklyExamCard exam={data} />
+        </I18nextProvider>,
+      );
+    });
+    expect(tree.toJSON()).toBeNull();
+    act(() => tree.unmount());
+    tree = null;
+  }
+  input.tiers.map = input.sources.every = fail;
+  const panel = render(<SectWeeklyExamCard exam={input} />);
+  toggle(panel, true);
+  expect(textOf(panel)).toContain('可领取');
+  expect(fail).toHaveBeenCalledTimes(1);
 });
 
 test('冲突快照和读取失败只显示不可用，同一快照重开不重试', () => {
