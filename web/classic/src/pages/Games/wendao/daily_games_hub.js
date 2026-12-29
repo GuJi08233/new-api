@@ -74,6 +74,11 @@ export const dailyGames = Object.freeze([
     view: 'rooms',
     anchor: 'cv-jade',
   }),
+  game('rune_sum', 'games.wendao.runeSum.title', {
+    part: 'cave',
+    view: 'rooms',
+    anchor: 'cv-rune-sum',
+  }),
   game('yin_yang_flip', '阴阳斜翻', {
     part: 'cave',
     view: 'rooms',
@@ -133,6 +138,11 @@ export const dailyGames = Object.freeze([
     { part: 'sect', tab: 'garden', anchor: 'sc-brew' },
     'sect',
   ),
+  game('lotus_balance', 'games.wendao.lotusBalance.title', {
+    part: 'sect',
+    tab: 'garden',
+    anchor: 'sc-lotus',
+  }),
   game(
     'market_appraise',
     'wendao.marketAppraise.title',
@@ -155,6 +165,11 @@ export const dailyGames = Object.freeze([
     part: 'journey',
     tab: 'map',
     anchor: 'jn-palace',
+  }),
+  game('peak_sight', 'games.wendao.peakSight.title', {
+    part: 'journey',
+    tab: 'map',
+    anchor: 'jn-peak',
   }),
   game(
     'realm_compass',

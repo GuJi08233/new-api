@@ -24427,6 +24427,9 @@
     "games.wendao.peakSight.refresh": "刷新峰图",
     "games.wendao.peakSight.full": "修为余量不足 10 点，请先突破再刷新。",
     "games.wendao.peakSight.won": "{{day}} UTC · 群峰观澜完成，修为 +{{exp}}",
-    "games.wendao.peakSight.total": "累计完成 {{n}} 次"
+    "games.wendao.peakSight.total": "累计完成 {{n}} 次",
+    "games.wendao.dailyGamesHub.lotus_balance": "每行每列各放两阴（0）两阳（1），同符不连三，行与行、列与列不能重复。",
+    "games.wendao.dailyGamesHub.rune_sum": "每行每列填入 1–4 各一次。按算笼角标求和（+）或取差的绝对值（−），等号格固定。",
+    "games.wendao.dailyGamesHub.peak_sight": "每行每列都要有 1–4 四种峰高。高峰挡住后方矮峰，各侧可见的峰数要与边缘提示相符。"
   }
 }
