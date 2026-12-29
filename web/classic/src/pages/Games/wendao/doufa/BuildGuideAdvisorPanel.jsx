@@ -37,7 +37,12 @@ function BuildGuideAdvice({ report, t }) {
           >
             <div className='wd-build-guide-advisor-row-head'>
               <div>
-                <strong>{t(archetype.titleKey)}</strong>
+                <strong>
+                  {t(archetype.titleKey)}
+                  {archetype.recommended && (
+                    <> · {t('wendao.buildGuide.recommended')}</>
+                  )}
+                </strong>
                 <small>{t(archetype.subtitleKey)}</small>
               </div>
               <b>{archetype.percent}%</b>
@@ -52,8 +57,10 @@ function BuildGuideAdvice({ report, t }) {
                         <span>
                           {t('games.wendao.buildGuideAdvisor.priority', {
                             n: gap.priority,
-                          })}{' '}
-                          {t(gap.labelKey, gap.suggestionParams)}
+                          })}
+                          {gap.target > 1 && (
+                            <> · {t(gap.labelKey, gap.suggestionParams)}</>
+                          )}
                         </span>
                         <small>
                           {t(gap.suggestionKey, gap.suggestionParams)}
@@ -123,10 +130,9 @@ const BuildGuideAdvisorPanel = React.memo(
           <ChevronDown size={16} aria-hidden />
         </button>
         <div id={id} hidden={!open}>
-          {report ? (
-            <BuildGuideAdvice report={report} t={t} />
-          ) : (
-            open && <p>{t('games.wendao.buildGuideAdvisor.unavailable')}</p>
+          {report && <BuildGuideAdvice report={report} t={t} />}
+          {open && !report && (
+            <p>{t('games.wendao.buildGuideAdvisor.unavailable')}</p>
           )}
         </div>
       </section>

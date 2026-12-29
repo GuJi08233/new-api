@@ -17,11 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { BUILD_GUIDE_RULES, evaluateBuildArchetypes } from './build_guide';
+import { BUILD_GUIDE_SLOTS, evaluateBuildArchetypes } from './build_guide';
 
 const NO_VALUE = Symbol('missing build guide field');
 const MAX_LIST = 128;
-const MOD_KEYS = [
+const MOD_KEYS = Object.freeze([
   'damage',
   'speed',
   'haste',
@@ -32,7 +32,18 @@ const MOD_KEYS = [
   'focus',
   'reach',
   'ward',
-];
+]);
+const HERO_FIELDS = Object.freeze([
+  'equip_summary',
+  'gear_bag',
+  'equip',
+  'meridian_summary',
+  'meridians',
+  'arms',
+  'cards',
+  'beasts',
+  'beast_out',
+]);
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isPlainRecord(value) {
@@ -46,14 +57,12 @@ function safeInteger(value, minimum = 0, maximum = Number.MAX_SAFE_INTEGER) {
   return Number.isSafeInteger(value) && value >= minimum && value <= maximum;
 }
 
-function reader() {
+// A gear item or modifier map can occur in multiple places in one snapshot.
+// Cache only own fields for this derivation, never across snapshots.
+function snapshotReader() {
   const cache = new WeakMap();
   return (source, key) => {
-    if (
-      source === null ||
-      (typeof source !== 'object' && typeof source !== 'function')
-    )
-      return NO_VALUE;
+    if (source === NO_VALUE) return NO_VALUE;
     let fields = cache.get(source);
     if (!fields) {
       fields = new Map();
@@ -80,7 +89,7 @@ function denseArray(read, value, normalize) {
   for (let index = 0; index < length; index += 1) {
     const item = read(value, index);
     if (item === NO_VALUE) return null;
-    const normalized = normalize(item, index);
+    const normalized = normalize(item);
     if (normalized === null) return null;
     result.push(normalized);
   }
@@ -100,7 +109,7 @@ function normalizeId(value) {
 
 function normalizeModObject(read, value) {
   if (!isPlainRecord(value)) return null;
-  const result = {};
+  const result = Object.create(null);
   for (const key of MOD_KEYS) {
     const amount = read(value, key);
     if (amount === NO_VALUE) continue;
@@ -127,19 +136,20 @@ function normalizeGear(read, value) {
   const quality = ownField(read, value, 'quality');
   if (
     (element !== undefined && !safeInteger(element, 0, 4)) ||
-    (quality !== undefined && !safeInteger(quality, 0, 10))
+    (quality !== undefined && !safeInteger(quality, 0, 4))
   )
     return null;
 
   const baseValue = read(value, 'base');
-  if (baseValue !== NO_VALUE && !isPlainRecord(baseValue)) return null;
   const base =
-    baseValue === NO_VALUE ? {} : normalizeModObject(read, baseValue);
+    baseValue === NO_VALUE ? undefined : normalizeModObject(read, baseValue);
   if (base === null) return null;
 
-  const affixes = readOptionalArray(read, value, 'affixes', (item) =>
-    normalizeAffix(read, item),
-  );
+  const rolls = read(value, 'affixes');
+  const affixes =
+    rolls === NO_VALUE || rolls === null
+      ? []
+      : denseArray(read, rolls, (item) => normalizeAffix(read, item));
   if (affixes === null) return null;
   return {
     id,
@@ -150,22 +160,18 @@ function normalizeGear(read, value) {
   };
 }
 
-function normalizeGearMap(read, value) {
+function normalizeMap(read, value, normalize) {
   if (!isPlainRecord(value)) return null;
   const keys = Object.keys(value);
   if (keys.length > MAX_LIST) return null;
-  const result = {};
+  const result = Object.create(null);
   for (const key of keys) {
     if (FORBIDDEN_KEYS.has(key)) return null;
-    const gear = normalizeGear(read, read(value, key));
-    if (gear === null) return null;
-    result[key] = gear;
+    const item = normalize(read(value, key));
+    if (item === null) return null;
+    result[key] = item;
   }
   return result;
-}
-
-function normalizeGearBag(read, value) {
-  return denseArray(read, value, (item) => normalizeGear(read, item));
 }
 
 function normalizeSets(read, value) {
@@ -176,8 +182,10 @@ function normalizeSets(read, value) {
     const pieces = ownField(read, item, 'pieces');
     if (
       (element !== undefined && !safeInteger(element, 0, 4)) ||
-      (count !== undefined && !safeInteger(count, 0)) ||
-      (pieces !== undefined && !safeInteger(pieces, 0))
+      (count !== undefined &&
+        !safeInteger(count, 0, BUILD_GUIDE_SLOTS.length)) ||
+      (pieces !== undefined &&
+        !safeInteger(pieces, 0, BUILD_GUIDE_SLOTS.length))
     )
       return null;
     return {
@@ -186,20 +194,6 @@ function normalizeSets(read, value) {
       pieces: pieces === undefined ? 0 : pieces,
     };
   });
-}
-
-function normalizeLevels(read, value) {
-  if (!isPlainRecord(value)) return null;
-  const keys = Object.keys(value);
-  if (keys.length > MAX_LIST) return null;
-  const result = {};
-  for (const key of keys) {
-    if (FORBIDDEN_KEYS.has(key)) return null;
-    const level = read(value, key);
-    if (!safeInteger(level, 0)) return null;
-    result[key] = level;
-  }
-  return result;
 }
 
 function normalizeCards(read, value) {
@@ -214,7 +208,7 @@ function normalizeCards(read, value) {
 function normalizeBeast(read, value) {
   if (!isPlainRecord(value)) return null;
   const id = read(value, 'id');
-  if (!safeInteger(id, 0)) return null;
+  if (!safeInteger(id, 1)) return null;
   const kind = read(value, 'kind');
   if (kind !== NO_VALUE && typeof kind !== 'string') return null;
   const hatch = read(value, 'hatch');
@@ -223,9 +217,9 @@ function normalizeBeast(read, value) {
   const bond = read(value, 'bond');
   if (
     (hatch !== NO_VALUE && !safeInteger(hatch, 0)) ||
-    (stage !== NO_VALUE && !safeInteger(stage, 0)) ||
-    (awaken !== NO_VALUE && !safeInteger(awaken, 0)) ||
-    (bond !== NO_VALUE && !safeInteger(bond, 0))
+    (stage !== NO_VALUE && !safeInteger(stage, 0, 2)) ||
+    (awaken !== NO_VALUE && !safeInteger(awaken, 0, 3)) ||
+    (bond !== NO_VALUE && !safeInteger(bond, 0, 100))
   )
     return null;
   return {
@@ -255,68 +249,73 @@ function normalizeLoadout(read, hero) {
 }
 
 function normalizeHero(read, hero) {
-  if (!isPlainRecord(hero)) return null;
+  if (
+    !isPlainRecord(hero) ||
+    !HERO_FIELDS.some((key) => Object.hasOwn(hero, key))
+  )
+    return null;
 
   const summary = read(hero, 'equip_summary');
   if (summary !== NO_VALUE && !isPlainRecord(summary)) return null;
-  const equipped = summary === NO_VALUE ? NO_VALUE : read(summary, 'equipped');
-  if (equipped !== NO_VALUE && !isPlainRecord(equipped)) return null;
-  const equippedMap =
-    equipped === NO_VALUE ? null : normalizeGearMap(read, equipped);
-  if (equippedMap === null && equipped !== NO_VALUE) return null;
+  const worn = read(summary, 'equipped');
+  const equipped =
+    worn === NO_VALUE
+      ? {}
+      : normalizeMap(read, worn, (gear) => normalizeGear(read, gear));
+  if (equipped === null) return null;
 
-  const gearBagValue = read(hero, 'gear_bag');
-  const gearBag =
-    gearBagValue === NO_VALUE ? [] : normalizeGearBag(read, gearBagValue);
-  if (gearBag === null) return null;
-  const equipValue = read(hero, 'equip');
-  if (equipValue !== NO_VALUE && !isPlainRecord(equipValue)) return null;
-  const equip = equipValue === NO_VALUE ? {} : normalizeIdMap(read, equipValue);
-  if (equip === null) return null;
+  // Match getBuildProfile: a populated summary wins over the inventory.
+  let gearBag = [];
+  let equip = {};
+  if (Object.keys(equipped).length === 0) {
+    const ids = read(hero, 'equip');
+    equip = ids === NO_VALUE ? {} : normalizeMap(read, ids, normalizeId);
+    if (equip === null) return null;
+    gearBag = readOptionalArray(read, hero, 'gear_bag', (gear) =>
+      normalizeGear(read, gear),
+    );
+    if (gearBag === null) return null;
+  }
 
+  // An explicit empty total overrides all rolls. Missing totals leave gear bonuses intact.
+  const totals = read(summary, 'total_mods');
   const totalMods =
-    summary === NO_VALUE ? NO_VALUE : read(summary, 'total_mods');
-  if (totalMods !== NO_VALUE && normalizeModObject(read, totalMods) === null)
-    return null;
-  const sets = summary === NO_VALUE ? NO_VALUE : read(summary, 'sets');
+    totals === NO_VALUE ? undefined : normalizeModObject(read, totals);
+  if (totalMods === null) return null;
+  const sets = read(summary, 'sets');
   const normalizedSets = sets === NO_VALUE ? [] : normalizeSets(read, sets);
   if (normalizedSets === null) return null;
 
-  const summaryLevels = read(hero, 'meridian_summary');
-  if (summaryLevels !== NO_VALUE && !isPlainRecord(summaryLevels)) return null;
-  const levelsValue =
-    summaryLevels === NO_VALUE ? NO_VALUE : read(summaryLevels, 'levels');
-  const meridiansValue = read(hero, 'meridians');
-  const levelsSource =
-    levelsValue !== NO_VALUE && levelsValue !== undefined
-      ? levelsValue
-      : meridiansValue === NO_VALUE
-        ? {}
-        : meridiansValue;
-  const meridians = normalizeLevels(read, levelsSource);
+  const meridianSummary = read(hero, 'meridian_summary');
+  if (meridianSummary !== NO_VALUE && !isPlainRecord(meridianSummary))
+    return null;
+  const levels = read(meridianSummary, 'levels');
+  const source =
+    levels === NO_VALUE || levels === undefined
+      ? read(hero, 'meridians')
+      : levels;
+  const meridians =
+    source === NO_VALUE
+      ? {}
+      : normalizeMap(read, source, (level) =>
+          safeInteger(level) ? level : null,
+        );
   if (meridians === null) return null;
 
   const cardsValue = read(hero, 'cards');
   const cards = cardsValue === NO_VALUE ? [] : normalizeCards(read, cardsValue);
   if (cards === null) return null;
-  const beastsValue = read(hero, 'beasts');
-  const beasts =
-    beastsValue === NO_VALUE
-      ? []
-      : denseArray(read, beastsValue, (item) => normalizeBeast(read, item));
+  const beasts = readOptionalArray(read, hero, 'beasts', (beast) =>
+    normalizeBeast(read, beast),
+  );
   if (beasts === null) return null;
   const beastOut = read(hero, 'beast_out');
-  if (beastOut !== NO_VALUE && !safeInteger(beastOut, 0)) return null;
+  if (beastOut !== NO_VALUE && !safeInteger(beastOut)) return null;
   const loadout = normalizeLoadout(read, hero);
   if (loadout === null) return null;
 
-  const normalized = {
-    equip_summary: {
-      equipped: equippedMap ?? {},
-      total_mods:
-        totalMods === NO_VALUE ? {} : normalizeModObject(read, totalMods),
-      sets: normalizedSets,
-    },
+  return {
+    equip_summary: { equipped, total_mods: totalMods, sets: normalizedSets },
     gear_bag: gearBag,
     equip,
     meridian_summary: { levels: meridians },
@@ -325,21 +324,6 @@ function normalizeHero(read, hero) {
     beast_out: beastOut === NO_VALUE ? 0 : beastOut,
     arms: { loadout },
   };
-  return normalized;
-}
-
-function normalizeIdMap(read, value) {
-  if (!isPlainRecord(value)) return null;
-  const keys = Object.keys(value);
-  if (keys.length > MAX_LIST) return null;
-  const result = {};
-  for (const key of keys) {
-    if (FORBIDDEN_KEYS.has(key)) return null;
-    const id = read(value, key);
-    if (normalizeId(id) === null) return null;
-    result[key] = id;
-  }
-  return result;
 }
 
 function checkView(check) {
@@ -352,11 +336,7 @@ function checkView(check) {
     missing: Math.max(0, check.target - check.current),
     weight: check.weight,
     met: check.met,
-    suggestionParams: {
-      missing: Math.max(1, check.target - check.current),
-      current: check.current,
-      target: check.target,
-    },
+    suggestionParams: check.suggestionParams,
   };
 }
 
@@ -370,45 +350,29 @@ function freeze(value) {
 
 export function deriveBuildGuideAdvisor(snapshot) {
   try {
-    const read = reader();
     if (!isPlainRecord(snapshot)) return null;
+    const read = snapshotReader();
     const nestedHero = read(snapshot, 'hero');
-    const hero = nestedHero === NO_VALUE ? snapshot : nestedHero;
-    const knownFields = [
-      'equip_summary',
-      'gear_bag',
-      'equip',
-      'meridian_summary',
-      'meridians',
-      'arms',
-      'cards',
-      'beasts',
-      'beast_out',
-    ];
-    if (
-      !isPlainRecord(hero) ||
-      !knownFields.some((key) => read(hero, key) !== NO_VALUE)
-    )
-      return null;
-    const normalized = normalizeHero(read, hero);
+    const normalized = normalizeHero(
+      read,
+      nestedHero === NO_VALUE ? snapshot : nestedHero,
+    );
     if (normalized === null) return null;
 
     const evaluations = evaluateBuildArchetypes(normalized);
+    // Multiple individually safe rolls can still produce an unsafe total.
     if (
-      !Array.isArray(evaluations) ||
-      evaluations.length !== BUILD_GUIDE_RULES.length
+      evaluations.some((row) =>
+        row.checks.some((check) => !safeInteger(check.current)),
+      )
     )
       return null;
     const archetypes = evaluations.map((evaluation) => {
-      const checks = evaluation.checks.map(checkView);
-      const shortfalls = checks
-        .map((check, index) => ({ check, index }))
-        .filter(({ check }) => !check.met)
-        .sort(
-          (left, right) =>
-            right.check.weight - left.check.weight || left.index - right.index,
-        )
-        .map(({ check }, index) => ({ ...check, priority: index + 1 }));
+      // Stable sorting preserves the guide's rule order for equal weights.
+      const shortfalls = evaluation.checks
+        .filter((check) => !check.met)
+        .sort((left, right) => right.weight - left.weight)
+        .map((check, index) => ({ ...checkView(check), priority: index + 1 }));
       return {
         id: evaluation.id,
         titleKey: evaluation.titleKey,
@@ -417,7 +381,7 @@ export function deriveBuildGuideAdvisor(snapshot) {
         recommended: evaluation.recommended,
         shortfalls,
         gaps: shortfalls.slice(0, 3),
-        completed: checks.filter((check) => check.met),
+        completed: evaluation.completed.map(checkView),
       };
     });
     const recommended = archetypes.find((item) => item.recommended);

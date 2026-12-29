@@ -623,6 +623,7 @@ test.each([
           name === 'tribulation_advisor' ||
           name === 'dao_title_advisor' ||
           name === 'tower_intel_advisor' ||
+          name === 'build_guide_advisor' ||
           name === 'rift_history_advisor' ||
           name === 'rift_codex_advisor' ||
           name === 'forge_codex_advisor' ||
@@ -677,6 +678,7 @@ test.each([
     if (['rift_codex', 'rift_codex_advisor', 'abyss_advisor', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
+    if (name === 'build_guide_advisor') expect(stylesheet).toStartWith(header);
     if (name === 'codex_overview_advisor') {
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
@@ -698,6 +700,7 @@ test.each([
       name === 'meditation_advisor' ||
       name === 'rift_codex' ||
       name === 'rift_codex_advisor' ||
+      name === 'build_guide_advisor' ||
       name === 'abyss_advisor' ||
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
@@ -1443,6 +1446,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/useDailySeal.js',
     'wendao/dailyPuzzleApi.js',
     'wendao/doufa/BuildGuidePanel.jsx',
+    'wendao/doufa/BuildGuideAdvisorPanel.jsx',
+    'wendao/doufa/build_guide_advisor.js',
+    'wendao/doufa/build_guide_advisor.test.jsx',
     'wendao/doufa/BeastSynergyGuide.jsx',
     'wendao/doufa/beast_synergy.js',
     'wendao/doufa/BeastSynergyAdvisorPanel.jsx',
@@ -1877,6 +1883,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/doufa/rift_history_advisor.js',
     'wendao/doufa/RiftCodexAdvisorPanel.jsx',
     'wendao/doufa/rift_codex_advisor.js',
+    'wendao/doufa/BuildGuideAdvisorPanel.jsx',
+    'wendao/doufa/build_guide_advisor.js',
     'wendao/RankingsAdvisorPanel.jsx',
     'wendao/rankings_advisor.js',
     'wendao/journey/TribulationAdvisorPanel.jsx',

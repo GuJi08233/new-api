@@ -6700,6 +6700,8 @@ test('R34-GJ 流派顾问折叠零读取零派生，心跳不重绘，展开后�
   const clock = testClock();
   const render = spyOn(BuildGuideAdvisorPanel, 'type');
   const derive = spyOn(buildGuideAdvisor, 'deriveBuildGuideAdvisor');
+  const read = mock(() => ({ chong: 2 }));
+  const input = Object.defineProperty({ ...hero }, 'meridians', { get: read });
   function Parent({ snapshot }) {
     const now = useWendaoNow();
     return (
@@ -6719,7 +6721,7 @@ test('R34-GJ 流派顾问折叠零读取零派生，心跳不重绘，展开后�
   let tree;
   try {
     act(() => {
-      tree = create(page(hero));
+      tree = create(page(input));
     });
     const toggle = tree.root.findByProps({
       'data-testid': 'build-guide-advisor-toggle',
@@ -6728,8 +6730,10 @@ test('R34-GJ 流派顾问折叠零读取零派生，心跳不重绘，展开后�
     clock.tick();
     expect(render).not.toHaveBeenCalled();
     expect(derive).not.toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
     act(() => toggle.props.onClick());
     expect(derive).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
     const report = tree.root.findByProps({
       'data-testid': 'build-guide-advisor-report',
     });
@@ -6739,11 +6743,19 @@ test('R34-GJ 流派顾问折叠零读取零派生，心跳不重绘，展开后�
     expect(render).not.toHaveBeenCalled();
     expect(derive).toHaveBeenCalledTimes(1);
     expect(report.props).toBe(initial);
-    act(() => tree.update(page({ ...hero, meridians: { chong: 2 } })));
-    expect(derive).toHaveBeenCalledTimes(2);
     act(() => toggle.props.onClick());
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
     act(() => tree.update(page(hero)));
     expect(derive).toHaveBeenCalledTimes(2);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(input)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(1);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(read).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

@@ -23,7 +23,6 @@ For commercial licensing, please contact support@quantumnous.com
   min-width: 0;
   min-height: 44px;
   max-width: 100%;
-  margin-top: 10px;
   border: 1px solid var(--wd-line-2);
   border-radius: 8px;
   background: var(--wd-paper);
@@ -119,6 +118,7 @@ For commercial licensing, please contact support@quantumnous.com
 .wd-build-guide-advisor-row-head small,
 .wd-build-guide-advisor-columns small {
   color: var(--wd-ink-2);
+  font-size: 12px;
 }
 
 .wd-build-guide-advisor-row-head b {
@@ -139,10 +139,16 @@ For commercial licensing, please contact support@quantumnous.com
   font-size: 12px;
 }
 
-.wd-build-guide-advisor-columns ol,
+.wd-build-guide-advisor-columns ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .wd-build-guide-advisor-columns ul {
   margin: 0;
-  padding-inline-start: 20px;
+  padding-inline-start: 16px;
+  list-style: disc;
 }
 
 .wd-build-guide-advisor-columns li {
@@ -160,12 +166,14 @@ For commercial licensing, please contact support@quantumnous.com
   color: var(--wd-ink-2);
 }
 
-@container (min-width: 620px) {
-  .wd-build-guide-advisor-list {
+@container (min-width: 440px) {
+  .wd-build-guide-advisor-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  .wd-build-guide-advisor-columns {
+@container (min-width: 900px) {
+  .wd-build-guide-advisor-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
