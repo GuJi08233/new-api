@@ -617,3 +617,37 @@ test('数织请求编号与实际格子共用提交时的值', () => {
     expect(runeNonogramPuzzle.request(day, draft)).toBeNull();
   }
 });
+
+test('昨日回执跨日保留时只让加载提示接续棋盘焦点', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(
+    Date.parse(tomorrow.day + 'T23:59:50Z'),
+  );
+  const doc = new EventTarget();
+  override('document', doc);
+  const pending = Promise.withResolvers();
+  const get = mock(() => pending.promise).mockResolvedValueOnce({
+    data: tomorrow,
+  });
+  const body = {};
+  const ownerDocument = { body, activeElement: body };
+  const receipt = { ownerDocument, focus: mock() };
+  const waiting = { ownerDocument, focus: mock() };
+  renderCard({ get }, undefined, ({ props }) => {
+    if (props.className !== 'sc-rune-session') return null;
+    return {
+      contains: () => false,
+      querySelector: (selector) => {
+        if (selector !== '[data-recover]') return null;
+        if (all('loading').length) return waiting;
+        return find('receipt').props['data-recover'] ? receipt : null;
+      },
+    };
+  });
+  await toggle();
+  find('session').props.onFocusCapture({ target: { ownerDocument } });
+  clock.mockReturnValue(Date.parse('2026-12-31T00:00:01Z'));
+  await act(async () => doc.dispatchEvent(new Event('visibilitychange')));
+  expect(find('receipt').children[0]).toContain(day + ' UTC');
+  expect(receipt.focus).not.toHaveBeenCalled();
+  expect(waiting.focus).toHaveBeenCalledTimes(1);
+});

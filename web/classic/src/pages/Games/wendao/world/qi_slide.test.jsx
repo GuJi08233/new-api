@@ -686,3 +686,33 @@ test('提交失败的异常响应属性不可读时仍只通过 GET 核实实收
   expect(onRefresh).toHaveBeenCalledTimes(1);
   expect(find('receipt').children[0]).toContain(day + ' UTC');
 });
+
+test('跨日读盘时保留历史战报，焦点只交给加载提示', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(
+    Date.parse(tomorrow.day + 'T23:59:50Z'),
+  );
+  const doc = new EventTarget();
+  override('document', doc);
+  const pending = Promise.withResolvers();
+  const get = mock(() => pending.promise).mockResolvedValueOnce({
+    data: tomorrow,
+  });
+  const body = {};
+  const ownerDocument = { body, activeElement: body };
+  const receipt = { ownerDocument, focus: mock() };
+  const waiting = { ownerDocument, focus: mock() };
+  renderCard({ get }, undefined, ({ type, props }) => {
+    if (props.role === 'status' && props.tabIndex === -1)
+      return type === 'p' ? waiting : receipt;
+    return null;
+  });
+  await toggle();
+  find('session').props.onFocusCapture({
+    target: { ownerDocument, isConnected: false },
+  });
+  clock.mockReturnValue(Date.parse('2026-12-31T00:00:01Z'));
+  await act(async () => doc.dispatchEvent(new Event('visibilitychange')));
+  expect(find('receipt').children[0]).toContain(day + ' UTC');
+  expect(receipt.focus).not.toHaveBeenCalled();
+  expect(waiting.focus).toHaveBeenCalledTimes(1);
+});

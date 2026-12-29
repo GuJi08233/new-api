@@ -220,10 +220,12 @@ function QiSlideSession(props) {
     const button = submitted ?? focused.current;
     if (!button) return;
     const { body, activeElement } = button.ownerDocument;
-    // UTC rollover may remove the board before the next GET settles.
-    if (!expired && (loading || props.busy || (!view && !error))) {
+    // At rollover the seal can show yesterday's receipt before GET starts.
+    // It is historical context, not the result of the pending submission.
+    const awaitingBoard = !view || view === props.confirmed.current?.history;
+    if (!expired && (loading || props.busy || (awaitingBoard && !error))) {
       if (
-        !view &&
+        awaitingBoard &&
         loading &&
         waiting.current &&
         activeElement === body &&
@@ -253,7 +255,7 @@ function QiSlideSession(props) {
       focused.current = next;
       next.focus();
     }
-  }, [loading, expired, view, error, props.busy]);
+  }, [loading, expired, view, error, props.busy, props.confirmed]);
 
   if (expired)
     return (

@@ -243,14 +243,15 @@ function RuneNonogramSession(props) {
       return;
     }
     if (root.contains(target) && !target.disabled) return;
+    // 换日时会先显示昨日战报，等加载提示挂载后再接续焦点。
+    if (!loading && !error && view === props.confirmed.current?.history) return;
     const next =
       root.querySelector('[data-recover]') ??
       root.querySelector('[data-cell][tabindex="0"]');
-    // 换日时旧盘可能先卸载，等加载提示或新盘挂载后再接续焦点。
     if (!next) return;
     lastFocus.current = next;
     next.focus();
-  }, [loading, expired, view, error, props.busy]);
+  }, [loading, expired, view, error, props.busy, props.confirmed]);
 
   const report = view?.done ? view : view?.history;
   return (
