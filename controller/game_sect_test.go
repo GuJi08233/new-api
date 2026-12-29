@@ -34,7 +34,7 @@ func sectView(t *testing.T, player *gamePlayer, body map[string]any) map[string]
 // 储物处的保留里面的资源、丹药与道具。
 func foundTestSect(t *testing.T, player *gamePlayer) {
 	t.Helper()
-	now := common.GetTimestamp()
+	now := wendaoNow().Unix()
 	_, err := model.UpdateGameSave(player.user.Id, wendao.SaveKey, func(data string) (string, error) {
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if save.Sect != nil && save.Sect.IsFounded() {
