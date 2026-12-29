@@ -233,7 +233,7 @@ func parseSave(data string) (*Save, error) {
 			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
 			if strings.Contains(data, "tribulation_ward") || hasTowerSealKey(data) || hasArrayAlignKey(data) ||
 				hasDailySealKey(data, "bell_chime") || hasDailySealKey(data, "sword_stance") || hasDailySealKey(data, "four_palace") || hasDailySealKey(data, "yin_yang_flip") || hasDailySealKey(data, "jade_sort") || hasDailySealKey(data, "qi_slide") || hasDailySealKey(data, "pill_balance") ||
-				hasDailySealKey(data, "rune_nonogram") {
+				hasDailySealKey(data, "rune_nonogram") || hasDailySealKey(data, "lantern_hall") {
 				return nil, ErrStaleState
 			}
 			var fieldErr *json.UnmarshalTypeError

@@ -30,6 +30,7 @@ import (
 
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/wendao"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -170,6 +171,26 @@ func TestLanternHallConcurrentSettlement(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLanternHallCorruptReceiptReturnsStaleState(t *testing.T) {
+	t.Setenv("WENDAO_LANTERN_HALL_PREVIOUS_KEYS", "")
+	p := newRelicPlayer(t)
+	view := p.ok(http.MethodGet, lanternHallPath, nil)
+	body := map[string]any{"request_id": "solve", "expected_day": relicUTC, "grid": solvePublicLanternHall(t, view)}
+	p.ok(http.MethodPost, lanternHallPath, body)
+	raw, err := model.GetGameSave(p.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	bad := strings.Replace(raw, `"initial":[`, `"initial":[1e999,`, 1)
+	require.NotEqual(t, raw, bad)
+	_, err = model.UpdateGameSave(p.user.Id, wendao.SaveKey, func(string) (string, error) { return bad, nil })
+	require.NoError(t, err)
+	want := map[string]any{"success": false, "message": i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState)}
+	assert.Equal(t, want, p.call(http.MethodGet, lanternHallPath, nil))
+	assert.Equal(t, want, p.call(http.MethodPost, lanternHallPath+"/solve", body))
+	after, err := model.GetGameSave(p.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, bad, after)
 }
 
 func TestLanternHallStrictJSON(t *testing.T) {
