@@ -585,6 +585,19 @@ func TestDailySealSaveKeys(t *testing.T) {
 				assert.ErrorIs(t, err, ErrStaleState, raw)
 				assert.Nil(t, save, raw)
 			}
+			// 转义下划线后仍是规范键名，显式 null 不能当作未写入的进度或收据。
+			escaped := strings.ReplaceAll(name, "_", `\u005f`)
+			for _, format := range []string{
+				progress,
+				`{"schema":23,"%s_archive":null}`,
+				`{"schema":23,"receipts":[{"%s":null}]}`,
+				`{"schema":23,"garden_brew_archive":[{"%s":null}]}`,
+			} {
+				raw := fmt.Sprintf(format, escaped)
+				save, err := ParseSave(raw)
+				assert.ErrorIs(t, err, ErrStaleState, raw)
+				assert.Nil(t, save, raw)
+			}
 		})
 	}
 }
@@ -596,6 +609,10 @@ func TestDailySealEscapedAndUnrelatedKeys(t *testing.T) {
 		`{"schema":23,"hero":{"ſtele_cipher_ſeed":1e999}}`,
 		`{"schema":23,"receipts":[{"market_appraise":null,"marKet_appraise":null}]}`,
 		`{"schema":23,"vein_breath_archive":null}`,
+		`{"schema":23,"hero":{"stele_cipher_solves":2,"stele_cipher_solves":null}}`,
+		`{"schema":23,"receipts":[{"arena_drill_digest":null}]}`,
+		`{"schema":23,"receipts":[{"meridian_flow_events":null}]}`,
+		`{"schema":23,"receipts":[{"vein_breath_mac":null}]}`,
 	} {
 		save, err := ParseSave(raw)
 		require.ErrorIs(t, err, ErrStaleState, raw)

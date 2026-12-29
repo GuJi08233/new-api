@@ -133,11 +133,17 @@ func hasDailySealKey(data, name string) bool {
 // 解码后的指针清空，也要拒绝非规范拼写并按原始信封校验对应玩法。
 func collectDailySealKeys(data string, found map[string]bool) bool {
 	valid := true
-	check := func(key, _ gjson.Result) bool {
+	check := func(key, value gjson.Result) bool {
 		if !strings.Contains(key.Str, "_") {
 			return true
 		}
 		if game := dailySealFields[key.Str]; game != "" {
+			// 每日字段未写入时由 omitempty 省略。显式 null 会被解码成缺省值，
+			// 早期玩法没有统一的信封校验，必须在这里区分这两种情况。
+			if value.Type == gjson.Null {
+				valid = false
+				return false
+			}
 			found[game] = true
 			return true
 		}
