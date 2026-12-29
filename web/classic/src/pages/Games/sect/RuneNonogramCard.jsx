@@ -239,8 +239,10 @@ function RuneNonogramSession(props) {
     const next =
       root.querySelector('[data-recover]') ??
       root.querySelector('[data-cell][tabindex="0"]');
+    // 换日时旧盘可能先卸载，等加载提示或新盘挂载后再接续焦点。
+    if (!next) return;
     lastFocus.current = next;
-    next?.focus();
+    next.focus();
   }, [loading, expired, view, error, props.busy]);
 
   const report = view?.done ? view : view?.history;

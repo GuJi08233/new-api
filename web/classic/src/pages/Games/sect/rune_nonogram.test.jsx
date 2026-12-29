@@ -404,6 +404,44 @@ test.each([
   },
 );
 
+test('没有昨日战报时，UTC 换日将焦点从旧棋盘接到加载提示和新棋盘', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
+  const doc = new EventTarget();
+  override('document', doc);
+  const request = Promise.withResolvers();
+  const get = mock(() => request.promise).mockResolvedValueOnce({
+    data: start,
+  });
+  const body = {};
+  const ownerDocument = { body, activeElement: body };
+  const waiting = { ownerDocument, focus: mock() };
+  const firstCell = { ownerDocument, focus: mock() };
+  renderCard({ get }, undefined, ({ props }) => {
+    if (props.className !== 'sc-rune-session') return null;
+    return {
+      contains: () => false,
+      querySelector: (selector) => {
+        if (selector === '[data-recover]')
+          return all('loading').length ? waiting : null;
+        return cells().length ? firstCell : null;
+      },
+    };
+  });
+  await toggle();
+  find('session').props.onFocusCapture({ target: { ownerDocument } });
+  clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
+  act(() => {
+    doc.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(cells()).toHaveLength(0);
+  expect(waiting.focus).toHaveBeenCalledTimes(1);
+  await act(async () =>
+    request.resolve({ data: { ...start, day: tomorrow.day } }),
+  );
+  expect(cells()).toHaveLength(16);
+  expect(firstCell.focus).toHaveBeenCalledTimes(1);
+});
+
 test('旧 GET 的 401 先于午夜定时器到达，拒绝过期盘面，当日 401 仍然失效', async () => {
   clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
   const request = Promise.withResolvers();
