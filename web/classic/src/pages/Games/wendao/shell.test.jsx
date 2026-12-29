@@ -1628,6 +1628,82 @@ describe('WendaoPhoneShell、TopHud、ContextStrip、BottomDock 与 PhoneSheet �
     ).toBe(true);
   });
 
+  test('游艺录前往三张主区域卡片，等目标挂载后滚动一次并清除跳转', async () => {
+    let store;
+    function Probe() {
+      store = useWendao();
+      return null;
+    }
+    const components = { journey: Probe, cave: Probe, sect: Probe };
+    const peak = { scrollIntoView: mock() };
+    const rune = { scrollIntoView: mock() };
+    const lotus = { scrollIntoView: mock() };
+    const panels = {
+      'wendao-panel-journey': { 'jn-peak': [peak] },
+      'wendao-panel-cave': { 'cv-rune-sum': [rune] },
+      'wendao-panel-sect': {},
+    };
+    let onMount;
+    globalThis.MutationObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe() {
+        onMount = this.callback;
+      }
+      disconnect() {
+        onMount = null;
+      }
+    };
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <WendaoStoreProvider>
+              <WendaoPhoneShell>
+                <KeepAliveStage components={components} />
+              </WendaoPhoneShell>
+            </WendaoStoreProvider>
+          </MemoryRouter>
+        </I18nextProvider>,
+        {
+          createNodeMock: ({ props }) => {
+            const cards = panels[props['data-testid']];
+            if (!cards) return null;
+            return { getElementsByClassName: (name) => cards[name] || [] };
+          },
+        },
+      );
+    });
+    const trigger = rendered.root.findByProps({
+      'data-testid': 'wendao-hud-daily-games',
+    });
+    for (const [id, part, card] of [
+      ['peak_sight', 'journey', peak],
+      ['rune_sum', 'cave', rune],
+      ['lotus_balance', 'sect', lotus],
+    ]) {
+      act(() => trigger.props.onClick());
+      const item = rendered.root.findByProps({ 'data-game': id });
+      act(() => item.findByType('button').props.onClick());
+      expect(trigger.props['aria-expanded']).toBe(false);
+      expect(store.part).toBe(part);
+      if (id === 'lotus_balance') {
+        expect(store.focus).toMatchObject({
+          tab: 'garden',
+          anchor: 'sc-lotus',
+        });
+        expect(card.scrollIntoView).not.toHaveBeenCalled();
+        panels['wendao-panel-sect']['sc-lotus'] = [lotus];
+        act(() => onMount());
+        expect(onMount).toBeNull();
+      }
+      expect(card.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(card.scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+      expect(store.focus).toBeNull();
+    }
+  });
+
   test('CaveStage 领取灵光带上请求编号，回写后收起卡片并提示收获', async () => {
     const ctx = makeContext({ part: 'cave', notify: mock() });
     ctx.info.journey.cave = { rooms: [] };

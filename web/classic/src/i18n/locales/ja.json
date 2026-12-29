@@ -24328,6 +24328,9 @@
     "games.wendao.peakSight.refresh": "再読み込み",
     "games.wendao.peakSight.full": "修為の空きが 10 未満です。突破してから再読み込みしてください。",
     "games.wendao.peakSight.won": "{{day}} UTC · 峰々を望むクリア、修為 +{{exp}}",
-    "games.wendao.peakSight.total": "クリア回数 {{n}} 回"
+    "games.wendao.peakSight.total": "クリア回数 {{n}} 回",
+    "games.wendao.dailyGamesHub.lotus_balance": "各行と各列に陰（0）と陽（1）を二つずつ置きます。同じ印の三連続や、行どうし・列どうしの重複は避けましょう。",
+    "games.wendao.dailyGamesHub.rune_sum": "各行と各列に 1〜4 を一度ずつ入れ、枠ごとの和（+）や差の絶対値（−）を隅の数に合わせます。＝のマスは固定です。",
+    "games.wendao.dailyGamesHub.peak_sight": "各行と各列に高さ 1〜4 の峰を一つずつ置き、見える峰の数を端の数字に合わせます。高い峰は後ろの低い峰を隠します。"
   }
 }

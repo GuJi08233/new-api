@@ -48,7 +48,7 @@ function snapshot(hero = {}, sect = {}) {
   };
 }
 
-test('27 张卡片逐项对应 dailyReceiptArchives、收据 JSON 字段、实际板块、标题与舞台锚点', () => {
+test('30/30 张卡片逐项对应 dailyReceiptArchives、收据 JSON 字段、板块、标题和锚点', () => {
   const go = readFileSync(
     new URL('../../../../../../pkg/wendao/receipt.go', import.meta.url),
     'utf8',
@@ -57,17 +57,20 @@ test('27 张卡片逐项对应 dailyReceiptArchives、收据 JSON 字段、实�
     /func \(s \*Save\) dailyReceiptArchives\(\)[\s\S]*?\n}/,
   )[0];
   const receipts = go.match(/type Receipt struct \{[\s\S]*?\n}/)[0];
-  const names = [...archive.matchAll(/&s\.(\w+)Archive/g)]
-    .map(([, name]) => name)
-    .filter((name) => !['LotusBalance', 'PeakSight', 'RuneSum'].includes(name));
-  expect(names).toHaveLength(27);
-  expect(new Set(names).size).toBe(27);
-  expect(dailyGames).toHaveLength(27);
+  const names = [...archive.matchAll(/&s\.(\w+)Archive/g)].map(
+    ([, name]) => name,
+  );
+  expect(names).toHaveLength(30);
+  expect(new Set(names).size).toBe(30);
+  expect(dailyGames).toHaveLength(30);
+  const receiptIds = new Set();
   for (const name of names) {
     const field = receipts
       .split('\n')
       .find((line) => line.trim().startsWith(name + ' '));
-    const id = field.match(/json:"(\w+),omitempty"/)[1];
+    const id = field?.match(/json:"(\w+),omitempty"/)?.[1];
+    expect(id, name).toBeDefined();
+    receiptIds.add(id);
     const entry = dailyGames.find((game) => game.id === id);
     expect(entry, name).toBeDefined();
     const folder = entry.section === 'sect' ? '../sect' : entry.section;
@@ -79,6 +82,8 @@ test('27 张卡片逐项对应 dailyReceiptArchives、收据 JSON 字段、实�
     const anchor = entry.target.anchor ?? entry.target.sheetAnchor;
     expect(card, name).toContain(`className='${anchor}'`);
   }
+  expect(receiptIds.size).toBe(30);
+  expect(dailyGames.map(({ id }) => id).sort()).toEqual([...receiptIds].sort());
 });
 
 test('仅八项公开日盘可核实，未解出也可能已结算，累计印记与独立盘不计入进度', () => {
@@ -93,11 +98,14 @@ test('仅八项公开日盘可核实，未解出也可能已结算，累计印�
       beast_lure_marks: { solves: 12 },
       heart_lamp: { solves: 6 },
       jade_sort: board,
+      rune_sum: board,
+      peak_sight: pending,
     },
     {
       market_appraise: pending,
       garden_brew: board,
       arena_drill: pending,
+      lotus_balance: board,
     },
   );
   const { games, known, completed } = deriveDailyGamesHub(state, today);
@@ -120,7 +128,7 @@ test('仅八项公开日盘可核实，未解出也可能已结算，累计印�
     'realm_compass',
     'relic_dig',
   ]);
-  expect(ids('unknown')).toHaveLength(19);
+  expect(ids('unknown')).toHaveLength(22);
 });
 
 test('缺省、非法日历、过期、回拨、未加载与异常布尔值均不得冒充今日进度', () => {
@@ -454,7 +462,7 @@ test('没有共享时钟时不执行外壳的 now 访问器，也不沿用日盘
   click(trigger());
   expect(readNow).not.toHaveBeenCalled();
   expect(body()).toContain('今日进度数据暂缺');
-  expect(body()).toContain('共 27 项 · 27 项待查看');
+  expect(body()).toContain('共 30 项 · 30 项待查看');
 });
 
 test('无快照时完整展示五个板块和 UTC 说明，不将待查看混入未完成', () => {
@@ -462,18 +470,18 @@ test('无快照时完整展示五个板块和 UTC 说明，不将待查看混入
   expect(cards()).toHaveLength(0);
   click(trigger());
   expect(body()).toContain('今日进度数据暂缺');
-  expect(body()).toContain('共 27 项 · 27 项待查看');
+  expect(body()).toContain('共 30 项 · 30 项待查看');
   expect(body()).toContain('UTC 00:00');
   expect(body()).toContain('仅发修仙资源，零游戏币');
-  expect(body()).not.toMatch(/0\s*\/\s*27/);
+  expect(body()).not.toMatch(/0\s*\/\s*30/);
   expect(cards()[0].findByType('button').props.disabled).toBe(true);
   for (const [section, n] of Object.entries({
     world: 7,
-    cave: 8,
-    sect: 6,
-    journey: 5,
+    cave: 9,
+    sect: 7,
+    journey: 6,
     doufa: 1,
-    all: 27,
+    all: 30,
   })) {
     click(label(section));
     expect(cards()).toHaveLength(n);
@@ -491,14 +499,16 @@ test('无快照时完整展示五个板块和 UTC 说明，不将待查看混入
 });
 
 test('两个筛选取交集，顶部全局进度独立于筛选，关闭和重新打开重置筛选', () => {
-  renderHub(
-    snapshot({
-      star_observatory: board,
-      stele_cipher: pending,
-      relic_dig: pending,
-    }),
-  );
+  const verified = {
+    star_observatory: board,
+    stele_cipher: pending,
+    relic_dig: pending,
+  };
+  renderHub(snapshot(verified));
   click(trigger());
+  const total = cards().length;
+  const unknown = total - Object.keys(verified).length;
+  expect(total).toBe(30);
   click(label('pendingOnly'));
   expect(cards().map((card) => card.props['data-game'])).toEqual([
     'stele_cipher',
@@ -508,11 +518,11 @@ test('两个筛选取交集，顶部全局进度独立于筛选，关闭和重�
   expect(cards()).toHaveLength(1);
   expect(cards()[0].props['data-game']).toBe('stele_cipher');
   expect(body()).toContain('今日已完成 1 项，已核实 3 项');
-  expect(body()).toContain('24 项待查看');
+  expect(body()).toContain(`共 ${total} 项 · ${unknown} 项待查看`);
   click(tree.root.findByProps({ 'data-testid': 'wendao-sheet-close' }));
   expect(trigger().props['aria-expanded']).toBe(false);
   click(trigger());
-  expect(cards()).toHaveLength(27);
+  expect(cards()).toHaveLength(total);
 });
 
 test('每项只关闭并调用一次 go，保留洞府子页、宗门页签、世界抽屉和历练斗法路径', () => {
@@ -524,41 +534,56 @@ test('每项只关闭并调用一次 go，保留洞府子页、宗门页签、�
     syncTravelHero: write,
     syncSectState: write,
   });
-  for (const [index, game] of dailyGames.entries()) {
+  // 每个入口独立核对板块、子页、卡片锚点和可选的抽屉 ID。
+  const destinations = {
+    star_observatory: ['world', null, 'wd-observatory'],
+    stele_cipher: ['world', null, 'wd-stele'],
+    qi_slide: ['world', null, 'cv-qi-slide'],
+    lantern_hall: ['world', null, 'wd-lantern'],
+    heart_lamp: ['world', 'meditation', 'wd-lamp', 'world-meditation'],
+    vein_breath: ['world', 'meditation', 'wd-breath', 'world-meditation'],
+    talisman_seal: ['world', 'arms', 'wd-seal', 'world-arms'],
+    jade_sort: ['cave', 'rooms', 'cv-jade'],
+    rune_sum: ['cave', 'rooms', 'cv-rune-sum'],
+    yin_yang_flip: ['cave', 'rooms', 'cv-flip'],
+    spirit_graft: ['cave', 'rooms', 'wd-graft'],
+    pill_refine: ['cave', 'furnace', 'wd-pill-refine'],
+    pill_balance: ['cave', 'furnace', 'cv-balance'],
+    forge_temper: ['cave', 'forge', 'wd-temper'],
+    beast_lure: ['cave', 'beasts', 'wd-lure'],
+    meridian_flow: ['cave', 'meridian', 'wd-flow'],
+    bell_chime: ['sect', 'overview', 'sc-bell-chime'],
+    rune_nonogram: ['sect', 'overview', 'sc-rune'],
+    array_align: ['sect', 'overview', 'sc-array-align'],
+    garden_brew: ['sect', 'garden', 'sc-brew'],
+    lotus_balance: ['sect', 'garden', 'sc-lotus'],
+    market_appraise: ['sect', 'market', 'sc-appraise'],
+    arena_drill: ['sect', 'arena', 'sc-drill'],
+    relic_dig: ['journey', 'map', 'wd-relic'],
+    four_palace: ['journey', 'map', 'jn-palace'],
+    peak_sight: ['journey', 'map', 'jn-peak'],
+    realm_compass: ['journey', 'map', 'wd-compass'],
+    tower_seal: ['journey', 'tower', 'wd-tseal', 'journey-tower'],
+    tribulation_ward: ['journey', 'hero', 'wd-ward', 'hero'],
+    sword_stance: ['journey', 'doufa', 'df-sword', 'journey-practice'],
+  };
+  expect(Object.keys(destinations)).toHaveLength(30);
+  for (const [index, { id, title }] of dailyGames.entries()) {
+    const [part, page, anchor, sheetId] = destinations[id];
+    const pageKey = part === 'world' || part === 'cave' ? 'view' : 'tab';
     click(trigger());
-    const item = tree.root.findByProps({ 'data-game': game.id });
-    expect(item.findByType('h3').children).toEqual([i18n.t(game.title)]);
-    expect(item.findByType('p').children).toEqual([i18n.t(prefix + game.id)]);
+    const item = tree.root.findByProps({ 'data-game': id });
+    expect(item.findByType('h3').children).toEqual([i18n.t(title)]);
+    expect(item.findByType('p').children).toEqual([i18n.t(prefix + id)]);
     click(item.findByType('button'));
     expect(go).toHaveBeenCalledTimes(index + 1);
-    expect(go).toHaveBeenLastCalledWith(game.target);
+    expect(go, id).toHaveBeenLastCalledWith({
+      part,
+      ...(page && { [pageKey]: page }),
+      ...(sheetId ? { sheetId, sheetAnchor: anchor } : { anchor }),
+    });
     expect(tree.root.findAllByProps({ role: 'dialog' })).toHaveLength(0);
   }
-  for (const [part, page, sheetId, sheetAnchor] of [
-    ['world', 'meditation', 'world-meditation', 'wd-lamp'],
-    ['world', 'meditation', 'world-meditation', 'wd-breath'],
-    ['world', 'arms', 'world-arms', 'wd-seal'],
-    ['journey', 'tower', 'journey-tower', 'wd-tseal'],
-    ['journey', 'hero', 'hero', 'wd-ward'],
-    ['journey', 'doufa', 'journey-practice', 'df-sword'],
-  ]) {
-    expect(go).toHaveBeenCalledWith({
-      part,
-      [part === 'world' ? 'view' : 'tab']: page,
-      sheetId,
-      sheetAnchor,
-    });
-  }
-  expect(go).toHaveBeenCalledWith({
-    part: 'sect',
-    tab: 'market',
-    anchor: 'sc-appraise',
-  });
-  expect(go).toHaveBeenCalledWith({
-    part: 'cave',
-    view: 'meridian',
-    anchor: 'wd-flow',
-  });
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -696,13 +721,16 @@ for (const lang of ['zh-CN', 'zh-TW', 'en', 'ja', 'fr', 'ru', 'vi']) {
       if (lang === 'ja') expect(text, key).toMatch(/[ぁ-んァ-ン]/);
       if (lang === 'zh-TW')
         expect(text, key).not.toMatch(
-          /[经脉图鉴优冲级贯数顺总灵锁从单额鸣规仅览库战发游戏币带门转阵阴阳钟筛项进验实资]/,
+          /[经脉图鉴优冲级贯数顺总灵锁从单额鸣规仅览库战发游戏币带门转阵阴阳钟筛项进验实资两栏号连续与复笼标绝对挡后让侧见边缘]/,
         );
     }
     for (const { id, title } of dailyGames) {
       expect(translation[title]?.trim(), title).toBeTruthy();
       expect(translation[prefix + id]?.trim(), id).toBeTruthy();
     }
+    expect(translation[prefix + 'lotus_balance']).toMatch(/0.*1/);
+    expect(translation[prefix + 'rune_sum']).toMatch(/1.*4.*\+.*−/);
+    expect(translation[prefix + 'peak_sight']).toMatch(/1.*4/);
     // 盘面大小不是可探查次数，三枚原石最多探两次，九间石室最多探三次。
     expect(
       translation[prefix + 'market_appraise'].match(/\d+/g)?.sort(),

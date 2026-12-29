@@ -24368,6 +24368,9 @@
     "games.wendao.peakSight.refresh": "Actualiser la grille",
     "games.wendao.peakSight.full": "Il faut de la place pour 10 points de cultivation. Passez au rang suivant puis actualisez.",
     "games.wendao.peakSight.won": "{{day}} UTC · Panorama des cimes réussi, +{{exp}} points de cultivation",
-    "games.wendao.peakSight.total": "Grilles résolues · {{n}}"
+    "games.wendao.peakSight.total": "Grilles résolues · {{n}}",
+    "games.wendao.dailyGamesHub.lotus_balance": "Placez deux yin (0) et deux yang (1) par ligne et par colonne. Évitez trois signes identiques de suite, les lignes en double et les colonnes en double.",
+    "games.wendao.dailyGamesHub.rune_sum": "Placez les chiffres de 1 à 4 une fois par ligne et par colonne. Respectez la somme (+) ou la différence absolue (−) de chaque zone. Le signe = indique un chiffre fixe.",
+    "games.wendao.dailyGamesHub.peak_sight": "Placez les hauteurs de 1 à 4 une fois par ligne et par colonne. Chaque indice compte les sommets visibles de ce côté. Les plus hauts cachent les plus bas derrière eux."
   }
 }
