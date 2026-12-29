@@ -6013,7 +6013,6 @@ test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换
   expect(clock.listeners.size).toBe(0);
 });
 
-
 test.each([
   [
     '剑意辨势',
@@ -6393,6 +6392,7 @@ test('R34-GG 道牒顾问折叠不计算，同一投影跳过父级重绘', () =
   const clock = testClock();
   const render = spyOn(DaoCardAdvisorPanel, 'type');
   const derive = spyOn(daoCardAdvisor, 'deriveDaoCardAdvisor');
+  const readTitle = mock(() => '');
   const card = Object.freeze({
     realm: 1,
     layer: 2,
@@ -6402,7 +6402,9 @@ test('R34-GG 道牒顾问折叠不计算，同一投影跳过父级重绘', () =
     beast_kind: '',
     codex_done: 1,
     codex_total: 50,
-    title: '',
+    get title() {
+      return readTitle();
+    },
   });
   function Parent({ snapshot }) {
     const now = useWendaoNow();
@@ -6425,21 +6427,26 @@ test('R34-GG 道牒顾问折叠不计算，同一投影跳过父级重绘', () =
     act(() => {
       tree = create(page(card));
     });
+    expect(render).toHaveBeenCalledTimes(1);
     render.mockClear();
     clock.tick();
     expect(render).not.toHaveBeenCalled();
+    expect(readTitle).toHaveBeenCalledTimes(1);
     expect(derive).not.toHaveBeenCalled();
     const toggle = tree.root.findByProps({
       'data-testid': 'dao-card-advisor-toggle',
     });
     act(() => toggle.props.onClick());
+    expect(render).toHaveBeenCalledTimes(1);
     render.mockClear();
     clock.tick();
     expect(tree.root.findByType('time').children).toEqual(['1700000002']);
     act(() => tree.update(page(card)));
     expect(render).not.toHaveBeenCalled();
+    expect(readTitle).toHaveBeenCalledTimes(1);
     expect(derive).toHaveBeenCalledTimes(1);
     act(() => tree.update(page({ ...card, seals: 2 })));
+    expect(render).toHaveBeenCalledTimes(1);
     expect(derive).toHaveBeenCalledTimes(2);
     act(() => toggle.props.onClick());
     act(() => tree.update(page(card)));

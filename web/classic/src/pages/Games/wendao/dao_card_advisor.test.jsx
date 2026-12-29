@@ -269,6 +269,42 @@ test('the disclosure ignores inherited props and defers own getters until expans
   expect(broken).toHaveBeenCalledTimes(1);
 });
 
+test.each([
+  ['public', () => 99],
+  [
+    'unreadable',
+    () => {
+      throw new Error('invalid target');
+    },
+  ],
+])(
+  'a %s target is read once and overrides a conflicting owner flag',
+  (_, readTarget) => {
+    const target = mock(readTarget);
+    const isSelf = mock(() => true);
+    const props = Object.freeze(
+      Object.create(null, {
+        card: { value: start },
+        target: { get: target },
+        isSelf: { get: isSelf },
+      }),
+    );
+    function Panel() {
+      return DaoCardAdvisorPanel.type(props);
+    }
+    render(<Panel />);
+    expect(target).not.toHaveBeenCalled();
+    expect(isSelf).not.toHaveBeenCalled();
+    toggle();
+    toggle();
+    toggle();
+    expect(target).toHaveBeenCalledTimes(1);
+    expect(isSelf).not.toHaveBeenCalled();
+    expect(content()).toContain('public Dao Card · 0/6');
+    expect(content()).not.toContain(text('wearTitle'));
+  },
+);
+
 test('the collapsed control reads nothing and exposes one labelled, keyboard-operable disclosure', () => {
   const read = mock(() => '');
   const card = Object.freeze(
@@ -323,6 +359,48 @@ test('only an explicit owner target can read affiliation in the modal or share t
   expect(share).toContain('Great Void Temple');
   expect(share).not.toMatch(/Private River|alliance|contribution/i);
   expect(read).not.toHaveBeenCalled();
+});
+
+test('owner contribution is read only for display and never when building share text', () => {
+  const amount = mock(() => 12345);
+  const card = Object.freeze(
+    Object.defineProperty(
+      { ...full, alliance_name: 'Private River' },
+      'alliance_contribution',
+      { get: amount, enumerable: true },
+    ),
+  );
+  expect(buildDaoCardText(card, i18n.t, 'self')).toContain('Private River');
+  expect(amount).not.toHaveBeenCalled();
+  render(<DaoCardModal open target='self' card={card} />);
+  toggle();
+  expect(content()).toContain('Alliance contribution 12345');
+  expect(tree.root.findByType('textarea').props.value).not.toContain('12345');
+  expect(amount).toHaveBeenCalledTimes(1);
+});
+
+test('failed loading and error getters cannot expose a stale card', () => {
+  const card = mock(() => full);
+  function Modal({ input }) {
+    return DaoCardModal(input);
+  }
+  for (const key of ['loading', 'error']) {
+    const fail = mock(() => {
+      throw new Error(key);
+    });
+    const input = Object.freeze(
+      Object.create(null, {
+        open: { value: true },
+        target: { value: 'self' },
+        [key]: { get: fail },
+        card: { get: card },
+      }),
+    );
+    render(<Modal input={input} />);
+    expect(fail).toHaveBeenCalledTimes(1);
+    expect(card).not.toHaveBeenCalled();
+    expect(tree.root.findAllByType('textarea')).toHaveLength(0);
+  }
 });
 
 test('unknown title keys and inherited owner scope stay out of the card and clipboard', () => {

@@ -14550,7 +14550,6 @@ test('R32-ET 剑意辨势七语覆盖五行、逐轮反馈和结算，保留原�
   }
 });
 
-
 test('R32-EU 灵符收集与研习顾问七语键、字形与插值保持一致且不动受保护的 63 键', () => {
   const prefix = 'games.wendao.talismanCodexAdvisor.';
   const source = fs.readFileSync(
@@ -15112,14 +15111,19 @@ test('R34-GG 道牒顾问七语覆盖全部展示与建议，保留受保护的�
   const used = new Set(panel.match(/games\.wendao\.daoCardAdvisor\.\w+/g));
   const source = readLocale('zh-CN').data.translation;
   const expected = Object.keys(source).filter((key) => key.startsWith(prefix));
+  expect(expected).toHaveLength(21);
   expect(used).toEqual(new Set(expected));
   for (const lang of LOCALES) {
     const { translation } = readLocale(lang).data;
     const all = Object.keys(translation);
     const keys = all.filter((key) => key.startsWith(prefix));
     expect(keys, lang).toEqual(expected);
-    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
-    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
     for (const key of keys) {
       const value = translation[key];
       const label = lang + ' · ' + key;
@@ -15128,6 +15132,9 @@ test('R34-GG 道牒顾问七语覆盖全部展示与建议，保留受保护的�
       );
       const text = value.replace(INTERPOLATION_RE, '').trim();
       expect(text, label).not.toMatch(/^$|[{}]/u);
+      expect(text, label).not.toMatch(
+        /仙盟|贡献|貢獻|貢献|alliance|contribution|союз|вклад|liên minh|đóng góp/iu,
+      );
       if (lang === 'ja') {
         expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
         expect(text, label).toMatch(/\p{Script=Han}/u);

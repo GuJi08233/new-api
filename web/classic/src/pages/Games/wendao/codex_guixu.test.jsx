@@ -1228,6 +1228,50 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     act(() => renderer.unmount());
   });
 
+  test('他人道牒入口只接受自有的安全正整数，点击时沿用已展示的用户 ID', async () => {
+    const row = { class: 'mage', name: '玄剑道友' };
+    const changing = { ...row, user_id: 99, rank: 1 };
+    const inherited = Object.assign(Object.create({ user_id: 88 }), row, {
+      rank: 2,
+    });
+    const realm = [
+      changing,
+      inherited,
+      ...['77', 3.5, Number.MAX_SAFE_INTEGER + 1, Infinity, NaN, -1].map(
+        (user_id, i) => ({ ...row, user_id, rank: i + 3 }),
+      ),
+    ];
+    gameGetSpy = mock(async (url) =>
+      url.startsWith('/api/game/wendao/rankings')
+        ? { data: { self: 42, realm } }
+        : { data: { alliance_name: 'Private River' } },
+    );
+    let renderer;
+    await act(async () => {
+      renderer = create(
+        wrap(makeContext(), <RankingsPanel visible onClose={() => {}} />),
+      );
+    });
+    try {
+      const buttons = renderer.root.findAllByProps({
+        className: 'wd-dao-card-player',
+      });
+      expect(buttons.map((button) => button.props['data-testid'])).toEqual([
+        'rankings-dao-card-99',
+      ]);
+      changing.user_id = 'self';
+      await act(async () => buttons[0].props.onClick());
+      expect(gameGetSpy).toHaveBeenLastCalledWith(
+        '/api/game/wendao/dao-card?user_id=99',
+      );
+      expect(renderer.root.findByType('textarea').props.value).not.toContain(
+        'Private River',
+      );
+    } finally {
+      act(() => renderer.unmount());
+    }
+  });
+
   test('切换到本人道牒时不读取上一张公开道牒的仙盟字段，等待新响应时保留顾问按钮', async () => {
     const privateRead = mock(() => 'Other alliance');
     const other = Object.defineProperty({ gear_score: 1234 }, 'alliance_name', {

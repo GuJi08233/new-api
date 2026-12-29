@@ -106,25 +106,34 @@ const DaoCardAdvisorPanel = React.memo(function DaoCardAdvisorPanel(props) {
   const id = useId();
   // Reset the disclosure on a target change without remounting its button.
   const [openFor, setOpenFor] = useState(null);
-  const pending = readDaoCardField(props, 'pending') === true;
+  // Scope is needed to close a stale disclosure. Only a still-open
+  // disclosure may read the projection, even when the new target is ready.
+  const { pending, getScope, getReport } = useMemo(() => {
+    let scope;
+    let report;
+    return {
+      pending: readDaoCardField(props, 'pending', true) === true,
+      getScope() {
+        if (!scope) scope = { target: readDaoCardField(props, 'target') };
+        return scope;
+      },
+      getReport(target) {
+        if (report === undefined) {
+          const mayBeSelf = target === undefined || target === 'self';
+          report = deriveDaoCardAdvisor(
+            readDaoCardField(props, 'card'),
+            mayBeSelf && readDaoCardField(props, 'isSelf'),
+          );
+        }
+        return report;
+      },
+    };
+  }, [props]);
   const expanded =
     openFor !== null &&
     !pending &&
-    Object.is(openFor.target, readDaoCardField(props, 'target'));
+    Object.is(openFor.target, getScope().target);
   if (openFor && !expanded) setOpenFor(null);
-
-  const getReport = useMemo(() => {
-    let report;
-    return () => {
-      if (report === undefined) {
-        report = deriveDaoCardAdvisor(
-          readDaoCardField(props, 'card'),
-          readDaoCardField(props, 'isSelf'),
-        );
-      }
-      return report;
-    };
-  }, [props]);
 
   return (
     <section
@@ -140,9 +149,7 @@ const DaoCardAdvisorPanel = React.memo(function DaoCardAdvisorPanel(props) {
         aria-disabled={pending || undefined}
         onClick={() => {
           if (pending) return;
-          setOpenFor(
-            expanded ? null : { target: readDaoCardField(props, 'target') },
-          );
+          setOpenFor(expanded ? null : getScope());
         }}
       >
         <ListChecks size={18} aria-hidden />
@@ -154,7 +161,7 @@ const DaoCardAdvisorPanel = React.memo(function DaoCardAdvisorPanel(props) {
       <div id={id} hidden={!expanded}>
         {expanded && (
           <div className='wd-dca-report' data-testid='dao-card-advisor-report'>
-            <DaoCardReport report={getReport()} t={t} />
+            <DaoCardReport report={getReport(openFor.target)} t={t} />
           </div>
         )}
       </div>

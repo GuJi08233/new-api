@@ -45,6 +45,7 @@ import { getBeastStageNames } from './cave/text';
 import { getBeastNames, getSkillNames, getWeaponNames } from './doufa/text';
 import { getHeroTitle, getTitleNames } from './journey/text';
 import DaoCardModal from './DaoCardModal';
+import { readDaoCardField } from './dao_card_advisor';
 import DuelRun from './duel/DuelRun';
 import RankingsAdvisorPanel from './RankingsAdvisorPanel';
 import PhoneSheet from './Sheet';
@@ -380,8 +381,7 @@ const RankingsPanel = ({ visible, onClose }) => {
   const [daoTarget, setDaoTarget] = useState(null);
   const [daoResult, setDaoResult] = useState(null);
   // A previous projection must never be interpreted under a new viewer scope.
-  const daoResponse =
-    daoResult?.target === daoTarget ? daoResult.response : null;
+  const daoResponse = daoResult?.target === daoTarget ? daoResult : null;
 
   useEffect(() => {
     if (!visible || daoTarget === null) return;
@@ -391,7 +391,13 @@ const RankingsPanel = ({ visible, onClose }) => {
         ? '/api/game/wendao/dao-card'
         : `/api/game/wendao/dao-card?user_id=${encodeURIComponent(daoTarget)}`;
     gameGet(url, t).then((response) => {
-      if (active) setDaoResult({ target: daoTarget, response });
+      if (!active) return;
+      const error = readDaoCardField(response, 'error', true);
+      setDaoResult({
+        target: daoTarget,
+        data: error ? null : readDaoCardField(response, 'data'),
+        error: typeof error === 'string' ? error : null,
+      });
     });
     return () => {
       active = false;
@@ -466,16 +472,16 @@ const RankingsPanel = ({ visible, onClose }) => {
   const myRank = data?.me?.rank ?? data?.my_ranks?.[tab] ?? 0;
   const allianceId = data?.me?.alliance_id ?? data?.my_ranks?.alliance_id ?? 0;
 
-  const renderSparButton = (row, isMe) => {
-    if (isMe || !hasHero || !row.user_id || !row.class) return null;
-    const label = row.name || `#${row.user_id}`;
+  const renderSparButton = (row, isMe, userId) => {
+    if (isMe || !hasHero || !userId || !row.class) return null;
+    const label = row.name || `#${userId}`;
     return (
       <Button
         size='small'
         theme='light'
         className='wd-rank-spar-btn'
         icon={<Swords size={12} />}
-        onClick={() => setSparTarget({ user_id: row.user_id, name: label })}
+        onClick={() => setSparTarget({ user_id: userId, name: label })}
       >
         {t('切磋')}
       </Button>
@@ -526,10 +532,13 @@ const RankingsPanel = ({ visible, onClose }) => {
   };
 
   const renderRow = (row) => {
+    // Capture the validated ID for the click. Only the header can open 'self'.
+    const id = readDaoCardField(row, 'user_id');
+    const userId = Number.isSafeInteger(id) && id > 0 ? id : 0;
     const isMe =
       tab === 'alliance'
         ? row.id > 0 && row.id === allianceId
-        : row.user_id > 0 && row.user_id === selfId;
+        : userId > 0 && userId === selfId;
     const topClass =
       row.rank === 1
         ? 'is-top1'
@@ -542,16 +551,16 @@ const RankingsPanel = ({ visible, onClose }) => {
       .filter(Boolean)
       .join(' ');
 
-    const name = row.name || `#${row.user_id}`;
+    const name = row.name || `#${userId}`;
     const playerName =
-      !isMe && row.user_id > 0 && row.class ? (
+      !isMe && userId > 0 && row.class ? (
         <button
           type='button'
           className='wd-dao-card-player'
-          data-testid={`rankings-dao-card-${row.user_id}`}
+          data-testid={`rankings-dao-card-${userId}`}
           aria-label={`${name} · ${t('wendao.daoCard.heading')}`}
           aria-haspopup='dialog'
-          onClick={() => setDaoTarget(row.user_id)}
+          onClick={() => setDaoTarget(userId)}
         >
           {name}
         </button>
@@ -563,7 +572,7 @@ const RankingsPanel = ({ visible, onClose }) => {
       const cls = classes[row.class]?.name || '';
       const realmName = realms[row.realm ?? 0] || '';
       return (
-        <li key={`realm-${row.user_id}-${row.rank}`} className={rowClass}>
+        <li key={`realm-${userId}-${row.rank}`} className={rowClass}>
           <span className='wd-rank-num'>
             {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
           </span>
@@ -592,7 +601,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               <small>{t('问心阶第 {{n}} 级', { n: row.steps })}</small>
             )}
           </div>
-          {renderSparButton(row, isMe)}
+          {renderSparButton(row, isMe, userId)}
         </li>
       );
     }
@@ -604,9 +613,9 @@ const RankingsPanel = ({ visible, onClose }) => {
       const hasSet = row.set_pieces >= 2;
       return (
         <li
-          key={`gear-${row.user_id}-${row.rank}`}
+          key={`gear-${userId}-${row.rank}`}
           className={rowClass}
-          data-testid={`rank-gear-row-${row.user_id}`}
+          data-testid={`rank-gear-row-${userId}`}
         >
           <span className='wd-rank-num'>
             {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
@@ -618,7 +627,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               {playerName}
               {titleLabel && (
                 <span
-                  data-testid={`rank-gear-title-${row.user_id}`}
+                  data-testid={`rank-gear-title-${userId}`}
                   style={{
                     padding: '0 6px',
                     borderRadius: 999,
@@ -635,7 +644,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               )}
               {hasSet && (
                 <span
-                  data-testid={`rank-gear-set-${row.user_id}`}
+                  data-testid={`rank-gear-set-${userId}`}
                   style={{
                     padding: '0 6px',
                     borderRadius: 999,
@@ -670,7 +679,7 @@ const RankingsPanel = ({ visible, onClose }) => {
             <strong>{formatAmount(row.score || 0)}</strong>
             <small>{t('法器评分')}</small>
           </div>
-          {renderSparButton(row, isMe)}
+          {renderSparButton(row, isMe, userId)}
         </li>
       );
     }
@@ -683,9 +692,9 @@ const RankingsPanel = ({ visible, onClose }) => {
       const weekFloor = row.week_floor || 0;
       return (
         <li
-          key={`tower-${row.user_id}-${row.rank}`}
+          key={`tower-${userId}-${row.rank}`}
           className={rowClass}
-          data-testid={`rank-tower-row-${row.user_id}`}
+          data-testid={`rank-tower-row-${userId}`}
         >
           <span className='wd-rank-num'>
             {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
@@ -702,7 +711,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               {playerName}
               {titleLabel && (
                 <span
-                  data-testid={`rank-tower-title-${row.user_id}`}
+                  data-testid={`rank-tower-title-${userId}`}
                   style={{
                     padding: '0 6px',
                     borderRadius: 999,
@@ -718,7 +727,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                 </span>
               )}
               <span
-                data-testid={`rank-tower-best-${row.user_id}`}
+                data-testid={`rank-tower-best-${userId}`}
                 style={{
                   padding: '0 6px',
                   borderRadius: 999,
@@ -733,7 +742,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                 {t('最高第 {{n}} 层', { n: bestFloor })}
               </span>
               <span
-                data-testid={`rank-tower-week-${row.user_id}`}
+                data-testid={`rank-tower-week-${userId}`}
                 style={{
                   padding: '0 6px',
                   borderRadius: 999,
@@ -778,7 +787,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                 : t('星渊无尽塔')}
             </small>
           </div>
-          {renderSparButton(row, isMe)}
+          {renderSparButton(row, isMe, userId)}
         </li>
       );
     }
@@ -786,12 +795,12 @@ const RankingsPanel = ({ visible, onClose }) => {
     if (tab === 'rift') {
       const cls = classes[row.class]?.name || '';
       return (
-        <li key={`rift-${row.user_id}-${row.rank}`} className={rowClass}>
+        <li key={`rift-${userId}-${row.rank}`} className={rowClass}>
           <span className='wd-rank-num'>
             {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
           </span>
           <div className='wd-rank-info'>
-            <strong>{row.name || `#${row.user_id}`}</strong>
+            <strong>{name}</strong>
             {cls && <small>{cls}</small>}
           </div>
           <div className='wd-rank-score'>
@@ -800,7 +809,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               {t('评分 {{n}}', { n: formatAmount(row.score || 0) })}
             </small>
           </div>
-          {renderSparButton(row, isMe)}
+          {renderSparButton(row, isMe, userId)}
         </li>
       );
     }
@@ -810,9 +819,9 @@ const RankingsPanel = ({ visible, onClose }) => {
       const bestTrib = row.best_tribulation || 0;
       return (
         <li
-          key={`tribulation-${row.user_id}-${row.rank}`}
+          key={`tribulation-${userId}-${row.rank}`}
           className={rowClass}
-          data-testid={`rank-trib-row-${row.user_id}`}
+          data-testid={`rank-trib-row-${userId}`}
         >
           <span className='wd-rank-num'>
             {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
@@ -823,7 +832,7 @@ const RankingsPanel = ({ visible, onClose }) => {
             >
               {playerName}
               <span
-                data-testid={`rank-trib-badge-${row.user_id}`}
+                data-testid={`rank-trib-badge-${userId}`}
                 style={{
                   padding: '0 6px',
                   borderRadius: 999,
@@ -864,7 +873,7 @@ const RankingsPanel = ({ visible, onClose }) => {
             </strong>
             <small>{t('最高第 {{n}} 重', { n: row.best_floors || 0 })}</small>
           </div>
-          {renderSparButton(row, isMe)}
+          {renderSparButton(row, isMe, userId)}
         </li>
       );
     }
@@ -872,12 +881,12 @@ const RankingsPanel = ({ visible, onClose }) => {
     if (tab === 'arena') {
       const rankTier = getArenaRank(row.rating);
       return (
-        <li key={`arena-${row.user_id}-${row.rank}`} className={rowClass}>
+        <li key={`arena-${userId}-${row.rank}`} className={rowClass}>
           <span className='wd-rank-num'>
             {row.rank === 1 ? <Crown size={14} aria-hidden /> : row.rank}
           </span>
           <div className='wd-rank-info'>
-            <strong>{row.name || `#${row.user_id}`}</strong>
+            <strong>{name}</strong>
             <small>
               {t('{{wins}} 胜 {{losses}} 负 · 战力 {{power}}', {
                 wins: row.wins || 0,

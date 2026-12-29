@@ -25,7 +25,7 @@ const LAYERS_PER_REALM = 9;
 
 // Read only explicitly requested fields. Missing data must never become a
 // zero-progress diagnosis, even when the modal supplies display defaults.
-export function readDaoCardField(card, key) {
+export function readDaoCardField(card, key, onError = null) {
   try {
     if (
       card &&
@@ -36,7 +36,8 @@ export function readDaoCardField(card, key) {
       return card[key];
     }
   } catch {
-    // A revoked proxy or failed getter leaves this field unverified.
+    // A failed read is distinct from an omitted, optional viewer scope.
+    return onError;
   }
 }
 
