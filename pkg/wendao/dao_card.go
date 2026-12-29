@@ -87,7 +87,13 @@ func DaoCardRankFromSave(save *Save, week string) DaoCardRankProjection {
 	if h.Path != nil {
 		rank.SectName = h.Path.Sect
 	}
-	rank.DaoSeals = h.unlockedSealCount()
+	// 与渡劫预演一致，六印齐全即展示圆满，即使旧档的境界落后。
+	// 未集齐时不公开未解锁的孤印，斗法加成仍始终受当前境界限制。
+	if h.Tribulation != nil && !slices.ContainsFunc(h.Tribulation.Trials[:], func(t TribulationTrial) bool { return t.Seal == nil }) {
+		rank.DaoSeals = tribulationRealms
+	} else {
+		rank.DaoSeals = h.unlockedSealCount()
+	}
 	if b := h.hatchedBeast(h.BeastOut); b != nil {
 		rank.BeastKind, rank.BeastStage, rank.BeastAwaken = b.Kind, b.Stage, b.Awaken
 		rank.BeastResonance = b.resonates(counts)

@@ -55,6 +55,25 @@ func TestDaoCardViewFromSaveIncludesLongTermProgress(t *testing.T) {
 	assert.Less(t, len(encoded), 1536)
 }
 
+func TestDaoCardCompletedSealsSurviveOlderRealmSnapshot(t *testing.T) {
+	h := &Hero{Realm: 5, Layer: 7, Tribulation: &TribulationState{}}
+	for i := range h.Tribulation.Trials {
+		h.Tribulation.Trials[i].Seal = &TribulationReward{}
+	}
+	sv := &Save{Hero: h}
+	const week = "2026-W53"
+	self := DaoCardViewFromSave(sv, week, "", 0)
+	public := DaoCardViewFromRank(DaoCardRankFromSave(sv, week), week)
+	assert.Equal(t, 6, self.Seals)
+	assert.Equal(t, self, public)
+
+	// 道牒保留六境圆满的展示，未解锁境界的道印仍不能用于斗法。
+	mods := h.tribulationMods()
+	h.Tribulation.Trials[5].Seal = nil
+	assert.Equal(t, 5, DaoCardViewFromSave(sv, week, "", 0).Seals)
+	assert.Equal(t, mods, h.tribulationMods())
+}
+
 func TestDaoCardRankCountsClaimedAndUnclaimedAchievementsOnce(t *testing.T) {
 	save := &Save{Hero: &Hero{
 		Realm: 2,
