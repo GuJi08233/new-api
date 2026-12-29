@@ -22,6 +22,7 @@ package controller
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -797,7 +798,9 @@ func claimSectAlliance(c *gin.Context) {
 	var req struct {
 		RequestId string `json:"request_id,omitempty"`
 	}
-	if c.Request.ContentLength > 0 && decodeGameRequest(c, &req) != nil {
+	// 兼容旧版空请求。分块传输的长度未知，也必须解析完整请求以保留重放编号。
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, gameRequestMaxBytes))
+	if err != nil || (len(body) > 0 && common.Unmarshal(body, &req) != nil) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}

@@ -4,9 +4,13 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/wendao"
@@ -795,4 +799,52 @@ func TestSectAllianceClaimRequiresFullCredit(t *testing.T) {
 			assert.Equal(t, after, wendaoSaveRow(t, player))
 		})
 	}
+}
+
+func TestSectAllianceClaimChunkedReceipt(t *testing.T) {
+	const path = "/api/game/wendao/sect/alliance"
+	env, player, _ := newSectAlliancePair(t)
+	player.ok(http.MethodPost, path+"/create", map[string]any{"name": "青云盟"})
+	freezeSectClock(t)
+	chunked := func(body string) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, path+"/claim", strings.NewReader(body))
+		req.ContentLength = -1
+		req.TransferEncoding = []string{"chunked"}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("New-Api-User", strconv.Itoa(player.user.Id))
+		req.Header.Set("X-Forwarded-For", player.ip)
+		for _, cookie := range player.cookies {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		env.router.ServeHTTP(rec, req)
+		var response map[string]any
+		require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &response))
+		return response
+	}
+
+	member := &model.SectAllianceMember{UserId: player.user.Id}
+	require.NoError(t, env.db.Model(member).Update("pending_rep", 2).Error)
+	const body = `{"request_id":"claim-once"}`
+	before := saveOf(t, player).Sect.Res.Rep
+	require.Equal(t, true, chunked(body)["success"])
+	assert.Equal(t, before+2, saveOf(t, player).Sect.Res.Rep)
+	after := wendaoSaveRow(t, player)
+
+	// 第一次响应丢失后又有一笔奖励。重发原请求或提交损坏的请求都不能领走新余额。
+	require.NoError(t, env.db.Model(member).Update("pending_rep", 3).Error)
+	retry := player.ok(http.MethodPost, path+"/claim", map[string]any{"request_id": "claim-once"})
+	assert.Equal(t, true, retry["replayed"])
+	assert.Empty(t, retry["events"])
+	for _, invalid := range []string{`{"request_id":`, `{}{}`} {
+		response := chunked(invalid)
+		assert.Equal(t, false, response["success"])
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgInvalidParams), response["message"])
+	}
+	assert.Equal(t, after, wendaoSaveRow(t, player))
+	require.NoError(t, env.db.First(member).Error)
+	assert.Equal(t, 3, member.PendingRep)
+	require.Equal(t, true, chunked("")["success"], "legacy empty body")
+	assert.Equal(t, before+5, saveOf(t, player).Sect.Res.Rep)
 }
