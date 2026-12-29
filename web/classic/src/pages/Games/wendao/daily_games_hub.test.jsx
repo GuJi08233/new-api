@@ -499,14 +499,16 @@ test('无快照时完整展示五个板块和 UTC 说明，不将待查看混入
 });
 
 test('两个筛选取交集，顶部全局进度独立于筛选，关闭和重新打开重置筛选', () => {
-  renderHub(
-    snapshot({
-      star_observatory: board,
-      stele_cipher: pending,
-      relic_dig: pending,
-    }),
-  );
+  const verified = {
+    star_observatory: board,
+    stele_cipher: pending,
+    relic_dig: pending,
+  };
+  renderHub(snapshot(verified));
   click(trigger());
+  const total = cards().length;
+  const unknown = total - Object.keys(verified).length;
+  expect(total).toBe(30);
   click(label('pendingOnly'));
   expect(cards().map((card) => card.props['data-game'])).toEqual([
     'stele_cipher',
@@ -516,11 +518,11 @@ test('两个筛选取交集，顶部全局进度独立于筛选，关闭和重�
   expect(cards()).toHaveLength(1);
   expect(cards()[0].props['data-game']).toBe('stele_cipher');
   expect(body()).toContain('今日已完成 1 项，已核实 3 项');
-  expect(body()).toContain('共 30 项 · 27 项待查看');
+  expect(body()).toContain(`共 ${total} 项 · ${unknown} 项待查看`);
   click(tree.root.findByProps({ 'data-testid': 'wendao-sheet-close' }));
   expect(trigger().props['aria-expanded']).toBe(false);
   click(trigger());
-  expect(cards()).toHaveLength(30);
+  expect(cards()).toHaveLength(total);
 });
 
 test('每项只关闭并调用一次 go，保留洞府子页、宗门页签、世界抽屉和历练斗法路径', () => {
