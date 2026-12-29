@@ -408,6 +408,17 @@ func TestDuelInvalidSettlementKeepsContract(t *testing.T) {
 	}{
 		{"future issue", func(s *Save) { s.Duels.Active.Issued = 1201 }},
 		{"unknown kind", func(s *Save) { s.Duels.Active.Kind = "missing" }},
+		{"bounty as spar", func(s *Save) { s.Duels.Active.Kind = DuelKindSpar }},
+		{"other unstarted bounty", func(s *Save) {
+			first, second := s.Duels.Bounties[0], s.Duels.Bounties[1]
+			second.Region, second.Tier = first.Region, first.Tier
+			s.Duels.Active.Id = second.Id
+		}},
+		{"different valid tier", func(s *Save) {
+			b := s.Duels.Bounties[0]
+			b.Tier = b.Tier%MaxTier + 1
+		}},
+		{"negative payout", func(s *Save) { s.Duels.Bounties[0].Reward.Herb = -1 }},
 		{"invalid region", func(s *Save) { s.Duels.Bounties[0].Region = -1 }},
 		{"mismatched kind", func(s *Save) { s.Duels.Bounties[0].Kind = DuelTask }},
 		{"invalid tier", func(s *Save) { s.Duels.Bounties[0].Tier = MaxTier + 1 }},
@@ -415,6 +426,7 @@ func TestDuelInvalidSettlementKeepsContract(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			save := looseSave(t)
 			save.RollDuels(weekMonday)
+			save.Sect.Res.Herb = 10
 			_, err := save.StartDuel(DuelBounty, "b1", 7, 1100)
 			require.NoError(t, err)
 			tc.change(save)
@@ -427,6 +439,21 @@ func TestDuelInvalidSettlementKeepsContract(t *testing.T) {
 			assert.Equal(t, before, after)
 		})
 	}
+}
+
+func TestDuelFailedEntryKeepsActive(t *testing.T) {
+	save := looseSave(t)
+	save.RollDuels(weekMonday)
+	active, err := save.StartDuel(DuelTrial, "jingang", 19, 100)
+	require.NoError(t, err)
+	// 旧档中身份已经改变，入门失败后仍能放弃这一场。
+	save.Hero.Path = &Path{Sect: "taixu"}
+	evs, err := save.FinishDuel(duelWon, 200)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Empty(t, evs)
+	assert.Same(t, active, save.Duels.Active)
+	assert.Equal(t, "taixu", save.Hero.Path.Sect)
+	require.NoError(t, save.GiveUpDuel())
 }
 
 func TestDuelActualRewardAtCapacity(t *testing.T) {

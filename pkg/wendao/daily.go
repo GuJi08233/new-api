@@ -103,8 +103,12 @@ func (sv *Save) refreshDailyEligibility() {
 		return sv.Hero.Cave[room] < RoomCap(MaxRealm)
 	})
 	b := sv.Duels
-	s.bountySpent = s.hasHero && (b == nil || !slices.ContainsFunc(b.Bounties, sv.Hero.contractAvailable))
-	s.sectTasksSpent = s.inSect && (b == nil || !slices.ContainsFunc(b.Tasks, sv.Hero.contractAvailable))
+	s.bountySpent = s.hasHero && (b == nil || !slices.ContainsFunc(b.Bounties, func(c *Contract) bool {
+		return sv.Hero.contractAvailable(c, DuelBounty)
+	}))
+	s.sectTasksSpent = s.inSect && (b == nil || !slices.ContainsFunc(b.Tasks, func(c *Contract) bool {
+		return sv.Hero.contractAvailable(c, DuelTask)
+	}))
 }
 
 // allBuildingsMaxed 只看本宗与洞府的永久上限，缺料不影响功课资格。

@@ -194,8 +194,16 @@ func (sv *Save) StartTravel(region int, now int64) error {
 	if !h.TravelReached(region) {
 		return ErrUnavailable
 	}
-	h.tick(sv.Sect, now)
-	h.Travel = &Travel{Token: common.GetUUID(), Region: region, Started: now, Rate: h.TravelRateAt(sv.Sect, region, activityDay(h, sv.Sect, now))}
+	// 用结清闭关后的层数定收益，避免异常养成生成一趟无法归来的行程。
+	next := *h
+	next.tick(sv.Sect, now)
+	trip := &Travel{Region: region, Started: now, Rate: next.TravelRateAt(sv.Sect, region, activityDay(&next, sv.Sect, now))}
+	if !trip.valid() {
+		return ErrUnavailable
+	}
+	trip.Token = common.GetUUID()
+	next.Travel = trip
+	*h = next
 	return nil
 }
 

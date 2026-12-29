@@ -199,7 +199,11 @@ func (h *Hero) weeklyFor(week string, index int) *Weekly {
 	if week == "" {
 		return nil
 	}
-	if h.Weekly != nil && (h.Weekly.Week == week || isoWeekAhead(h.Weekly.Week, week) || (h.Battle != nil && h.Battle.Trial > 0)) {
+	// 在战时缺失周档也不能补造三关，否则同步后就能按新奖励结算旧战斗。
+	if h.Battle != nil && h.Battle.Trial > 0 {
+		return h.Weekly
+	}
+	if h.Weekly != nil && (h.Weekly.Week == week || isoWeekAhead(h.Weekly.Week, week)) {
 		return h.Weekly
 	}
 	chapter := h.trialChapter()
@@ -213,11 +217,11 @@ func (h *Hero) weeklyFor(week string, index int) *Weekly {
 	return w
 }
 
-// left 是这一周还有几关没打赢。
+// left 只把能发起挑战的关卡计入待办。
 func (w *Weekly) left() int {
 	n := 0
-	for _, cleared := range w.Cleared {
-		n += boolInt(!cleared)
+	for index := 1; index <= WeeklyTrials; index++ {
+		n += boolInt(w.pendingTrial(w.Week, index))
 	}
 	return n
 }
@@ -231,8 +235,12 @@ func (h *Hero) rollWeekly(day string) {
 
 // 开战和结算都要求完整的三关快照，缺失的进度不能视作未通关。
 func (w *Weekly) pendingTrial(week string, index int) bool {
-	return w != nil && week != "" && w.Week == week && index >= 1 && index <= WeeklyTrials &&
-		len(w.Trials) == WeeklyTrials && len(w.Cleared) == WeeklyTrials && !w.Cleared[index-1]
+	if w == nil || week == "" || w.Week != week || index < 1 || index > WeeklyTrials ||
+		len(w.Trials) != WeeklyTrials || len(w.Cleared) != WeeklyTrials || w.Cleared[index-1] {
+		return false
+	}
+	trial := w.Trials[index-1]
+	return trial.Kind == trialKinds[index-1] && trial.Reward.nonNegative()
 }
 
 // trial 挑战这一周的第 index 关(从 1 起)：打赢过的关不能再打；空明天象不带随行弟子。

@@ -82,6 +82,11 @@ func stockGain(stock, amount int) int {
 	return min(amount, math.MaxInt-max(stock, 0))
 }
 
+// 存档中的战斗奖励不能包含扣款。cappedByStock 只检查上限，gain 接受负数。
+func (c Cost) nonNegative() bool {
+	return c.Stone >= 0 && c.Herb >= 0 && c.Ore >= 0 && c.Rep >= 0
+}
+
 func (c Cost) cappedByStock(stock Cost) Cost {
 	return Cost{
 		Stone: stockGain(stock.Stone, c.Stone),

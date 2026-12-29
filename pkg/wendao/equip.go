@@ -693,6 +693,15 @@ func (h *Hero) equipSummary() (EquipSummary, [Elements]int) {
 	return sum, elemCounts
 }
 
+func (h *Hero) gearIDsExhausted() bool {
+	return h.NextGear < 0 || h.NextGear == math.MaxInt
+}
+
+// 分配法器编号和占用行囊槽位必须同时可行，路引终赏也据此判断是否需要确认熔炼。
+func (h *Hero) canStoreGear() bool {
+	return len(h.GearBag) < MaxGearBag && !h.gearIDsExhausted()
+}
+
 // forgeGear 在器室锻造一件指定槽位的本命法器，可选放入灵药提升高品出货概率。
 func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 	if !isValidEquipSlot(slot) {
@@ -702,7 +711,7 @@ func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 	if !ok {
 		return nil, ErrAction
 	}
-	if h.Cave[RoomForge] < 1 || len(h.GearBag) >= MaxGearBag || h.NextGear == math.MaxInt {
+	if h.Cave[RoomForge] < 1 || !h.canStoreGear() {
 		return nil, ErrUnavailable
 	}
 	cost := ForgeGearCostAt(h.Realm, activeTideDay(h, s))
@@ -1164,9 +1173,12 @@ func (h *Hero) rollGearDrop(s *Sect, realm int, tier string, minQuality int) []E
 	slot := EquipSlots[s.Rng.Intn(len(EquipSlots))]
 	g := rollGear(&s.Rng, slot, r, quality)
 
-	if len(h.GearBag) >= MaxGearBag || h.NextGear == math.MaxInt {
+	if !h.canStoreGear() {
 		essence, _ := DismantleYield(g)
 		essence = stockGain(h.Essence, essence)
+		if essence == 0 {
+			return nil
+		}
 		h.Essence += essence
 		return []Ev{
 			{K: "hero_gear_overflow", S: g.Slot, N: essence, V: g.Quality},

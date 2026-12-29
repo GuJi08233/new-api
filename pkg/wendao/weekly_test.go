@@ -238,6 +238,16 @@ func TestWeeklyRollbackAcrossISOYear(t *testing.T) {
 	after, err := save.Encode()
 	require.NoError(t, err)
 	assert.Equal(t, before, after)
+	// 第 53 周本身也是有效的回拨屏障，即使没有其他周次或日键。
+	h.Weekly = newWeekly(week, index, 0)
+	h.Weekly.Cleared[0] = true
+	_, err = save.HeroApply(HeroAction{Type: "sync"}, 3600, "2026-12-27", 1)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, week, h.Weekly.Week)
+	assert.True(t, h.Weekly.Cleared[0])
+	trialAct(t, save, HeroAction{Type: "sync"}, "2026-12-28")
+	assert.Equal(t, week, h.Weekly.Week)
+	assert.True(t, h.Weekly.Cleared[0])
 	// 不存在的第 53 周不应卡住旧档。
 	h.Weekly.Week = "2027-W53"
 	trialAct(t, save, HeroAction{Type: "sync"}, monday)
@@ -249,12 +259,41 @@ func TestWeeklyInvalidSnapshotCannotStart(t *testing.T) {
 	h := save.Hero
 	clearChapters(h, 1)
 	trialAct(t, save, HeroAction{Type: "sync"}, weekMonday)
-	h.Weekly.Cleared = []bool{true}
+	h.Weekly.Cleared = []bool{false}
+	assert.NotContains(t, todoKeys(save.Agenda(0, weekMonday).Todos), "trial")
 	h.Potions[dungeon.PotionHeal] = 1
 	_, err := save.HeroApply(HeroAction{Type: "trial", Index: 2}, 0, weekMonday, 7)
 	require.ErrorIs(t, err, ErrUnavailable)
 	assert.Nil(t, h.Battle)
 	assert.Equal(t, 1, h.Potions[dungeon.PotionHeal])
+	h.Weekly.Cleared = []bool{true, false, false}
+	h.Weekly.Trials[1].Kind = NodeCombat
+	_, err = save.HeroApply(HeroAction{Type: "trial", Index: 2}, 0, weekMonday, 7)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Nil(t, h.Battle)
+	assert.Equal(t, 1, h.Potions[dungeon.PotionHeal])
+}
+
+func TestWeeklySyncCannotRebuildAnActiveTrial(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	clearChapters(save.Hero, 1)
+	trialAct(t, save, HeroAction{Type: "trial", Index: 3}, weekSunday)
+	save.Hero.Weekly = nil
+	data, err := save.Encode()
+	require.NoError(t, err)
+	save, err = ParseSave(data)
+	require.NoError(t, err)
+	assert.Nil(t, save.Hero.View(save.Sect, 0, weekSunday).Weekly)
+	trialAct(t, save, HeroAction{Type: "sync"}, weekSunday)
+	assert.Nil(t, save.Hero.Weekly)
+	evs, err := save.FinishHeroFight(duelWon, 1)
+	require.ErrorIs(t, err, ErrBattleMoved)
+	assert.Empty(t, evs)
+	assert.Zero(t, save.Hero.Stats.Wins)
+	trialAct(t, save, HeroAction{Type: "flee"}, weekSunday)
+	trialAct(t, save, HeroAction{Type: "sync"}, nextMonday)
+	require.NotNil(t, save.Hero.Weekly)
+	assert.Equal(t, "2026-W46", save.Hero.Weekly.Week)
 }
 
 func TestWeeklyInvalidSettlementIsAtomic(t *testing.T) {
@@ -263,6 +302,8 @@ func TestWeeklyInvalidSettlementIsAtomic(t *testing.T) {
 		change func(*Hero)
 	}{
 		{"wrong week", func(h *Hero) { h.Battle.Week = "2026-W44" }},
+		{"future issue", func(h *Hero) { h.Battle.Fight.Issued = 101 }},
+		{"negative payout", func(h *Hero) { h.Weekly.Trials[2].Reward.Stone = -1 }},
 		{"different trial", func(h *Hero) { h.Battle.Trial = 1 }},
 		{"already cleared", func(h *Hero) { h.Weekly.Cleared[2] = true }},
 		{"truncated flags", func(h *Hero) { h.Weekly.Cleared = h.Weekly.Cleared[:2] }},

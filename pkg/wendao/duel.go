@@ -2,7 +2,6 @@ package wendao
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -203,9 +202,14 @@ func (sv *Save) newContract(kind, id string) *Contract {
 	return c
 }
 
-// contractAvailable 只看契约本身和地域，游历、战斗等临时占用不影响当天的功课。
-func (h *Hero) contractAvailable(c *Contract) bool {
-	return c != nil && !c.Done && c.Tries > 0 && h.RegionOpen(c.Region)
+func (c *Contract) validFor(kind string) bool {
+	return c != nil && c.Id != "" && c.Kind == kind && c.Tier >= 1 && c.Tier <= MaxTier &&
+		c.Tries >= 0 && c.Tries <= ContractTries && c.Merit >= 0 && c.Reward.nonNegative()
+}
+
+// 待办、功课和开战共用同一份榜单条件。游历、战斗等临时占用不影响当天的功课。
+func (h *Hero) contractAvailable(c *Contract, kind string) bool {
+	return c.validFor(kind) && !c.Done && c.Tries > 0 && h.RegionOpen(c.Region)
 }
 
 // contract 找 kind 这一类里编号为 id 的契约。
@@ -217,7 +221,7 @@ func (b *DuelBook) contract(kind, id string) *Contract {
 		return nil
 	}
 	for _, c := range list {
-		if c != nil && c.Id == id && c.Kind == kind && c.Tier >= 1 && c.Tier <= MaxTier {
+		if c.validFor(kind) && c.Id == id {
 			return c
 		}
 	}
@@ -247,7 +251,7 @@ func (sv *Save) StartDuel(kind, id string, seed uint32, now int64) (*Duel, error
 		if contract = b.contract(kind, id); contract == nil {
 			return nil, ErrAction
 		}
-		if !sv.Hero.contractAvailable(contract) || (kind == DuelTask && sv.Identity() != "disciple") {
+		if !sv.Hero.contractAvailable(contract, kind) || (kind == DuelTask && sv.Identity() != "disciple") {
 			return nil, ErrUnavailable
 		}
 		setup = sv.Hero.duelSetup(b.contractSetup(contract))
@@ -289,6 +293,11 @@ const (
 	duelRealmDamage = 4
 )
 
+// 敌方强度由地域和难度唯一确定，结算核对开局时不重新抽取敌人或推进榜单随机数。
+func (c *Contract) foeScale() doufa.FoeScale {
+	return doufa.FoeScale{HP: 90 + 12*c.Tier + 8*c.Region, Dmg: 85 + 8*c.Tier + 5*c.Region}
+}
+
 // contractSetup 排一张悬赏或任务的敌人与房间：一档清剿(两波)、二档讨伐(三波，末一波多一只精英)、三档斩首(两波加首领)，
 // 每波三四只，敌人的生命与伤害随地域与难度涨。
 func (b *DuelBook) contractSetup(c *Contract) doufa.Setup {
@@ -319,7 +328,7 @@ func (b *DuelBook) contractSetup(c *Contract) doufa.Setup {
 		out = append(out, []doufa.Group{{Foe: region.Boss, N: 1}})
 		room = region.Rooms[0]
 	}
-	return doufa.Setup{Room: room, Waves: out, Scale: doufa.FoeScale{HP: 90 + 12*c.Tier + 8*c.Region, Dmg: 85 + 8*c.Tier + 5*c.Region}}
+	return doufa.Setup{Room: room, Waves: out, Scale: c.foeScale()}
 }
 
 // SparTarget 是镜像切磋的目标道友快照：由服务端从目标玩家的问道存档读出。
@@ -392,40 +401,34 @@ func (sv *Save) StartSpar(target SparTarget, seed uint32, now int64) (*Duel, err
 // FinishDuel 记下打完的这一场(f 是服务端重放出来的结果)：这一场不管输赢都结束；赢了按种类给东西——入门试炼拜入那个宗门，
 // 宗门任务记贡献并给一点灵石，悬赏给宗门资源，镜像切磋每日首三次获胜给灵石、声望与器魂，那张契约算完成。
 func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
-	b := sv.book()
+	b := sv.Duels
+	if b == nil || b.Active == nil || f == nil || !f.Over || now < b.Active.Issued {
+		return nil, ErrUnavailable
+	}
 	duel := b.Active
-	if duel == nil || f == nil || !f.Over || now < duel.Issued {
-		return nil, ErrUnavailable
-	}
-	// 旧档可能在任务中途退宗，保留场次供放弃，避免只发灵石却漏掉贡献。
-	if f.Won && duel.Kind == DuelTask && sv.Identity() != "disciple" {
-		return nil, ErrUnavailable
-	}
-	// 最后一次挑战会用尽次数，结算只复核榜单目标和地域，不重复扣次。
-	var c *Contract
-	if f.Won && duel.Kind != DuelKindSpar && duel.Kind != DuelTrial {
-		c = b.contract(duel.Kind, duel.Id)
-		if c == nil || c.Done || sv.Hero == nil || sv.Sect == nil || !sv.Hero.RegionOpen(c.Region) {
-			return nil, ErrUnavailable
-		}
-	}
-	b.Active = nil
 	if !f.Won {
+		b.Active = nil
 		return []Ev{{K: "duel_lost", S: duel.Kind}}, nil
+	}
+	if sv.Hero == nil || sv.Sect == nil {
+		return nil, ErrUnavailable
 	}
 	evs := []Ev{{K: "duel_won", S: duel.Kind}}
 	if duel.Kind == DuelKindSpar {
+		waves := duel.Setup.Waves
+		if len(waves) != 1 || len(waves[0]) != 1 || waves[0][0] != (doufa.Group{Foe: SparFoeId, N: 1}) {
+			return nil, ErrUnavailable
+		}
+		b.Active = nil
 		if b.Day != "" {
 			b.rollSparDay(b.Day)
 		}
 		if b.SparWins < SparDailyRewardWins {
 			b.SparWins++
 			reward, essence := SparReward(duel.TargetRealm)
-			if sv.Sect != nil {
-				evs = append(evs, sv.Sect.gain(reward.cappedByStock(sv.Sect.Res))...)
-			}
-			if sv.Hero != nil && sv.Hero.Essence < math.MaxInt {
-				essence = stockGain(sv.Hero.Essence, essence)
+			evs = append(evs, sv.Sect.gain(reward.cappedByStock(sv.Sect.Res))...)
+			essence = stockGain(sv.Hero.Essence, essence)
+			if essence > 0 {
 				sv.Hero.Essence += essence
 				evs = append(evs, Ev{K: "essence", N: essence})
 			}
@@ -436,8 +439,16 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 		if err := sv.JoinSect(duel.Id, now); err != nil {
 			return nil, err
 		}
+		b.Active = nil
 		return append(evs, Ev{K: "path_join", S: duel.Id}), nil
 	}
+	// 开战已消耗一次挑战，最后一次可在剩余次数为零时结算。
+	c := b.contract(duel.Kind, duel.Id)
+	if c == nil || c.Done || c.Tries == ContractTries || !sv.Hero.RegionOpen(c.Region) ||
+		c.foeScale() != duel.Setup.Scale || (duel.Kind == DuelTask && sv.Identity() != "disciple") {
+		return nil, ErrUnavailable
+	}
+	b.Active = nil
 	c.Done = true
 	sv.refreshDailyEligibility()
 	if duel.Kind == DuelBounty {

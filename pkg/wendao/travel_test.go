@@ -249,6 +249,14 @@ func TestTravelReturnCannotRewindSettlement(t *testing.T) {
 	assert.Equal(t, 24, loot.Res.Stone)
 }
 
+func TestTravelCannotStartUnclaimableTrip(t *testing.T) {
+	save := newTravelSave(t)
+	save.Hero.Cave[RoomQuiet] = -20
+	require.ErrorIs(t, save.StartTravel(0, 100), ErrUnavailable)
+	assert.Nil(t, save.Hero.Travel)
+	assert.Zero(t, save.Hero.Last)
+}
+
 func TestTravelInvalidStoredTrip(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

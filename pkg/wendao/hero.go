@@ -1776,7 +1776,7 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 	// 先确认唯一的战斗目标，避免无效战斗结束或领取共用奖励。
 	targets := boolInt(battle.Node != "") + boolInt(battle.Step != 0) +
 		boolInt(battle.Trial != 0) + boolInt(battle.TowerFloor != 0)
-	if targets != 1 || battle.Step < 0 || battle.Step > MaxSteps || battle.Trial < 0 || battle.Trial > WeeklyTrials {
+	if now < battle.Fight.Issued || targets != 1 || battle.Step < 0 || battle.Step > MaxSteps || battle.Trial < 0 || battle.Trial > WeeklyTrials {
 		return nil, ErrBattleMoved
 	}
 	n := JourneyNodeOf(battle.Node)

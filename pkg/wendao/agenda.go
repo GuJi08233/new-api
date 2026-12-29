@@ -318,7 +318,7 @@ func (sv *Save) todos(now int64, day string) []Todo {
 	if combatReady && sv.Duels != nil {
 		bounties, firstRegion := 0, 0
 		for _, contract := range sv.Duels.Bounties {
-			if !h.contractAvailable(contract) {
+			if !h.contractAvailable(contract, DuelBounty) {
 				continue
 			}
 			if bounties == 0 {
@@ -330,7 +330,7 @@ func (sv *Save) todos(now int64, day string) []Todo {
 		if identity == "disciple" {
 			tasks := 0
 			for _, contract := range sv.Duels.Tasks {
-				if h.contractAvailable(contract) {
+				if h.contractAvailable(contract, DuelTask) {
 					tasks++
 				}
 			}

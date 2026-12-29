@@ -382,6 +382,13 @@ func TestMeridianBeastPowerAndForgeLuckAndSaveRoundTrip(t *testing.T) {
 	assert.Equal(t, 3, reloaded.Hero.MeridianLevel(MeridianYangwei))
 	assert.Equal(t, 3, reloaded.Hero.MeridianLevel(MeridianYinwei))
 	assert.Equal(t, 6, reloaded.Hero.MeridianTotalLevels())
+
+	// 实际开战叠加经脉和灵兽自身加成，不能在钳位前回绕。
+	reloaded.Hero.Beasts[0].Level = math.MaxInt / 8
+	setup := reloaded.Hero.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	require.NotNil(t, setup.Beast)
+	assert.Equal(t, 200, setup.Beast.Power)
+	assert.True(t, setup.Valid())
 }
 
 func TestMeridianResetRequiresFullRefundCapacity(t *testing.T) {

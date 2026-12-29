@@ -226,7 +226,8 @@ func (b *Beast) powerWithBonus(extraPct int) int {
 		return 0
 	}
 	p := (1 + 0.3*float64(b.Level)) * talentMult[b.Aptitude] * beastStages[b.Stage] * (1 + float64(b.Bond)/500)
-	base := max(int(math.Round(p)), 1)
+	// 斗法力道上限为 200。异常等级或亲密度也要在转整数和乘百分比之前限幅。
+	base := int(min(max(math.Round(p), 1), 200))
 	pct := beastAwakenPowerPct[b.Awaken] + extraPct
 	return (base*(100+pct) + 50) / 100
 }
