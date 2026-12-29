@@ -494,3 +494,31 @@ func TestWorldInvalidCatalogEntriesAreNotMilestones(t *testing.T) {
 	assert.Equal(t, 1, DaoCardRankFromSave(sv, "").CodexDone)
 	assert.Equal(t, 1, WeeklyDigestFromSave(sv, "", "", 0, WeeklyDigestAlliance{}).CodexDone)
 }
+
+func TestInvalidMilestonesDoNotUnlockRewardsOrRaiseRank(t *testing.T) {
+	sv := newHeroSave(t, dungeon.ClassMage)
+	h, s := sv.Hero, sv.Sect
+	h.Steps, h.Realm, h.Golden, h.BestBeastAwaken = math.MaxInt, math.MaxInt, math.MaxInt, math.MaxInt
+	h.BuildPresets = []*BuildPreset{{Weapons: []string{"missing"}, Skill: "fake"}}
+	s.Chronicles = []ChronicleEntry{{Key: StoryAncientSword, Choice: ChoiceHerbalRestore}}
+	s.GrandArray = &GrandArray{Level: math.MaxInt}
+	before := s.Res
+	for _, id := range []string{"j_golden_core", "body_merge", "void_ascend", "j_steps_10", "j_steps_50", "c_elixir_high", "beast_awaken", "beast_awaken_max", "build_preset", "s_chronicle", "grand_array"} {
+		_, err := sv.claimAchieve(id, 100)
+		assert.ErrorIs(t, err, ErrUnavailable, id)
+	}
+	assert.Equal(t, before, s.Res)
+	assert.Empty(t, h.Achieves)
+	assert.Equal(t, 1, AchieveView(sv).Done)
+	assert.Equal(t, 1, DaoCardRankFromSave(sv, "").CodexDone)
+	assert.Equal(t, 1, WeeklyDigestFromSave(sv, "", "", 100, WeeklyDigestAlliance{}).CodexDone)
+}
+
+func TestDamagedGearCannotCompleteMilestones(t *testing.T) {
+	sv := newHeroSave(t, dungeon.ClassMage)
+	sv.Hero.GearBag = []*Gear{nil, {Slot: "missing", Quality: 4, Enhance: 5}, {Id: -1, Slot: EquipRobe, Quality: 3}}
+	for _, id := range []string{"c_forge_spirit", "c_forge_immortal", "gear_enhance5"} {
+		_, err := sv.claimAchieve(id, 100)
+		assert.ErrorIs(t, err, ErrUnavailable, id)
+	}
+}

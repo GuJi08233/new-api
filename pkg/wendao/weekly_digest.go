@@ -71,14 +71,7 @@ func WeeklyDigestFromSave(save *Save, day, week string, now int64, alliance Week
 		digest.Realm = min(max(h.Realm, 0), MaxRealm)
 		digest.Layer = min(max(h.Layer, 0), MaxLayer)
 		digest.Title = h.publicTitle(save.Sect)
-		if h.Tribulation != nil {
-			for _, trial := range h.Tribulation.Trials {
-				if trial.Seal != nil {
-					digest.Seals++
-				}
-			}
-		}
-		digest.Seals = min(digest.Seals, tribulationRealms)
+		digest.Seals = h.unlockedSealCount()
 		if week != "" {
 			digest.TowerWeek = max(h.TowerWeekFloor(week), 0)
 		}
@@ -114,15 +107,19 @@ func WeeklyDigestFromSave(save *Save, day, week string, now int64, alliance Week
 			}
 		}
 		digest.ExpeditionClears = max(save.Sect.ExpeditionClears, 0)
-		if save.Sect.manualsUnlocked() {
+		digest.Manuals = save.Sect.ManualCount()
+		// 只带编号的旧周报可统计册数，不计入图鉴、温书或战力。
+		if digest.Manuals == 0 && save.Sect.manualsUnlocked() {
+			ids := make(map[int]bool)
 			for _, m := range save.Sect.Manuals {
-				if m != nil {
-					digest.Manuals++
+				if m != nil && m.Id > 0 && m.School == "" && m.Level == 0 {
+					ids[m.Id] = true
 				}
-				if digest.Manuals == MaxSectManuals {
+				if len(ids) == MaxSectManuals {
 					break
 				}
 			}
+			digest.Manuals = len(ids)
 		}
 	}
 	digest.Verdict = weeklyDigestVerdict(save, digest)

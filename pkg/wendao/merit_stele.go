@@ -61,8 +61,9 @@ func (s *Sect) MeritSteleView(now int64) *MeritSteleView {
 		Claimed: s.MeritDay == day, ClockStale: now < s.Last || s.MeritDay > day,
 		Preview: stipend.cappedByStock(s.Res),
 	}
-	if v.Claimed {
-		v.Gain = s.MeritGain
+	if v.Claimed && s.MeritGain != nil {
+		gain := *s.MeritGain
+		v.Gain = &gain
 	}
 	return v
 }

@@ -73,6 +73,18 @@ type AchieveRules struct {
 	Specs      []AchieveSpec `json:"specs"`
 }
 
+// 有物理上限的存档字段越界时，不将其折算为满进度。
+func milestoneProgress(value, limit int) int {
+	if value < 0 || value > limit {
+		return 0
+	}
+	return value
+}
+
+func (g *Gear) validForCodex() bool {
+	return g != nil && g.Id > 0 && isValidEquipSlot(g.Slot) && g.Quality >= 0 && g.Quality < EquipQualities
+}
+
 // achieveSpecs 是全部 50 项仙途图鉴里程碑：历练 15、洞府 17、世界 6、宗门 8、秘境 4。
 var achieveSpecs = []AchieveSpec{
 	// —— 历练 (15) ——
@@ -100,7 +112,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 2
 			}
-			return min(sv.Hero.Realm, 2), 2
+			return min(milestoneProgress(sv.Hero.Realm, MaxRealm), 2), 2
 		},
 	},
 	{
@@ -120,7 +132,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 10
 			}
-			return min(sv.Hero.Steps, 10), 10
+			return min(milestoneProgress(sv.Hero.Steps, MaxSteps), 10), 10
 		},
 	},
 	{
@@ -132,7 +144,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 50
 			}
-			return min(sv.Hero.Steps, 50), 50
+			return min(milestoneProgress(sv.Hero.Steps, MaxSteps), 50), 50
 		},
 	},
 	{
@@ -154,7 +166,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 5
 			}
-			return min(sv.Hero.Realm, 5), 5
+			return min(milestoneProgress(sv.Hero.Realm, MaxRealm), 5), 5
 		},
 	},
 	{
@@ -225,7 +237,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, MaxRealm
 			}
-			return min(sv.Hero.Realm, MaxRealm), MaxRealm
+			return min(milestoneProgress(sv.Hero.Realm, MaxRealm), MaxRealm), MaxRealm
 		},
 	},
 	{
@@ -249,7 +261,7 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 1
 			}
 			for _, g := range sv.Hero.GearBag {
-				if g != nil && g.Quality >= 3 && g.Quality < EquipQualities {
+				if g.validForCodex() && g.Quality >= 3 {
 					return 1, 1
 				}
 			}
@@ -266,7 +278,7 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 1
 			}
 			for _, g := range sv.Hero.GearBag {
-				if g != nil && g.Quality >= 4 && g.Quality < EquipQualities {
+				if g.validForCodex() && g.Quality >= 4 {
 					return 1, 1
 				}
 			}
@@ -308,15 +320,15 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 5
 			}
-			if sv.Hero.Golden > 0 {
+			if milestoneProgress(sv.Hero.Golden, GoldenMax) > 0 {
 				return 5, 5
 			}
 			total := 0
 			for _, recipe := range ElixirRecipes {
-				if sv.Hero.Elixirs[recipe.Id][GradeHigh] > 0 {
+				if milestoneProgress(sv.Hero.Elixirs[recipe.Id][GradeHigh], MaxElixirStack) > 0 {
 					return 5, 5
 				}
-				total += min(max(sv.Hero.Mastery[recipe.Id], 0), masteryMax)
+				total += milestoneProgress(sv.Hero.Mastery[recipe.Id], masteryMax)
 			}
 			return min(total, 5), 5
 		},
@@ -331,7 +343,7 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 1
 			}
 			for _, b := range sv.Hero.Beasts {
-				if b != nil && b.Hatch == 0 && containsBeastKind(b.Kind) && b.Stage >= 1 && b.Stage < len(beastStages) {
+				if b.validHatchedBeast() && b.Stage >= 1 {
 					return 1, 1
 				}
 			}
@@ -349,7 +361,7 @@ var achieveSpecs = []AchieveSpec{
 			}
 			best := 0
 			for _, g := range sv.Hero.GearBag {
-				if g != nil && g.Enhance <= MaxGearEnhance && g.Enhance > best {
+				if g.validForCodex() && g.Enhance <= MaxGearEnhance && g.Enhance > best {
 					best = g.Enhance
 				}
 			}
@@ -412,7 +424,7 @@ var achieveSpecs = []AchieveSpec{
 		Essence: 40,
 		Title:   "beast_shaper",
 		eval: func(sv *Save) (int, int) {
-			return boolInt(sv.Hero != nil && sv.Hero.BestBeastAwaken >= 1), 1
+			return boolInt(sv.Hero != nil && milestoneProgress(sv.Hero.BestBeastAwaken, MaxBeastAwaken) >= 1), 1
 		},
 	},
 	{
@@ -424,7 +436,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, MaxBeastAwaken
 			}
-			return sv.Hero.BestBeastAwaken, MaxBeastAwaken
+			return milestoneProgress(sv.Hero.BestBeastAwaken, MaxBeastAwaken), MaxBeastAwaken
 		},
 	},
 	{
@@ -445,7 +457,17 @@ var achieveSpecs = []AchieveSpec{
 		Essence: 90,
 		Title:   "rune_artisan",
 		eval: func(sv *Save) (int, int) {
-			return boolInt(sv.Hero != nil && sv.Hero.HasEnchantedGear()), 1
+			if sv.Hero != nil {
+				for _, g := range sv.Hero.GearBag {
+					if !g.validForCodex() {
+						continue
+					}
+					if _, ok := GearEnchantOf(g.Enchant); ok {
+						return 1, 1
+					}
+				}
+			}
+			return 0, 1
 		},
 	},
 	{
@@ -621,12 +643,12 @@ var achieveSpecs = []AchieveSpec{
 		Rare:   map[string]int{RareFruit: 1},
 		Title:  "chronicler",
 		eval: func(sv *Save) (int, int) {
-			for _, story := range []string{StoryHerbalCodex, StoryAncientSword, StorySpiritOrphan} {
-				if sv.Sect.chronicleChoice(story) != "" {
-					return 1, 1
-				}
-			}
-			return 0, 1
+			herbal := sv.Sect.chronicleChoice(StoryHerbalCodex)
+			sword := sv.Sect.chronicleChoice(StoryAncientSword)
+			orphan := sv.Sect.chronicleChoice(StorySpiritOrphan)
+			return boolInt(herbal == ChoiceHerbalRestore || herbal == ChoiceHerbalVisitOutpost ||
+				sword == ChoiceSwordTemperBlade || sword == ChoiceSwordReturnTomb ||
+				orphan == ChoiceOrphanShelter || orphan == ChoiceOrphanGuideWild), 1
 		},
 	},
 	{
@@ -683,7 +705,11 @@ var achieveSpecs = []AchieveSpec{
 		Pills:  map[string]int{PillQi: 2},
 		Title:  "array_grandmaster",
 		eval: func(sv *Save) (int, int) {
-			return boolInt(sv.Sect != nil && sv.Sect.GrandArray != nil && sv.Sect.GrandArray.Level >= 1), 1
+			if sv.Sect == nil || sv.Sect.GrandArray == nil {
+				return 0, 1
+			}
+			a := sv.Sect.GrandArray
+			return boolInt(a.Level >= 1 && a.Level <= GrandArrayMaxLevel && a.Element >= 0 && a.Element < Elements), 1
 		},
 	},
 	{
@@ -763,8 +789,8 @@ func bestRiftFloors(sv *Save) int {
 		return 0
 	}
 	best := 0
-	for _, rec := range sv.Rift.Records {
-		if rec != nil && rec.Best > best {
+	for class, rec := range sv.Rift.Records {
+		if dungeon.IsClass(class) && rec != nil && rec.Best > best {
 			best = rec.Best
 		}
 	}

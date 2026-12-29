@@ -72,23 +72,31 @@ func (h *Hero) tribulationView() TribulationView {
 	for i := range v.Trials {
 		if h.Tribulation != nil {
 			v.Trials[i].TribulationTrial = h.Tribulation.Trials[i]
+			if seal := v.Trials[i].Seal; seal != nil {
+				copySeal := *seal
+				v.Trials[i].Seal = &copySeal
+			}
 		}
 		v.Trials[i].BodyChance = v.Trials[i].bodyChance()
 	}
 	return v
 }
 
-func (h *Hero) tribulationMods() doufa.Mods {
-	var mods doufa.Mods
+func (h *Hero) unlockedSealCount() int {
+	count := 0
 	if h.Tribulation != nil {
 		for i, trial := range h.Tribulation.Trials {
 			if i < h.Realm && trial.Seal != nil {
-				mods.Vigor += tribulationSealHP
-				mods.Damage += tribulationSealDamage
+				count++
 			}
 		}
 	}
-	return mods
+	return count
+}
+
+func (h *Hero) tribulationMods() doufa.Mods {
+	seals := h.unlockedSealCount()
+	return doufa.Mods{Vigor: seals * tribulationSealHP, Damage: seals * tribulationSealDamage}
 }
 
 func (h *Hero) applyTribulation(s *Sect, a HeroAction, now int64) ([]Ev, error) {

@@ -203,3 +203,12 @@ func TestCaveIncenseOfflineCultivationFillsLastLayerFirst(t *testing.T) {
 	require.NotNil(t, reloaded.Receipt)
 	assert.Zero(t, reloaded.Receipt.Exp)
 }
+
+func TestIncenseReceiptHasIndependentChest(t *testing.T) {
+	h := &Hero{Layer: 1, IncenseDay: "1970-01-01", IncenseDays: incenseCycle, IncenseReward: &IncenseReward{Chest: &Cost{Stone: 12}}}
+	v := h.CaveIncenseView(NewSect(1, 0), 100)
+	require.NotNil(t, v)
+	require.NotNil(t, v.Receipt)
+	v.Receipt.Chest.Stone = 0
+	assert.Equal(t, 12, h.IncenseReward.Chest.Stone)
+}

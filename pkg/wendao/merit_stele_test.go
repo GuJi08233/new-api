@@ -200,3 +200,14 @@ func TestWorldMeritSkipsMissingDisciple(t *testing.T) {
 	s.Disciples = append(s.Disciples, nil)
 	assert.Equal(t, before, s.MeritSteleView(10))
 }
+
+func TestMeritReceiptHasIndependentStorage(t *testing.T) {
+	s := NewSect(1, 0)
+	_, err := s.claimMeritStipend("1970-01-01", 100)
+	require.NoError(t, err)
+	v := s.MeritSteleView(100)
+	require.NotNil(t, v.Gain)
+	original := *s.MeritGain
+	v.Gain.Stone++
+	assert.Equal(t, original, *s.MeritGain)
+}

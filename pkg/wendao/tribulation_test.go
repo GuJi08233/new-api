@@ -271,3 +271,12 @@ func TestWorldTribulationInvalidStateAndFullRewardAreAtomic(t *testing.T) {
 		assert.Equal(t, rng, s.Rng)
 	}
 }
+
+func TestTribulationSealViewIsDetached(t *testing.T) {
+	h := &Hero{Realm: 1, Tribulation: &TribulationState{}}
+	h.Tribulation.Trials[0].Seal = tribulationReward(1, 3)
+	v := h.tribulationView()
+	require.NotNil(t, v.Trials[0].Seal)
+	v.Trials[0].Seal.Stone = 0
+	assert.Equal(t, 100, h.Tribulation.Trials[0].Seal.Stone)
+}

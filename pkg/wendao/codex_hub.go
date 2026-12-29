@@ -98,7 +98,13 @@ func (h *Hero) CodexHubView(s *Sect, now int64) CodexHubView {
 	}
 
 	affix := h.AffixCodexView()
-	bonds := h.BeastBondsView()
+	var companions Hero
+	for _, b := range h.Beasts {
+		if b.validHatchedBeast() {
+			companions.Beasts = append(companions.Beasts, b)
+		}
+	}
+	bonds := companions.BeastBondsView()
 	meridian := h.MeridianSummary()
 	titles := h.DaoTitleViews(s)
 	progress := []codexHubProgress{

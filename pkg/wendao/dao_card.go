@@ -87,13 +87,7 @@ func DaoCardRankFromSave(save *Save, week string) DaoCardRankProjection {
 	if h.Path != nil {
 		rank.SectName = h.Path.Sect
 	}
-	if h.Tribulation != nil {
-		for _, trial := range h.Tribulation.Trials {
-			if trial.Seal != nil {
-				rank.DaoSeals++
-			}
-		}
-	}
+	rank.DaoSeals = h.unlockedSealCount()
 	if b := h.hatchedBeast(h.BeastOut); b != nil {
 		rank.BeastKind, rank.BeastStage, rank.BeastAwaken = b.Kind, b.Stage, b.Awaken
 		rank.BeastResonance = b.resonates(counts)
@@ -118,10 +112,16 @@ func publicAllianceName(name string) string {
 	return name
 }
 
+func (b *Beast) validHatchedBeast() bool {
+	return b != nil && b.Id > 0 && b.Hatch == 0 && containsBeastKind(b.Kind) &&
+		b.Stage >= 0 && b.Stage < len(beastStages) && b.Awaken >= 0 && b.Awaken <= MaxBeastAwaken &&
+		b.Bond >= 0 && b.Bond <= MaxBond
+}
+
 func (h *Hero) hatchedBeast(id int) *Beast {
 	if id > 0 {
 		for _, b := range h.Beasts {
-			if b != nil && b.Id == id && b.Hatch == 0 && containsBeastKind(b.Kind) {
+			if b.validHatchedBeast() && b.Id == id {
 				return b
 			}
 		}

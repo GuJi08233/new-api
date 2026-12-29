@@ -78,6 +78,8 @@ func (h *Hero) CaveIncenseView(s *Sect, now int64) *CaveIncenseView {
 		spec := incenseKinds[h.IncenseKind]
 		v.Receipt = &IncenseOption{Kind: h.IncenseKind, Key: spec.key, Cost: spec.cost, IncenseReward: *h.IncenseReward}
 		if h.IncenseReward.Chest != nil {
+			chest := *h.IncenseReward.Chest
+			v.Receipt.Chest = &chest
 			v.Progress = incenseCycle // 领匣当天七珠全亮，次日从零开始。
 		}
 		return v

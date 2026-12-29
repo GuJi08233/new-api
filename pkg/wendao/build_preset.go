@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
@@ -59,9 +60,14 @@ func (h *Hero) SavedBuildPresetCount() int {
 	}
 	count := 0
 	for _, p := range h.BuildPresets[:min(len(h.BuildPresets), MaxBuildPresets)] {
-		if p != nil && len(p.Weapons) > 0 && len(p.Weapons) <= 2 && p.Skill != "" {
-			count++
+		// 旧方案可能早于现有法术名和持有记录，应用时再核对当前持有状态。
+		if p == nil || p.Skill == "" || len(p.Weapons) < 1 || len(p.Weapons) > 2 || !doufa.HasWeapon(p.Weapons[0]) {
+			continue
 		}
+		if len(p.Weapons) == 2 && (p.Weapons[0] == p.Weapons[1] || !doufa.HasWeapon(p.Weapons[1])) {
+			continue
+		}
+		count++
 	}
 	return count
 }
