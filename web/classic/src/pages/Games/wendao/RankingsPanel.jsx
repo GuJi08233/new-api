@@ -1013,6 +1013,7 @@ const RankingsPanel = ({ visible, onClose }) => {
       {visible && daoTarget !== null && (
         <DaoCardModal
           open
+          target={daoTarget}
           card={daoResponse?.data}
           loading={!daoResponse}
           error={daoResponse?.error}

@@ -1,0 +1,149 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React, { useId, useMemo, useState } from 'react';
+import { ChevronDown, ListChecks } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { deriveDaoCardAdvisor } from './dao_card_advisor';
+import './dao_card_advisor.css';
+
+function DaoCardReport({ report, t }) {
+  if (!report) return <p>{t('games.wendao.daoCardAdvisor.unavailable')}</p>;
+
+  const { dimensions, complete, priority, isSelf } = report;
+  const labels = {
+    realm: t('games.wendao.daoCardAdvisor.realm'),
+    seals: t('games.wendao.daoCardAdvisor.seals'),
+    gear: t('games.wendao.daoCardAdvisor.gear'),
+    beast: t('games.wendao.daoCardAdvisor.beast'),
+    codex: t('games.wendao.daoCardAdvisor.codex'),
+    title: t('games.wendao.daoCardAdvisor.titleSlot'),
+  };
+
+  return (
+    <>
+      <p className='wd-dca-summary'>
+        {isSelf
+          ? t('games.wendao.daoCardAdvisor.self', { n: complete })
+          : t('games.wendao.daoCardAdvisor.public', { n: complete })}
+      </p>
+      <dl className='wd-dca-dimensions'>
+        {dimensions.map(({ id, done, total }) => (
+          <div key={id} style={{ '--wd-dca-fill': (done / total) * 100 + '%' }}>
+            <dt>{labels[id]}</dt>
+            <dd>
+              {done}/{total}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {priority.length > 0 ? (
+        <div>
+          <strong>
+            {isSelf
+              ? t('games.wendao.daoCardAdvisor.priority')
+              : t('games.wendao.daoCardAdvisor.gaps')}
+          </strong>
+          <ol>
+            {priority.map(({ id, remaining }) => (
+              <li key={id}>
+                {isSelf ? (
+                  <DaoCardTip id={id} remaining={remaining} t={t} />
+                ) : (
+                  t('games.wendao.daoCardAdvisor.gap', {
+                    name: labels[id],
+                    n: remaining,
+                  })
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <strong>{t('games.wendao.daoCardAdvisor.complete')}</strong>
+      )}
+    </>
+  );
+}
+
+function DaoCardTip({ id, remaining, t }) {
+  switch (id) {
+    case 'title':
+      return t('games.wendao.daoCardAdvisor.wearTitle');
+    case 'beast':
+      return t('games.wendao.daoCardAdvisor.deployBeast');
+    case 'gear':
+      return remaining === 2
+        ? t('games.wendao.daoCardAdvisor.equipGear')
+        : t('games.wendao.daoCardAdvisor.activateSet');
+    case 'seals':
+      return t('games.wendao.daoCardAdvisor.earnSeal', { n: remaining });
+    case 'codex':
+      return t('games.wendao.daoCardAdvisor.fillCodex', { n: remaining });
+    case 'realm':
+      return t('games.wendao.daoCardAdvisor.cultivate', { n: remaining });
+  }
+}
+
+const DaoCardAdvisorPanel = React.memo(function DaoCardAdvisorPanel({
+  card,
+  isSelf = false,
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  const getReport = useMemo(() => {
+    let report;
+    return () => {
+      if (report === undefined) report = deriveDaoCardAdvisor(card, isSelf);
+      return report;
+    };
+  }, [card, isSelf]);
+
+  return (
+    <section
+      className='wd-dao-card-advisor'
+      data-testid='dao-card-advisor-panel'
+      aria-labelledby={id + '-title'}
+    >
+      <button
+        type='button'
+        data-testid='dao-card-advisor-toggle'
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        <ListChecks size={18} aria-hidden />
+        <strong id={id + '-title'}>
+          {t('games.wendao.daoCardAdvisor.title')}
+        </strong>
+        <ChevronDown size={18} aria-hidden />
+      </button>
+      <div id={id} hidden={!expanded}>
+        {expanded && (
+          <div className='wd-dca-report' data-testid='dao-card-advisor-report'>
+            <DaoCardReport report={getReport()} t={t} />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+});
+
+export default DaoCardAdvisorPanel;

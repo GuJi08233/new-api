@@ -1,0 +1,138 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-dao-card-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  margin-top: 14px;
+  border: 1px solid #bca77a;
+  border-radius: 5px 10px;
+  background: #fff9eb;
+  color: #423322;
+  font:
+    13px/1.55 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-dao-card-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: inherit;
+  padding: 10px 12px;
+  background: transparent;
+  color: #812b22;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-dao-card-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 15px/1.4 var(--wd-serif, Georgia, serif);
+}
+
+.wd-dao-card-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.wd-dao-card-advisor button svg {
+  flex: none;
+}
+
+.wd-dao-card-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wd-dao-card-advisor button svg {
+    transition: transform 160ms ease;
+  }
+}
+
+[data-motion='lite'] .wd-dao-card-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-dao-card-advisor button svg {
+    transition: none;
+  }
+}
+
+.wd-dca-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.wd-dca-report :is(p, dl, dd, ol) {
+  margin: 0;
+}
+
+.wd-dca-summary,
+.wd-dca-dimensions dd {
+  color: #215b48;
+  font-weight: 700;
+}
+
+.wd-dca-dimensions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 9px 16px;
+}
+
+.wd-dca-dimensions > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  min-width: 0;
+}
+
+.wd-dca-dimensions > div::after {
+  content: '';
+  flex: 0 0 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #215b48 var(--wd-dca-fill), #dfd4b9 0);
+}
+
+.wd-dca-report ol {
+  padding-inline-start: 1.6em;
+  list-style: decimal;
+}
+
+.wd-dca-report li {
+  padding-block-start: 4px;
+}

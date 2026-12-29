@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Stamp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getClassText } from '../dungeon/text';
@@ -27,10 +27,12 @@ import { getBeastNames } from './doufa/text';
 import { getHeroTitle } from './journey/text';
 import { TransmogBadge, transmogName } from './journey/TransmogCodexPanel';
 import { DaoTitleSeal, isDaoTitle } from './DaoTitlePanel';
+import DaoCardAdvisorPanel from './DaoCardAdvisorPanel';
+import { readDaoCardField } from './dao_card_advisor';
 import { PhoneOverlay } from './Sheet';
 import './dao_card.css';
 
-const EMPTY_CARD = {
+const PUBLIC_CARD_DEFAULTS = {
   realm: 0,
   layer: 0,
   class: '',
@@ -38,6 +40,7 @@ const EMPTY_CARD = {
   seals: 0,
   gear_score: 0,
   active_set: -1,
+  transmog: '',
   beast_kind: '',
   beast_stage: 0,
   beast_awaken: 0,
@@ -49,8 +52,40 @@ const EMPTY_CARD = {
   spirit_tree_level: 0,
   wins: 0,
   sect_name: '',
-  alliance_name: '',
 };
+
+const EMPTY_CARD = {
+  ...PUBLIC_CARD_DEFAULTS,
+  alliance_name: '',
+  alliance_contribution: 0,
+};
+
+// Share a single read of the public fields with the advisor. Only the modal
+// gets display defaults and the owner's optional affiliation.
+function daoCardView(card, isSelf) {
+  const snapshot = Object.create(null);
+  for (const [key, fallback] of Object.entries(PUBLIC_CARD_DEFAULTS)) {
+    const field = readDaoCardField(card, key);
+    if (typeof field !== typeof fallback) continue;
+    if (
+      typeof field === 'number' &&
+      (!Number.isSafeInteger(field) || field < (key === 'active_set' ? -1 : 0))
+    )
+      continue;
+    if (typeof field === 'string' && Object.hasOwn(Object.prototype, field))
+      continue;
+    snapshot[key] = field;
+  }
+  const value = { ...EMPTY_CARD, ...snapshot };
+  if (isSelf) {
+    const name = readDaoCardField(card, 'alliance_name');
+    const contribution = readDaoCardField(card, 'alliance_contribution');
+    if (typeof name === 'string') value.alliance_name = name;
+    if (Number.isSafeInteger(contribution) && contribution > 0)
+      value.alliance_contribution = contribution;
+  }
+  return { snapshot, value };
+}
 
 const daoCardLabels = (value, t) => ({
   className: getClassText(t)[value.class]?.name || t('wendao.daoCard.unknown'),
@@ -109,15 +144,22 @@ export const DaoCardModal = ({
   open,
   onClose,
   card,
+  target = 'self',
   loading = false,
   error,
 }) => {
   const { t } = useTranslation();
   const [copyState, setCopyState] = useState('');
   const fallbackRef = useRef(null);
+  const isSelf = target === 'self';
+  const view = useMemo(
+    () =>
+      open && card && !loading && !error ? daoCardView(card, isSelf) : null,
+    [open, card, loading, error, isSelf],
+  );
   if (!open) return null;
 
-  const value = { ...EMPTY_CARD, ...card };
+  const value = view?.value ?? EMPTY_CARD;
   const labels = daoCardLabels(value, t);
   const hasSeal = isDaoTitle(value.title);
   const text = buildDaoCardText(value, t, labels);
@@ -287,6 +329,11 @@ export const DaoCardModal = ({
                     .join(' · ')}
                 </p>
               )}
+              <DaoCardAdvisorPanel
+                key={target}
+                card={view.snapshot}
+                isSelf={isSelf}
+              />
               <textarea
                 ref={fallbackRef}
                 className={`wd-dao-card-copy-text${copyState === 'manual' ? ' is-manual' : ''}`}

@@ -1,0 +1,320 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+import React from 'react';
+import { afterEach, beforeAll, expect, mock, test } from 'bun:test';
+import { act, create } from 'react-test-renderer';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import en from '../../../i18n/locales/en.json';
+import DaoCardModal, { buildDaoCardText } from './DaoCardModal';
+import DaoCardAdvisorPanel from './DaoCardAdvisorPanel';
+import { deriveDaoCardAdvisor } from './dao_card_advisor';
+
+const i18n = i18next.createInstance();
+beforeAll(async () => {
+  await i18n.init({
+    lng: 'en',
+    resources: { en },
+    interpolation: { escapeValue: false },
+  });
+});
+
+const full = Object.freeze({
+  realm: 6,
+  layer: 9,
+  class: 'mage',
+  seals: 6,
+  gear_score: 888,
+  active_set: 0,
+  beast_kind: 'hu',
+  beast_stage: 2,
+  beast_awaken: 3,
+  beast_resonance: true,
+  codex_done: 50,
+  codex_total: 50,
+  title: 'dao_initiate',
+});
+const start = Object.freeze({
+  ...full,
+  realm: 0,
+  layer: 1,
+  seals: 0,
+  gear_score: 0,
+  active_set: -1,
+  beast_kind: '',
+  beast_stage: 0,
+  beast_awaken: 0,
+  beast_resonance: false,
+  codex_done: 0,
+  title: '',
+});
+
+let tree;
+function render(node) {
+  const page = <I18nextProvider i18n={i18n}>{node}</I18nextProvider>;
+  act(() => {
+    if (tree) tree.update(page);
+    else tree = create(page);
+  });
+}
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = null;
+});
+
+const find = (id) =>
+  tree.root.findByProps({ 'data-testid': 'dao-card-advisor-' + id });
+const toggle = () => act(() => find('toggle').props.onClick());
+const content = () => JSON.stringify(tree.toJSON());
+const text = (key) => en.translation['games.wendao.daoCardAdvisor.' + key];
+
+test('frozen projections produce six display measures and at most three easy changes', () => {
+  const report = deriveDaoCardAdvisor(start, true);
+  expect(report.isSelf).toBe(true);
+  expect(report.dimensions).toEqual([
+    { id: 'realm', done: 1, total: 63 },
+    { id: 'seals', done: 0, total: 6 },
+    { id: 'gear', done: 0, total: 2 },
+    { id: 'beast', done: 0, total: 1 },
+    { id: 'codex', done: 0, total: 50 },
+    { id: 'title', done: 0, total: 1 },
+  ]);
+  expect(report.complete).toBe(0);
+  expect(report.priority).toEqual([
+    { id: 'title', remaining: 1 },
+    { id: 'beast', remaining: 1 },
+    { id: 'gear', remaining: 2 },
+  ]);
+  expect(deriveDaoCardAdvisor(full)).toMatchObject({
+    isSelf: false,
+    complete: 6,
+    priority: [],
+  });
+});
+
+test('active set zero is valid, and progress goals follow the smallest remaining gap', () => {
+  const card = Object.freeze({
+    ...full,
+    realm: 5,
+    layer: 8,
+    title: 'star_walker',
+    codex_done: 49,
+    seals: 4,
+  });
+  const report = deriveDaoCardAdvisor(card);
+  expect(report.complete).toBe(3);
+  expect(report.priority).toEqual([
+    { id: 'codex', remaining: 1 },
+    { id: 'seals', remaining: 2 },
+    { id: 'realm', remaining: 10 },
+  ]);
+  expect(deriveDaoCardAdvisor({ ...full, active_set: -1 }).priority).toEqual([
+    { id: 'gear', remaining: 1 },
+  ]);
+});
+
+test('invalid, inherited and sparse fields cannot earn credit or create a gap', () => {
+  const inherited = Object.create(full);
+  const { seals, ...other } = full;
+  const missingSeal = Object.assign(Object.create({ seals }), other);
+  const sparse = Object.assign(new Array(3), full);
+  const revoked = Proxy.revocable(full, {});
+  revoked.revoke();
+  for (const card of [
+    null,
+    0,
+    'bad',
+    {},
+    inherited,
+    missingSeal,
+    sparse,
+    revoked.proxy,
+  ]) {
+    expect(deriveDaoCardAdvisor(card, true)).toBeNull();
+  }
+  for (const [key, values] of Object.entries({
+    realm: [-1, 7, '6'],
+    layer: [0, 10, 2.5],
+    seals: [undefined, -1, 7, NaN, new Array(6)],
+    gear_score: [-1, Infinity, NaN, 1.5, Number.MAX_SAFE_INTEGER + 1, '888', 0],
+    active_set: [-2, 5, false],
+    beast_kind: ['constructor', 'unknown', [], null],
+    codex_done: [-1, 51, true],
+    codex_total: [0, 49, 51, '50'],
+    title: [' ', '__proto__', 'unverified', new Array(1)],
+  })) {
+    for (const value of values) {
+      expect(deriveDaoCardAdvisor({ ...full, [key]: value }), key).toBeNull();
+    }
+  }
+});
+
+test('neither scope probes private fields or infers ownership from the payload', () => {
+  const probe = mock(() => {
+    throw new Error('private field');
+  });
+  const card = new Proxy(
+    { ...full, isSelf: true, self: true },
+    {
+      ownKeys: probe,
+      getOwnPropertyDescriptor(target, key) {
+        if (!Object.hasOwn(full, key)) return probe();
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    },
+  );
+  for (const scope of [true, false, undefined, 'self', 1]) {
+    expect(deriveDaoCardAdvisor(card, scope)).toEqual({
+      ...deriveDaoCardAdvisor(full),
+      isSelf: scope === true,
+    });
+  }
+  expect(probe).not.toHaveBeenCalled();
+});
+
+test('a throwing getter is read once and never replaced by a display default', () => {
+  const read = mock(() => {
+    throw new Error('broken');
+  });
+  const card = Object.freeze(
+    Object.defineProperty({ ...full }, 'seals', {
+      enumerable: true,
+      get: read,
+    }),
+  );
+  expect(deriveDaoCardAdvisor(card)).toBeNull();
+  expect(read).toHaveBeenCalledTimes(1);
+  read.mockClear();
+  render(<DaoCardModal open target={7} card={card} />);
+  toggle();
+  expect(content()).toContain(text('unavailable'));
+  expect(tree.root.findAllByType('li')).toHaveLength(0);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+test('the collapsed control reads nothing and exposes one labelled, keyboard-operable disclosure', () => {
+  const read = mock(() => '');
+  const card = Object.freeze(
+    Object.defineProperty({ ...start }, 'title', { get: read }),
+  );
+  render(<DaoCardAdvisorPanel card={card} isSelf />);
+  const button = find('toggle');
+  expect(button.type).toBe('button');
+  expect(button.props.type).toBe('button');
+  expect(button.props['aria-expanded']).toBe(false);
+  expect(button.findByType('strong').props.id).toBe(
+    find('panel').props['aria-labelledby'],
+  );
+  const region = tree.root.findByProps({ id: button.props['aria-controls'] });
+  expect(region.props.hidden).toBe(true);
+  expect(region.children).toHaveLength(0);
+  expect(read).not.toHaveBeenCalled();
+  toggle();
+  expect(button.props['aria-expanded']).toBe(true);
+  expect(region.props.hidden).toBe(false);
+  expect(find('report').findAllByType('dt')).toHaveLength(6);
+  expect(find('report').findAllByType('li')).toHaveLength(3);
+  expect(tree.root.findAllByType('button')).toHaveLength(1);
+  for (const key of ['wearTitle', 'deployBeast', 'equipGear']) {
+    expect(content()).toContain(text(key));
+  }
+  toggle();
+  expect(region.children).toHaveLength(0);
+  toggle();
+  expect(read).toHaveBeenCalledTimes(1);
+  render(<DaoCardAdvisorPanel card={full} isSelf />);
+  expect(content()).toContain(text('complete'));
+  expect(tree.root.findAllByType('li')).toHaveLength(0);
+});
+
+test('the modal excludes private data from public views and resets between all targets', () => {
+  const onClose = mock(() => {});
+  const owner = Object.freeze({
+    ...full,
+    active_set: -1,
+    alliance_name: 'Private River',
+    alliance_contribution: 12345,
+  });
+  const forbidden = mock(() => {
+    throw new Error('unexpected read');
+  });
+  const publicCard = Object.freeze(
+    Object.defineProperties(
+      { ...start },
+      {
+        alliance_name: { enumerable: true, get: forbidden },
+        alliance_contribution: { enumerable: true, get: forbidden },
+        inventory: { enumerable: true, get: forbidden },
+      },
+    ),
+  );
+  const modal = (target, card) => (
+    <DaoCardModal open target={target} card={card} onClose={onClose} />
+  );
+  render(modal('self', owner));
+  const share = buildDaoCardText(owner, i18n.t);
+  expect(share).toContain('Private River');
+  toggle();
+  expect(content()).toContain('Your Dao Card · 5/6');
+  expect(content()).toContain(text('activateSet'));
+  expect(content()).toContain('Alliance contribution 12345');
+  expect(tree.root.findByType('textarea').props.value).toBe(share);
+  expect(find('panel').findAllByType('button')).toHaveLength(1);
+  render(modal(5, owner));
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  toggle();
+  expect(content()).not.toMatch(/Private River|12345|alliance|contribution/i);
+  expect(tree.root.findByType('textarea').props.value).toBe(
+    buildDaoCardText({ ...full, active_set: -1 }, i18n.t),
+  );
+  for (const target of [7, 9]) {
+    render(modal(target, publicCard));
+    expect(find('toggle').props['aria-expanded']).toBe(false);
+    toggle();
+    expect(content()).toContain('public Dao Card · 0/6');
+    expect(content()).toContain('Equipped title · 1 to go');
+    expect(content()).not.toMatch(
+      /Private River|12345|alliance|contribution|games\.wendao|\{\{/i,
+    );
+    expect(content()).not.toContain(text('wearTitle'));
+    expect(forbidden).not.toHaveBeenCalled();
+  }
+  render(modal('self', full));
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  expect(onClose).not.toHaveBeenCalled();
+  act(() =>
+    tree.root.findByProps({ className: 'wd-dao-card-close' }).props.onClick(),
+  );
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('closed, loading, missing and failed cards do not mount the advisor', () => {
+  for (const props of [
+    { open: false, card: full },
+    { open: true, loading: true, card: full },
+    { open: true },
+    { open: true, error: 'unavailable', card: full },
+  ]) {
+    render(<DaoCardModal {...props} />);
+    expect(
+      tree.root.findAllByProps({ 'data-testid': 'dao-card-advisor-panel' }),
+    ).toHaveLength(0);
+  }
+});
