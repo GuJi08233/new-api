@@ -22799,6 +22799,18 @@
     "games.kuroshuto.under": "Un − indique qu’aucune arrivée n’est noire",
     "games.kuroshuto.undo": "Annuler",
     "games.kuroshuto.whites": "Toutes les cases blanches doivent être reliées par leurs côtés. Les cases vides ou marquées d’un point sont blanches.",
-    "games.kuroshuto.won": "Kuroshuto résolu !"
+    "games.kuroshuto.won": "Kuroshuto résolu !",
+    "games.wendao.gearSetCodexAdvisor.title": "Conseils de collection et d’activation des ensembles",
+    "games.wendao.gearSetCodexAdvisor.empty": "Aucune pièce pour le moment. Commencez par deux emplacements différents du même ensemble.",
+    "games.wendao.gearSetCodexAdvisor.priority": "Visez en priorité le bonus de {{name}} à {{pieces}} pièces",
+    "games.wendao.gearSetCodexAdvisor.equip": "Équipez des pièces de votre sac ({{n}}) parmi ces emplacements · {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.collect": "Emplacements distincts à trouver et à équiper ({{n}}) parmi les suivants · {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.complete": "Ensemble {{name}} au complet. Les deux bonus sont actifs.",
+    "games.wendao.gearSetCodexAdvisor.summary": "Ensembles actifs ({{n}}) · Cumul des bonus",
+    "games.wendao.gearSetCodexAdvisor.progress": "Équipés {{worn}}/{{total}} · Collectés {{collected}}/{{total}}",
+    "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} pièces · Bonus actif",
+    "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} pièces · Il en manque {{n}}",
+    "games.wendao.gearSetCodexAdvisor.unavailable": "Détails du bonus indisponibles",
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Chaque emplacement compte une seule fois. Les ensembles nécessitant le moins de nouvelles pièces sont prioritaires. Les deux bonus se cumulent. Un changement peut désactiver un autre ensemble. Aucun changement automatique."
   }
 }

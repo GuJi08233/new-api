@@ -104,6 +104,13 @@ test.each([
     'arena_drill.css',
   ],
   ['cave', 'GearSetCodexPanel', 'gear_set_codex', '.wd-gsc-panel', 'button'],
+  [
+    'cave',
+    'GearSetCodexAdvisorPanel',
+    'gear_set_advisor',
+    '.wd-gsa-panel',
+    'button',
+  ],
   ['cave', 'MeridianCodexPanel', 'meridian_codex', '.wd-mc-panel', 'button'],
   ['cave', 'PillRefineCard', 'pill_refine', '.wd-pill-refine', 'button'],
   [
@@ -428,6 +435,7 @@ test.each([
           name === 'divination_advisor' ||
           name === 'tribulation_advisor' ||
           name === 'talisman_codex_advisor' ||
+          name === 'gear_set_advisor' ||
           name === 'meridian_resonance_advisor'
         ) {
           expect(source, file).not.toMatch(
@@ -458,7 +466,7 @@ test.each([
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval|useWendaoNow)\s*\(/,
         );
-        if (name === 'beast_patrol_advisor')
+        if (name === 'beast_patrol_advisor' || name === 'gear_set_advisor')
           expect(source, file).not.toMatch(
             /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
           );
@@ -587,6 +595,7 @@ test.each([
       name === 'activity_advisor' ||
       name === 'mastery_advisor' ||
       name === 'talisman_codex_advisor' ||
+      name === 'gear_set_advisor' ||
       name === 'meridian_resonance_advisor' ||
       name === 'tribulation_advisor' ||
       name === 'divination_advisor'
@@ -908,6 +917,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/gear_set_codex.test.jsx',
+    'wendao/cave/GearSetCodexAdvisorPanel.jsx',
+    'wendao/cave/gear_set_advisor.js',
+    'wendao/cave/gear_set_advisor.test.jsx',
     'wendao/cave/MeridianPanel.jsx',
     'wendao/cave/MeridianFlowCard.jsx',
     'wendao/cave/meridian_flow.test.jsx',
@@ -1353,6 +1365,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/talisman_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
+    'wendao/cave/GearSetCodexAdvisorPanel.jsx',
+    'wendao/cave/gear_set_advisor.js',
     'wendao/cave/ForgeAdvisorPanel.jsx',
     'wendao/cave/forge_advisor.js',
     'wendao/cave/MeridianAdvisorPanel.jsx',

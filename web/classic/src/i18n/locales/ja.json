@@ -22759,6 +22759,18 @@
     "games.kuroshuto.under": "− の数字は着地点に黒マスがありません",
     "games.kuroshuto.undo": "元に戻す",
     "games.kuroshuto.whites": "白マスは上下左右にすべてつながるようにします。空きマスも点のあるマスも白です。",
-    "games.kuroshuto.won": "黒シュートをクリア！"
+    "games.kuroshuto.won": "黒シュートをクリア！",
+    "games.wendao.gearSetCodexAdvisor.title": "装備セットの収集と発動ガイド",
+    "games.wendao.gearSetCodexAdvisor.empty": "まだ装備がありません。同じセットで異なる部位を二つ集めましょう。",
+    "games.wendao.gearSetCodexAdvisor.priority": "まずは「{{name}}」の{{pieces}}点効果を発動しましょう",
+    "games.wendao.gearSetCodexAdvisor.equip": "手持ちの装備から{{n}}点を選んで装着（{{slots}}）",
+    "games.wendao.gearSetCodexAdvisor.collect": "あと{{n}}部位を集めて装着（候補は{{slots}}）",
+    "games.wendao.gearSetCodexAdvisor.complete": "「{{name}}」が揃い、両方の効果が発動しています。",
+    "games.wendao.gearSetCodexAdvisor.summary": "発動中のセット数 {{n}} · 追加効果の合計",
+    "games.wendao.gearSetCodexAdvisor.progress": "装着済み {{worn}}/{{total}} · 収集済み {{collected}}/{{total}}",
+    "games.wendao.gearSetCodexAdvisor.active": "{{pieces}}点セット · 発動中",
+    "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}}点セット · あと{{n}}点",
+    "games.wendao.gearSetCodexAdvisor.unavailable": "効果の詳細が不足しています",
+    "games.wendao.gearSetCodexAdvisor.readOnly": "同じ部位は一度だけ数え、新たに集める部位が少ないセットを優先します。両方の効果は重複しますが、装備を替えると他のセット効果が消えることがあります。自動で装備は替わりません。"
   }
 }

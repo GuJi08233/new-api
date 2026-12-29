@@ -22913,6 +22913,18 @@
     "games.kuroshuto.under": "A − means no landing is black",
     "games.kuroshuto.undo": "Undo",
     "games.kuroshuto.whites": "All white cells must connect through shared sides. Empty cells and dotted cells both count as white.",
-    "games.kuroshuto.won": "Kuroshuto solved!"
+    "games.kuroshuto.won": "Kuroshuto solved!",
+    "games.wendao.gearSetCodexAdvisor.title": "Set collection and activation advisor",
+    "games.wendao.gearSetCodexAdvisor.empty": "No set pieces yet. Start with two different slots from the same set.",
+    "games.wendao.gearSetCodexAdvisor.priority": "Aim for the {{pieces}}-piece bonus from {{name}} first",
+    "games.wendao.gearSetCodexAdvisor.equip": "Equip {{n}} from your bag. Choose from {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.collect": "Collect and equip {{n}} more distinct slots from {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.complete": "All slots filled for {{name}}. Both bonuses are active.",
+    "games.wendao.gearSetCodexAdvisor.summary": "Active sets {{n}} · Combined set bonuses",
+    "games.wendao.gearSetCodexAdvisor.progress": "Equipped {{worn}}/{{total}} · Collected {{collected}}/{{total}}",
+    "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} pieces · Active",
+    "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} pieces · {{n}} more needed",
+    "games.wendao.gearSetCodexAdvisor.unavailable": "Bonus details unavailable",
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Each slot counts once. Sets needing the fewest new pieces come first. Both bonuses stack. Swapping gear may break another set. No gear changes automatically."
   }
 }

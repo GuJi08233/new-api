@@ -663,3 +663,37 @@ function expectPaperContrast(highlights) {
     }
   }
 }
+
+test('R33-EZ 套装顾问在窄屏换行，双主题保留键盘焦点和禁用态墨色', () => {
+  const styles = breakpointStyles('./cave/gear_set_advisor.css');
+  expect(styles['.wd-gsa-panel']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    contain: 'layout style',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  for (const theme of ["body[theme-mode='dark']", 'html.dark']) {
+    expect(styles[theme + ' .wd-gsa-panel']['--gsa-accent']).not.toBe(
+      styles['.wd-gsa-panel']['--gsa-accent'],
+    );
+  }
+  expect(styles['.wd-gsa-panel button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles['.wd-gsa-panel button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-gsa-panel button:disabled']).toMatchObject({
+    opacity: '1',
+    color: 'var(--wd-ink-2)',
+    background: 'var(--wd-paper-2)',
+  });
+  expectPaperContrast((prefix) => [
+    styles[prefix + '.wd-gsa-panel']['--gsa-accent'],
+  ]);
+  for (const selector of ['.wd-gsa-sets', '.wd-gsa-sets dl']) {
+    expect(styles[selector]['grid-template-columns']).toContain('min(100%,');
+  }
+});

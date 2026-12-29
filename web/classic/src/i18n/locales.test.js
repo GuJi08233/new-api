@@ -15044,3 +15044,60 @@ test('Kuroshuto localizes every clue, control and receipt in all seven languages
     }
   }
 });
+
+test('R33-EZ 套装收集与激活顾问七语键、插值和字形一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.gearSetCodexAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/cave/GearSetCodexAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.gearSetCodexAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(12);
+  const variables = {
+    priority: ['name', 'pieces'],
+    equip: ['n', 'slots'],
+    collect: ['n', 'slots'],
+    complete: ['name'],
+    summary: ['n'],
+    progress: ['collected', 'total', 'worn'],
+    active: ['pieces'],
+    gap: ['n', 'pieces'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const labels = keys.filter((key) => key.startsWith(prefix));
+    expect(new Set(labels), lang).toEqual(used);
+    for (const key of labels) {
+      const label = lang + ' · ' + key;
+      expect(keys.indexOf(key), label).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+      const value = translation[key];
+      expect(interpolationVariables(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toBe('');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[装与顾问录两优齐还个从换选总计叠动仅暂资补会参阶]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

@@ -22819,6 +22819,18 @@
     "games.kuroshuto.under": "Знак − означает, что нет ни одного попадания",
     "games.kuroshuto.undo": "Отменить",
     "games.kuroshuto.whites": "Все белые клетки должны соединяться по сторонам. Пустые клетки и клетки с точкой считаются белыми.",
-    "games.kuroshuto.won": "Головоломка «Куросюто» решена!"
+    "games.kuroshuto.won": "Головоломка «Куросюто» решена!",
+    "games.wendao.gearSetCodexAdvisor.title": "Советник по сбору и активации комплектов",
+    "games.wendao.gearSetCodexAdvisor.empty": "Предметов пока нет. Начните с двух разных ячеек одного комплекта.",
+    "games.wendao.gearSetCodexAdvisor.priority": "Сначала откройте бонус за {{pieces}} предмета из комплекта «{{name}}»",
+    "games.wendao.gearSetCodexAdvisor.equip": "Наденьте предметы из сумки ({{n}}) на выбор из этих ячеек · {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.collect": "Соберите и наденьте предметы для разных ячеек (ещё {{n}}) на выбор · {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.complete": "Комплект «{{name}}» надет полностью. Оба бонуса активны.",
+    "games.wendao.gearSetCodexAdvisor.summary": "Активные комплекты ({{n}}) · Сумма бонусов",
+    "games.wendao.gearSetCodexAdvisor.progress": "Надето {{worn}}/{{total}} · Собрано {{collected}}/{{total}}",
+    "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} предмета · Бонус активен",
+    "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} предмета · Не хватает ещё {{n}}",
+    "games.wendao.gearSetCodexAdvisor.unavailable": "Недостаточно данных о бонусе",
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Каждая ячейка учитывается один раз. В приоритете комплекты, для которых нужно меньше новых предметов. Бонусы складываются. При замене можно потерять бонусы другого комплекта. Экипировка не меняется автоматически."
   }
 }

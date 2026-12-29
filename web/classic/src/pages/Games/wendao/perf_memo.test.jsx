@@ -35,6 +35,8 @@ import * as forgeAdvisor from './cave/forge_advisor';
 import { forgeView } from './cave/forge_codex';
 import GearSetCodexPanel from './cave/GearSetCodexPanel';
 import { gearSetView } from './cave/gear_set_codex';
+import GearSetCodexAdvisorPanel from './cave/GearSetCodexAdvisorPanel';
+import * as gearSetAdvisor from './cave/gear_set_advisor';
 import BeastSynergyGuide from './doufa/BeastSynergyGuide';
 import SparBountyCard from './doufa/SparBountyCard';
 import TowerIntelPanel from './journey/TowerIntelPanel';
@@ -6226,6 +6228,67 @@ test('R32-EX 渡劫顾问仅在展开和疗伤结束时派生，普通心跳零�
     act(() => tree?.unmount());
     render.mockRestore();
     derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-EZ 套装顾问折叠不推演，展开后隔离心跳和无关的材料变化', () => {
+  const clock = testClock();
+  const paint = spyOn(GearSetCodexAdvisorPanel, 'type');
+  const derive = spyOn(gearSetAdvisor, 'deriveGearSetAdvisor');
+  const gear_bag = [{ id: 1, slot: 'robe', element: 2 }];
+  const rules = { sets: [{ element: 2, two: { focus: 11 } }] };
+  const equip = { robe: 1 };
+  function Parent({ ore, worn }) {
+    const now = useWendaoNow();
+    const view = gearSetView({
+      hero: { gear_bag, equip: worn, now },
+      rules,
+      res: { ore },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <GearSetCodexPanel {...view} />
+      </>
+    );
+  }
+  const page = (ore, worn = equip) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent ore={ore} worn={worn} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  const find = (key) =>
+    tree.root.findByProps({ 'data-testid': 'gear-set-codex-' + key });
+  try {
+    act(() => {
+      tree = create(page(1));
+    });
+    act(() => find('toggle').props.onClick());
+    clock.tick();
+    expect(paint).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    act(() => find('advisor-toggle').props.onClick());
+    const before = find('advisor-report').props;
+    paint.mockClear();
+    clock.tick();
+    act(() => tree.update(page(2)));
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(paint).not.toHaveBeenCalled();
+    expect(find('advisor-report').props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(2, {})));
+    expect(paint).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(find('advisor-report').props).not.toBe(before);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    paint.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

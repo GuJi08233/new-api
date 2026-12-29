@@ -22795,6 +22795,18 @@
     "games.kuroshuto.under": "標有 − 的數字還沒有黑色落點",
     "games.kuroshuto.undo": "復原",
     "games.kuroshuto.whites": "所有白格必須能沿上下左右互相到達。空格和標點格都算白格。",
-    "games.kuroshuto.won": "黑跳定格過關！"
+    "games.kuroshuto.won": "黑跳定格過關！",
+    "games.wendao.gearSetCodexAdvisor.title": "套裝收集與啟用顧問",
+    "games.wendao.gearSetCodexAdvisor.empty": "尚未收錄套裝部位。先收集同一套裝的兩個不同部位。",
+    "games.wendao.gearSetCodexAdvisor.priority": "優先啟用「{{name}}」{{pieces}} 件套裝",
+    "games.wendao.gearSetCodexAdvisor.equip": "從行囊換上 {{n}} 件，可選部位有 {{slots}}。",
+    "games.wendao.gearSetCodexAdvisor.collect": "還需收集並穿戴 {{n}} 個不同部位，可選 {{slots}}。",
+    "games.wendao.gearSetCodexAdvisor.complete": "「{{name}}」已穿齊，兩階段效果均已啟用。",
+    "games.wendao.gearSetCodexAdvisor.summary": "已啟用 {{n}} 套 · 套裝加成合計",
+    "games.wendao.gearSetCodexAdvisor.progress": "已穿戴 {{worn}}/{{total}} · 已收錄 {{collected}}/{{total}}",
+    "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} 件套裝 · 已啟用",
+    "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} 件套裝 · 還差 {{n}} 件",
+    "games.wendao.gearSetCodexAdvisor.unavailable": "暫無完整的加成資料",
+    "games.wendao.gearSetCodexAdvisor.readOnly": "同一部位只計一次，優先補齊需新收集部位最少的套裝。兩階段效果可疊加，換裝可能使其他套裝失效。僅供參考，不會自動換裝。"
   }
 }

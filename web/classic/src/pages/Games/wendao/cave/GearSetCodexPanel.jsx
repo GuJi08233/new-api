@@ -30,6 +30,8 @@ import {
   getEquipSlotText,
 } from './text';
 import './gear_set_codex.css';
+import GearSetCodexAdvisorPanel from './GearSetCodexAdvisorPanel';
+import { readGearSetSnapshot } from './gear_set_advisor';
 
 const modText = (t, mods) =>
   Object.entries(mods)
@@ -317,11 +319,20 @@ function recommendation(t, codex, slots) {
 
 function Guide({ t, view, id }) {
   const [planning, setPlanning] = useState(false);
-  const codex = useMemo(() => deriveGearSetCodex(view), [view]);
+  const { gearBag, equip, rules } = view;
+  const snapshot = useMemo(
+    () => readGearSetSnapshot({ gearBag, equip, rules }, { plans: true }),
+    [gearBag, equip, rules],
+  );
+  const codex = useMemo(
+    () => deriveGearSetCodex({ ...view, ...snapshot }),
+    [view, snapshot],
+  );
   const slots = getEquipSlotText(t);
   const elements = getEquipElementText(t);
   return (
     <div id={id} className='wd-gsc-body'>
+      <GearSetCodexAdvisorPanel {...snapshot} />
       <strong
         className='wd-gsc-note'
         data-testid='gear-set-codex-recommendation'

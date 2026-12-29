@@ -23287,6 +23287,18 @@
     "games.kuroshuto.under": "Dấu − cho biết chưa có điểm đến nào màu đen",
     "games.kuroshuto.undo": "Hoàn tác",
     "games.kuroshuto.whites": "Mọi ô trắng phải nối với nhau theo cạnh. Ô trống và ô có dấu chấm đều được tính là ô trắng.",
-    "games.kuroshuto.won": "Đã giải xong Kuroshuto!"
+    "games.kuroshuto.won": "Đã giải xong Kuroshuto!",
+    "games.wendao.gearSetCodexAdvisor.title": "Cố vấn sưu tầm và kích hoạt bộ trang bị",
+    "games.wendao.gearSetCodexAdvisor.empty": "Chưa có món nào. Hãy thu thập hai món cùng bộ cho hai vị trí khác nhau.",
+    "games.wendao.gearSetCodexAdvisor.priority": "Ưu tiên kích hoạt hiệu ứng {{pieces}} món của bộ {{name}}",
+    "games.wendao.gearSetCodexAdvisor.equip": "Chọn {{n}} món trong túi để trang bị cho các vị trí sau · {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.collect": "Thu thập và trang bị thêm {{n}} món cho các vị trí khác nhau trong số này · {{slots}}.",
+    "games.wendao.gearSetCodexAdvisor.complete": "Đã mặc đủ bộ {{name}}. Cả hai hiệu ứng đều được kích hoạt.",
+    "games.wendao.gearSetCodexAdvisor.summary": "Đã kích hoạt {{n}} bộ · Tổng thuộc tính cộng thêm",
+    "games.wendao.gearSetCodexAdvisor.progress": "Đã trang bị {{worn}}/{{total}} · Đã thu thập {{collected}}/{{total}}",
+    "games.wendao.gearSetCodexAdvisor.active": "Bộ {{pieces}} món · Đã kích hoạt",
+    "games.wendao.gearSetCodexAdvisor.gap": "Bộ {{pieces}} món · Còn thiếu {{n}} món",
+    "games.wendao.gearSetCodexAdvisor.unavailable": "Chưa đủ dữ liệu về hiệu ứng",
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Mỗi vị trí chỉ tính một lần. Ưu tiên bộ cần ít món mới nhất. Hai hiệu ứng được cộng dồn. Đổi trang bị có thể làm mất hiệu ứng của bộ khác. Không tự động đổi trang bị."
   }
 }
