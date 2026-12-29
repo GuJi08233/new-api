@@ -197,6 +197,9 @@ test('日盘与结算条件冲突、计数损坏或视图过期时不显示完�
     snapshot({ clock_stale: true, forge_temper: board }),
     snapshot({}, { reset_at: now, garden_brew: pending }),
     snapshot({ relic_dig: { ...pending, probes: null } }),
+    snapshot({ relic_dig: { ...pending, probes: [], traps_hit: 1 } }),
+    snapshot({ relic_dig: { ...board, traps_hit: NaN } }),
+    snapshot({ star_observatory: { ...board, attempts: [{}] } }),
     snapshot({ star_observatory: { ...board, hits: NaN } }),
     snapshot({ stele_cipher: { ...board, solves: -Infinity } }),
   ]) {
@@ -206,6 +209,28 @@ test('日盘与结算条件冲突、计数损坏或视图过期时不显示完�
     );
     expect(report.known).toBe(0);
   }
+});
+
+test('只有试丹和灵丹调和可在结算后仍有库存已满标记', () => {
+  const full = { ...board, full: true };
+  const state = snapshot(
+    {
+      star_observatory: full,
+      stele_cipher: full,
+      pill_refine: full,
+      forge_temper: full,
+      relic_dig: full,
+      realm_compass: full,
+    },
+    { market_appraise: full, garden_brew: full },
+  );
+  const { games, known, completed } = deriveDailyGamesHub(state, today);
+  expect(known).toBe(2);
+  expect(completed).toBe(2);
+  expect(games.filter((g) => g.status === 'done').map((g) => g.id)).toEqual([
+    'pill_refine',
+    'garden_brew',
+  ]);
 });
 
 test('达到次数上限、正常提前结算、仅试探尚未结算可区分', () => {

@@ -248,11 +248,34 @@ function currentView(read, state, source, day, midnight) {
   return view;
 }
 
+function moveCount(read, board, key, limit) {
+  const moves = read(board, key);
+  if (moves === missing) return missing;
+  const n = read(moves, 'length');
+  return Number.isSafeInteger(n) && n >= 0 && n <= limit ? n : invalid;
+}
+
 // 精简快照只需 day 和 done。若提供了更多进度字段，只用于排除与结算规则
 // 矛盾的记录。试探次数、累计印记和是否解出都不能代替 done。
 function consistentProgress(read, board, id, done) {
   const full = read(board, 'full');
   if (full !== missing && typeof full !== 'boolean') return false;
+  // 两种炼丹视图始终反映库存，其余六种只在尚未结算时返回 full。
+  if (done && full === true && id !== 'garden_brew' && id !== 'pill_refine')
+    return false;
+
+  if (id === 'relic_dig') {
+    const probes = moveCount(read, board, 'probes', 3);
+    if (probes === invalid) return false;
+    const traps = read(board, 'traps_hit');
+    return (
+      traps === missing ||
+      (Number.isInteger(traps) &&
+        traps >= 0 &&
+        traps <= 2 &&
+        (probes === missing || traps <= probes))
+    );
+  }
   const count = read(
     board,
     id === 'garden_brew' || id === 'market_appraise' ? 'count' : 'solves',
@@ -261,31 +284,18 @@ function consistentProgress(read, board, id, done) {
     return false;
 
   if (id === 'forge_temper') {
-    const steps = read(board, 'steps');
-    if (steps === missing) return true;
-    const n = read(steps, 'length');
-    return Number.isSafeInteger(n) && n >= 0 && n <= 3 && done === (n === 3);
+    const steps = moveCount(read, board, 'steps', 3);
+    return steps === missing || (steps !== invalid && done === (steps === 3));
   }
-  if (id === 'pill_refine' || id === 'market_appraise' || id === 'relic_dig') {
-    const probes = read(board, 'probes');
-    if (probes === missing) return true;
-    const n = read(probes, 'length');
-    return (
-      Number.isSafeInteger(n) && n >= 0 && n <= (id === 'relic_dig' ? 3 : 2)
-    );
-  }
+  if (id === 'pill_refine' || id === 'market_appraise')
+    return moveCount(read, board, 'probes', 2) !== invalid;
 
   // 观星、古碑、罗盘和灵丹调和均在解出或第四次尝试后结算。
-  const attempts = read(board, 'attempts');
-  const n = attempts === missing ? missing : read(attempts, 'length');
-  if (
-    n !== missing &&
-    (!Number.isSafeInteger(n) || n < 0 || n > 4 || (done && !n))
-  )
-    return false;
+  const n = moveCount(read, board, 'attempts', 4);
+  if (n === invalid || (done && n === 0)) return false;
   const stars = id === 'star_observatory';
   const result = read(board, stars ? 'hits' : 'solved');
-  if (result === missing) return n !== 4 || done;
+  if (result === missing) return n === missing;
   if (stars) {
     if (
       !Number.isInteger(result) ||
