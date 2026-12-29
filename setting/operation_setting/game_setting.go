@@ -157,6 +157,7 @@ type GameSetting struct {
 	Tasquare     SkillRule `json:"tasquare"`
 	Lookair      SkillRule `json:"lookair"`
 	Kuroshiro    SkillRule `json:"kuroshiro"`
+	Reflectlink  SkillRule `json:"reflectlink"`
 	Nurimisaki   SkillRule `json:"nurimisaki"`
 	Corral       SkillRule `json:"corral"`
 	EasyAsABC    SkillRule `json:"easyasabc"`
@@ -468,6 +469,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"tasquare":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"lookair":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"kuroshiro":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"reflectlink":  {Kind: GameKindSkill, MaxTierScore: 3},
 	"nurimisaki":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"easyasabc":    {Kind: GameKindSkill, MaxTierScore: 3},
@@ -964,6 +966,7 @@ func DefaultGameSetting() *GameSetting {
 		Tasquare:     dailyCoinRule(2, 180),
 		Lookair:      dailyCoinRule(2, 180),
 		Kuroshiro:    dailyCoinRule(2, 180),
+		Reflectlink:  dailyCoinRule(2, 180),
 		Nurimisaki:   dailyCoinRule(2, 180),
 		Corral:       dailyCoinRule(2, 180),
 		EasyAsABC:    dailyCoinRule(2, 180),
@@ -1240,6 +1243,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Lookair, true
 	case "kuroshiro":
 		return s.Kuroshiro, true
+	case "reflectlink":
+		return s.Reflectlink, true
 	case "nurimisaki":
 		return s.Nurimisaki, true
 	case "corral":

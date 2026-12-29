@@ -287,7 +287,10 @@ export function usePuzzleStorage(
     save,
     store,
     beginReplay: (payload, recovering) => {
-      const submittedDraft = scope.unsaved ?? scope.snapshot;
+      // A queued autosave may succeed or fail before the replay gets the
+      // lock. Only the original disk snapshot or that save belongs to us.
+      const diskDraft = scope.snapshot;
+      const submittedDraft = scope.unsaved ?? diskDraft;
       const id = payload?.session_id;
       // Capture the record the player chose before waiting for a Web Lock.
       // An in-memory attempt has no claim on a later copy on disk, even
@@ -342,6 +345,7 @@ export function usePuzzleStorage(
             if (scope.memoryReplay === id) scope.memoryReplay = null;
             if (!before.ok || !latest.ok) {
               store.current.forget(id);
+              if (clearDraft) retireRound(id);
               setWarning(true);
               return true;
             }
@@ -359,7 +363,10 @@ export function usePuzzleStorage(
             // While on the menu a newer draft can be adopted without remounting.
             if (clearDraft) {
               retireRound(id);
-              removeDraft(id, submittedDraft);
+              removeDraft(
+                id,
+                scope.snapshot === submittedDraft ? submittedDraft : diskDraft,
+              );
             }
             return true;
           });
