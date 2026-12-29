@@ -5737,6 +5737,25 @@ export const LookairIcon = createGameIcon('LookairIcon', (id) => (
   </>
 ));
 
+export const KuroshiroIcon = createGameIcon('KuroshiroIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'ink'} x2='1' y2='1'>
+        <stop stopColor='#215d65' />
+        <stop offset='1' stopColor='#0c1930' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}ink)`} />
+    <path d='M7 7H25V25H7Z' stroke='#6af0ce' strokeWidth='2.6' fill='none' strokeLinejoin='round' />
+    <g stroke='#fff9e8' strokeWidth='1.5'>
+      <circle cx='16' cy='7' r='4' fill='#fff9e8' />
+      <circle cx='7' cy='16' r='4' fill='#0a1020' />
+      <circle cx='16' cy='25' r='4' fill='#fff9e8' />
+      <circle cx='25' cy='16' r='4' fill='#0a1020' />
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5824,6 +5843,7 @@ export const BESPOKE_GAME_ICONS = {
   tilepaint: TilepaintIcon,
   tasquare: TasquareIcon,
   lookair: LookairIcon,
+  kuroshiro: KuroshiroIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,

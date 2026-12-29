@@ -156,6 +156,7 @@ type GameSetting struct {
 	Tilepaint    SkillRule `json:"tilepaint"`
 	Tasquare     SkillRule `json:"tasquare"`
 	Lookair      SkillRule `json:"lookair"`
+	Kuroshiro    SkillRule `json:"kuroshiro"`
 	Nurimisaki   SkillRule `json:"nurimisaki"`
 	Corral       SkillRule `json:"corral"`
 	EasyAsABC    SkillRule `json:"easyasabc"`
@@ -466,6 +467,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"tilepaint":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"tasquare":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"lookair":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"kuroshiro":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"nurimisaki":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"easyasabc":    {Kind: GameKindSkill, MaxTierScore: 3},
@@ -961,6 +963,7 @@ func DefaultGameSetting() *GameSetting {
 		Tilepaint:    dailyCoinRule(2, 180),
 		Tasquare:     dailyCoinRule(2, 180),
 		Lookair:      dailyCoinRule(2, 180),
+		Kuroshiro:    dailyCoinRule(2, 180),
 		Nurimisaki:   dailyCoinRule(2, 180),
 		Corral:       dailyCoinRule(2, 180),
 		EasyAsABC:    dailyCoinRule(2, 180),
@@ -1235,6 +1238,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Tasquare, true
 	case "lookair":
 		return s.Lookair, true
+	case "kuroshiro":
+		return s.Kuroshiro, true
 	case "nurimisaki":
 		return s.Nurimisaki, true
 	case "corral":

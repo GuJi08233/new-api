@@ -378,6 +378,11 @@ export const getGameLevelNames = (t) => ({
     t('games.lookair.medium'),
     t('games.lookair.hard'),
   ],
+  kuroshiro: [
+    t('games.kuroshiro.easy'),
+    t('games.kuroshiro.medium'),
+    t('games.kuroshiro.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -599,6 +604,7 @@ export const GAME_ORDER = [
   'tilepaint',
   'tasquare',
   'lookair',
+  'kuroshiro',
   'moonsun',
   'nurimisaki',
   'corral',
@@ -761,6 +767,7 @@ export const GAME_SECTIONS = [
       'tilepaint',
       'tasquare',
       'lookair',
+      'kuroshiro',
       'moonsun',
       'nurimisaki',
       'corral',
@@ -1537,6 +1544,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.lookair.description'),
     score: 'level',
     scoreName: t('games.lookair.score'),
+    isNew: true,
+  },
+  kuroshiro: {
+    kind: 'skill',
+    name: t('games.kuroshiro.name'),
+    description: t('games.kuroshiro.description'),
+    score: 'level',
+    scoreName: t('games.kuroshiro.score'),
     isNew: true,
   },
   moonsun: {

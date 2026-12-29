@@ -107,6 +107,7 @@ export const GAME_PAGES = {
   tilepaint: lazy(() => import('./tilepaint')),
   tasquare: lazy(() => import('./tasquare')),
   lookair: lazy(() => import('./lookair')),
+  kuroshiro: lazy(() => import('./kuroshiro')),
   dosunfuwari: lazy(() => import('./dosunfuwari')),
   hotaru: lazy(() => import('./hotaru')),
   moonsun: lazy(() => import('./moonsun')),

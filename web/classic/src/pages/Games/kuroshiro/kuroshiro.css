@@ -1,0 +1,598 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.kuroshiro-page {
+  --gold: #77460c;
+  --jade: #075952;
+  --ink: #102f3a;
+  --haze: #304c59;
+  --border: #24576330;
+  --rose: #922037;
+  --panel: linear-gradient(145deg, #fcfffe, #f3fbfa);
+  --accent: #43759116;
+  --paper: #edf6f5;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #3adbba1e, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #569ad624, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .kuroshiro-page {
+  --gold: #ffda90;
+  --jade: #8befcc;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #a7b8ff38;
+  --rose: #ff9586;
+  --panel: linear-gradient(140deg, #143444, #0a2131);
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .kuroshiro-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kuroshiro-page *,
+.kuroshiro-page *::before,
+.kuroshiro-page *::after {
+  box-sizing: border-box;
+}
+.kuroshiro-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.kuroshiro-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.kuroshiro-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  color: inherit;
+}
+.kuroshiro-page button {
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.kuroshiro-page button:disabled {
+  border-style: dashed;
+  color: var(--haze);
+  background: transparent;
+  cursor: default;
+}
+.kuroshiro-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.kuroshiro-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.kuroshiro-page button.kuroshiro-primary:disabled {
+  box-shadow: none;
+  background: var(--accent);
+  color: var(--haze);
+  border-color: currentColor;
+}
+.kuroshiro-page button.kuroshiro-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #48d0bd, #8defd1 54%, #52dcc7);
+  color: #092d31;
+  border-color: #91ecdb;
+  box-shadow: 0 5px 20px #0fa99b32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.kuroshiro-page svg {
+  flex-shrink: 0;
+}
+.kuroshiro-page [role='alert'] {
+  color: var(--rose);
+}
+.kuroshiro-page > p,
+.kuroshiro-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.kuroshiro-bar,
+.kuroshiro-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.kuroshiro-bar,
+.kuroshiro-brand,
+.kuroshiro-bar span,
+.kuroshiro-page h2,
+.kuroshiro-tools,
+.kuroshiro-actions,
+.kuroshiro-nav > div,
+.kuroshiro-round,
+.kuroshiro-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.kuroshiro-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.kuroshiro-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.kuroshiro-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.kuroshiro-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.kuroshiro-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.kuroshiro-side {
+  display: grid;
+  gap: 14px;
+}
+.kuroshiro-content :is(main, aside) {
+  min-width: 0;
+}
+.kuroshiro-stage,
+.kuroshiro-side section,
+.kuroshiro-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.kuroshiro-side section,
+.kuroshiro-pending {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+}
+.kuroshiro-side h2,
+.kuroshiro-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.kuroshiro-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.kuroshiro-best b {
+  color: var(--jade);
+}
+.kuroshiro-side h3 {
+  font-size: 15px;
+}
+.kuroshiro-rule {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.kuroshiro-rule svg {
+  stroke: var(--jade);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.kuroshiro-rule circle {
+  stroke-width: 2;
+}
+.kuroshiro-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.kuroshiro-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.kuroshiro-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #808cd91c, transparent 67%), var(--panel);
+}
+.kuroshiro-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #27cab42b, transparent 43%),
+    radial-gradient(circle, #44979d33 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.kuroshiro-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border: 1px solid #2eb59e73;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #29bda93d,
+    0 0 60px #37d6bb38;
+  margin: 10px auto;
+}
+.kuroshiro-intro-art::before,
+.kuroshiro-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.kuroshiro-intro-art::before {
+  top: 0;
+}
+.kuroshiro-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.kuroshiro-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.kuroshiro-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.kuroshiro-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.kuroshiro-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.kuroshiro-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.kuroshiro-actions,
+.kuroshiro-tools,
+.kuroshiro-nav > div,
+.kuroshiro-win h2 {
+  justify-content: center;
+}
+.kuroshiro-actions p {
+  width: 100%;
+}
+.kuroshiro-round,
+.kuroshiro-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.kuroshiro-round strong {
+  color: var(--gold);
+}
+.kuroshiro-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.kuroshiro-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+.kuroshiro-status span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.kuroshiro-status[data-state='good'],
+.kuroshiro-win {
+  color: var(--jade);
+}
+.kuroshiro-status[data-state='bad'] {
+  color: var(--rose);
+}
+.kuroshiro-win {
+  margin-bottom: 18px;
+}
+.kuroshiro-win h2 {
+  font-size: 21px;
+}
+.kuroshiro-nav {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--haze);
+}
+.kuroshiro-nav button {
+  padding: 0;
+}
+.kuroshiro-frame {
+  min-width: 0;
+}
+.kuroshiro-board {
+  contain: layout style;
+  position: relative;
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border-radius: 18px;
+  --jade: #57ffbf;
+  --gold: #ffcd72;
+  --rose: #ff9586;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(ellipse at 55% 48%, #287d815e, transparent 76%),
+    linear-gradient(140deg, #0d3548, #071328 85%);
+  box-shadow:
+    0 0 0 1px #7de9d6aa,
+    0 0 0 5px #0b212d,
+    0 0 0 6px #6cedd344,
+    inset 0 0 32px #04061988;
+}
+.kuroshiro-board > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.kuroshiro-board button.kuroshiro-edge {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  position: absolute;
+  border: none;
+  border-radius: 6px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  touch-action: none;
+  background: transparent;
+}
+.kuroshiro-board button.kuroshiro-edge:focus-visible {
+  outline-offset: -2px;
+  background: #ffce7215;
+}
+.kuroshiro-guide,
+.kuroshiro-rails,
+.kuroshiro-cross {
+  fill: none;
+  stroke-linecap: round;
+}
+.kuroshiro-guide {
+  stroke: #95b7c6;
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+.kuroshiro-halo,
+.kuroshiro-glint,
+.kuroshiro-error-line {
+  stroke-linecap: round;
+  fill: none;
+}
+.kuroshiro-halo {
+  stroke: #3cffdf45;
+  stroke-width: 14;
+}
+.kuroshiro-rails {
+  stroke: #20d4b8;
+  stroke-width: 7;
+}
+.kuroshiro-glint {
+  stroke: #a2ffe5;
+  stroke-width: 2.5;
+}
+.kuroshiro-error-line {
+  stroke: #ff908a;
+  stroke-width: 7;
+}
+.kuroshiro-cross {
+  stroke: #ff9586;
+  stroke-width: 3.5;
+}
+.kuroshiro-brush {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.kuroshiro-brush span {
+  color: var(--gold);
+  font-size: 20px;
+  line-height: 1;
+}
+.kuroshiro-brush button:last-child span {
+  color: var(--rose);
+}
+.kuroshiro-bad,
+.kuroshiro-good {
+  stroke-width: 3;
+  stroke: currentColor;
+  fill: none;
+}
+.kuroshiro-bad {
+  color: #ff908a;
+}
+.kuroshiro-good {
+  color: var(--jade);
+}
+.kuroshiro-tools {
+  margin: 9px auto 10px;
+}
+.kuroshiro-stage > .kuroshiro-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .kuroshiro-page button:enabled:hover,
+  .kuroshiro-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .kuroshiro-page button.kuroshiro-primary:enabled:hover {
+    box-shadow: 0 0 22px #2de6ca5e;
+    color: #181626;
+    border-color: #91ecdb;
+  }
+  .kuroshiro-board button.kuroshiro-edge:enabled:hover {
+    background: #a4f6d621;
+  }
+}
+@media (max-width: 980px) {
+  .kuroshiro-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .kuroshiro-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kuroshiro-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .kuroshiro-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kuroshiro-brand {
+    display: none;
+  }
+  .kuroshiro-content,
+  .kuroshiro-bar {
+    padding-inline: 10px;
+  }
+  .kuroshiro-bar {
+    min-height: 56px;
+  }
+  .kuroshiro-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .kuroshiro-stage {
+    padding: 10px 12px 16px;
+  }
+  .kuroshiro-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .kuroshiro-tools,
+  .kuroshiro-nav > div,
+  .kuroshiro-levels {
+    gap: 6px;
+  }
+  .kuroshiro-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .kuroshiro-levels strong {
+    font-size: 19px;
+  }
+  .kuroshiro-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kuroshiro-page button {
+    transition: none;
+  }
+}
