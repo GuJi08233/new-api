@@ -282,9 +282,15 @@ test('父状态连刷不重绘十个轻量面板，忙碌状态仍能更新操�
   const history = [];
   const trials = {
     mask: 0,
-    rewards: ['footwork', 'combo', 'burst', 'cleave', 'gift'].map((key) => ({
-      key,
-    })),
+    graduated: false,
+    graduation_claimed: false,
+    rewards: [
+      { key: 'footwork', stone: 150, essence: 8 },
+      { key: 'combo', stone: 200, essence: 12 },
+      { key: 'burst', stone: 250, essence: 15 },
+      { key: 'cleave', stone: 300, essence: 20 },
+      { key: 'graduation', stone: 500, essence: 30, herb: 120 },
+    ],
   };
   const banquet = { day: 'today', count: 0, guests: [], tiers: [] };
   const sect = {
