@@ -791,6 +791,53 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(pages.findAllByType('li')).toHaveLength(0);
   });
 
+  test('玉盘归位的跨日 401 由当日读盘核对，不触发全局登出', async () => {
+    const shell = makeShellValue();
+    const clock = spyOn(Date, 'now').mockReturnValue(
+      Date.parse('2026-12-29T23:59:59Z'),
+    );
+    const pending = Promise.withResolvers();
+    const get = spyOn(helpers.API, 'get')
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue({
+        data: {
+          success: true,
+          data: {
+            day: '2026-12-30',
+            initial: [0, 1, 3, 4, 2, 6, 7, 5, 8],
+            par: 4,
+            done: false,
+            solves: 0,
+          },
+        },
+      });
+    const showError = spyOn(helpers, 'showError');
+    spies.push(clock, get, showError);
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoContext.Provider value={shell}>
+            <World />
+          </WendaoContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(get).not.toHaveBeenCalled();
+    const toggle = rendered.root.findByProps({
+      className: 'cv-qi-slide-toggle',
+    });
+    await act(async () => toggle.props.onClick());
+    expect(get.mock.calls[0][0]).toBe('/api/game/wendao/qi-slide');
+    clock.mockReturnValue(Date.parse('2026-12-30T00:00:01Z'));
+    await act(async () => pending.reject({ response: { status: 401 } }));
+    expect(get.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(showError).not.toHaveBeenCalled();
+    expect(
+      rendered.root.findAllByProps({ className: 'cv-qi-slide-cell' }),
+    ).toHaveLength(9);
+  });
+
   test('打坐抽屉兼容精简旧档，心跳保留手顺，关闭抽屉取消结算', async () => {
     const shell = makeShellValue({
       worldState: { duelBook: {} },

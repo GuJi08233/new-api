@@ -23690,6 +23690,7 @@
     "games.wendao.qiSlide.tile": "第 {{index}} 格，玉片 {{n}}",
     "games.wendao.qiSlide.empty": "空位",
     "games.wendao.qiSlide.hint": "可用方向键、Enter 或空格移动相邻玉片。",
+    "games.wendao.qiSlide.over": "剩余步数不足，请撤销或重置。",
     "games.wendao.qiSlide.ready": "玉盘已经归位，可以提交了。",
     "games.wendao.qiSlide.undo": "撤销一步",
     "games.wendao.qiSlide.reset": "重置",

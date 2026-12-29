@@ -1587,6 +1587,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/YinYangFlipCard.jsx',
     'wendao/cave/yin_yang_flip.js',
     'wendao/cave/yin_yang_flip.test.jsx',
+    'wendao/world/QiSlideCard.jsx',
+    'wendao/world/qi_slide.js',
+    'wendao/world/qi_slide.test.jsx',
     'wendao/cave/JadeSortCard.jsx',
     'wendao/cave/jade_sort.js',
     'wendao/cave/jade_sort.test.jsx',
@@ -1676,6 +1679,7 @@ test.each([
   ['wendao/world', 'TalismanSealCard', 'talisman_seal', '.wd-seal'],
   ['wendao/world', 'HeartLampCard', 'heart_lamp', '.wd-lamp'],
   ['wendao/world', 'VeinBreathCard', 'vein_breath', '.wd-breath'],
+  ['wendao/world', 'QiSlideCard', 'qi_slide', '.cv-qi-slide'],
   ['wendao/cave', 'MeridianFlowCard', 'meridian_flow', '.wd-flow'],
   ['wendao/cave', 'BeastLureCard', 'beast_lure', '.wd-lure'],
   ['wendao/cave', 'SpiritGraftCard', 'spirit_graft', '.wd-graft'],
@@ -1700,6 +1704,7 @@ test.each([
     const strict = [
       'relic_dig',
       'vein_breath',
+      'qi_slide',
       'meridian_flow',
       'spirit_graft',
       'heart_lamp',
@@ -1714,7 +1719,7 @@ test.each([
       'four_palace',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort'].includes(name))
+    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort', 'qi_slide'].includes(name))
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -1919,6 +1924,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/YinYangFlipCard.jsx',
     'wendao/cave/yin_yang_flip.js',
     'wendao/cave/yin_yang_flip.test.jsx',
+    'wendao/world/QiSlideCard.jsx',
+    'wendao/world/qi_slide.js',
+    'wendao/world/qi_slide.test.jsx',
     'wendao/cave/JadeSortCard.jsx',
     'wendao/cave/jade_sort.js',
     'sect/BellChimeCard.jsx',
@@ -2171,6 +2179,7 @@ test.each([
   ['wendao/cave/forge_codex', '.wd-fc-panel'],
   ['wendao/cave/beast_formation', '.cv-formation'],
   ['wendao/world/leyline_gather', '.wd-leyline'],
+  ['wendao/world/qi_slide', '.cv-qi-slide', ['.cv-qi-slide button']],
   ['wendao/daily_planner', '.wd-planner-card'],
   ['wendao/daily_planner', '.wd-planner-modal'],
   ['sect/garden_ward', '.sc-ward'],

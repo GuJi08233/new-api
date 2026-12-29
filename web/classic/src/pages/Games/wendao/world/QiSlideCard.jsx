@@ -2,9 +2,9 @@
 Copyright (C) 2025 QuantumNous
 
 This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -29,7 +29,13 @@ import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
 import { gameContextUserId } from '../../common/gameStorage';
 import { useDailySeal } from '../journey/useDailySeal';
-import { qiSlidePuzzle, replayQiSlide } from './qi_slide';
+import {
+  qiSlideAdjacent,
+  qiSlideDistance,
+  qiSlidePuzzle,
+  qiSlideSolved,
+  replayQiSlide,
+} from './qi_slide';
 import './qi_slide.css';
 
 async function defaultGet(url, t, config, active) {
@@ -45,50 +51,38 @@ async function defaultPost(url, body, config, active) {
 function QiSlideBoard({ view, locked, submit }) {
   const { t } = useTranslation();
   const [moves, setMoves] = useState([]);
-  const [focus, setFocus] = useState(() => {
-    const blank = view.initial.indexOf(0);
-    return [
-      [1, 3],
-      [0, 2, 4],
-      [1, 5],
-      [0, 4, 6],
-      [1, 3, 5, 7],
-      [2, 4, 8],
-      [3, 7],
-      [4, 6, 8],
-      [5, 7],
-    ][blank][0];
-  });
+  const first = qiSlideAdjacent[view.initial.indexOf(0)][0];
+  const [focus, setFocus] = useState(first);
   const controls = useRef(null);
-  const board = replayQiSlide(view.initial, moves) || view.initial;
+  const focusPending = useRef(false);
+  const board = replayQiSlide(view.initial, moves);
   const blank = board.indexOf(0);
-  const solved =
-    moves.length === view.par &&
-    board.every((value, i) => value === [1, 2, 3, 4, 5, 6, 7, 8, 0][i]);
+  const remaining = view.par - moves.length;
+  const solved = remaining === 0 && qiSlideSolved(board);
+  const distance = qiSlideDistance(board);
+  const over = distance < 0 || distance > remaining;
 
+  const play = (next, cell) => {
+    focusPending.current = true;
+    setFocus(cell);
+    setMoves(next);
+  };
   const move = (cell) => {
-    if (locked || ![...Array(9).keys()].includes(cell)) return;
-    if (
-      ![
-        [1, 3],
-        [0, 2, 4],
-        [1, 5],
-        [0, 4, 6],
-        [1, 3, 5, 7],
-        [2, 4, 8],
-        [3, 7],
-        [4, 6, 8],
-        [5, 7],
-      ][blank].includes(cell)
-    )
-      return;
-    setMoves((current) => [...current, cell]);
-    setFocus(blank);
+    if (locked || !remaining || !qiSlideAdjacent[blank].includes(cell)) return;
+    play([...moves, cell], blank);
   };
 
+  // 只跟随主动操作移动焦点。读盘和其他组件更新时不抢焦点。
   useLayoutEffect(() => {
-    controls.current?.querySelector(`[data-cell='${focus}']`)?.focus();
-  }, [board, focus]);
+    if (!focusPending.current) return;
+    focusPending.current = false;
+    const target = remaining
+      ? "[data-cell='" + focus + "']"
+      : solved
+        ? '.cv-qi-slide-submit'
+        : '.cv-qi-slide-undo';
+    controls.current?.querySelector(target)?.focus();
+  }, [moves, focus, remaining, solved]);
 
   return (
     <div className='cv-qi-slide-board' ref={controls}>
@@ -104,27 +98,15 @@ function QiSlideBoard({ view, locked, submit }) {
       </div>
       <div
         className='cv-qi-slide-grid'
-        role='grid'
+        role='group'
         aria-label={t('games.wendao.qiSlide.board')}
       >
         {board.map((value, index) => {
-          const movable =
-            value !== 0 &&
-            [
-              [1, 3],
-              [0, 2, 4],
-              [1, 5],
-              [0, 4, 6],
-              [1, 3, 5, 7],
-              [2, 4, 8],
-              [3, 7],
-              [4, 6, 8],
-              [5, 7],
-            ][blank].includes(index);
+          const movable = qiSlideAdjacent[blank].includes(index);
           return (
             <button
               type='button'
-              role='button'
+              className='cv-qi-slide-cell'
               key={index}
               data-cell={index}
               data-empty={value === 0}
@@ -137,7 +119,7 @@ function QiSlideBoard({ view, locked, submit }) {
                       index: index + 1,
                     })
               }
-              disabled={locked || value === 0 || !movable}
+              disabled={locked || !remaining || !movable}
               tabIndex={index === focus ? 0 : -1}
               onFocus={() => setFocus(index)}
               onClick={() => move(index)}
@@ -171,13 +153,20 @@ function QiSlideBoard({ view, locked, submit }) {
       <p className='cv-qi-slide-hint' role='status'>
         {solved
           ? t('games.wendao.qiSlide.ready')
-          : t('games.wendao.qiSlide.hint')}
+          : over
+            ? t('games.wendao.qiSlide.over')
+            : t('games.wendao.qiSlide.hint')}
       </p>
       <div className='cv-qi-slide-actions'>
         <button
           type='button'
           disabled={locked || !moves.length}
-          onClick={() => setMoves((current) => current.slice(0, -1))}
+          className='cv-qi-slide-undo'
+          onClick={() =>
+            !locked &&
+            moves.length > 0 &&
+            play(moves.slice(0, -1), moves.at(-1))
+          }
         >
           <Undo2 size={16} aria-hidden='true' />{' '}
           {t('games.wendao.qiSlide.undo')}
@@ -185,7 +174,7 @@ function QiSlideBoard({ view, locked, submit }) {
         <button
           type='button'
           disabled={locked || !moves.length}
-          onClick={() => setMoves([])}
+          onClick={() => !locked && moves.length > 0 && play([], first)}
         >
           <RotateCcw size={16} aria-hidden='true' />{' '}
           {t('games.wendao.qiSlide.reset')}
@@ -195,7 +184,10 @@ function QiSlideBoard({ view, locked, submit }) {
         type='button'
         className='cv-qi-slide-submit'
         disabled={locked || !solved}
-        onClick={() => !locked && solved && submit(moves)}
+        onClick={(event) => {
+          if (!locked && solved)
+            submit(moves, event?.detail === 0 ? event.currentTarget : null);
+        }}
       >
         {t('games.wendao.qiSlide.submit')}
       </button>
@@ -205,12 +197,22 @@ function QiSlideBoard({ view, locked, submit }) {
 
 function QiSlideSession(props) {
   const { t } = useTranslation();
+  const submitter = useRef(null);
   const result = useRef(null);
   const { view, loading, error, expired, session } = useDailySeal(
     props,
     qiSlidePuzzle,
     t('games.wendao.qiSlide.retry'),
   );
+  useLayoutEffect(() => {
+    const button = submitter.current;
+    if (!button || (loading && !expired)) return;
+    submitter.current = null;
+    const { activeElement, body } = button.ownerDocument;
+    if (activeElement === body || activeElement === button)
+      result.current?.focus();
+  }, [loading, expired, view, error]);
+
   if (expired)
     return (
       <p role='alert' tabIndex={-1} ref={result}>
@@ -225,9 +227,11 @@ function QiSlideSession(props) {
           key={view.day}
           view={view}
           locked={loading || props.busy}
-          submit={(moves) =>
-            props.confirmed.current === view && void session.current?.(moves)
-          }
+          submit={(moves, button) => {
+            if (props.confirmed.current !== view) return;
+            submitter.current = button;
+            void session.current?.(moves);
+          }}
         />
       )}
       {loading && <p role='status'>{t('games.wendao.qiSlide.loading')}</p>}
@@ -257,13 +261,13 @@ function QiSlideSession(props) {
   );
 }
 
-function QiSlidePanel({ pending, confirmed, firstOpenEpoch, ...props }) {
+function QiSlidePanel(props) {
   const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const localPending = useRef(pending || '');
-  const localConfirmed = useRef(confirmed?.current || null);
-  const localFirstOpen = useRef(firstOpenEpoch || null);
+  const pending = useRef('');
+  const confirmed = useRef(null);
+  const firstOpenEpoch = useRef(null);
   return (
     <section
       className='cv-qi-slide'
@@ -284,9 +288,9 @@ function QiSlidePanel({ pending, confirmed, firstOpenEpoch, ...props }) {
         {open && (
           <QiSlideSession
             {...props}
-            pending={localPending}
-            confirmed={localConfirmed}
-            firstOpenEpoch={localFirstOpen}
+            pending={pending}
+            confirmed={confirmed}
+            firstOpenEpoch={firstOpenEpoch}
           />
         )}
       </div>

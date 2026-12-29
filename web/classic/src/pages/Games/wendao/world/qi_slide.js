@@ -2,9 +2,9 @@
 Copyright (C) 2025 QuantumNous
 
 This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 const goal = [1, 2, 3, 4, 5, 6, 7, 8, 0];
-const adjacent = [
+export const qiSlideAdjacent = [
   [1, 3],
   [0, 2, 4],
   [1, 5],
@@ -30,19 +30,45 @@ const adjacent = [
   [5, 7],
 ];
 
-function validBoard(board) {
+export function qiSlideSolved(board) {
   return (
     Array.isArray(board) &&
     board.length === goal.length &&
-    board.every(
-      (value) => Number.isInteger(value) && value >= 0 && value <= 8,
-    ) &&
-    new Set(board).size === goal.length
+    goal.every((value, index) => Object.is(board[index], value))
   );
 }
 
+// 和服务端一样只缓存从终盘可达的 0..8 步盘面。折叠时不建表，
+// 无解、超出步数的盘面也无需遍历整个状态空间。
+let distances;
+export function qiSlideDistance(initial) {
+  if (!Array.isArray(initial) || initial.length !== goal.length) return -1;
+  for (const tile of initial) {
+    if (!Number.isInteger(tile) || tile < 0 || tile > 8 || Object.is(tile, -0))
+      return -1;
+  }
+  if (!distances) {
+    distances = new Map([[goal.join(''), 0]]);
+    const queue = [goal];
+    for (const board of queue) {
+      const depth = distances.get(board.join(''));
+      if (depth === 8) break;
+      const blank = board.indexOf(0);
+      for (const move of qiSlideAdjacent[blank]) {
+        const next = board.slice();
+        [next[blank], next[move]] = [next[move], next[blank]];
+        const key = next.join('');
+        if (distances.has(key)) continue;
+        distances.set(key, depth + 1);
+        queue.push(next);
+      }
+    }
+  }
+  return distances.get(initial.join('')) ?? -1;
+}
+
 export function replayQiSlide(initial, moves) {
-  if (!validBoard(initial) || !Array.isArray(moves) || moves.length > 8)
+  if (!Array.isArray(moves) || moves.length > 8 || qiSlideDistance(initial) < 4)
     return null;
   const board = initial.slice();
   let blank = board.indexOf(0);
@@ -52,34 +78,13 @@ export function replayQiSlide(initial, moves) {
       Object.is(move, -0) ||
       move < 0 ||
       move > 8 ||
-      !adjacent[blank].includes(move)
+      !qiSlideAdjacent[blank].includes(move)
     )
       return null;
     [board[blank], board[move]] = [board[move], board[blank]];
     blank = move;
   }
   return board;
-}
-
-export function qiSlideDistance(initial) {
-  if (!validBoard(initial)) return -1;
-  const queue = [{ board: initial.slice(), depth: 0 }];
-  const seen = new Set([initial.join(',')]);
-  for (let head = 0; head < queue.length; head++) {
-    const { board, depth } = queue[head];
-    if (board.join(',') === goal.join(',')) return depth;
-    const blank = board.indexOf(0);
-    for (const move of adjacent[blank]) {
-      const next = board.slice();
-      [next[blank], next[move]] = [next[move], next[blank]];
-      const key = next.join(',');
-      if (!seen.has(key)) {
-        seen.add(key);
-        queue.push({ board: next, depth: depth + 1 });
-      }
-    }
-  }
-  return -1;
 }
 
 const fields = new Set([
@@ -118,7 +123,6 @@ export function validQiSlideView(view, previous, moves) {
   if (
     !Number.isFinite(date) ||
     new Date(date).toISOString().slice(0, 10) !== day ||
-    !validBoard(initial) ||
     !Number.isSafeInteger(par) ||
     par < 4 ||
     par > 8 ||
@@ -161,7 +165,7 @@ export function validQiSlideView(view, previous, moves) {
       !Array.isArray(moves) ||
       moves.length !== par ||
       steps !== moves.length ||
-      board?.join(',') !== goal.join(',')
+      !qiSlideSolved(board)
     )
       return false;
   }
@@ -171,7 +175,7 @@ export function validQiSlideView(view, previous, moves) {
       solves > 0 &&
       history === undefined &&
       steps === par &&
-      final?.join(',') === goal.join(',') &&
+      qiSlideSolved(final) &&
       reward?.exp === 10 &&
       Object.keys(reward).length === 1
     );

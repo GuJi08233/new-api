@@ -155,6 +155,8 @@ import * as spiritTreeAdvisor from './cave/spirit_tree_advisor';
 import SpiritGraftCard from './cave/SpiritGraftCard';
 import HeartLampCard from './world/HeartLampCard';
 import VeinBreathCard from './world/VeinBreathCard';
+import QiSlideCard from './world/QiSlideCard';
+import { qiSlidePuzzle } from './world/qi_slide';
 import RealmCompassCard from './journey/RealmCompassCard';
 import ArenaDrillCard from '../sect/ArenaDrillCard';
 import SectArenaAdvisorPanel from '../sect/SectArenaAdvisorPanel';
@@ -8082,5 +8084,16 @@ test('R33-FG 玉简归序折叠零读盘与校验，展开后每秒心跳零重�
     { initial: [3, 2, 1, 5, 4], par: 4 },
     'cv-jade',
     'cv-jade-swaps',
+  );
+});
+
+test('R34-GB 玉盘归位折叠零读盘与校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '玉盘归位',
+    QiSlideCard,
+    qiSlidePuzzle,
+    { initial: [0, 1, 3, 4, 2, 6, 7, 5, 8], par: 4 },
+    'cv-qi-slide',
+    'cv-qi-slide-grid',
   );
 });

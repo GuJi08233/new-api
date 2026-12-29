@@ -2,9 +2,9 @@
 Copyright (C) 2025 QuantumNous
 
 This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -26,6 +26,7 @@ For commercial licensing, please contact support@quantumnous.com
   --qi-warning: #8d351e;
   --qi-line: #6d8990;
   contain: layout style;
+  min-width: 0;
   box-sizing: border-box;
   max-width: 100%;
   margin: 12px 0;
@@ -61,6 +62,7 @@ For commercial licensing, please contact support@quantumnous.com
   white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
+  transition: none;
 }
 
 .cv-qi-slide button:enabled:hover {
@@ -81,15 +83,15 @@ For commercial licensing, please contact support@quantumnous.com
   cursor: not-allowed;
 }
 
-.cv-qi-slide-toggle {
+.cv-qi-slide .cv-qi-slide-toggle {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px 10px;
   width: 100%;
   padding: 10px 12px;
-  border: 0 !important;
-  border-radius: inherit !important;
+  border: 0;
+  border-radius: inherit;
   text-align: start;
 }
 
@@ -112,6 +114,12 @@ For commercial licensing, please contact support@quantumnous.com
   margin: 0;
 }
 
+.cv-qi-slide-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
 .cv-qi-slide-progress {
   display: flex;
   justify-content: space-between;
@@ -123,29 +131,29 @@ For commercial licensing, please contact support@quantumnous.com
 .cv-qi-slide-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 7px;
   margin: 0 auto;
   width: min(100%, 330px);
   aspect-ratio: 1;
 }
 
-.cv-qi-slide-cell {
+.cv-qi-slide .cv-qi-slide-cell {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  padding: 0 !important;
-  background: var(--qi-wash) !important;
-  color: var(--qi-accent) !important;
+  padding: 0;
   font: bold 1.8rem/1 serif;
 }
 
-.cv-qi-slide-cell[data-empty='true'] {
-  background: transparent !important;
+.cv-qi-slide .cv-qi-slide-cell[data-empty='true'] {
+  background: transparent;
   border-style: dashed;
 }
 
-.cv-qi-slide-cell[data-movable='true'] {
+.cv-qi-slide-cell[data-movable='true']:enabled {
+  color: var(--qi-accent);
   box-shadow: inset 0 -4px 0 var(--qi-line);
 }
 
@@ -155,10 +163,10 @@ For commercial licensing, please contact support@quantumnous.com
   gap: 8px;
 }
 
-.cv-qi-slide-submit:enabled {
-  background: var(--qi-accent) !important;
-  color: var(--qi-paper) !important;
-  border-color: var(--qi-accent) !important;
+.cv-qi-slide .cv-qi-slide-submit:enabled {
+  background: var(--qi-accent);
+  color: var(--qi-paper);
+  border-color: var(--qi-accent);
   font-weight: bold;
 }
 

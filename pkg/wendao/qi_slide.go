@@ -46,78 +46,46 @@ var qiSlideAdjacent = [9][]int{
 	{3, 7}, {4, 6, 8}, {5, 7},
 }
 
-type qiSlideBoardEntry struct {
-	board [9]int
-	depth int
-}
-
-// Build the small, deterministic puzzle catalogue once. Every board is
-// reached from the goal by exactly depth moves, so the first visit is its BFS
-// shortest distance. The catalogue excludes the goal and keeps only the
-// player-friendly 4..8 move band.
-var qiSlideBoards = func() []qiSlideBoardEntry {
-	seen := map[[9]int]bool{qiSlideGoal: true}
-	queue := []qiSlideBoardEntry{{board: qiSlideGoal}}
-	boards := make([]qiSlideBoardEntry, 0)
+// 从目标反向 BFS 一次。首访深度即最短步数，只有偶逆序盘面可达。
+// 收据和请求都只查表，避免对坏档里的无解盘面搜索整个状态空间。
+var qiSlideBoards, qiSlideDistances = func() ([][9]int, map[[9]int]int) {
+	distances := map[[9]int]int{qiSlideGoal: 0}
+	queue := [][9]int{qiSlideGoal}
+	var boards [][9]int
 	for head := 0; head < len(queue); head++ {
-		entry := queue[head]
-		if entry.depth >= 8 {
-			continue
+		board := queue[head]
+		depth := distances[board]
+		if depth >= 8 {
+			break
 		}
-		blank := slices.Index(entry.board[:], 0)
+		blank := slices.Index(board[:], 0)
 		for _, cell := range qiSlideAdjacent[blank] {
-			next := entry.board
+			next := board
 			next[blank], next[cell] = next[cell], next[blank]
-			if seen[next] {
+			if _, seen := distances[next]; seen {
 				continue
 			}
-			seen[next] = true
-			nextEntry := qiSlideBoardEntry{board: next, depth: entry.depth + 1}
-			queue = append(queue, nextEntry)
-			if nextEntry.depth >= 4 {
-				boards = append(boards, nextEntry)
+			distances[next] = depth + 1
+			queue = append(queue, next)
+			if depth+1 >= 4 {
+				boards = append(boards, next)
 			}
 		}
 	}
-	return boards
+	return boards, distances
 }()
 
 func qiSlideBoard(userID int, now int64) [9]int {
 	day := now / 86400
 	digest := sha256.Sum256([]byte(fmt.Sprintf("wendao:qi-slide:v1:%d:%d", userID, day)))
-	return qiSlideBoards[binary.BigEndian.Uint64(digest[:8])%uint64(len(qiSlideBoards))].board
+	return qiSlideBoards[binary.BigEndian.Uint64(digest[:8])%uint64(len(qiSlideBoards))]
 }
 
 func qiSlideDistance(initial [9]int) int {
-	seen := map[[9]int]bool{initial: true}
-	queue := []qiSlideBoardEntry{{board: initial}}
-	for head := 0; head < len(queue); head++ {
-		entry := queue[head]
-		if entry.board == qiSlideGoal {
-			return entry.depth
-		}
-		blank := slices.Index(entry.board[:], 0)
-		for _, cell := range qiSlideAdjacent[blank] {
-			next := entry.board
-			next[blank], next[cell] = next[cell], next[blank]
-			if !seen[next] {
-				seen[next] = true
-				queue = append(queue, qiSlideBoardEntry{board: next, depth: entry.depth + 1})
-			}
-		}
+	if depth, ok := qiSlideDistances[initial]; ok {
+		return depth
 	}
 	return -1
-}
-
-func qiSlideValidBoard(board [9]int) bool {
-	var seen [9]bool
-	for _, value := range board {
-		if value < 0 || value > 8 || seen[value] {
-			return false
-		}
-		seen[value] = true
-	}
-	return true
 }
 
 type QiSlideAction struct {
@@ -173,7 +141,7 @@ func (a QiSlideAction) sum() (string, error) {
 }
 
 func (a QiSlideAction) solves(initial [9]int) bool {
-	if !qiSlideValidBoard(initial) || initial == qiSlideGoal || len(a.Moves) != qiSlideDistance(initial) {
+	if len(a.Moves) < 4 || len(a.Moves) != qiSlideDistance(initial) {
 		return false
 	}
 	board := initial
@@ -266,12 +234,12 @@ func (sv *Save) qiSlideViewForDay(userID int, now int64, gameDay string, keys []
 	if day == "" {
 		return nil
 	}
+	if sv.QiSlide != nil && sv.QiSlide.Day == day {
+		return latest.qiSlideView()
+	}
 	initial := qiSlideBoard(userID, now)
 	v := &QiSlideView{Day: day, Initial: initial, Par: qiSlideDistance(initial)}
 	if state := sv.QiSlide; state != nil {
-		if state.Day == day {
-			return latest.qiSlideView()
-		}
 		v.Solves = state.Solves
 	}
 	if latest != nil {

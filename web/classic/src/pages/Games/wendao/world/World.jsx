@@ -830,9 +830,7 @@ const WorldPage = () => {
         onAction={openCurioBox}
       />
       <QiSlideCard
-        busy={busy || Boolean(hero.battle)}
-        get={gameGet}
-        post={postMeditationPuzzle}
+        busy={Boolean(busy || book.active || hero.battle)}
         onRefresh={syncTravelHero}
       />
 
