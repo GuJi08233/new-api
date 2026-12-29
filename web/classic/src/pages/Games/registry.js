@@ -100,6 +100,7 @@ export const GAME_PAGES = {
   shingoki: lazy(() => import('./shingoki')),
   balanceloop: lazy(() => import('./balanceloop')),
   midloop: lazy(() => import('./midloop')),
+  doubleback: lazy(() => import('./doubleback')),
   nurimisaki: lazy(() => import('./nurimisaki')),
   corral: lazy(() => import('./corral')),
   easyasabc: lazy(() => import('./easyasabc')),

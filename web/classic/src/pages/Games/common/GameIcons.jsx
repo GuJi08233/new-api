@@ -2364,6 +2364,29 @@ export const MidLoopIcon = createGameIcon('MidLoopIcon', (id) => (
   </>
 ));
 
+export const DoubleBackIcon = createGameIcon('DoubleBackIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'glass'} x2='.6' y2='1'>
+        <stop stopColor='#9ce1e5' />
+        <stop offset='1' stopColor='#4992b8' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#102e50' />
+    <g stroke='#102e50' strokeWidth='1.4' strokeLinejoin='round'>
+      <path d='M3 8Q3 3 8 3H16V10H10V22H3Z' fill='#b6afd9' />
+      <path d='M16 3H24Q29 3 29 8V16H22V10H16Z' fill='#ebc993' />
+      <path d='M3 22H10V10H22V16H16V29H8Q3 29 3 24Z' fill={`url(#${id}glass)`} />
+      <path d='M16 16H29V24Q29 29 24 29H16Z' fill='#79c2b1' />
+    </g>
+    <g fill='none' strokeLinejoin='round'>
+      <path d='M7 7H25V13H13V19H25V25H7Z' stroke='#075684' strokeWidth='3.6' />
+      <path d='M7 7H25V13H13V19H25V25H7Z' stroke='#c1ffff' strokeWidth='1.6' />
+    </g>
+    <path d='M22 3L23 6L26 7L23 8L22 11L21 8L18 7L21 6Z' fill='#fff9da' />
+  </>
+));
+
 export const NurimisakiIcon = createGameIcon('NurimisakiIcon', (id) => (
   <>
     <defs>
@@ -5621,6 +5644,7 @@ export const BESPOKE_GAME_ICONS = {
   shingoki: ShingokiIcon,
   balanceloop: BalanceLoopIcon,
   midloop: MidLoopIcon,
+  doubleback: DoubleBackIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,
   easyasabc: EasyAsABCIcon,
