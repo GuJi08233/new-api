@@ -1776,3 +1776,40 @@ test('R34-GF 今日规划支持窄屏折行、44px 触控和键盘焦点，双�
     return [colors['--dpa-accent'], colors['--dpa-risk']];
   });
 });
+
+test('R34-GE 图鉴补全顾问窄屏换行、焦点可见，双主题文字对比度至少 4.5', () => {
+  const file = './codex_hub_advisor.css';
+  const styles = breakpointStyles(file);
+  const root = '.wd-codex-hub-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    background: 'var(--wd-paper)',
+    color: 'var(--wd-ink)',
+  });
+  expect(breakpointStyles(file, 'media', '(max-width: 430px)')[root]).toEqual({
+    'margin-inline': '12px',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    color: 'inherit',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-cha-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+  expect(styles['.wd-cha-report dl']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
+  expect(styles['.wd-cha-report dl > div']).toMatchObject({
+    'flex-wrap': 'wrap',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles['.wd-cha-note'].color).toBe('var(--wd-ink-2)');
+  expectPaperContrast(() => []);
+});

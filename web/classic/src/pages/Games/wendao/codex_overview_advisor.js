@@ -89,7 +89,7 @@ function rewardCounts(source, keys) {
 
 // The list and advisor share the same snapshot. Keep accessor reads out of
 // sorting and rendering, including for repeated references and sparse arrays.
-export function readCodexItems(source, withRewards = true) {
+export function readCodexItems(source, withRewards = true, exclude) {
   const length = codexField(source, 'length', true);
   if (!isCount(length) || length > MAX_SNAPSHOT_ROWS) return null;
 
@@ -99,6 +99,7 @@ export function readCodexItems(source, withRewards = true) {
   for (let i = 0; i < length; i++) {
     const row = codexField(source, i, true);
     if (!row || typeof row !== 'object' || seen.has(row)) continue;
+    if (exclude?.(row)) continue;
     seen.add(row);
     const id = codexField(row, 'id');
     const category = codexField(row, 'category');
