@@ -433,43 +433,41 @@ test.each([
   },
 );
 
-test('没有昨日战报时，UTC 换日将焦点从旧棋盘接到加载提示和新棋盘', async () => {
-  clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
-  const doc = new EventTarget();
-  override('document', doc);
-  const request = Promise.withResolvers();
-  const get = mock(() => request.promise).mockResolvedValueOnce({
-    data: start,
-  });
-  const body = {};
-  const ownerDocument = { body, activeElement: body };
-  const waiting = { ownerDocument, focus: mock() };
-  const firstCell = { ownerDocument, focus: mock() };
-  renderCard({ get }, undefined, ({ props }) => {
-    if (props.className !== 'wd-lantern-session') return null;
-    return {
-      contains: () => false,
-      querySelector: (selector) => {
-        if (selector === '[data-recover]')
-          return all('loading').length ? waiting : null;
-        return cells().length ? firstCell : null;
-      },
-    };
-  });
-  await toggle();
-  find('session').props.onFocusCapture({ target: { ownerDocument } });
-  clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
-  act(() => {
-    doc.dispatchEvent(new Event('visibilitychange'));
-  });
-  expect(cells()).toHaveLength(0);
-  expect(waiting.focus).toHaveBeenCalledTimes(1);
-  await act(async () =>
-    request.resolve({ data: { ...start, day: tomorrow.day } }),
-  );
-  expect(cells()).toHaveLength(16);
-  expect(firstCell.focus).toHaveBeenCalledTimes(1);
-});
+test.each([true, false])(
+  'UTC 换日收起旧盘，只有焦点仍在卡片内时才回到展开按钮（卡片内 %s）',
+  async (inside) => {
+    clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
+    const doc = new EventTarget();
+    override('document', doc);
+    const get = mock(async () => ({ data: start }));
+    const focus = mock();
+    const cell = {};
+    const ownerDocument = { activeElement: inside ? cell : {} };
+    renderCard({ get }, undefined, ({ props }) => {
+      if (props.className === 'wd-lantern-toggle') return { focus };
+      if (props.className === 'wd-lantern')
+        return { ownerDocument, contains: (target) => target === cell };
+      return null;
+    });
+    await toggle();
+    await click(cells()[0]);
+    expect(cells()[0].props['aria-pressed']).toBe(true);
+    clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
+    await act(async () => {
+      doc.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(find('toggle').props['aria-expanded']).toBe(false);
+    expect(cells()).toHaveLength(0);
+    expect(focus).toHaveBeenCalledTimes(inside ? 1 : 0);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get.mock.calls[0][2].signal.aborted).toBe(true);
+    get.mockResolvedValueOnce({ data: { ...start, day: tomorrow.day } });
+    await toggle();
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(cells()).toHaveLength(16);
+    expect(all('cell').every((c) => !c.props['aria-pressed'])).toBe(true);
+  },
+);
 
 test('旧 GET 的 401 先于午夜定时器到达，拒绝过期盘面，当日 401 仍然失效', async () => {
   clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
@@ -481,8 +479,11 @@ test('旧 GET 的 401 先于午夜定时器到达，拒绝过期盘面，当日 
   await toggle();
   clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
   await act(async () => request.resolve({ auth: true }));
-  expect(get).toHaveBeenCalledTimes(2);
   expect(get.mock.calls[0][2].signal.aborted).toBe(true);
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  expect(get).toHaveBeenCalledTimes(1);
+  await toggle();
+  expect(get).toHaveBeenCalledTimes(2);
   expect(all('board')).toHaveLength(0);
   get.mockResolvedValueOnce({ data: tomorrow });
   await click(find('session').findByType('button'));
@@ -497,7 +498,7 @@ test('旧 GET 的 401 先于午夜定时器到达，拒绝过期盘面，当日 
   );
 });
 
-test('跨日 POST 401 只重读新盘，折叠后离线重开保留战报的 UTC 日期', async () => {
+test('跨日 POST 401 收起后重开只读新盘，折叠后离线重开保留战报的 UTC 日期', async () => {
   clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
   const request = Promise.withResolvers();
   const get = mock(async () => ({ data: tomorrow })).mockResolvedValueOnce({
@@ -512,6 +513,10 @@ test('跨日 POST 401 只重读新盘，折叠后离线重开保留战报的 UTC
   clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
   await act(async () => request.reject({ response: { status: 401 } }));
   expect(post.mock.calls[0][2].signal.aborted).toBe(true);
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(onRefresh).not.toHaveBeenCalled();
+  await toggle();
   expect(onRefresh).toHaveBeenCalledTimes(1);
   expect(all('board')).toHaveLength(1);
   await toggle();

@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, {
+  useCallback,
   useContext,
   useId,
   useLayoutEffect,
@@ -261,6 +262,7 @@ function LanternHallSession(props) {
     props,
     lanternHallPuzzle,
     t('games.wendao.lanternHall.retry'),
+    props.onRollover,
   );
   const panel = useRef(null);
   const lastFocus = useRef(null);
@@ -364,12 +366,22 @@ function LanternHallPanel(props) {
   const pending = useRef('');
   const confirmed = useRef(null);
   const firstOpenEpoch = useRef(null);
+  const panel = useRef(null);
+  const toggle = useRef(null);
+  const collapseForNewDay = useCallback(() => {
+    const root = panel.current;
+    if (root?.contains(root.ownerDocument.activeElement))
+      toggle.current?.focus();
+    setOpen(false);
+  }, []);
   return (
     <section
+      ref={panel}
       className='wd-lantern'
       aria-label={t('games.wendao.lanternHall.title')}
     >
       <button
+        ref={toggle}
         type='button'
         className='wd-lantern-toggle'
         aria-expanded={open}
@@ -388,6 +400,7 @@ function LanternHallPanel(props) {
             pending={pending}
             confirmed={confirmed}
             firstOpenEpoch={firstOpenEpoch}
+            onRollover={collapseForNewDay}
           />
         )}
       </div>

@@ -29,6 +29,7 @@ export function useDailySeal(
   { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch },
   puzzle,
   retry,
+  onRollover,
 ) {
   const { t } = useTranslation();
   const [view, setView] = useState(() =>
@@ -82,6 +83,11 @@ export function useDailySeal(
       const now = Date.now();
       if (now >= expires) {
         abort.abort();
+        // 换日收起的卡片等再次展开后读新盘，仍由 firstOpenEpoch 拦截旧日期。
+        if (onRollover) {
+          onRollover();
+          return false;
+        }
         setView((prev) => (prev?.done ? prev : (prev?.history ?? null)));
         setEpoch(Math.floor(now / dayMs));
         return false;
@@ -247,6 +253,7 @@ export function useDailySeal(
     pending,
     confirmed,
     firstOpenEpoch,
+    onRollover,
     userId,
     puzzle,
   ]);
