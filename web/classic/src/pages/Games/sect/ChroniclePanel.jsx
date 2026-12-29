@@ -22,12 +22,8 @@ import { Button } from '@douyinfe/semi-ui';
 import { BookMarked, ScrollText, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatAgo, useSectText } from './parts';
-
-const STORY_CHOICES = {
-  herbal_codex: ['restore', 'visit_outpost'],
-  ancient_sword: ['temper_blade', 'return_tomb'],
-  spirit_orphan: ['shelter', 'guide_wild'],
-};
+import ChronicleAdvisorPanel from './ChronicleAdvisorPanel';
+import { chronicleDay, STORY_CHOICES } from './chronicle_advisor';
 
 // 弟子奇遇抉择卡片：当 PendingStory 触发时展示在宗门总览顶部，支持双路线随时完成且不阻断日常经营。
 export const PendingStoryCard = ({ sect, busy, act }) => {
@@ -38,7 +34,7 @@ export const PendingStoryCard = ({ sect, busy, act }) => {
   const meta = text.chronicles?.[story.key];
   const choiceKeys = STORY_CHOICES[story.key] || [];
   if (!meta || choiceKeys.length === 0) return null;
-  const who = text.name(story.name);
+  const who = text.name(story.name) || t('弟子');
 
   return (
     <section
@@ -89,7 +85,7 @@ export const PendingStoryCard = ({ sect, busy, act }) => {
 export const ChroniclesStele = ({ sect, now }) => {
   const { t } = useTranslation();
   const text = useSectText();
-  const list = sect?.chronicles || [];
+  const list = sect?.chronicles;
   const bonus = sect?.chronicle_bonus || {};
   const perks = [];
   if (bonus.alchemy_score > 0) {
@@ -108,7 +104,7 @@ export const ChroniclesStele = ({ sect, now }) => {
         <ScrollText size={16} />
         {t('山门纪事碑')}
         <span className='sc-muted'>
-          {t('已刻录 {{n}} / 3', { n: list.length })}
+          {t('已刻录 {{n}} / 3', { n: list?.length ?? '—' })}
         </span>
       </h4>
       {perks.length > 0 && (
@@ -121,9 +117,13 @@ export const ChroniclesStele = ({ sect, now }) => {
           ))}
         </div>
       )}
-      {list.length === 0 ? (
+      {!list?.length ? (
         <p className='sc-muted'>
-          {t('尚未刻录弟子奇遇；随着弟子历练、破境与扩建灵田，山门故事将陆续展开。')}
+          {list
+            ? t(
+                '尚未刻录弟子奇遇；随着弟子历练、破境与扩建灵田，山门故事将陆续展开。',
+              )
+            : t('暂无数据')}
         </p>
       ) : (
         <ul className='sc-chronicle-list'>
@@ -138,22 +138,27 @@ export const ChroniclesStele = ({ sect, now }) => {
               >
                 <div className='sc-chronicle-top'>
                   <strong>{meta?.name || entry.key}</strong>
-                  <span className='sc-chip'>{choice?.label || entry.choice}</span>
+                  {choice && <span className='sc-chip'>{choice.label}</span>}
                   <span className='sc-spacer' />
                   <span className='sc-muted'>
-                    {formatAgo(Math.max(0, now - (entry.at || now)), t)}
+                    {entry.at && Number.isSafeInteger(now) && now >= entry.at
+                      ? formatAgo(now - entry.at, t)
+                      : '—'}
                   </span>
                 </div>
-                <p className='sc-chronicle-summary'>
-                  {choice?.summary
-                    ? choice.summary(who, entry.used_road)
-                    : who}
-                </p>
+                {(choice || who) && (
+                  <p className='sc-chronicle-summary'>
+                    {choice?.summary
+                      ? choice.summary(who || t('弟子'), entry.used_road)
+                      : who}
+                  </p>
+                )}
               </li>
             );
           })}
         </ul>
       )}
+      <ChronicleAdvisorPanel sect={sect} utcDay={chronicleDay(now)} />
     </section>
   );
 };

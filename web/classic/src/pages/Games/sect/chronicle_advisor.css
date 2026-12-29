@@ -1,0 +1,173 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-chronicle-advisor {
+  --cha-jade: color-mix(
+    in srgb,
+    var(--wd-jade, #3d7a5a) 50%,
+    var(--wd-ink, #2b2824)
+  );
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 10px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sc-chronicle-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--cha-jade);
+  font: 700 15px/1.45 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: none;
+}
+
+.sc-chronicle-advisor button:enabled:hover {
+  background-color: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-chronicle-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-chronicle-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-chronicle-advisor button svg {
+  flex: none;
+}
+
+.sc-chronicle-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-cha-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 10px 10px;
+}
+
+.sc-cha-report :is(ul, p, h5) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-cha-report h5 {
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+
+.sc-cha-report strong,
+.sc-cha-report h5 {
+  color: var(--cha-jade);
+}
+
+.sc-cha-overview,
+.sc-cha-stories li {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--wd-paper-2, #ebe3d1);
+}
+
+.sc-cha-overview {
+  border-inline-start: 3px double var(--cha-jade);
+  background: var(--wd-jade-soft, #dde8de);
+}
+
+.sc-cha-counts,
+.sc-cha-stories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 7px 12px;
+}
+
+.sc-cha-counts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 3px 8px;
+}
+
+.sc-cha-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--cha-jade);
+}
+
+.sc-cha-dates li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-block: 3px;
+  border-bottom: 1px dashed var(--wd-line-2, #d4c8af);
+}
+
+.sc-chronicles .sc-muted,
+.sc-cha-dates time,
+.sc-cha-note {
+  color: var(--wd-ink-2, #5c5750);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-chronicle-advisor button svg {
+    transition: transform 150ms ease;
+  }
+}
+
+[data-motion='lite'] .sc-chronicle-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-chronicle-advisor button svg {
+    transition: none;
+  }
+}

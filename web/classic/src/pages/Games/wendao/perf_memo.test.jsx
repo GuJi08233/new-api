@@ -152,6 +152,8 @@ import SectManualAdvisorPanel from '../sect/SectManualAdvisorPanel';
 import TomeAdvisorPanel from '../sect/TomeAdvisorPanel';
 import TomeStudyPanel from '../sect/TomeStudyPanel';
 import * as tomeAdvisor from '../sect/tome_advisor';
+import ChronicleAdvisorPanel from '../sect/ChronicleAdvisorPanel';
+import * as chronicleAdvisor from '../sect/chronicle_advisor';
 import SectBuildAdvisorPanel from '../sect/SectBuildAdvisorPanel';
 import * as buildAdvisor from '../sect/sect_build_advisor';
 import SectShopAdvisorPanel from '../sect/SectShopAdvisorPanel';
@@ -1918,6 +1920,75 @@ test('大阵罗盘每秒更新冷却，折叠零派生，展开后心跳零重�
     act(toggle);
     act(() => tree.update(page(1700)));
     expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('宗门纪年顾问折叠零派生，展开后跳过秒级心跳，跨 UTC 日和新记录才刷新', () => {
+  const start = Date.parse('2026-12-31T23:59:56Z') / 1000;
+  const clock = testClock(start);
+  const render = spyOn(ChronicleAdvisorPanel, 'type');
+  const derive = spyOn(chronicleAdvisor, 'deriveChronicleAdvisor');
+  const sect = { now: start, log: [{ k: 'joined', at: start }] };
+  function Parent({ snapshot }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <ChronicleAdvisorPanel
+          sect={snapshot}
+          utcDay={chronicleAdvisor.chronicleDay(time)}
+        />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(sect));
+    });
+    const toggle = tree.root.findByType('button');
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'chronicle-advisor-report',
+    });
+    const props = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(start + 3)]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(props);
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('2027-01-01');
+    const next = {
+      now: start + 4,
+      log: [...sect.log, { k: 'arena', at: start + 4, n: 1 }],
+    };
+    act(() => tree.update(page(next)));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(tree.toJSON())).toContain('Duel won');
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(sect)));
+    expect(derive).toHaveBeenCalledTimes(3);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

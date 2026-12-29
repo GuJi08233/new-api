@@ -14048,3 +14048,60 @@ test('Sashigane localizes every clue, control and receipt in all seven languages
     }
   }
 });
+
+test('R31-EQ 宗门纪年顾问七语键与插值对应，日文含汉字假名，繁体无简体残留', () => {
+  const prefix = 'games.wendao.chronicleAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/ChronicleAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.chronicleAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const variables = {
+    total: ['n'],
+    recent: ['days', 'n'],
+    compare: ['date', 'delta', 'today', 'yesterday'],
+    latest: ['date', 'group'],
+    undated: ['n'],
+    progress: ['n'],
+  };
+  const expected = Object.keys(readLocale('zh-CN').data.translation).filter(
+    (key) => key.startsWith(prefix),
+  );
+  expect(expected).toHaveLength(28);
+  expect(used).toEqual(new Set(expected));
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(/[门纪顾问录剑历练灵级达胜师阵开仅计]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[门纪顾与问记无条跃当变录时仅类总数营阵传历练游论剑万阁开夺获统计划对请览顶让进胜将灵级并筑]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

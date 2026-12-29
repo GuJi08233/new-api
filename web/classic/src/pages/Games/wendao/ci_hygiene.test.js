@@ -206,6 +206,13 @@ test.each([
   ],
   [
     'sect',
+    'ChronicleAdvisorPanel',
+    'chronicle_advisor',
+    '.sc-chronicle-advisor',
+    'button',
+  ],
+  [
+    'sect',
     'TomeAdvisorPanel',
     'tome_advisor',
     '.sc-tome-advisor',
@@ -394,6 +401,11 @@ test.each([
             /\b(?:WendaoClockContext|useWendao\w*|gameGet|gamePost\w*|fetch|localStorage|sessionStorage|now)\b/,
           );
         }
+        if (name === 'chronicle_advisor') {
+          expect(source, file).not.toMatch(
+            /\b(?:WendaoClockContext|useWendao\w*|Date\.now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
+          );
+        }
         if (name === 'trials_advisor')
           expect(source, file).not.toContain('WendaoClockContext');
         expect(source, file).not.toMatch(
@@ -491,7 +503,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'chronicle_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -878,6 +890,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/sect_build_advisor.test.jsx',
     'sect/SectShopAdvisorPanel.jsx',
     'sect/sect_shop_advisor.js',
+    'sect/ChronicleAdvisorPanel.jsx',
+    'sect/chronicle_advisor.js',
+    'sect/chronicle_advisor.test.jsx',
     'sect/TomeAdvisorPanel.jsx',
     'sect/tome_advisor.js',
     'sect/SectManualAdvisorPanel.jsx',
@@ -1215,6 +1230,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_build_advisor.js',
     'sect/SectShopAdvisorPanel.jsx',
     'sect/sect_shop_advisor.js',
+    'sect/ChronicleAdvisorPanel.jsx',
+    'sect/chronicle_advisor.js',
+    'sect/chronicle_advisor.test.jsx',
     'sect/TomeAdvisorPanel.jsx',
     'sect/tome_advisor.js',
     'sect/SectManualAdvisorPanel.jsx',

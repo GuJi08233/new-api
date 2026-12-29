@@ -34,6 +34,7 @@ import DailyPanel, { dailyExpired } from './DailyPanel';
 import DaoRiddleCard from './DaoRiddleCard';
 import { WendaoSuspense } from '../wendao/shell';
 import { manualEventSentence } from './manual';
+import { expeditionEventSentence } from './expedition';
 import OfficersPanel from './OfficersPanel';
 import SectArrayPanel, { grandArrayEventSentence } from './SectArrayPanel';
 import BellChimeCard from './BellChimeCard';
@@ -48,6 +49,7 @@ import {
 } from './sect_build_advisor';
 import SectStewardBriefPanel from './SectStewardBriefPanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
+import { chronicleView } from './chronicle_advisor';
 import {
   CostChips,
   canAfford,
@@ -163,6 +165,7 @@ const Overview = ({
 }) => {
   const { t } = useTranslation();
   const text = useSectText();
+  const journal = React.useMemo(() => chronicleView(sect), [sect]);
   const buildAdvisor = React.useMemo(
     () => <SectBuildAdvisorPanel {...sectBuildAdvisorView(sect)} />,
     [sect],
@@ -200,7 +203,7 @@ const Overview = ({
       </>
     );
   const hall = sect.buildings.find((b) => b?.key === 'hall')?.level || 1;
-  const log = Array.isArray(sect.log) ? sect.log : [];
+  const log = journal.log ?? [];
   // Compact views can omit reset_at. Only the rollover flag crosses React.memo.
   const study = sect.tome_study;
   const tomeExpired =
@@ -214,7 +217,7 @@ const Overview = ({
   return (
     <div className='sc-overview'>
       {brief}
-      <PendingStoryCard sect={sect} busy={busy} act={act} />
+      <PendingStoryCard sect={journal} busy={busy} act={act} />
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
       <SectEconomyPanel sect={sect} outposts={outposts} />
       <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
@@ -310,18 +313,25 @@ const Overview = ({
           );
         })}
       </div>
-      <ChroniclesStele sect={sect} now={now} />
+      <ChroniclesStele sect={journal} now={now} />
       <h4 className='sc-heading'>{t('宗门大事记')}</h4>
       {log.length === 0 ? (
-        <p className='sc-muted'>{t('宗门初立，还没有大事')}</p>
+        <p className='sc-muted'>
+          {journal.log ? t('宗门初立，还没有大事') : t('暂无数据')}
+        </p>
       ) : (
         <ul className='sc-log'>
           {[...log].reverse().map((ev, index) => (
             <li key={`${ev.at}-${index}`}>
-              <span className='sc-muted'>{formatAgo(now - ev.at, t)}</span>
+              <span className='sc-muted'>
+                {ev.at && Number.isSafeInteger(now) && now >= ev.at
+                  ? formatAgo(now - ev.at, t)
+                  : '—'}
+              </span>
               <span>
                 {manualEventSentence(ev, t) ||
                   grandArrayEventSentence(ev, t) ||
+                  expeditionEventSentence(ev, text, t) ||
                   eventSentence(ev, text, t)}
               </span>
             </li>

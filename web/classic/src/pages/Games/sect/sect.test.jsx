@@ -2481,6 +2481,72 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('纪事碑和大事记跳过损坏记录，无效时间不显示刚才，佩印与远征不再留白', async () => {
+    const { value } = makeShell();
+    const language = i18next.createInstance();
+    await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+    const action = mock();
+    const sect = makeSect({
+      now: BASE_NOW,
+      pending_story: { key: 'ancient_sword' },
+      chronicles: [
+        null,
+        { key: 'ancient_sword', choice: 'temper_blade', name: {} },
+        { key: 'ancient_sword', choice: 'return_tomb', at: BASE_NOW },
+        { key: 'spirit_orphan', choice: 'shelter', at: BASE_NOW + 10 },
+        { key: 'herbal_codex', choice: 'shelter', at: BASE_NOW },
+      ],
+      chronicle_bonus: { alchemy_score: 5, combat_pct: 5, garden_yield: Infinity },
+      log: [
+        null,
+        { k: 'event', s: '__proto__' },
+        { k: 'charm', n: 1, who: [0, 0, 1] },
+        { k: 'expedition', s: 'ember_ruin', n: 1, at: BASE_NOW + 10 },
+      ],
+    });
+    const page = (now) =>
+      wrap(
+        <I18nextProvider i18n={language}>
+          <Overview sect={sect} now={now} busy={false} act={action} />
+        </I18nextProvider>,
+        value,
+      );
+    let tree;
+    try {
+      act(() => {
+        tree = create(page(BASE_NOW));
+      });
+      const stele = tree.root.findByProps({
+        'data-testid': 'sect-chronicles-stele',
+      });
+      expect(textOf(stele)).toContain('已刻录 2 / 3');
+      expect(textOf(stele)).toContain('历练/论剑战力 +5%');
+      expect(textOf(stele)).not.toMatch(/刚才|归剑入冢|丹室品质|Infinity/);
+      expect(
+        tree.root.findAllByProps({ 'data-testid': 'sect-pending-story' }),
+      ).toHaveLength(0);
+      const log = tree.root.findByProps({ className: 'sc-log' });
+      expect(textOf(log)).toContain('青锋剑印');
+      expect(textOf(log)).toContain('通关「焚天古墟」苍穹远征');
+      expect(textOf(log)).not.toMatch(/刚才|NaN|undefined/);
+      const toggle = stele.findByProps({
+        'data-testid': 'chronicle-advisor-toggle',
+      });
+      expect(toggle.props['aria-expanded']).toBe(false);
+      act(() => toggle.props.onClick());
+      const report = stele.findByProps({
+        'data-testid': 'chronicle-advisor-report',
+      });
+      expect(textOf(report)).toContain('2 条时间不明');
+      const props = report.props;
+      act(() => tree.update(page(BASE_NOW + 1)));
+      expect(report.props).toBe(props);
+      expect(action).not.toHaveBeenCalled();
+    } finally {
+      act(() => tree?.unmount());
+    }
+  });
+
   test('仙市乱序议价盘展开参谋不发请求，三项操作仍携带原槽位、日期和收据', async () => {
     const day = '2026-12-25';
     marketView.now = Date.parse(day) / 1000;
