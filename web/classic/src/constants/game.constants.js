@@ -398,6 +398,11 @@ export const getGameLevelNames = (t) => ({
     t('games.herugolf.medium'),
     t('games.herugolf.hard'),
   ],
+  fillmat: [
+    t('games.fillmat.easy'),
+    t('games.fillmat.medium'),
+    t('games.fillmat.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -631,6 +636,7 @@ export const GAME_ORDER = [
   'tracks',
   'castlewall',
   'dbchoco',
+  'fillmat',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -798,6 +804,7 @@ export const GAME_SECTIONS = [
       'tracks',
       'castlewall',
       'dbchoco',
+      'fillmat',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1600,6 +1607,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.herugolf.description'),
     score: 'level',
     scoreName: t('games.herugolf.score'),
+    isNew: true,
+  },
+  fillmat: {
+    kind: 'skill',
+    name: t('games.fillmat.name'),
+    description: t('games.fillmat.description'),
+    score: 'level',
+    scoreName: t('games.fillmat.score'),
     isNew: true,
   },
   moonsun: {

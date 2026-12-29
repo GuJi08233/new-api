@@ -16530,3 +16530,63 @@ test('R33-FK 总图鉴顾问七语文案、字形和插值一致，位于受保�
     }
   }
 });
+
+test('Fillmat localizes rectangle rules, controls and receipts in all seven languages', () => {
+  const prefix = 'games.fillmat.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/fillmat/index.jsx',
+    'pages/Games/fillmat/FillmatGame.jsx',
+    'pages/Games/fillmat/Board.jsx',
+    'pages/Games/fillmat/request.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.fillmat\.\w+)['"]/g))
+      used.add(key);
+  }
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(57);
+  const variables = {
+    board: ['size', 'size'],
+    cell: ['col', 'row', 'state'],
+    clue: ['clue'],
+    digit: ['digit'],
+    progress: ['filled', 'total'],
+    recover: ['id'],
+  };
+  const names = {
+    'zh-CN': '矩形填数',
+    'zh-TW': '矩形填數',
+    ja: 'フィルマット',
+    en: 'Fillmat',
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (names[lang]) expect(translation[prefix + 'name']).toBe(names[lang]);
+    for (const shape of ['1×4', '4×1', '2×2'])
+      expect(translation[prefix + 'shapes'], lang).toContain(shape);
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(/[预实邻红标难盘续选连边储奖额币规则这过认请题键进简头复开闭]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(/[数积实满块个转处长两总从图显记续联换对邻红标难盘线侧选关连边页储奖额币规则这过认请题码键横进简头复开闭区读预设余级门条弃确载继试发游戏账让与仅间]/u);
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

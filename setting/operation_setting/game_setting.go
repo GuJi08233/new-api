@@ -159,6 +159,7 @@ type GameSetting struct {
 	Kuroshiro    SkillRule `json:"kuroshiro"`
 	Reflectlink  SkillRule `json:"reflectlink"`
 	Kuroshuto    SkillRule `json:"kuroshuto"`
+	Fillmat      SkillRule `json:"fillmat"`
 	Herugolf     SkillRule `json:"herugolf"`
 	Nurimisaki   SkillRule `json:"nurimisaki"`
 	Corral       SkillRule `json:"corral"`
@@ -474,6 +475,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"kuroshiro":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"reflectlink":  {Kind: GameKindSkill, MaxTierScore: 3},
 	"kuroshuto":    {Kind: GameKindSkill, MaxTierScore: 3},
+	"fillmat":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"herugolf":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"nurimisaki":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
@@ -974,6 +976,7 @@ func DefaultGameSetting() *GameSetting {
 		Kuroshiro:    dailyCoinRule(2, 180),
 		Reflectlink:  dailyCoinRule(2, 180),
 		Kuroshuto:    dailyCoinRule(2, 180),
+		Fillmat:      dailyCoinRule(2, 180),
 		Herugolf:     dailyCoinRule(2, 180),
 		Nurimisaki:   dailyCoinRule(2, 180),
 		Corral:       dailyCoinRule(2, 180),
@@ -1256,6 +1259,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Reflectlink, true
 	case "kuroshuto":
 		return s.Kuroshuto, true
+	case "fillmat":
+		return s.Fillmat, true
 	case "herugolf":
 		return s.Herugolf, true
 	case "nurimisaki":

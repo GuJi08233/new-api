@@ -5824,6 +5824,23 @@ export const HerugolfIcon = createGameIcon('HerugolfIcon', (id) => (
   </>
 ));
 
+export const FillmatIcon = createGameIcon('FillmatIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'clay'} x2='0.65' y2='1'>
+        <stop stopColor='#ac5937' />
+        <stop offset='1' stopColor='#512924' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}clay)`} />
+    <rect x='4' y='4' width='15.5' height='15.5' rx='2.5' fill='#ffdf98' />
+    <rect x='21' y='4' width='7' height='24' rx='2' fill='#95e7d3' />
+    <rect x='4' y='21' width='15.5' height='7' rx='2' fill='#ffb6a1' />
+    <path d='M10.8 8.3L8 13H14.8M13 8V16' stroke='#542d21' strokeWidth='1.7' strokeLinecap='round' strokeLinejoin='round' fill='none' />
+    <path d='M23 14Q26 12 26 14.7Q26 16 24.3 16Q26 16 26 17.4Q26 20 23 18M10 23.8C10 21.4 15 22 12.6 24.6L10.2 26.6H13.6' stroke='#3c2527' strokeWidth='1.15' strokeLinecap='round' strokeLinejoin='round' fill='none' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5914,6 +5931,7 @@ export const BESPOKE_GAME_ICONS = {
   kuroshiro: KuroshiroIcon,
   reflectlink: ReflectlinkIcon,
   kuroshuto: KuroshutoIcon,
+  fillmat: FillmatIcon,
   herugolf: HerugolfIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
