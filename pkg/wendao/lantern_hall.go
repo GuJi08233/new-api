@@ -295,11 +295,7 @@ func (sv *Save) ApplyLanternHall(a LanternHallAction, userID int, now int64, gam
 	if err != nil {
 		return nil, nil, err
 	}
-	r := sv.Receipt(a.RequestID)
-	if r == nil {
-		r = sv.archivedReceipt(a.RequestID)
-	}
-	if r != nil && r.At/86400 >= now/86400-1 {
+	if r := sv.retainedReceipt(a.RequestID, now); r != nil {
 		if r.LanternHall == nil || r.Sum != sum || a != r.LanternHall.Action {
 			return nil, nil, ErrRequestReused
 		}
@@ -332,7 +328,7 @@ func (sv *Save) ApplyLanternHall(a LanternHallAction, userID int, now int64, gam
 	if v.History != nil {
 		report.Previous = sv.LanternHall.Head
 	}
-	r = sv.Receipt(a.RequestID)
+	r := sv.Receipt(a.RequestID)
 	r.LanternHall = report
 	state, err := sv.lanternHallLedger().signedState(r, v.Day, userID, keys[0])
 	if err != nil {

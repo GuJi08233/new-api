@@ -177,6 +177,34 @@ func TestLanternHallRejectsActivityClockRollback(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestLanternHallOrdinaryReceiptTTL(t *testing.T) {
+	lanternHallFixture(t)
+	s := relicFixture(t)
+	first := LanternHallAction{"daily", relicDay, lanternHallTestGrid(8340)}
+	done, _, err := s.ApplyLanternHall(first, 42, relicNow, relicDay)
+	require.NoError(t, err)
+	require.NoError(t, s.Admit("expired", "ordinary", relicNow))
+	require.NoError(t, s.Admit("live", "ordinary", relicNow+1))
+
+	const now = relicNow + ReceiptTTL
+	const day = "2024-01-02"
+	s.Hero.Last = now
+	next := LanternHallAction{"daily", day, lanternHallTestGrid(536)}
+	for _, id := range []string{"daily", "live"} {
+		next.RequestID = id
+		_, _, err = s.ApplyLanternHall(next, 42, now, day)
+		require.ErrorIs(t, err, ErrRequestReused)
+	}
+	next.RequestID = "expired"
+	second, _, err := s.ApplyLanternHall(next, 42, now, day)
+	require.NoError(t, err)
+	assert.Equal(t, 2, second.Solves)
+	replay, _, err := s.ApplyLanternHall(first, 42, now, day)
+	require.ErrorIs(t, err, ErrReplayed)
+	assert.Equal(t, done, replay)
+	assert.Equal(t, 20., s.Hero.Exp)
+}
+
 func TestLanternHallMidnightArchiveAndReplay(t *testing.T) {
 	lanternHallFixture(t)
 
