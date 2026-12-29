@@ -671,10 +671,29 @@ describe('每日宝箱连签倒计时', () => {
     });
     await act(async () => buttons[1].props.onClick());
     expect(value.syncTravelHero).toHaveBeenCalledTimes(1);
+    const advisor = tree.root.findByProps({
+      'data-testid': 'sect-weekly-exam-advisor-panel',
+    });
+    const summary = advisor.findByType('summary');
+    act(() => advisor.props.onToggle({ currentTarget: { open: true } }));
+    expect(summary.props['aria-expanded']).toBe(true);
     await act(async () => tree.update(render(monday)));
     expect(tree.root.findAllByProps(card)).toHaveLength(0);
+    expect(
+      tree.root.findByProps({ 'data-testid': 'sect-weekly-exam-advisor-toggle' }),
+    ).toBe(summary);
+    expect(summary.props['aria-expanded']).toBe(false);
+    expect(advisor.findAllByType('dl')).toHaveLength(0);
     await act(async () => tree.update(render(monday + 1)));
     expect(value.syncSectState).toHaveBeenCalledTimes(1);
+    const nextExam = {
+      ...exam,
+      week: '2026-W53',
+      reset_at: monday + 7 * 86400,
+    };
+    await act(async () => tree.update(render(monday + 2, nextExam)));
+    expect(tree.root.findByProps(card).findByType('summary')).toBe(summary);
+    expect(advisor.props.open).toBe(false);
     act(() => tree.unmount());
   });
 

@@ -68,10 +68,20 @@ const mountainGate = (
 
 const SectWeeklyExamCard = React.memo(function SectWeeklyExamCard({
   exam,
+  expired,
   busy,
   act,
 }) {
   const { t, i18n } = useTranslation();
+  // Remove expired scores and controls while the Monday refresh is pending.
+  // Keep the keyed summary mounted so keyboard focus survives the round trip.
+  if (expired) {
+    return (
+      <section className='sc-exam-refresh' aria-busy='true'>
+        <SectWeeklyExamAdvisorPanel key='advisor' exam={null} weekKey='' />
+      </section>
+    );
+  }
   if (
     typeof exam?.week !== 'string' ||
     !/^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(exam.week) ||
@@ -217,7 +227,7 @@ const SectWeeklyExamCard = React.memo(function SectWeeklyExamCard({
           );
         })}
       </footer>
-      <SectWeeklyExamAdvisorPanel exam={exam} weekKey={week} />
+      <SectWeeklyExamAdvisorPanel key='advisor' exam={exam} weekKey={week} />
     </section>
   );
 });

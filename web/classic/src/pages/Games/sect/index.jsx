@@ -1033,9 +1033,10 @@ const SectPage = () => {
       default:
         return (
           <>
-            {sect.weekly_exam && !examResetAt && (
+            {sect.weekly_exam && (
               <SectWeeklyExamCard
                 exam={sect.weekly_exam}
+                expired={Boolean(examResetAt)}
                 busy={busy}
                 act={act}
               />

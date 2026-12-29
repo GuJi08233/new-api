@@ -17,6 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+.sc-exam-refresh:not(:focus-within) {
+  display: none;
+}
+
 .sc-exam-advisor {
   contain: layout style;
   container-type: inline-size;
