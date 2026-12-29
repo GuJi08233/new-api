@@ -503,6 +503,54 @@ test('衣橱保活页离开即收起图鉴顾问，回到同一剑纹仍保留�
   expect(toggle.props['aria-expanded']).toBe(false);
 });
 
+test('衣橱忽略继承的页面标识，页面状态损坏时安全收起且不重试', () => {
+  const input = snapshot();
+  const page = (value) =>
+    render(
+      <WendaoPanelContext.Provider value={value}>
+        <TransmogCodexPanel {...input} />
+      </WendaoPanelContext.Provider>,
+    );
+  const inherited = mock(() => 'journey');
+  const context = Object.create(
+    Object.defineProperty({}, 'panelKey', { get: inherited }),
+  );
+  context.isActive = true;
+  const root = page(context);
+  click(root.findByProps({ className: 'wd-tm-toggle' }));
+  const toggle = root.findByProps({
+    'data-testid': 'transmog-codex-advisor-toggle',
+  });
+  click(toggle);
+  expect(toggle.props['aria-expanded']).toBe(true);
+  const failed = mock(() => {
+    throw Error('unavailable');
+  });
+  const broken = Object.defineProperty({}, 'isActive', { get: failed });
+  page(broken);
+  page(broken);
+  expect(toggle.props['aria-expanded']).toBe(false);
+  expect(inherited).not.toHaveBeenCalled();
+  expect(failed).toHaveBeenCalledTimes(1);
+  page(null);
+  click(toggle);
+  expect(toggle.props['aria-expanded']).toBe(false);
+});
+
+test('页面标记不是有效布尔值时不展开或读取快照', () => {
+  const read = mock(() => snapshot().view.skins);
+  const view = Object.defineProperty({}, 'skins', { get: read });
+  for (const isActive of [0, 'false', null]) {
+    const root = render(
+      <TransmogCodexAdvisorPanel view={view} isActive={isActive} />,
+    );
+    const toggle = root.findByType('button');
+    click(toggle);
+    expect(toggle.props['aria-expanded']).toBe(false);
+  }
+  expect(read).not.toHaveBeenCalled();
+});
+
 test('衣橱切换预览时收起顾问并保留按钮实例，切回不复开，不干扰旧顾问或提交', () => {
   const input = freeze(snapshot());
   const send = mock();

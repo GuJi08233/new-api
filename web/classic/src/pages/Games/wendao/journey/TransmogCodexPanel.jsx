@@ -150,6 +150,13 @@ export default function TransmogCodexPanel(props) {
   const [preview, setPreview] = useState(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
+  const page = useMemo(() => {
+    if (!open) return null;
+    return {
+      pageKey: readGearField(panel, 'panelKey'),
+      isActive: readGearField(panel, 'isActive') === true,
+    };
+  }, [open, panel]);
   const { view, skinSources } = useMemo(() => {
     const skinSources = new Set();
     return { view: readTransmogView(rawView, skinSources), skinSources };
@@ -280,8 +287,8 @@ export default function TransmogCodexPanel(props) {
             view={view}
             codex={codex}
             skinId={selected.id}
-            pageKey={panel.panelKey}
-            isActive={panel.isActive}
+            pageKey={page.pageKey}
+            isActive={page.isActive}
           />
           {codex && <AffixCodex codex={codex} done={done} total={total} />}
         </div>

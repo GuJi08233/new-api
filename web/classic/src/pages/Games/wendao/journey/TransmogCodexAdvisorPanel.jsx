@@ -107,9 +107,10 @@ const TransmogCodexAdvisorPanel = React.memo(
     const id = useId();
     // Discard the old selection before deriving, keeping the focused button mounted.
     const [expandedFor, setExpandedFor] = useState(null);
+    const active = expandedFor && readGearField(props, 'isActive');
     const expanded =
       expandedFor !== null &&
-      readGearField(props, 'isActive') !== false &&
+      (active === undefined || active === true) &&
       expandedFor.pageKey === readGearField(props, 'pageKey') &&
       expandedFor.skinId === readGearField(props, 'skinId');
     if (expandedFor && !expanded) setExpandedFor(null);
