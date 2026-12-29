@@ -111,6 +111,7 @@ export const GAME_PAGES = {
   reflectlink: lazy(() => import('./reflectlink')),
   fillmat: lazy(() => import('./fillmat')),
   kuroshuto: lazy(() => import('./kuroshuto')),
+  pentominous: lazy(() => import('./pentominous')),
   herugolf: lazy(() => import('./herugolf')),
   dosunfuwari: lazy(() => import('./dosunfuwari')),
   hotaru: lazy(() => import('./hotaru')),

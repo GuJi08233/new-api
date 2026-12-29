@@ -16633,3 +16633,57 @@ test('R33-FF 阴阳斜翻七语覆盖规则、格位、昨日战报及实收，�
     }
   }
 });
+
+test('Pentominous covers every control, rule and board announcement in seven languages', () => {
+  const prefix = 'games.pentominous.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/pentominous/index.jsx',
+    'pages/Games/pentominous/PentominousGame.jsx',
+    'pages/Games/pentominous/Board.jsx',
+    'pages/Games/pentominous/request.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.pentominous\.\w+)['"]/g))
+      used.add(key);
+  }
+  const variables = {
+    area: ['size'],
+    cell: ['col', 'row'],
+    clue: ['letter'],
+    progress: ['complete', 'total'],
+    recover: ['id'],
+  };
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(60);
+  const names = { 'zh-CN': '五格骨牌', 'zh-TW': '五格骨牌', ja: 'ペントミノス', en: 'Pentominous' };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    if (names[lang]) expect(translation[prefix + 'name']).toBe(names[lang]);
+    expect(translation[prefix + 'regions'], lang).toContain('5');
+    expect(translation[prefix + 'letters'], lang).toContain('12');
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[画点个转处长两总从断图实显记续联换对邻红绿标达难盘线侧选关连边页储奖额币规则这过认请题数码键横进简头复开闭环区签读预览设余级门条涂应损坏谜弃确载继满网张试发游戏账圆异让与仅间墙]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

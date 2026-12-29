@@ -1,0 +1,654 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.pentominous-page {
+  --gold: #7b4412;
+  --jade: #066055;
+  --ink: #102f3a;
+  --haze: #364f60;
+  --border: #24576330;
+  --rose: #9a1837;
+  --panel: #fcfffe;
+  --accent: #43759116;
+  --paper: #eaf3f0;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #14756116, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #d5853a16, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .pentominous-page {
+  --gold: #ffda90;
+  --jade: #87e3cf;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #a7b8ff38;
+  --rose: #ff9586;
+  --panel: #102b3b;
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .pentominous-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pentominous-page *,
+.pentominous-page *::before,
+.pentominous-page *::after {
+  box-sizing: border-box;
+}
+.pentominous-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.pentominous-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.pentominous-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  touch-action: manipulation;
+  color: inherit;
+}
+.pentominous-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.pentominous-page button:disabled {
+  color: var(--haze);
+  border-style: dashed;
+  cursor: default;
+}
+.pentominous-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.pentominous-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.pentominous-page button.pentominous-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffba69, #ffda90 54%, #ffc36d);
+  color: #092d31;
+  border-color: #edaa50;
+  box-shadow: 0 5px 20px #c5913c32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.pentominous-page svg {
+  flex-shrink: 0;
+}
+.pentominous-page [role='alert'] {
+  color: var(--rose);
+}
+.pentominous-page > p,
+.pentominous-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.pentominous-bar,
+.pentominous-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.pentominous-bar,
+.pentominous-brand,
+.pentominous-bar span,
+.pentominous-page h2,
+.pentominous-tools,
+.pentominous-actions,
+.pentominous-round,
+.pentominous-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pentominous-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.pentominous-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.pentominous-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.pentominous-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.pentominous-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.pentominous-side {
+  display: grid;
+  gap: 14px;
+}
+.pentominous-content :is(main, aside) {
+  min-width: 0;
+}
+.pentominous-stage,
+.pentominous-side section,
+.pentominous-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.pentominous-side section,
+.pentominous-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 21px;
+}
+.pentominous-side h2,
+.pentominous-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.pentominous-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.pentominous-best b {
+  color: var(--jade);
+}
+.pentominous-side h3 {
+  font-size: 15px;
+}
+
+.pentominous-catalog {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.pentominous-catalog > div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  background: var(--accent);
+  color: var(--jade);
+  padding: 6px 3px 3px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.pentominous-catalog svg {
+  width: min(100%, 42px);
+  fill: currentColor;
+}
+.pentominous-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.pentominous-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.pentominous-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #4eb7a01c, transparent 67%), var(--panel);
+}
+.pentominous-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #45b49e32, transparent 43%),
+    radial-gradient(circle, #1c665628 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.pentominous-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 176px);
+  aspect-ratio: 1;
+  border: 1px solid #10766473;
+  border-radius: 24%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #2888793d,
+    0 0 60px #277c6638;
+  margin: 10px auto;
+}
+.pentominous-intro-art::before,
+.pentominous-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.pentominous-intro-art::before {
+  top: 0;
+}
+.pentominous-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.pentominous-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.pentominous-intro > p {
+  max-width: min(100%, 27em);
+  font-size: 15px;
+}
+.pentominous-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.pentominous-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.pentominous-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.pentominous-actions,
+.pentominous-tools,
+.pentominous-win h2 {
+  justify-content: center;
+}
+.pentominous-actions p {
+  width: 100%;
+}
+.pentominous-round,
+.pentominous-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.pentominous-round strong {
+  color: var(--gold);
+}
+.pentominous-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.pentominous-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+/* Reserve the tallest localized hint so a warning never moves the board
+   underneath a finger. Only the current hint is visible and announced. */
+.pentominous-hints {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.pentominous-hints span {
+  grid-area: 1 / 1;
+}
+.pentominous-hints span[aria-hidden='true'] {
+  visibility: hidden;
+}
+.pentominous-hints span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.pentominous-status[data-state='good'],
+.pentominous-win {
+  color: var(--jade);
+}
+.pentominous-status[data-state='bad'] {
+  color: var(--rose);
+}
+.pentominous-win {
+  margin-bottom: 18px;
+}
+.pentominous-win h2 {
+  font-size: 21px;
+}
+.pentominous-brush {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px auto 16px;
+  max-width: 488px;
+}
+.pentominous-brush button {
+  flex-wrap: wrap;
+  padding-inline: 6px;
+  line-height: 1.35;
+}
+.pentominous-brush span {
+  font-size: 21px;
+  line-height: 1;
+}
+
+.pentominous-brush button:nth-child(2) span {
+  color: var(--rose);
+}
+.pentominous-board {
+  --sheet: #fffdf6;
+  --tint: #fdecee;
+  --line: #526069;
+  --error: #981433;
+  --check: #07574d;
+  --done: #d0f3e9;
+  --focus: #00518b;
+  position: relative;
+  contain: layout style;
+  container-type: inline-size;
+  margin: 0 auto;
+  width: min(100%, 488px);
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  background: var(--sheet);
+  outline: 3px solid #193349;
+  box-shadow:
+    0 0 0 5px #9ebeca,
+    0 7px 18px #001d3228;
+  border-radius: 2px;
+  color: #132e45;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+:is(.dark, [theme-mode='dark']) .pentominous-board {
+  --sheet: #d5e1e3;
+  --tint: #f9d6d9;
+  --line: #485660;
+  --done: #bce5db;
+  --error: #810724;
+  --check: #044038;
+}
+.pentominous-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font:
+    700 clamp(18px, calc(43cqi / var(--cols)), 36px)/1 system-ui,
+    sans-serif;
+}
+.pentominous-cell[data-status='invalid'] {
+  background: var(--tint);
+  color: var(--error);
+}
+.pentominous-cell[data-status='complete'] {
+  background: var(--done);
+  color: var(--check);
+}
+.pentominous-cell[data-current='true'] {
+  box-shadow: inset 0 0 0 100px #23698a0a;
+}
+.pentominous-cell[data-cursor='true'] {
+  outline: 3px solid var(--focus);
+  outline-offset: -6px;
+}
+.pentominous-cell b {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  border-radius: 50%;
+  width: 52%;
+  aspect-ratio: 1;
+  font-size: 0.76em;
+  color: white;
+  background: var(--check);
+}
+.pentominous-cell[data-status='invalid'] b {
+  background: var(--error);
+}
+.pentominous-cell b[data-offset='true'] {
+  width: 35%;
+  font-size: 0.54em;
+  right: 4%;
+  bottom: 4%;
+}
+.pentominous-board svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #122e3b;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.pentominous-board .hot {
+  stroke: var(--focus);
+}
+.pentominous-board :is(.bad, .cross) {
+  stroke: var(--error);
+}
+.pentominous-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 14px;
+  font-size: 14px;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--haze);
+}
+.pentominous-inspector strong {
+  color: var(--jade);
+}
+.pentominous-reader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pentominous-inspector[data-bad='true'] strong {
+  color: var(--rose);
+}
+.pentominous-tools {
+  margin: 9px auto 10px;
+}
+.pentominous-stage > .pentominous-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .pentominous-page button:enabled:hover,
+  .pentominous-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .pentominous-page button.pentominous-primary:enabled:hover {
+    box-shadow: 0 0 22px #f3b3575e;
+    color: #181626;
+    border-color: #edaa50;
+  }
+}
+@media (max-width: 980px) {
+  .pentominous-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .pentominous-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pentominous-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .pentominous-brush button {
+    gap: 2px;
+    padding-inline: 3px;
+    flex-direction: column;
+  }
+  .pentominous-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pentominous-brand {
+    display: none;
+  }
+  .pentominous-content,
+  .pentominous-bar {
+    padding-inline: 10px;
+  }
+  .pentominous-bar {
+    min-height: 56px;
+  }
+  .pentominous-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .pentominous-stage {
+    padding: 10px 12px 16px;
+  }
+  .pentominous-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .pentominous-tools,
+  .pentominous-levels {
+    gap: 6px;
+  }
+  .pentominous-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .pentominous-levels strong {
+    font-size: 19px;
+  }
+  .pentominous-status {
+    font-size: 13px;
+  }
+}
+/* Leave at least 44px per column on a 320px viewport. */
+@media (max-width: 359px) {
+  .pentominous-content {
+    padding-inline: 0;
+  }
+  .pentominous-stage:not(.pentominous-intro) {
+    padding-inline: 5px;
+  }
+  .pentominous-status,
+  .pentominous-brush,
+  .pentominous-round {
+    padding-inline: 6px;
+  }
+}
+/* Fit the 300px verification widget within the narrowest intro panel. */
+@media (max-width: 346px) {
+  .pentominous-intro .game-turnstile {
+    zoom: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pentominous-page button {
+    transition: none;
+  }
+}

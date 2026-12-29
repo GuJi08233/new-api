@@ -403,6 +403,11 @@ export const getGameLevelNames = (t) => ({
     t('games.fillmat.medium'),
     t('games.fillmat.hard'),
   ],
+  pentominous: [
+    t('games.pentominous.easy'),
+    t('games.pentominous.medium'),
+    t('games.pentominous.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -637,6 +642,7 @@ export const GAME_ORDER = [
   'castlewall',
   'dbchoco',
   'fillmat',
+  'pentominous',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -805,6 +811,7 @@ export const GAME_SECTIONS = [
       'castlewall',
       'dbchoco',
       'fillmat',
+      'pentominous',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1615,6 +1622,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.fillmat.description'),
     score: 'level',
     scoreName: t('games.fillmat.score'),
+    isNew: true,
+  },
+  pentominous: {
+    kind: 'skill',
+    name: t('games.pentominous.name'),
+    description: t('games.pentominous.description'),
+    score: 'level',
+    scoreName: t('games.pentominous.score'),
     isNew: true,
   },
   moonsun: {

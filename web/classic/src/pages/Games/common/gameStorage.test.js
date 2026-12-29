@@ -76,10 +76,11 @@ describe('待结算录像的账户隔离与生命周期', () => {
     expect(disk.getItem('game-replay:v1:1:nurimaze:7')).toBeNull();
   });
 
-  test('雕像公园和群岛连珠的严格校验不影响其他游戏的存档格式和长度', () => {
+  test('雕像公园、群岛连珠和五格骨牌的严格校验不影响其他游戏的存档格式和长度', () => {
     const storage = replayStorage();
-    for (const game of ['statuepark', 'aquapelago', 'hitori', 'snake']) {
-      const strict = game === 'statuepark' || game === 'aquapelago';
+    const strictGames = ['statuepark', 'aquapelago', 'pentominous'];
+    for (const game of [...strictGames, 'hitori', 'snake']) {
+      const strict = strictGames.includes(game);
       for (const key of [`${game}:v1:31`, `game-replay:v1:31:${game}:17`]) {
         storage.setItem(key, '{"session_id":17,"grid":[[0]]}');
         expect(readGameStorage(key, () => storage).ok).toBe(true);
