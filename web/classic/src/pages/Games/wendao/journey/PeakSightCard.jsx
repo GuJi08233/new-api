@@ -35,7 +35,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
-import { gameContextUserId } from '../../common/gameStorage';
+import { accountId } from '../../../../helpers/data';
+import { puzzleResponseField } from '../dailyPuzzleResponse';
 import { dailyPuzzleTransport } from '../world/qi_slide';
 import { useDailySeal } from './useDailySeal';
 import { peakSightProgress, peakSightPuzzle } from './peak_sight';
@@ -443,8 +444,9 @@ function PeakSightPanel(props) {
 
 const PeakSightCard = React.memo(function PeakSightCard(props) {
   const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
+  const state = puzzleResponseField(context, '0');
+  const userId = accountId(puzzleResponseField(state, 'user'));
+  if (!userId && (state || puzzleResponseField(context, 'length'))) return null;
   return (
     <PeakSightPanel key={userId} {...props} userId={userId ?? undefined} />
   );

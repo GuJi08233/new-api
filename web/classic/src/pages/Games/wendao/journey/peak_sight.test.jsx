@@ -820,3 +820,34 @@ test.each([true, false])(
     }
   },
 );
+
+test('账号来源变成继承值或访问器时卸载旧盘，不读取访问器', async () => {
+  override('localStorage', { getItem: () => JSON.stringify({ id: 41 }) });
+  const get = mock(async () => ({ data: start }));
+  const post = mock();
+  const user = { id: 41 };
+  const getter = mock(() => user);
+  for (const state of [
+    Object.create({ user }),
+    Object.defineProperty({}, 'user', { get: getter }),
+  ]) {
+    renderCard({ get, post }, 41);
+    await toggle();
+    expect(cells()).toHaveLength(16);
+    const { signal } = get.mock.calls.at(-1)[2];
+    act(() => {
+      tree.update(
+        <I18nextProvider i18n={i18n}>
+          <UserContext.Provider value={[state]}>
+            <PeakSightCard get={get} post={post} />
+          </UserContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(signal.aborted).toBe(true);
+    expect(all('toggle')).toHaveLength(0);
+    expect(cells()).toHaveLength(0);
+  }
+  expect(getter).not.toHaveBeenCalled();
+  expect(post).not.toHaveBeenCalled();
+});
