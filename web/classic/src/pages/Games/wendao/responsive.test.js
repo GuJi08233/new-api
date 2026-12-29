@@ -312,6 +312,25 @@ test('Dock 和弹窗避开手势区，横屏短视口仍能滚动到最后一个
   expect(landscape['.wd-phone .wd-newbie-track']['overflow-y']).toBe('auto');
 });
 
+test('窄屏卦签为旋转印章留出边距，顾问标题和长译文可收缩换行', () => {
+  const card = breakpointStyles('./world/divination.css');
+  expect(card['.wd-divination-heading']['flex-wrap']).toBe('wrap');
+  expect(card['.wd-divination-seal']['margin-inline']).toBe('2px');
+  expect(card['.wd-divination-content']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  const panel = breakpointStyles('./world/divination_advisor.css');
+  expect(panel['.wd-divination-advisor button strong']['min-width']).toBe('0');
+  expect(panel['.wd-divination-advisor button']).toMatchObject({
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(panel['.wd-da-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+});
+
 test('长列表隔离布局，离屏逐行跳过并记住实际高度', () => {
   const shell = breakpointStyles('./wendao.css');
   const sect = breakpointStyles('../sect/sect.css');

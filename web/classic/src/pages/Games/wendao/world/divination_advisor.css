@@ -1,0 +1,151 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-divination-advisor {
+  --da-jade: color-mix(in srgb, var(--wd-jade) 56%, var(--wd-ink));
+  --da-red: color-mix(in srgb, var(--wd-red) 60%, var(--wd-ink));
+  contain: layout style;
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  font: 13px/1.55 var(--wd-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.wd-divination-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--da-jade);
+  font: 700 14px/1.45 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wd-divination-advisor button:hover {
+  background: var(--wd-paper-2);
+}
+
+.wd-divination-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.wd-divination-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-divination-advisor button svg {
+  flex: none;
+}
+
+.wd-divination-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-da-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 4px 10px 10px;
+}
+
+.wd-da-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 12px;
+  align-items: baseline;
+  color: var(--wd-ink-2);
+}
+
+.wd-da-summary strong {
+  color: var(--da-jade);
+  font-size: 14px;
+}
+
+.wd-da-report dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.wd-da-report dl > div {
+  border-inline-start: 3px solid var(--da-jade);
+  padding-inline-start: 8px;
+  color: var(--da-jade);
+}
+
+.wd-da-report dt {
+  font-weight: 800;
+}
+
+.wd-da-report dd {
+  margin: 0;
+  color: var(--wd-ink);
+}
+
+.wd-da-report .wd-da-risk {
+  border-color: var(--da-red);
+  color: var(--da-red);
+}
+
+.wd-da-note {
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}
+
+.wd-da-note p {
+  margin: 3px 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wd-divination-advisor button svg {
+    transition: transform 150ms ease;
+  }
+}
+
+[data-motion='lite'] .wd-divination-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-divination-advisor button svg {
+    transition: none;
+  }
+}

@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .wd-divination {
   contain: layout style;
   display: grid;
@@ -20,6 +39,8 @@
 }
 
 .wd-divination-content {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   justify-items: start;
   gap: 4px;
@@ -35,10 +56,12 @@
 }
 
 .wd-divination-seal {
+  /* Reserve the horizontal extent of the rotated stamp at either line end. */
+  margin-inline: 2px;
   padding: 1px 6px;
   border: 3px double var(--wd-red);
   border-radius: 5px 3px;
-  color: var(--wd-red);
+  color: color-mix(in srgb, var(--wd-red) 60%, var(--wd-ink));
   background: var(--wd-red-soft);
   transform: rotate(-4deg);
   font-size: 13px;
@@ -57,14 +80,20 @@
 }
 
 .wd-divination-blessing {
-  color: var(--wd-jade);
+  color: color-mix(in srgb, var(--wd-jade) 60%, var(--wd-ink));
 }
 
 .wd-divination [role='alert'] {
-  color: var(--wd-red);
+  color: color-mix(in srgb, var(--wd-red) 60%, var(--wd-ink));
 }
 
-.wd-divination button {
+.wd-divination-content > button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin-top: 2px;
   padding: 7px 12px;
   border: 1px solid var(--wd-red-btn);
@@ -77,14 +106,20 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.wd-divination button:enabled:hover {
-  background: var(--wd-red-btn-hover);
+.wd-divination-content > button:enabled:hover {
+  background: color-mix(in srgb, var(--wd-red-btn-hover) 85%, #000);
 }
 
-.wd-divination button:disabled {
-  opacity: 0.6;
+.wd-divination-content > button:disabled {
+  color: var(--wd-ink-2);
+  -webkit-text-fill-color: currentColor;
+  opacity: 1;
+  background: var(--wd-paper-2);
+  border-color: var(--wd-line-2);
+  box-shadow: none;
   cursor: default;
 }
 

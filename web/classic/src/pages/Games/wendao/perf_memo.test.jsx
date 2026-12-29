@@ -82,6 +82,8 @@ import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
 import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
+import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
+import * as divinationAdvisor from './world/divination_advisor';
 import TreasurePavilion from './world/TreasurePavilion';
 import TreasurePavilionAdvisorPanel from './world/TreasurePavilionAdvisorPanel';
 import * as treasureAdvisor from './world/treasure_pavilion_advisor';
@@ -5735,6 +5737,139 @@ test('图鉴顾问折叠零派生，展开后共享时钟逐秒更新不重绘�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('卦象顾问折叠零派生，展开不随父级秒跳重绘，灵石与 UTC 换日更新建议', () => {
+  const clock = testClock(Date.parse('2024-02-29T23:59:55Z') / 1000);
+  const render = spyOn(DivinationAdvisorPanel, 'type');
+  const derive = spyOn(divinationAdvisor, 'deriveDivinationAdvisor');
+  const lot = {
+    day: '2024-02-29',
+    lot: 1,
+    blessing: 'travel',
+    bonus: 10,
+    can_reroll: true,
+    reroll_cost: 60,
+  };
+  function Parent({ stone }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <DailyDivinationCard
+          divination={lot}
+          stone={stone}
+          onAction={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (stone) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stone={stone} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  const byId = (name) =>
+    tree.root.findByProps({ 'data-testid': 'divination-advisor-' + name });
+  try {
+    act(() => {
+      tree = create(page(59));
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => byId('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = byId('report').props;
+    render.mockClear();
+    for (let second = 0; second < 3; second++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(clock.getSnapshot()),
+      ]);
+      expect(byId('report').props).toBe(report);
+    }
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(60)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('enough stones');
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(3);
+    const expired = JSON.stringify(tree.toJSON());
+    expect(expired).toContain('lot has expired');
+    expect(expired).not.toContain('+10%');
+    expect(tree.root.findAllByType('button')).toHaveLength(1);
+    act(() => byId('toggle').props.onClick());
+    act(() => tree.update(page(0)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换日秒才失效', () => {
+  const midnight = Date.parse('2024-03-01T00:00:00Z') / 1000;
+  const clock = testClock(midnight - 1);
+  const day = '2024-02-29';
+  const divination = {
+    day,
+    lot: 2,
+    blessing: 'alchemy',
+    can_reroll: true,
+    reroll_cost: 60,
+  };
+  const daily = { day, reset_at: midnight + 5 * 3600 };
+  const paint = spyOn(DivinationAdvisorPanel, 'type');
+  const derive = spyOn(divinationAdvisor, 'deriveDivinationAdvisor');
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <DailyDivinationCard
+              divination={divination}
+              daily={daily}
+              tideDay={day}
+              stone={60}
+              onAction={noOp}
+            />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(derive).not.toHaveBeenCalled();
+    act(() =>
+      tree.root
+        .findByProps({ 'data-testid': 'divination-advisor-toggle' })
+        .props.onClick(),
+    );
+    expect(JSON.stringify(tree.toJSON())).toContain('05:00 UTC');
+    paint.mockClear();
+    clock.tick();
+    clock.tick(5 * 3600 - 1);
+    expect(paint).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain('+4 points');
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('lot has expired');
+    expect(JSON.stringify(tree.toJSON())).not.toContain('+4 points');
+    expect(tree.root.findAllByType('button')).toHaveLength(1);
+  } finally {
+    act(() => tree?.unmount());
+    paint.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

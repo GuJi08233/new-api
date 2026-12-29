@@ -106,6 +106,16 @@ registerDuelShell({ PhoneOverlay, useWendao, useWendaoConfirm });
 const API = '/api/game/wendao/duel';
 const WORLD_VIEWS = new Set(['bounties', 'travel', 'meditation', 'arms']);
 
+// An unreadable resource should not invalidate the other balances. Preserve
+// undefined for omitted fields and null for a failed read.
+function worldSnapshotField(source, name) {
+  try {
+    return source && Object.hasOwn(source, name) ? source[name] : undefined;
+  } catch {
+    return null;
+  }
+}
+
 // 共享 gamePost 不转发 AbortSignal。抽屉关闭后中止等待，重新打开时以当日 GET 为准。
 async function postMeditationPuzzle(url, body, config) {
   const { data } = await gameClient.post(url, body, {
@@ -154,7 +164,7 @@ const WorldPage = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [tideError, setTideError] = useState('');
-  const [divinationError, setDivinationError] = useState('');
+  const [divinationError, setDivinationError] = useState(null);
   const [curioError, setCurioError] = useState('');
   const [gazetteError, setGazetteError] = useState(null);
   const [treasureError, setTreasureError] = useState('');
@@ -165,22 +175,34 @@ const WorldPage = () => {
   const lastRealmRef = useRef(null);
 
   const hero = heroState?.hero || null;
+  const divination = useMemo(
+    () => worldSnapshotField(hero, 'divination'),
+    [hero],
+  );
+  // All World consumers must see the same balance, including a missing one.
+  const resources = useMemo(
+    () => worldSnapshotField(heroState, 'res'),
+    [heroState],
+  );
+  const res = useMemo(() => {
+    if (!resources) return resources;
+    return {
+      stone: worldSnapshotField(resources, 'stone'),
+      herb: worldSnapshotField(resources, 'herb'),
+      ore: worldSnapshotField(resources, 'ore'),
+      rep: worldSnapshotField(resources, 'rep'),
+    };
+  }, [resources]);
   const treasureAdvisorSnapshot = useMemo(
     () =>
       treasureAdvisorView({
         hero,
         rules: info?.journey,
-        res: heroState?.res,
+        res,
         pills: heroState?.pills,
         maxStack: info?.sect?.max_item_stack,
       }),
-    [
-      hero,
-      info?.journey,
-      heroState?.res,
-      heroState?.pills,
-      info?.sect?.max_item_stack,
-    ],
+    [hero, info?.journey, res, heroState?.pills, info?.sect?.max_item_stack],
   );
   const latestHero = useRef(null);
   useLayoutEffect(() => {
@@ -391,7 +413,12 @@ const WorldPage = () => {
   );
 
   const onDivinationAction = useCallback(
-    (fields) => postHeroAction(fields, setDivinationError),
+    (fields) =>
+      postHeroAction(fields, (message) =>
+        setDivinationError(
+          message ? { day: fields.expected_day, message } : null,
+        ),
+      ),
     [postHeroAction],
   );
 
@@ -696,16 +723,22 @@ const WorldPage = () => {
     <WendaoLayout className='dg-page'>
       <TideBanner
         tide={hero.tide}
-        res={heroState?.res}
+        res={res}
         busy={busy}
         error={tideError}
         onResolve={onTideResolve}
       />
       <DailyDivinationCard
-        divination={hero.divination}
-        stone={heroState.res?.stone ?? 0}
+        divination={divination}
+        utcDay={utcDay}
+        snapshotSec={snapshotTime.getTime() / 1000 || undefined}
+        daily={sectState?.sect?.daily}
+        tideDay={hero.tide?.day}
+        realm={hero.realm}
+        stone={res?.stone}
         busy={busy || Boolean(hero.battle)}
-        error={divinationError}
+        error={divinationError?.message}
+        errorDay={divinationError?.day}
         onAction={onDivinationAction}
       />
       <FolkloreGazetteCard
@@ -735,7 +768,7 @@ const WorldPage = () => {
       />
       <TreasurePavilion
         shop={hero.treasure_shop}
-        stone={heroState.res?.stone ?? 0}
+        stone={res?.stone ?? 0}
         busy={busy || Boolean(hero.battle)}
         error={treasureError}
         onAction={onTreasureAction}
@@ -743,7 +776,7 @@ const WorldPage = () => {
       />
       <CurioBoxCard
         box={hero.curio_box}
-        stone={heroState.res?.stone ?? 0}
+        stone={res?.stone ?? 0}
         busy={busy || Boolean(hero.battle)}
         error={curioError}
         onAction={openCurioBox}

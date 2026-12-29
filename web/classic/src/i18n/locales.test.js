@@ -13272,6 +13272,73 @@ test('R30-EJ 仙盟传道顾问七语逐键对应，保留插值、日文字形�
   }
 });
 
+test('R31-ES 卦象顾问七语键、插值及字形一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.divinationAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/world/DivinationAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.divinationAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  const expected = Object.keys(readLocale('zh-CN').data.translation).filter(
+    (key) => key.startsWith(prefix),
+  );
+  expect(expected).toHaveLength(24);
+  expect(used).toEqual(new Set(expected));
+  const variables = {
+    reset: ['day', 'time'],
+    points: ['cost', 'n'],
+    percent: ['cost', 'n'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(
+      keys.filter((key) => key.startsWith(prefix)),
+      lang,
+    ).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    expect(translation[prefix + 'reset']).toContain('{{time}} UTC');
+    expect(translation[prefix + 'points']).not.toMatch(/[%％]/);
+    expect(translation[prefix + 'percent']).toContain('%');
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+        expect(text, label).not.toMatch(/[顾问签运级灵药炼获费质闭进领]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[顾问签运级灵药数炼获费质闭进领额请换确认优种预后当计无变为还过应实礼游历会铁锻证启发时机从仅结闲备满]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('R30-EL 典籍顾问七语键与插值对应，日语含汉字假名，繁体无简体残留', () => {
   const prefix = 'games.wendao.tomeAdvisor.';
   const source = fs.readFileSync(

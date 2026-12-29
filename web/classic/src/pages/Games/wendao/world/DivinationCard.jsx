@@ -17,8 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWendaoNow } from '../context';
+import DivinationAdvisorPanel, {
+  DivinationNotice,
+} from './DivinationAdvisorPanel';
+import {
+  divinationQuote,
+  divinationStatus,
+  divinationStock,
+  readDivinationCalendar,
+  readDivinationView,
+} from './divination_advisor';
 import './divination.css';
 
 const lotCup = (
@@ -66,27 +77,66 @@ const lotCup = (
 
 const DailyDivinationCard = React.memo(function DailyDivinationCard({
   divination,
+  utcDay,
+  snapshotSec,
+  realm,
+  tideDay,
+  daily,
   stone,
   busy = false,
   error,
+  errorDay,
   onAction,
 }) {
   const { t } = useTranslation();
   const [shake, setShake] = useState(0);
-  if (!divination?.day) return null;
-
-  const {
-    day,
-    lot,
-    blessing,
-    bonus,
-    gift,
-    rerolled,
-    reroll_cost: cost,
-  } = divination;
-  const draw = lot === 0 && divination.can_draw;
-  const reroll = lot > 0 && lot < 3 && !rerolled && divination.can_reroll;
-  const short = reroll && stone < cost;
+  const view = useMemo(() => readDivinationView(divination), [divination]);
+  const period = useMemo(
+    () => readDivinationCalendar(daily, tideDay),
+    [daily, tideDay],
+  );
+  // Subscribe only to crossing the supplied deadline, or to the UTC day
+  // for older snapshots. The server day can span 25 hours at a DST change.
+  const tick = useWendaoNow((seconds) => {
+    if (seconds == null && snapshotSec == null) return null;
+    if (seconds != null && (!Number.isSafeInteger(seconds) || seconds <= 0))
+      return 'invalid';
+    if (
+      snapshotSec != null &&
+      (!Number.isSafeInteger(snapshotSec) || snapshotSec <= 0)
+    )
+      return 'invalid';
+    const live = Math.max(seconds ?? 0, snapshotSec ?? 0);
+    if (live >= 253402300800) return 'invalid';
+    if (!period?.resetAt) return Math.floor(live / 86400);
+    if (live >= period.resetAt) return 'expired';
+    return live < period.resetAt - 25 * 3600 ? 'future' : 'current';
+  });
+  const serverDay = period?.day;
+  const resetAt = period?.resetAt;
+  const invalid = !period || tick === 'invalid';
+  const calendar = useMemo(
+    () => (invalid ? null : { day: serverDay, resetAt, boundary: tick }),
+    [invalid, serverDay, resetAt, tick],
+  );
+  if (!divination) return null;
+  const today =
+    typeof tick === 'number'
+      ? new Date(tick * 86400000).toISOString().slice(0, 10)
+      : utcDay;
+  const state = divinationStatus(view, today, calendar);
+  const { day, lot, blessing, bonus, gift, rerolled } = view ?? {};
+  const cost = divinationQuote(view, realm);
+  const draw = state === 'draw';
+  const active = state === 'active';
+  const reroll = active && view.can_reroll && cost !== null;
+  const balance = divinationStock(stone);
+  const short = reroll && balance !== null && balance < cost;
+  const disabled =
+    busy ||
+    typeof onAction !== 'function' ||
+    short ||
+    (reroll && balance === null);
   const title = t('wendao.divination.title');
 
   return (
@@ -99,19 +149,22 @@ const DailyDivinationCard = React.memo(function DailyDivinationCard({
       <div className='wd-divination-content' aria-live='polite'>
         <div className='wd-divination-heading'>
           <strong>{title}</strong>
-          {lot > 0 && (
+          {active && (
             <span className='wd-divination-seal'>
               {t(`wendao.divination.lot.${lot}`)}
             </span>
           )}
-          {rerolled === 1 && <small>{t('wendao.divination.rerolled')}</small>}
+          {active && rerolled === 1 && (
+            <small>{t('wendao.divination.rerolled')}</small>
+          )}
         </div>
-        {draw && gift && (
+        {!draw && !active && <DivinationNotice state={state} t={t} />}
+        {draw && cost !== null && gift && (
           <span className='wd-divination-gift'>
             {t('wendao.divination.gift', gift)}
           </span>
         )}
-        {lot > 0 && (
+        {active && (
           <>
             <span className='wd-divination-verse'>
               {t(`wendao.divination.verse.${lot}`)}
@@ -124,8 +177,9 @@ const DailyDivinationCard = React.memo(function DailyDivinationCard({
         {(draw || reroll) && (
           <button
             type='button'
-            disabled={busy || short}
+            disabled={disabled}
             onClick={() => {
+              if (disabled) return;
               setShake((value) => value + 1);
               return onAction({
                 action: draw ? 'divine_lot' : 'reroll_lot',
@@ -139,10 +193,22 @@ const DailyDivinationCard = React.memo(function DailyDivinationCard({
           </button>
         )}
         {short && (
-          <small>{t('wendao.divination.short', { n: cost - stone })}</small>
+          <small>{t('wendao.divination.short', { n: cost - balance })}</small>
         )}
-        {error && <span role='alert'>{error}</span>}
+        {reroll && balance === null && (
+          <small>{t('games.wendao.divinationAdvisor.unknown')}</small>
+        )}
+        {error && (draw || active) && (!errorDay || errorDay === day) && (
+          <span role='alert'>{error}</span>
+        )}
       </div>
+      <DivinationAdvisorPanel
+        divination={view}
+        realm={realm}
+        utcDay={today}
+        calendar={calendar}
+        stone={balance}
+      />
     </section>
   );
 });

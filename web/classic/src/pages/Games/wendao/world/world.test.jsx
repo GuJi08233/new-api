@@ -675,6 +675,75 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(nodeText(report)).toContain('约得修为 1980');
   });
 
+  test('世界页共用一次性卦签与余额，服务器提前换日后旧签不能再改运', async () => {
+    const tr = i18next.createInstance();
+    await tr.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+    const day = '2024-02-29';
+    const reset = Date.parse('2024-02-29T16:00:00Z') / 1000;
+    const readLot = mock(() => ({
+      day,
+      lot: 1,
+      blessing: 'travel',
+      can_reroll: true,
+      reroll_cost: 120,
+    }));
+    const readStone = mock(() => 120);
+    const hero = {
+      realm: 1,
+      now: reset - 1,
+      tide: { day },
+      get divination() {
+        return readLot();
+      },
+    };
+    const res = {
+      get stone() {
+        return readStone();
+      },
+    };
+    const sectState = { sect: { daily: { day, reset_at: reset } } };
+    const page = (now, resources) => (
+      <I18nextProvider i18n={tr}>
+        <WendaoContext.Provider
+          value={makeShellValue({
+            now,
+            sectState,
+            heroState: { loaded: true, hero, res: resources },
+          })}
+        >
+          <World />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    await act(async () => {
+      rendered = create(page(reset - 1, res));
+    });
+    act(() =>
+      rendered.root
+        .findByProps({ 'data-testid': 'divination-advisor-toggle' })
+        .props.onClick(),
+    );
+    const card = rendered.root.findByProps({ className: 'wd-divination' });
+    expect(nodeText(card)).toContain('2024-02-29 16:00 UTC');
+    expect(nodeText(card)).toContain('灵石足够');
+    expect(readLot).toHaveBeenCalledTimes(1);
+    expect(readStone).toHaveBeenCalledTimes(1);
+    const broken = {
+      get stone() {
+        throw new Error('balance unavailable');
+      },
+    };
+    await act(async () => rendered.update(page(reset - 1, broken)));
+    expect(nodeText(card)).toContain('灵石余额未知');
+    expect(nodeText(card)).not.toContain('还差');
+    expect(card.findAllByType('button')[0].props.disabled).toBe(true);
+    await act(async () => rendered.update(page(reset, broken)));
+    expect(nodeText(card)).toContain('此卦已过期');
+    expect(nodeText(card)).not.toMatch(/10%|焚香|灵石足够/);
+    expect(card.findAllByType('button')).toHaveLength(1);
+    expect(readLot).toHaveBeenCalledTimes(1);
+  });
+
   test('World hides travel before hero creation and passes compact atlas pages to the advisor', async () => {
     const shell = makeShellValue({
       focus: { part: 'world', view: 'travel', region: 'unknown', seq: 9 },

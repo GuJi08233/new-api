@@ -45,6 +45,13 @@ function importsSemi(file) {
 }
 
 test.each([
+  [
+    'world',
+    'DivinationAdvisorPanel',
+    'divination_advisor',
+    '.wd-divination-advisor',
+    'button',
+  ],
   ['world', 'ArmsAdvisorPanel', 'arms_advisor', '.wd-arms-advisor', 'button'],
   [
     'world',
@@ -387,6 +394,11 @@ test.each([
       if (file.endsWith('.test.jsx')) {
         expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       } else {
+        if (name === 'divination_advisor') {
+          expect(source, file).not.toMatch(
+            /\b(?:WendaoClockContext|useWendao\w*|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
+          );
+        }
         if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor', 'officers_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor'].includes(name)) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
@@ -533,7 +545,8 @@ test.each([
     if (
       name === 'array_advisor' ||
       name === 'activity_advisor' ||
-      name === 'mastery_advisor'
+      name === 'mastery_advisor' ||
+      name === 'divination_advisor'
     ) {
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
@@ -593,6 +606,20 @@ test.each([
   },
 );
 
+function relativeLuminance(value) {
+  expect(value).toMatch(/^#[0-9a-f]{6}$/i);
+  const [r, g, b] = value
+    .slice(1)
+    .match(/../g)
+    .map((hex) => {
+      const channel = parseInt(hex, 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 test('仙盟传道顾问在两套主题的纸面与高亮底色上保持 4.5:1 文字对比度', () => {
   const css = parse(
     readFileSync(join(games, 'sect/alliance_mentor_advisor.css'), 'utf8'),
@@ -601,14 +628,7 @@ test('仙盟传道顾问在两套主题的纸面与高亮底色上保持 4.5:1 �
   css.walkRules((rule) => {
     const palette = {};
     rule.walkDecls(/^--am-(page|tint|ink|jade|seal)$/, ({ prop, value }) => {
-      expect(value).toMatch(/^#[0-9a-f]{6}$/i);
-      const [r, g, b] = value.slice(1).match(/../g).map((hex) => {
-        const channel = parseInt(hex, 16) / 255;
-        return channel <= 0.04045
-          ? channel / 12.92
-          : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      palette[prop] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      palette[prop] = relativeLuminance(value);
     });
     if (palette['--am-page'] != null) themes.push(palette);
   });
@@ -623,6 +643,51 @@ test('仙盟传道顾问在两套主题的纸面与高亮底色上保持 4.5:1 �
       }
     }
   }
+});
+
+test('求签和改运按钮可换行，触控区域至少 44px，禁用态双主题对比度达 4.5:1', () => {
+  const source = readFileSync(
+    join(games, 'wendao/world/divination.css'),
+    'utf8',
+  );
+  const header =
+    readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
+      '*/',
+      1,
+    )[0] + '*/';
+  expect(source).toStartWith(header);
+  const css = parse(source);
+  const button = {};
+  css.walkRules('.wd-divination-content > button', (rule) => {
+    rule.walkDecls(({ prop, value }) => {
+      button[prop] = value;
+    });
+  });
+  expect(button['min-height']).toBe('44px');
+  expect(button['min-width']).toBe('44px');
+  expect(button['overflow-wrap']).toBe('anywhere');
+  const disabled = {};
+  css.walkRules('.wd-divination-content > button:disabled', (rule) => {
+    rule.walkDecls(({ prop, value }) => {
+      disabled[prop] = value;
+    });
+  });
+  expect(disabled.opacity).toBe('1');
+  expect(disabled['-webkit-text-fill-color']).toBe('currentColor');
+  const themes = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
+  const ratios = [];
+  themes.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--wd-/, ({ prop, value }) => {
+      colors['var(' + prop + ')'] = value;
+    });
+    if (!colors['var(--wd-paper)']) return;
+    const a = relativeLuminance(colors[disabled.color]);
+    const b = relativeLuminance(colors[disabled.background]);
+    ratios.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+  });
+  expect(ratios).toHaveLength(2);
+  expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
 });
 
 test('祈愿池刷新、许愿、领取和点香保留 44px 触控区域', () => {
@@ -706,6 +771,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
     'wendao/world/DivinationCard.jsx',
+    'wendao/world/DivinationAdvisorPanel.jsx',
+    'wendao/world/divination_advisor.js',
+    'wendao/world/divination_advisor.test.jsx',
     'wendao/world/FolkloreGazetteCard.jsx',
     'wendao/world/TreasurePavilion.jsx',
     'wendao/world/TreasurePavilionAdvisorPanel.jsx',
@@ -1167,6 +1235,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   for (const file of [
     ...tests,
     'wendao/world/TalismanSealCard.jsx',
+    'wendao/world/DivinationAdvisorPanel.jsx',
+    'wendao/world/divination_advisor.js',
     'wendao/world/ArmsAdvisorPanel.jsx',
     'wendao/world/arms_advisor.js',
     'wendao/world/TravelAtlasAdvisorPanel.jsx',
