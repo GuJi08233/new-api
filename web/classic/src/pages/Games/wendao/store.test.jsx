@@ -32,6 +32,7 @@ import {
   test,
 } from 'bun:test';
 import { dailyGames } from './daily_games_hub';
+import DailyGamesHubPanel from './DailyGamesHubPanel';
 
 const i18n = i18next.createInstance();
 
@@ -262,8 +263,12 @@ function createWindowStub(initialHref = 'http://localhost/') {
         },
         ...event,
       };
+      // 原生回调之间 React 可提交更新，派发过程中已移除的监听不再执行。
       for (const fn of [...(listeners.get(target.type) || [])]) {
-        fn(target);
+        if (!listeners.get(target.type).includes(fn)) continue;
+        act(() => {
+          fn(target);
+        });
       }
       return target;
     },
@@ -1403,6 +1408,56 @@ describe('WendaoStoreProvider 2-RTT 启动、保活切签、细粒度 patchState
 });
 
 describe('单哨兵 Browser Back 守卫、.df-arena 观测、确认提交保护与优先级调度', () => {
+  test('游艺录关闭后的异步 popstate 保留目标板块，下一次前往不重放旧跳转', async () => {
+    const win = createWindowStub('http://localhost/games/wendao?part=journey');
+    globalThis.window = win;
+    globalThis.history = win.history;
+    globalThis.document.defaultView = win;
+    // history.back() 在浏览器中稍后才派发 popstate。
+    win.history.back = mock();
+    const visits = [];
+    function TrackPart() {
+      const { part } = useWendao();
+      useEffect(() => {
+        visits.push(part);
+      }, [part]);
+      return null;
+    }
+    await act(async () => {
+      rendered = create(
+        <I18nextProvider i18n={i18n}>
+          <BrowserRouter window={win} useTransitions={false}>
+            <WendaoStoreProvider>
+              <CaptureStore />
+              <TrackPart />
+              <DailyGamesHubPanel />
+            </WendaoStoreProvider>
+          </BrowserRouter>
+        </I18nextProvider>,
+      );
+    });
+    const trigger = rendered.root.findByProps({
+      'data-testid': 'wendao-hud-daily-games',
+    });
+    for (const [id, part, anchor] of [
+      ['rune_sum', 'cave', 'cv-rune-sum'],
+      ['lotus_balance', 'sect', 'sc-lotus'],
+      ['peak_sight', 'journey', 'jn-peak'],
+    ]) {
+      act(() => trigger.props.onClick());
+      const card = rendered.root.findByProps({ 'data-game': id });
+      act(() => card.findByType('button').props.onClick());
+      expect(win.history.back).toHaveBeenCalledTimes(1);
+      win.history.back.mockClear();
+      win.history.go(-1);
+      expect(win.location.search, id).toBe('?part=' + part);
+      expect(latest.part, id).toBe(part);
+      expect(latest.focus, id).toMatchObject({ part, anchor });
+      act(() => latest.clearFocus());
+    }
+    expect(visits).toEqual(['journey', 'cave', 'sect', 'journey']);
+  });
+
   test('BrowserRouter replaceState 保留 __wendaoGuard，切签不泄漏哨兵、不回退旧 URL 且不卡死后续哨兵（B3 / D4b）', async () => {
     const win = createWindowStub('http://localhost/games/wendao?part=journey');
     globalThis.window = win;

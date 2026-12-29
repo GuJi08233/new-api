@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1397,7 +1398,8 @@ export const WendaoStoreProvider = ({
       } else {
         sentinelDirtyPartRef.current = null;
       }
-      setOptimisticPart(null);
+      // 弹出哨兵时 BrowserRouter 会先读到旧板块，基历史项更新前保持新板块可见。
+      setOptimisticPart(keepGuard ? nextPart : null);
     },
     [setParams],
   );
@@ -1472,6 +1474,13 @@ export const WendaoStoreProvider = ({
     isCombatLocked,
   ]);
 
+  // BrowserRouter 可在同一次 popstate 派发中先提交旧 URL。仅更新回写函数，
+  // 避免因搜索参数变化而卸载还没收到事件的监听器，并误清回退计时器。
+  const commitPartUrlRef = useRef(commitPartUrl);
+  useLayoutEffect(() => {
+    commitPartUrlRef.current = commitPartUrl;
+  }, [commitPartUrl]);
+
   useEffect(() => {
     if (typeof window === 'undefined' || !window.addEventListener) {
       return undefined;
@@ -1483,7 +1492,7 @@ export const WendaoStoreProvider = ({
         if (pendingPartUrlRef.current) {
           const next = pendingPartUrlRef.current;
           pendingPartUrlRef.current = null;
-          commitPartUrl(next);
+          commitPartUrlRef.current(next);
         }
         return;
       }
@@ -1493,7 +1502,7 @@ export const WendaoStoreProvider = ({
       const dirtyPart = sentinelDirtyPartRef.current;
       sentinelDirtyPartRef.current = null;
       if (dirtyPart) {
-        commitPartUrl(dirtyPart);
+        commitPartUrlRef.current(dirtyPart);
       }
 
       let stillNeeds = false;
@@ -1576,7 +1585,7 @@ export const WendaoStoreProvider = ({
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [cancelConfirmRef, commitPartUrl, isCombatLocked, notifyApi, t]);
+  }, [cancelConfirmRef, isCombatLocked, notifyApi, t]);
 
   const schedulePartSwitch = useCallback(
     (nextPart, willDropGuard) => {
