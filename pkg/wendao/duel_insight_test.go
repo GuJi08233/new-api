@@ -14,6 +14,28 @@ import (
 
 const insightMidnight = int64(1704067200) // 2024-01-01 00:00 UTC
 
+func TestDuelInsightPreviewBeforeHeroCreation(t *testing.T) {
+	h := &Hero{}
+	const now = insightMidnight + 86399
+	view := h.DuelInsightView(7, now)
+	require.NotNil(t, view)
+	assert.Equal(t, &DuelInsightView{Day: "2024-01-01", Key: "q03"}, view)
+	assert.Equal(t, &DuelInsightView{Day: "2024-01-02", Key: "q04"}, h.DuelInsightView(7, now+1))
+	assert.Nil(t, h.DuelInsightView(0, now))
+	assert.Nil(t, (*Hero)(nil).DuelInsightView(7, now))
+	assert.Equal(t, Hero{}, *h)
+
+	// 能预览题号不代表能用未初始化的主角领取奖励。
+	sv := &Save{Hero: h, Sect: NewSect(1, now)}
+	before := sv.Sect.Res
+	choice := 0
+	evs, err := sv.HeroApply(HeroAction{Type: "duel_insight_answer", UserID: 7, ExpectedDay: view.Day, Choice: &choice}, now, view.Day, 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Empty(t, evs)
+	assert.Equal(t, Hero{}, *h)
+	assert.Equal(t, before, sv.Sect.Res)
+}
+
 func TestDuelInsightRotationAndSealedView(t *testing.T) {
 	sv, err := ParseSave(`{"schema":23,"hero":{"class":"warrior","layer":1},"sect":{"rng":{"s":20}}}`)
 	require.NoError(t, err)
