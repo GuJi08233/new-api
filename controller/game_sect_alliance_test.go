@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"testing"
 	"time"
@@ -743,4 +744,55 @@ func TestVaultUsesISOWeekAfterSaveLock(t *testing.T) {
 	assert.Equal(t, 2, save.Sect.Pills[wendao.PillQi])
 	require.NotNil(t, save.Receipt("new-week"))
 	assert.Equal(t, before.Unix()+1, save.Receipt("new-week").At)
+}
+
+func TestSectAllianceClaimRequiresFullCredit(t *testing.T) {
+	const path = "/api/game/wendao/sect/alliance"
+	for _, tc := range []struct {
+		name           string
+		stock, pending [3]int
+		message        string
+	}{
+		{"full", [3]int{math.MaxInt, math.MaxInt, math.MaxInt}, [3]int{7, 2, 1}, i18n.MsgGameShopItemLimit},
+		{"partial stone", [3]int{math.MaxInt - 2, 0, 0}, [3]int{7, 2, 1}, i18n.MsgGameShopItemLimit},
+		{"partial pills", [3]int{0, 0, math.MaxInt - 1}, [3]int{7, 2, 2}, i18n.MsgGameShopItemLimit},
+		{"negative pending", [3]int{}, [3]int{7, -1, 1}, i18n.MsgGameWendaoStaleState},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, player, _ := newSectAlliancePair(t)
+			player.ok(http.MethodPost, path+"/create", map[string]any{"name": "青云盟"})
+			editSect(t, player, func(s *wendao.Sect) {
+				s.Res.Stone, s.Res.Rep, s.Pills[wendao.PillBreak] = tc.stock[0], tc.stock[1], tc.stock[2]
+			})
+			require.NoError(t, env.db.Model(&model.SectAllianceMember{}).Where("user_id = ?", player.user.Id).
+				Updates(map[string]any{"pending_stone": tc.pending[0], "pending_rep": tc.pending[1], "pending_pills": tc.pending[2]}).Error)
+			var beforeMember model.SectAllianceMember
+			require.NoError(t, env.db.First(&beforeMember, player.user.Id).Error)
+			before := wendaoSaveRow(t, player)
+			req := map[string]any{"request_id": "claim-once"}
+			msg := player.fails(http.MethodPost, path+"/claim", req)
+			assert.Equal(t, i18n.Translate(i18n.LangEn, tc.message), msg)
+			assert.Equal(t, before, wendaoSaveRow(t, player))
+			var afterMember model.SectAllianceMember
+			require.NoError(t, env.db.First(&afterMember, player.user.Id).Error)
+			assert.Equal(t, beforeMember, afterMember)
+
+			// 腾出容量或修复异常余额后，同一请求号仍能整笔入账一次。
+			editSect(t, player, func(s *wendao.Sect) {
+				s.Last = freezeSectClock(t)
+				s.Res.Stone, s.Res.Rep, s.Pills[wendao.PillBreak] = 0, 0, 0
+			})
+			require.NoError(t, env.db.Model(&beforeMember).Update("pending_rep", 2).Error)
+			claimed := player.ok(http.MethodPost, path+"/claim", req)
+			assert.Len(t, claimed["events"], 3)
+			s := saveOf(t, player).Sect
+			assert.Equal(t, [3]int{7, 2, tc.pending[2]}, [3]int{s.Res.Stone, s.Res.Rep, s.Pills[wendao.PillBreak]})
+			_, member, err := model.GetSectAllianceOf(player.user.Id)
+			require.NoError(t, err)
+			assert.Zero(t, [3]int{member.PendingStone, member.PendingRep, member.PendingPills})
+			after := wendaoSaveRow(t, player)
+			assert.Equal(t, true, player.ok(http.MethodPost, path+"/claim", req)["replayed"])
+			assert.Equal(t, after, wendaoSaveRow(t, player))
+		})
+	}
 }

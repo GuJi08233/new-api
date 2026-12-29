@@ -237,3 +237,53 @@ func TestSectAllianceAstrolabeRollbackAndValidation(t *testing.T) {
 	assert.Equal(t, 1.0, retry["astrolabe"].(map[string]any)["points"])
 	assert.Equal(t, 6.0, retry["member_contribution"])
 }
+
+func TestSectAllianceAstrolabeSameWeekRollback(t *testing.T) {
+	env, player, _ := newSectAlliancePair(t)
+	at := time.Date(2027, 1, 6, 0, 0, 0, 0, time.UTC)
+	previous := wendaoNow
+	wendaoNow = func() time.Time { return at }
+	t.Cleanup(func() { wendaoNow = previous })
+	const week = "2027-W01"
+	player.ok(http.MethodPost, astrolabePath+"/create", map[string]any{"name": "星河盟"})
+	player.ok(http.MethodPost, infusePath, astrolabeRequest("2027-01-06", week, "star"))
+	require.NoError(t, env.db.Model(&model.SectAlliance{}).Where("leader_id = ?", player.user.Id).Update("astrolabe_points", 8).Error)
+	req := map[string]any{"expected_week": week, "tier": 0, "request_id": "claim"}
+	before := wendaoSaveRow(t, player)
+	at = at.Add(-time.Second)
+	view := player.ok(http.MethodGet, astrolabePath, nil)["astrolabe"].(map[string]any)
+	assert.Equal(t, false, view["participated"])
+	assert.Equal(t, false, view["claimable"])
+	for _, body := range []map[string]any{req, {"expected_week": week, "expected_points": 8, "request_id": "all"}} {
+		msg := player.fails(http.MethodPost, claimStarPath, body)
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameWendaoStaleState), msg)
+	}
+	assert.Equal(t, before, wendaoSaveRow(t, player))
+	_, member, err := model.GetSectAllianceOf(player.user.Id)
+	require.NoError(t, err)
+	assert.Equal(t, wendao.AllianceAstrolabeDailyContribution, member.Contribution)
+
+	at = at.Add(time.Second)
+	got := player.ok(http.MethodPost, claimStarPath, req)
+	assert.Equal(t, 10.0, got["astrolabe_contribution"])
+	after := wendaoSaveRow(t, player)
+	at = at.Add(-time.Second)
+	assert.Equal(t, true, player.ok(http.MethodPost, claimStarPath, req)["replayed"])
+	assert.Equal(t, after, wendaoSaveRow(t, player))
+}
+
+func TestSectAllianceAstrolabeNegativeContributionRollsBackInfusion(t *testing.T) {
+	env, player, _ := newSectAlliancePair(t)
+	player.ok(http.MethodPost, astrolabePath+"/create", map[string]any{"name": "星河盟"})
+	freezeSectClock(t)
+	at := sectAllianceAstrolabeNow()
+	require.NoError(t, env.db.Model(&model.SectAllianceMember{}).Where("user_id = ?", player.user.Id).Update("contribution", -1).Error)
+	before := wendaoSaveRow(t, player)
+	msg := player.fails(http.MethodPost, infusePath, astrolabeRequest(at.Day, at.Week, "star"))
+	assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameAllianceFunds), msg)
+	assert.Equal(t, before, wendaoSaveRow(t, player))
+	alliance, member, err := model.GetSectAllianceOf(player.user.Id)
+	require.NoError(t, err)
+	assert.Zero(t, alliance.AstrolabePoints)
+	assert.Equal(t, int64(-1), member.Contribution)
+}

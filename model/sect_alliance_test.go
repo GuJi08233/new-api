@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/wendao"
@@ -875,4 +876,167 @@ func TestSectAllianceLegacyStageRolloverBeforeFirstAttack(t *testing.T) {
 	_, claimed, err := GetSectAllianceOf(a.LeaderId)
 	require.NoError(t, err)
 	assert.Zero(t, [3]int{claimed.PendingStone, claimed.PendingRep, claimed.PendingPills})
+}
+
+func TestSectAllianceBossSaturatesBalancesAndReportsActualGain(t *testing.T) {
+	truncateTables(t)
+	const user, other, week = 3540, 3541, "2026-W44"
+	seedGameUser(t, user, 0)
+	a := SectAlliance{Name: "满月盟", LeaderId: user, Week: week, Members: 2, BossLevel: 1,
+		BossHp: 5, BossMaxHp: 100, BossKills: math.MaxInt,
+		BossLog: `{"strokes":2,"contributor_ids":[3540,3541]}`}
+	require.NoError(t, DB.Create(&a).Error)
+	members := []SectAllianceMember{
+		{UserId: user, AllianceId: a.Id, Week: week, WeekAttacks: math.MaxInt, WeekDamage: math.MaxInt64 - 1,
+			PendingStone: math.MaxInt - 1, PendingRep: math.MaxInt - 3, PendingPills: math.MaxInt - 2},
+		{UserId: other, AllianceId: a.Id, Week: week, WeekAttacks: 1, WeekDamage: 10,
+			PendingStone: math.MaxInt - 1, PendingRep: math.MaxInt, PendingPills: math.MaxInt},
+	}
+	require.NoError(t, DB.Create(&members).Error)
+	boss := testAllianceBoss
+	boss.PersonalMask = func(int) int { return 1 }
+	boss.PersonalReward = func(int, int) (int, int, int) { return math.MaxInt, math.MaxInt, math.MaxInt }
+	hit, err := AttackSectAllianceBoss(user, "2026-10-31", week, boss,
+		func(string, SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+			return SectAllianceAttackPlan{Damage: 5, SaveData: "hit"}, nil
+		}, func(int64) (int, int) { return 5, 2 }, nil)
+	require.NoError(t, err)
+	assert.True(t, hit.Killed)
+	assert.Equal(t, [3]int{1, 3, 2}, [3]int{hit.RewardStone, hit.RewardRep, hit.RewardPills})
+	current, attacker, err := GetSectAllianceOf(user)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, current.BossKills)
+	assert.Equal(t, math.MaxInt, attacker.WeekAttacks)
+	assert.Equal(t, int64(math.MaxInt64), attacker.WeekDamage)
+	full := [3]int{math.MaxInt, math.MaxInt, math.MaxInt}
+	assert.Equal(t, full, [3]int{attacker.PendingStone, attacker.PendingRep, attacker.PendingPills})
+
+	// 未出手的成员从阶段快照补领。预览不能写回，实际领取与预览必须一致。
+	_, preview, err := GetSectAllianceOf(other)
+	require.NoError(t, err)
+	assert.Equal(t, full, [3]int{preview.PendingStone, preview.PendingRep, preview.PendingPills})
+	var stored SectAllianceMember
+	require.NoError(t, DB.First(&stored, other).Error)
+	assert.Equal(t, members[1], stored)
+	require.NoError(t, ClaimSectAllianceRewards(other, func(_ string, m *SectAllianceMember) (string, error) {
+		assert.Equal(t, full, [3]int{m.PendingStone, m.PendingRep, m.PendingPills})
+		return "claimed", nil
+	}))
+	_, claimed, err := GetSectAllianceOf(other)
+	require.NoError(t, err)
+	assert.Equal(t, 4, claimed.WeekStageMask)
+	assert.Zero(t, [3]int{claimed.PendingStone, claimed.PendingRep, claimed.PendingPills})
+}
+
+func TestSectAllianceBossRejectsInvalidAccounting(t *testing.T) {
+	const user, week = 3542, "2026-W44"
+	for _, tc := range []struct {
+		name        string
+		member      SectAllianceMember
+		attackStone int
+		killPills   int
+	}{
+		{"negative attacks", SectAllianceMember{WeekAttacks: -1}, 1, 1},
+		{"negative damage", SectAllianceMember{WeekDamage: -1}, 1, 1},
+		{"negative stone", SectAllianceMember{PendingStone: -1}, 1, 1},
+		{"negative rep", SectAllianceMember{PendingRep: -1}, 1, 1},
+		{"negative pills", SectAllianceMember{PendingPills: -1}, 1, 1},
+		{"negative attack reward", SectAllianceMember{PendingStone: 3}, -1, 1},
+		{"negative stage reward", SectAllianceMember{PendingPills: 3}, 1, -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncateTables(t)
+			seedGameUser(t, user, 0)
+			a := SectAlliance{Name: "流云盟", LeaderId: user, Week: week, Members: 1, BossHp: 1, BossMaxHp: 100}
+			require.NoError(t, DB.Create(&a).Error)
+			m := tc.member
+			m.UserId, m.AllianceId, m.Week = user, a.Id, week
+			require.NoError(t, DB.Create(&m).Error)
+			boss := testAllianceBoss
+			boss.Kill = func(int) (int, int, int) { return 10, 1, tc.killPills }
+			_, err := AttackSectAllianceBoss(user, "2026-10-31", week, boss,
+				func(string, SectAllianceAttackCtx) (SectAllianceAttackPlan, error) {
+					return SectAllianceAttackPlan{Damage: 1, SaveData: "hit"}, nil
+				}, func(int64) (int, int) { return tc.attackStone, 1 }, nil)
+			assert.ErrorIs(t, err, wendao.ErrStaleState)
+			var stored SectAllianceMember
+			require.NoError(t, DB.First(&stored, user).Error)
+			assert.Equal(t, m, stored)
+			var current SectAlliance
+			require.NoError(t, DB.First(&current, a.Id).Error)
+			assert.Equal(t, a, current)
+			data, err := GetGameSave(user, sectGameKey)
+			require.NoError(t, err)
+			assert.Empty(t, data)
+		})
+	}
+}
+
+func TestSectAllianceInvalidPendingCannotConsumeStage(t *testing.T) {
+	truncateTables(t)
+	const user, week = 3543, "2026-W44"
+	a := SectAlliance{Name: "春风盟", LeaderId: user, Week: week, Members: 1, BossStageMask: 4}
+	require.NoError(t, DB.Create(&a).Error)
+	m := SectAllianceMember{UserId: user, AllianceId: a.Id, Week: week, WeekDamage: 1, PendingPills: -1, PendingStone: 5}
+	require.NoError(t, DB.Create(&m).Error)
+	err := ClaimSectAllianceRewards(user, func(string, *SectAllianceMember) (string, error) { return "claimed", nil })
+	assert.ErrorIs(t, err, wendao.ErrStaleState)
+	var stored SectAllianceMember
+	require.NoError(t, DB.First(&stored, user).Error)
+	assert.Equal(t, m, stored)
+}
+
+func TestSectAllianceRejectsNegativeFundsAndContributions(t *testing.T) {
+	truncateTables(t)
+	const user, other, week = 3544, 3545, "2026-W44"
+	a := SectAlliance{Name: "山海盟", LeaderId: user, Week: week, Members: 2, Funds: -1}
+	require.NoError(t, DB.Create(&a).Error)
+	require.NoError(t, DB.Create(&[]SectAllianceMember{
+		{UserId: user, AllianceId: a.Id, Week: week},
+		{UserId: other, AllianceId: a.Id, Week: week, Contribution: -1},
+	}).Error)
+	clock := fixedSectAlliancePeriod("2026-10-31", week)
+	_, err := DonateSectAlliance(user, clock, testAllianceBoss, func(string, SectAllianceTime) (string, int64, error) {
+		return "paid", 10, nil
+	})
+	assert.ErrorIs(t, err, ErrSectAllianceFunds)
+	require.NoError(t, DB.Model(&a).Update("funds", 0).Error)
+	_, err = AssistSectAlliance(other, user, 2, 2, clock, testAllianceBoss, func(string, SectAllianceTime) (string, error) {
+		return "assisted", nil
+	})
+	assert.ErrorIs(t, err, ErrSectAllianceFunds)
+	err = ClaimSectAllianceBounty(other, func(string, *SectAlliance) (string, int64, error) { return "claimed", 10, nil })
+	assert.ErrorIs(t, err, ErrSectAllianceFunds)
+	current, member, err := GetSectAllianceOf(other)
+	require.NoError(t, err)
+	assert.Zero(t, current.Funds)
+	assert.Equal(t, int64(-1), member.Contribution)
+	for _, id := range []int{user, other} {
+		data, err := GetGameSave(id, sectGameKey)
+		require.NoError(t, err)
+		assert.Empty(t, data)
+	}
+}
+
+func TestSectAllianceLegacyBossLogAndRolloverAtLimit(t *testing.T) {
+	truncateTables(t)
+	const week = "2026-W44"
+	a := SectAlliance{Name: "秋水盟", LeaderId: 3546, Week: week, Members: 2, BossLevel: math.MaxInt}
+	require.NoError(t, DB.Create(&a).Error)
+	members := []SectAllianceMember{
+		{UserId: 3546, AllianceId: a.Id, Week: week, WeekAttacks: math.MaxInt - 1, WeekDamage: 1},
+		{UserId: 3547, AllianceId: a.Id, Week: week, WeekAttacks: 2, WeekDamage: 1},
+	}
+	require.NoError(t, DB.Create(&members).Error)
+	log, err := a.WeeklyBossLog(week, members)
+	require.NoError(t, err)
+	assert.True(t, log.Valid())
+	assert.Equal(t, math.MaxInt-1, log.Strokes)
+	assert.Equal(t, 2, log.WeeklyReport().Contributors)
+	boss := SectAllianceBoss{Hp: wendao.AllianceBossHp}
+	require.NoError(t, JoinSectAlliance(3548, a.Id, "2026-W45", boss, wendao.AllianceCap, nil))
+	next, _, err := GetSectAllianceOf(3548)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, next.BossLevel)
+	assert.Equal(t, wendao.AllianceBossHp(wendao.AllianceMaxLevel, 2), next.BossHp)
 }

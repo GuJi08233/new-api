@@ -257,9 +257,7 @@ func (snapshot sectAllianceSnapshot) populate(view gin.H, members []model.SectAl
 	week := max(serverWeek, alliance.Week)
 	level, hp, maxHp, kind, stageMask := alliance.BossLevel, alliance.BossHp, alliance.BossMaxHp, alliance.BossKind, alliance.BossStageMask
 	if week > alliance.Week {
-		if alliance.Week != "" && alliance.BossHp <= 0 {
-			level++
-		}
+		level = alliance.NextBossLevel()
 		hp = wendao.AllianceBossHp(level, alliance.Members)
 		maxHp = hp
 		kind = wendao.AllianceBossKindForWeek(week)
@@ -808,9 +806,9 @@ func claimSectAlliance(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	now := common.GetTimestamp()
 	var evs []wendao.Ev
 	err = model.ClaimSectAllianceRewards(c.GetInt("id"), func(data string, m *model.SectAllianceMember) (string, error) {
+		now := wendaoNow().Unix()
 		return wendao.UpdateSave(data, func(save *wendao.Save) error {
 			if err := save.Admit(req.RequestId, sum, now); err != nil {
 				return err
@@ -822,7 +820,13 @@ func claimSectAlliance(c *gin.Context) {
 				return wendao.ErrUnavailable
 			}
 			save.Sect.Tick(now)
+			// 成员行会整笔清零。按自然产出后的实际增量核对，满仓或仅部分入账都回滚。
+			before, pills := save.Sect.Res, save.Sect.Pills[wendao.PillBreak]
 			evs = save.Sect.ClaimAlliance(wendao.Cost{Stone: m.PendingStone, Rep: m.PendingRep}, m.PendingPills)
+			if len(evs) == 0 || save.Sect.Res.Stone-before.Stone != m.PendingStone ||
+				save.Sect.Res.Rep-before.Rep != m.PendingRep || save.Sect.Pills[wendao.PillBreak]-pills != m.PendingPills {
+				return wendao.ErrItemLimit
+			}
 			save.Sect.SyncAllianceBoss(m.Week, m.AttackDay, m.WeekAttacks, m.WeekStageMask, m.WeekPersonalMask)
 			return nil
 		})
@@ -834,9 +838,6 @@ func claimSectAlliance(c *gin.Context) {
 	if err != nil {
 		respondAllianceError(c, err)
 		return
-	}
-	if evs == nil {
-		evs = []wendao.Ev{}
 	}
 	respondSectAlliance(c, gin.H{"events": evs})
 }
