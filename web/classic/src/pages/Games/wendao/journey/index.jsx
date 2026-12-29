@@ -54,6 +54,7 @@ import { playSound } from '../../common/sound';
 import { DungeonTextProvider, useDungeonText } from '../../dungeon/parts';
 import { SectTextProvider, useSectText } from '../../sect/parts';
 import PhoneSheet, { PhoneOverlay } from '../Sheet';
+import { gearSnapshotReader } from '../cave/text';
 import BuildGuidePanel from '../doufa/BuildGuidePanel';
 import DoufaPractice from '../doufa';
 import { encodeInputs } from '../doufa/engine';
@@ -155,10 +156,17 @@ const JourneyPage = () => {
       Number.isSafeInteger(towerEnds) && towerEnds > 0 && time >= towerEnds,
   );
   const arms = worldState?.duelBook?.arms ?? hero?.arms ?? null;
-  const gearHero = useMemo(
-    () => (arms && arms !== hero?.arms ? { ...hero, arms } : hero),
-    [arms, hero],
-  );
+  const readHero = useMemo(gearSnapshotReader, []);
+  const gearHero = useMemo(() => {
+    if (!hero) return hero;
+    // Overlay the loadout without invoking getters on unopened sheets. An
+    // arms-only refresh must reuse even a failed read of the hero's rating.
+    return Object.create(null, {
+      ...Object.getOwnPropertyDescriptors(hero),
+      arms: { value: arms, enumerable: true },
+      gear_rating: { get: () => readHero(hero, 'gear_rating'), enumerable: true },
+    });
+  }, [arms, hero, readHero]);
   // 在战时试炼面板被战斗层遮住，沿用开战周结算的提示也要在这里显示。
   const pendingWeek = useWendaoNow((now) =>
     Boolean(

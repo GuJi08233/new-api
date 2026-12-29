@@ -159,6 +159,7 @@ import MeridianResonancePanel from './cave/MeridianResonancePanel';
 import MeridianResonanceAdvisorPanel from './cave/MeridianResonanceAdvisorPanel';
 import * as resonanceAdvisor from './cave/meridian_resonance_advisor';
 import GearRatingCard from './journey/GearRatingCard';
+import GearRatingAdvisorPanel from './journey/GearRatingAdvisorPanel';
 import ForgeTemperCard from './cave/ForgeTemperCard';
 import PillRefineCard from './cave/PillRefineCard';
 import StarObservatoryCard from './world/StarObservatoryCard';
@@ -1027,6 +1028,11 @@ test('下院顾问只在展开和快照变更时计算，逐秒心跳不渲染�
 
 // 通过快照中的真实字段观察派生工作，同时验证展开后确实使用了这些数据。
 test.each([
+  [
+    'R34-GM 法器评分与词条优先级顾问',
+    GearRatingAdvisorPanel,
+    (watch) => ({ rating: watch(rating, 'affix_coverage') }),
+  ],
   [
     '法器套装',
     GearSetCodexPanel,

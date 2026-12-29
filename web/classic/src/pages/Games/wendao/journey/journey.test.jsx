@@ -1642,6 +1642,55 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(action).toHaveBeenCalledWith('equip_gear', { index: 42 });
   });
 
+  test('合并出战配置时不触发评分 getter，打开装备抽屉后只读一次', async () => {
+    const read = mock(() => {
+      throw Error('unavailable gear rating');
+    });
+    const hero = Object.freeze(
+      Object.defineProperty(makeHero(), 'gear_rating', {
+        enumerable: true,
+        get: read,
+      }),
+    );
+    const store = makeStore({ hero });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    expect(read).not.toHaveBeenCalled();
+    act(() => byId('journey-action-gear').props.onClick());
+    act(() => byId('gear-rating-advisor-toggle').props.onClick());
+    const report = byId('gear-rating-advisor-report');
+    expect(report.findAllByType('ol')).toHaveLength(0);
+    const arms = { ...store.worldState.duelBook.arms };
+    const worldState = { ...store.worldState, duelBook: { arms } };
+    act(() => rendered.update(wrap({ ...store, worldState }, <Journey />)));
+    act(() => rendered.update(wrap({ ...store, worldState: {} }, <Journey />)));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  test('装备页只读一次损坏的法器评分，顾问保持只读且不使用显示兜底值', () => {
+    const store = makeStore();
+    const action = mock();
+    const read = mock(() => {
+      throw Error('unavailable');
+    });
+    const hero = Object.defineProperty({}, 'gear_rating', { get: read });
+    const page = () => wrap(store, <Gear hero={hero} act={action} />);
+    act(() => {
+      rendered = create(page());
+    });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    expect(byId('gear-rating-score').children).toEqual(['0']);
+    act(() => byId('gear-rating-advisor-toggle').props.onClick());
+    act(() => rendered.update(page()));
+    const report = byId('gear-rating-advisor-report');
+    expect(report.findAllByType('ol')).toHaveLength(0);
+    expect(report.findAllByType('dl')).toHaveLength(0);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(action).not.toHaveBeenCalled();
+  });
+
   test('装备页的衣橱和顾问只读一次幻形与余额，损坏图鉴或余额不阻断预览', () => {
     const store = makeStore();
     const action = mock();

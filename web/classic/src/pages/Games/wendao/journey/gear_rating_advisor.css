@@ -1,0 +1,148 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-gear-rating-advisor {
+  --gra-accent: #24583e;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+body[theme-mode='dark'] .jn-gear-rating-advisor,
+html.dark .jn-gear-rating-advisor {
+  --gra-accent: #91d5af;
+}
+
+.jn-gear-rating-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--gra-accent);
+  background: transparent;
+  font: 700 15px/1.4 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.jn-gear-rating-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-gear-rating-advisor button:focus-visible {
+  outline: 2px solid var(--gra-accent);
+  outline-offset: -3px;
+}
+
+.jn-gear-rating-advisor button svg {
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.jn-gear-rating-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-gra-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.jn-gra-report :is(h5, p, ol, dl, dd) {
+  margin: 0;
+}
+
+.jn-gra-report h5,
+.jn-gra-goal {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--wd-ink);
+}
+
+.jn-gra-priorities {
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--gra-accent);
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}
+
+.jn-gra-priorities ol {
+  padding-inline-start: 1.5em;
+  list-style: decimal;
+}
+
+.jn-gra-priorities li::marker,
+.jn-gra-report dd {
+  color: var(--gra-accent);
+  font-weight: 700;
+}
+
+.jn-gra-report dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 6px;
+}
+
+.jn-gra-report dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}
+
+.jn-gra-report p {
+  color: var(--wd-ink-2);
+}
+
+.jn-gra-note {
+  padding-top: 8px;
+  border-top: 1px dashed var(--wd-line-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-gear-rating-advisor button svg {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .jn-gear-rating-advisor button svg {
+  transition: none;
+}

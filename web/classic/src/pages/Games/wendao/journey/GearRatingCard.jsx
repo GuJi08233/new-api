@@ -17,52 +17,73 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  gearInteger,
+  gearRows,
+  gearSnapshotReader,
+  ownGearField,
+} from '../cave/text';
+import GearRatingAdvisorPanel from './GearRatingAdvisorPanel';
+import {
+  gearRatingRecommendation,
+  gearRatingTier,
+} from './gear_rating_advisor';
 import './gear_rating.css';
 
-const EMPTY_RATING = {
-  score: 0,
-  grade: 'C',
-  equipped_slots: 0,
-  best_set_pieces: 0,
-  affix_coverage: 0,
-  recommendation: 'equip_empty_slot',
-  builds: [],
-};
-
 const BUILD_KEYS = ['burst', 'ward', 'flow'];
-const RECOMMENDATION_KEYS = [
-  'equip_empty_slot',
-  'complete_2pc_set',
-  'complete_4pc_set',
-  'upgrade_lowest_slot',
-  'all_optimal',
-];
+// Snapshot identity is stable across StrictMode renders and build toggles.
+// The weak reader caches failed reads too, without retaining old snapshots.
+const readRating = gearSnapshotReader(null);
 
-const GearRatingCard = React.memo(function GearRatingCard({ rating }) {
+function meterValue(value, cap = 100) {
+  return Math.max(0, Math.min(cap, gearInteger(value)));
+}
+
+const GearRatingCard = React.memo(function GearRatingCard(props) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const value = { ...EMPTY_RATING, ...(rating || {}) };
-  const score = Math.max(0, Math.min(100, Number(value.score) || 0));
-  const grade = ['S', 'A', 'B', 'C'].includes(value.grade) ? value.grade : 'C';
-  const equippedSlots = Math.max(
-    0,
-    Math.min(4, Number(value.equipped_slots) || 0),
+  const rating = ownGearField(props, 'rating');
+  // Share one read with the advisor. Display fallbacks are not evidence of
+  // empty slots or missing affixes in an incomplete snapshot.
+  const value = useMemo(
+    () =>
+      Object.freeze({
+        score: readRating(rating, 'score'),
+        grade: readRating(rating, 'grade'),
+        equipped_slots: readRating(rating, 'equipped_slots'),
+        best_set_pieces: readRating(rating, 'best_set_pieces'),
+        affix_coverage: readRating(rating, 'affix_coverage'),
+        recommendation: readRating(rating, 'recommendation'),
+      }),
+    [rating],
   );
-  const bestSetPieces = Math.max(
-    0,
-    Math.min(4, Number(value.best_set_pieces) || 0),
+  const score = meterValue(value.score);
+  const grade = gearRatingTier(value.score)?.grade ?? 'C';
+  const recommendation = gearRatingRecommendation(
+    value.score,
+    value.equipped_slots,
+    value.best_set_pieces,
+    value.affix_coverage,
   );
-  const recommendation = RECOMMENDATION_KEYS.includes(value.recommendation)
-    ? value.recommendation
-    : 'equip_empty_slot';
-  const buildsByKey = new Map(
-    (Array.isArray(value.builds) ? value.builds : []).map((build) => [
-      build?.key,
-      build,
-    ]),
-  );
+  const equippedSlots = meterValue(value.equipped_slots, 4);
+  const bestSetPieces = meterValue(value.best_set_pieces, 4);
+  const buildsByKey = useMemo(() => {
+    if (!expanded) return null;
+    const rows = gearRows(
+      readRating(rating, 'builds'),
+      BUILD_KEYS.length,
+      readRating,
+    );
+    const fits = Object.create(null);
+    for (const row of rows ?? []) {
+      const key = readRating(row, 'key');
+      if (BUILD_KEYS.includes(key))
+        fits[key] = meterValue(readRating(row, 'fit_pct'));
+    }
+    return Object.freeze(fits);
+  }, [expanded, rating]);
 
   return (
     <section className='gear-rating-card' data-testid='gear-rating-card'>
@@ -117,18 +138,22 @@ const GearRatingCard = React.memo(function GearRatingCard({ rating }) {
         </span>
         <span>
           {t('wendao.gearRating.affixCoverage', {
-            pct: Math.max(0, Math.min(100, Number(value.affix_coverage) || 0)),
+            pct: meterValue(value.affix_coverage),
           })}
         </span>
       </div>
 
-      <p
-        className='gear-rating-recommendation'
-        data-testid='gear-rating-recommendation'
-      >
-        <span aria-hidden='true'>✦</span>
-        {t(`wendao.gearRating.recommendation.${recommendation}`)}
-      </p>
+      {recommendation && value.recommendation === recommendation && (
+        <p
+          className='gear-rating-recommendation'
+          data-testid='gear-rating-recommendation'
+        >
+          <span aria-hidden='true'>✦</span>
+          {t(`wendao.gearRating.recommendation.${recommendation}`)}
+        </p>
+      )}
+
+      <GearRatingAdvisorPanel rating={value} />
 
       <button
         type='button'
@@ -143,10 +168,7 @@ const GearRatingCard = React.memo(function GearRatingCard({ rating }) {
       {expanded && (
         <div className='gear-rating-builds' data-testid='gear-rating-builds'>
           {BUILD_KEYS.map((key) => {
-            const fit = Math.max(
-              0,
-              Math.min(100, Number(buildsByKey.get(key)?.fit_pct) || 0),
-            );
+            const fit = buildsByKey[key] ?? 0;
             return (
               <div className='gear-rating-build' key={key}>
                 <div className='gear-rating-build-label'>

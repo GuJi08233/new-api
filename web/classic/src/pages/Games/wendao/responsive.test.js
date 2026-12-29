@@ -1425,6 +1425,28 @@ test('R33-FX 深渊顾问在窄屏单列换行并保留 44px 触控区域', () =
   }
 });
 
+test('R34-GM 法器评分顾问在窄屏换行，支持键盘焦点和双主题', () => {
+  const css = breakpointStyles('./journey/gear_rating_advisor.css');
+  const root = '.jn-gear-rating-advisor';
+  expect(css[root]).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(css[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+  });
+  expect(css[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(css['.jn-gra-report dl']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
+  expect(css['.jn-gra-report dl > div']['flex-wrap']).toBe('wrap');
+  expectPaperContrast((prefix) => [css[prefix + root]['--gra-accent']]);
+});
+
 test('R34-GH 万灵羁绊顾问适应窄屏和长译文，双主题下正文和加成均可读', () => {
   const css = breakpointStyles('./cave/beast_bonds_advisor.css');
   const root = '.wd-bba-panel';
