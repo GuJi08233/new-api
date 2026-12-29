@@ -150,8 +150,14 @@ export default function TransmogCodexPanel(props) {
   const [preview, setPreview] = useState(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
-  const view = useMemo(() => readTransmogView(rawView), [rawView]);
-  const codex = useMemo(() => readAffixCodex(rawCodex), [rawCodex]);
+  const { view, skinSources } = useMemo(() => {
+    const skinSources = new Set();
+    return { view: readTransmogView(rawView, skinSources), skinSources };
+  }, [rawView]);
+  const codex = useMemo(
+    () => readAffixCodex(rawCodex, skinSources),
+    [rawCodex, skinSources],
+  );
   if (!view.skins.length) return null;
 
   const { equipped, skins } = view;

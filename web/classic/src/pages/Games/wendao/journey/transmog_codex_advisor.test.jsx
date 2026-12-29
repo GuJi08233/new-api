@@ -265,6 +265,27 @@ test('只读取自有字段，支持无原型快照，不读取余额、执行�
   expect(unreadable).toHaveBeenCalledTimes(1);
 });
 
+test('缺失自有解锁标记或进度无效时不推断目标', () => {
+  const flame = snapshot().view.skins[1];
+  const { unlocked, ...unknown } = flame;
+  const inherited = mock(() => unlocked);
+  Object.setPrototypeOf(
+    unknown,
+    Object.defineProperty({}, 'unlocked', { get: inherited }),
+  );
+  expect(derive({ view: { skins: [unknown] } })).toBeNull();
+  expect(inherited).not.toHaveBeenCalled();
+  for (const progress of [-1, NaN, Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1])
+    expect(derive({ view: { skins: [{ ...flame, progress }] } })).toBeNull();
+});
+
+test('剑纹和词条复用同一条记录时不从该图鉴推断缺项或联动', () => {
+  const { view, codex } = snapshot();
+  const frost = view.skins[0];
+  codex.families[0] = Object.assign(frost, codex.families[0]);
+  expect(derive({ view, codex })).toEqual(derive({ view }));
+});
+
 const i18n = i18next.createInstance();
 let tree;
 beforeAll(async () => {
@@ -290,6 +311,34 @@ function render(panel, locale = i18n) {
 const click = (node) => act(() => node.props.onClick());
 const text = (node) =>
   typeof node === 'string' ? node : node.children.map(text).join('');
+
+test.each(['families', 'qualities'])(
+  '剑纹与图鉴共用 %s 数组时只读一次槽位，保留剑纹但不采信图鉴',
+  (field) => {
+    const { view, codex } = snapshot();
+    const rows = codex[field];
+    const original = rows[0];
+    const read = mock(() => original).mockReturnValueOnce(view.skins[0]);
+    Object.defineProperty(rows, 0, { get: read });
+    const input = { view: { skins: rows }, codex };
+    const report = derive(input);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(report.owned).toBe(1);
+    expect(report.collection).toBeNull();
+    expect(report.groups).toEqual([]);
+
+    read.mockClear();
+    read.mockReturnValueOnce(view.skins[0]);
+    const root = render(<TransmogCodexPanel {...input} />);
+    click(root.findByProps({ className: 'wd-tm-toggle' }));
+    const panel = root.findByProps({
+      'data-testid': 'transmog-codex-advisor-panel',
+    });
+    click(panel.findByType('button'));
+    expect(text(panel)).toContain('图鉴明细不全');
+    expect(read).toHaveBeenCalledTimes(1);
+  },
+);
 
 test('组件折叠与展开都忽略从原型继承的快照和预览标识', () => {
   const inherited = mock(() => snapshot().view);

@@ -65,10 +65,10 @@ function size(list, limit) {
 
 // Share progress validation without requiring the collection guide to read
 // prices. Only the wardrobe and the purchase advisor need a verified quote.
-function readTransmogSkins(view, withPrices) {
+function readTransmogSkins(view, withPrices, seen = new Set()) {
   const rows = readGearField(view, 'skins');
   const length = size(rows, total * 2);
-  const seen = new Set();
+  seen.add(rows);
   const byId = new Map();
   for (let i = 0; i < length; i++) {
     const row = readGearField(rows, i);
@@ -111,12 +111,12 @@ function readTransmogSkins(view, withPrices) {
   return [...byId.values()].filter(Boolean);
 }
 
-export function readTransmogProgress(view) {
-  return readTransmogSkins(view, false);
+export function readTransmogProgress(view, seen) {
+  return readTransmogSkins(view, false, seen);
 }
 
-export function readTransmogView(view) {
-  const valid = readTransmogSkins(view, true);
+export function readTransmogView(view, seen) {
+  const valid = readTransmogSkins(view, true, seen);
   const equipped = readGearField(view, 'equipped');
   return {
     skins: valid,
@@ -128,11 +128,14 @@ export function readTransmogView(view) {
 
 // Only complete inventories can identify a missing family or quality.
 // The two rare families in equip.go are part of the ten, not extra slots.
-export function readAffixCodex(codex) {
+export function readAffixCodex(codex, skinSources) {
   const rows = readGearField(codex, 'families');
   const levels = readGearField(codex, 'qualities');
+  // A second pass over a skin array could return different values from getters.
   if (
     rows === levels ||
+    skinSources?.has(rows) ||
+    skinSources?.has(levels) ||
     size(rows, familyTotal) !== familyTotal ||
     size(levels, qualityTotal) !== qualityTotal
   )
@@ -151,7 +154,7 @@ export function readAffixCodex(codex) {
   const families = [];
   for (let i = 0; i < familyTotal; i++) {
     const row = readGearField(rows, i);
-    if (seen.has(row)) return null;
+    if (seen.has(row) || skinSources?.has(row)) return null;
     seen.add(row);
     const stat = readGearField(row, 'stat');
     const amount = readGearField(row, 'count');

@@ -37,7 +37,11 @@ function codexGap(kind, items) {
 }
 
 export function deriveTransmogCodexAdvisor(snapshot) {
-  const skins = readTransmogProgress(readGearField(snapshot, 'view'));
+  const skinSources = new Set();
+  const skins = readTransmogProgress(
+    readGearField(snapshot, 'view'),
+    skinSources,
+  );
   if (!skins.length) return null;
 
   const pending = Object.create(null);
@@ -53,7 +57,7 @@ export function deriveTransmogCodexAdvisor(snapshot) {
       });
   }
 
-  const codex = readAffixCodex(readGearField(snapshot, 'codex'));
+  const codex = readAffixCodex(readGearField(snapshot, 'codex'), skinSources);
   const gaps = { affixes: [], qualities: [], gear: [] };
   let collection = null;
   if (codex) {
