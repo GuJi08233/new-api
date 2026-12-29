@@ -69,3 +69,14 @@ func TestCodexHubViewKeepsAllDimensionsForStorehouse(t *testing.T) {
 	assert.Equal(t, 0, view.Dimensions[7].Collected)
 	assert.Equal(t, MaxSectManuals, view.Dimensions[7].Total)
 }
+
+func TestWorldCodexHidesLockedAndDuplicateManuals(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Manuals = []*SectManual{{School: ManualSchoolSword, Level: 5}, {School: ManualSchoolSword, Level: 5}, {School: "bad", Level: 1}}
+	h := &Hero{}
+	assert.Zero(t, h.CodexHubView(s, 10).Dimensions[7].Collected)
+	s.Buildings[BuildingHall] = ManualMinHall
+	assert.Equal(t, 1, h.CodexHubView(s, 10).Dimensions[7].Collected)
+	assert.Equal(t, 5, s.ManualTotalLevel())
+	assert.Equal(t, 20, s.ManualBonuses().CombatPct)
+}

@@ -193,3 +193,10 @@ func TestMeritSteleCapacityAfterOfflineProduction(t *testing.T) {
 	assert.Contains(t, evs, Ev{K: "res", S: "herb", N: 10})
 	assert.NotContains(t, evs, Ev{K: "res", S: "stone", N: 1})
 }
+
+func TestWorldMeritSkipsMissingDisciple(t *testing.T) {
+	s := NewSect(1, 10)
+	before := s.MeritSteleView(10)
+	s.Disciples = append(s.Disciples, nil)
+	assert.Equal(t, before, s.MeritSteleView(10))
+}

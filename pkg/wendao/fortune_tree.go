@@ -64,6 +64,9 @@ func (h *Hero) FortuneTreeView(now int64) *FortuneTreeView {
 }
 
 func (h *Hero) checkFortuneTree(a HeroAction, now int64) error {
+	if !h.validCultivation() {
+		return ErrUnavailable
+	}
 	if strings.TrimSpace(a.RequestId) == "" || len(a.RequestId) > RequestIdMaxLen || a.Count < 0 || a.Count > 1 {
 		return ErrAction
 	}

@@ -50,7 +50,7 @@ func (h *Hero) DivinationView(s *Sect, day string) *DivinationView {
 	if d != nil && d.Day > day {
 		return v
 	}
-	if d == nil || d.Day < day || d.Lot == 0 {
+	if d == nil || d.Day < day {
 		v.CanDraw = true
 		v.Gift = &DivinationGift{
 			Stone:   stockGain(s.Res.Stone, 30*scale),

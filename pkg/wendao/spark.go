@@ -1,6 +1,9 @@
 package wendao
 
-import "strconv"
+import (
+	"math"
+	"strconv"
+)
 
 const (
 	sparkDailyLimit = 6
@@ -45,7 +48,7 @@ func (h *Hero) sparkView(now int64, day string) *SparkView {
 	if p == nil {
 		return nil
 	}
-	used := s.UsedToday
+	used := max(s.UsedToday, 0)
 	if s.Day != day || used == 0 {
 		used = 1 // 跨零点仍可领满 30 分钟，领取时占用新日第一份。
 	}
@@ -57,7 +60,7 @@ func (h *Hero) advanceSpark(now int64) {
 		h.Spark = &SparkState{Day: h.Day}
 	}
 	s := h.Spark
-	if s.Day != h.Day {
+	if s.Day != h.Day || s.Seq == math.MaxUint64 || now > math.MaxInt64-sparkLifetime {
 		return
 	}
 	if s.Pending != nil {
@@ -66,6 +69,7 @@ func (h *Hero) advanceSpark(now int64) {
 		}
 		s.Pending = nil
 	}
+	s.UsedToday = max(0, s.UsedToday)
 	if s.UsedToday >= sparkDailyLimit {
 		return
 	}
@@ -109,7 +113,10 @@ func (h *Hero) claimSpark(s *Sect, choice int) []Ev {
 			reward.Stone = stone / 2
 		}
 	}
-	s.gain(Cost{Stone: reward.Stone, Herb: reward.Herb, Ore: reward.Ore})
+	gain := Cost{Stone: reward.Stone, Herb: reward.Herb, Ore: reward.Ore}.cappedByStock(s.Res)
+	reward.Stone, reward.Herb, reward.Ore = gain.Stone, gain.Herb, gain.Ore
+	s.gain(gain)
+	reward.Essence = stockGain(h.Essence, reward.Essence)
 	h.Essence += reward.Essence
 	h.Spark.UsedToday = max(1, h.Spark.UsedToday)
 	h.Spark.Pending = nil

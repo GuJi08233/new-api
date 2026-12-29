@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"maps"
 	"math"
 	"slices"
 )
@@ -49,12 +50,12 @@ type OfficerSlotView struct {
 
 // OfficerPostRule 描述一个执事位的增益区间，供 sectInfo 下发给前端展示规则。
 type OfficerPostRule struct {
-	Post          string `json:"post"`
-	MinRealm      int    `json:"min_realm"`
-	PrimaryMin    int    `json:"primary_min"`
-	PrimaryMax    int    `json:"primary_max"`
-	SecondaryMin  int    `json:"secondary_min,omitempty"`
-	SecondaryMax  int    `json:"secondary_max,omitempty"`
+	Post         string `json:"post"`
+	MinRealm     int    `json:"min_realm"`
+	PrimaryMin   int    `json:"primary_min"`
+	PrimaryMax   int    `json:"primary_max"`
+	SecondaryMin int    `json:"secondary_min,omitempty"`
+	SecondaryMax int    `json:"secondary_max,omitempty"`
 }
 
 // OfficerRules 是执事堂规则总表。
@@ -248,11 +249,17 @@ func (s *Sect) AppointOfficer(post string, discipleId int, now int64) ([]Ev, err
 	if !s.IsFounded() {
 		return nil, ErrUnavailable
 	}
-	evs := s.Tick(now)
-	more, err := s.appointOfficer(post, discipleId, now)
+	if now < s.Last {
+		return nil, ErrStaleState
+	}
+	next := *s
+	next.Officers = maps.Clone(s.Officers)
+	more, err := next.appointOfficer(post, discipleId, now)
 	if err != nil {
 		return nil, err
 	}
+	evs := s.Tick(now)
+	s.Officers = next.Officers
 	s.record(now, more)
 	return append(evs, more...), nil
 }
@@ -262,11 +269,17 @@ func (s *Sect) VacateOfficer(post string, now int64) ([]Ev, error) {
 	if !s.IsFounded() {
 		return nil, ErrUnavailable
 	}
-	evs := s.Tick(now)
-	more, err := s.vacateOfficer(post)
+	if now < s.Last {
+		return nil, ErrStaleState
+	}
+	next := *s
+	next.Officers = maps.Clone(s.Officers)
+	more, err := next.vacateOfficer(post)
 	if err != nil {
 		return nil, err
 	}
+	evs := s.Tick(now)
+	s.Officers = next.Officers
 	s.record(now, more)
 	return append(evs, more...), nil
 }

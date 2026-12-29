@@ -177,3 +177,14 @@ func TestHaggleBoothPurchase(t *testing.T) {
 		})
 	}
 }
+
+func TestWorldHaggleRejectsDamagedPatience(t *testing.T) {
+	s := NewSect(1, 100)
+	s.RollHaggleBooth(1, 100)
+	slot := 0
+	s.Haggle.Progress[0].Spent = math.MinInt
+	assert.Nil(t, s.haggleBoothView(100))
+	s.Haggle = nil
+	_, err := s.applyHaggle(Action{Type: "haggle_buy", Slot: &slot})
+	assert.Error(t, err)
+}

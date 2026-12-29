@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -130,4 +131,16 @@ func TestDefeatTipsRespectTheBareSign(t *testing.T) {
 	cause, tips = reviewOf(h.reviewDefeat(s, h.Battle, fight, 0))
 	assert.Equal(t, CauseClose, cause)
 	assert.Equal(t, []Ev{tip("cultivate", heroLayerHP), tip("spring", springHP)}, tips)
+}
+
+func TestWorldDefeatReviewHealthAndMissingFoes(t *testing.T) {
+	h := &Hero{Layer: 1}
+	f := &doufa.Fight{Tick: 30 * doufa.FPS, Foes: []*doufa.Foe{{HP: math.MaxInt, MaxHP: math.MaxInt}}}
+	s := NewSect(7, 0)
+	evs := h.reviewDefeat(s, &HeroBattle{}, f, 0)
+	assert.Equal(t, CauseSlow, evs[0].S)
+	f.Foes = append(f.Foes, nil)
+	h.Beasts = []*Beast{nil}
+	evs = h.reviewDefeat(s, &HeroBattle{}, f, 0)
+	assert.Equal(t, CauseSlow, evs[0].S)
 }

@@ -1,6 +1,8 @@
 package wendao
 
 import (
+	"math"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -65,4 +67,45 @@ func TestWeeklyDigestClampsAndOmitsPrivateProgress(t *testing.T) {
 	assert.Less(t, len(body), 2048)
 	assert.NotContains(t, string(body), "game_coin")
 	assert.NotContains(t, string(body), "rift")
+}
+
+func TestWorldDigestWeekRolloverAndBoundedVerdict(t *testing.T) {
+	h := &Hero{Layer: math.MaxInt, Stats: HeroStats{Breakthroughs: math.MaxInt}, Path: &Path{Sect: "secret"}, Tower: &StarTower{Week: "2026-W53", Floor: 4, BestFloor: 8}}
+	s := NewSect(1, 0)
+	s.Manuals = []*SectManual{nil}
+	sv := &Save{Hero: h, Sect: s}
+	name := strings.Repeat("云", AllianceNameMaxRunes)
+	a := WeeklyDigestAlliance{Name: name, Week: "2026-W53", WeekDamage: 7}
+	for _, tc := range []struct {
+		day, week string
+		floor     int
+		damage    int64
+	}{
+		{"2026-12-27", "2026-W52", 0, 0}, {"2026-12-28", "2026-W53", 4, 7}, {"2027-01-03", "2026-W53", 4, 7}, {"2027-01-04", "2027-W01", 0, 0},
+	} {
+		week, _ := WeekOf(tc.day)
+		require.Equal(t, tc.week, week)
+		d := WeeklyDigestFromSave(sv, tc.day, week, 0, a)
+		assert.Equal(t, tc.floor, d.TowerWeek)
+		assert.Equal(t, tc.damage, d.AllianceWeekDamage)
+		assert.Equal(t, name, d.AllianceName)
+		assert.Equal(t, MaxLayer, d.Layer)
+		assert.Empty(t, d.SectName)
+		assert.Zero(t, d.Manuals)
+		assert.Equal(t, "breakthrough", d.Verdict)
+	}
+	h.Layer = 1
+	assert.Equal(t, "breakthrough", WeeklyDigestFromSave(sv, "2027-01-04", "2027-W01", 0, a).Verdict)
+	h.BeastOut = 1
+	h.Beasts = []*Beast{nil}
+	assert.Equal(t, "breakthrough", WeeklyDigestFromSave(sv, "2027-01-04", "2027-W01", 0, a).Verdict)
+}
+
+func TestWorldNoWeekOrLockedManualsOnOldSave(t *testing.T) {
+	sv := &Save{Hero: &Hero{Tower: &StarTower{Week: "2026-W53", Floor: 12}}, Sect: NewSect(1, 0)}
+	sv.Sect.Manuals = []*SectManual{{Id: 1, School: ManualSchoolSpirit, Level: 2}}
+	assert.Zero(t, DaoCardRankFromSave(sv, "").TowerWeekFloor)
+	digest := WeeklyDigestFromSave(sv, "", "", 0, WeeklyDigestAlliance{})
+	assert.Zero(t, digest.Manuals)
+	assert.Zero(t, digest.TowerWeek)
 }

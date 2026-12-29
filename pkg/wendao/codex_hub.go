@@ -117,11 +117,7 @@ func (h *Hero) CodexHubView(s *Sect, now int64) CodexHubView {
 				gardenCollected++
 			}
 		}
-		for _, manual := range s.Manuals {
-			if manual != nil && manual.Level > 0 {
-				manuals++
-			}
-		}
+		manuals = s.ManualCount()
 	}
 	progress = append(progress,
 		codexHubProgress{key: "garden_almanac", collected: gardenCollected, total: len(Crops), target: codexHubTargets[6]},

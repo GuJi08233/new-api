@@ -36,6 +36,9 @@ func (s *Sect) MeritSteleView(now int64) *MeritSteleView {
 		points.Buildings += 10 * min(max(s.Buildings[key], 0), MaxBuildingLevel)
 	}
 	for _, d := range s.Disciples {
+		if d == nil {
+			continue
+		}
 		talent := min(max(d.Talent, 0), len(talentMult)-1)
 		realm := min(max(d.Realm, 0), MaxRealm)
 		points.Disciples += 10
@@ -45,11 +48,7 @@ func (s *Sect) MeritSteleView(now int64) *MeritSteleView {
 	for _, crop := range Crops {
 		points.Harvests += min(s.gardenAlmanacCount(crop.Key), 200-points.Harvests)
 	}
-	for _, m := range s.Manuals[:min(s.ManualCount(), MaxSectManuals)] {
-		if m != nil {
-			points.Manuals += 10 * min(max(m.Level, 0), MaxManualLevel)
-		}
-	}
+	points.Manuals = 10 * s.ManualTotalLevel()
 	score := points.Buildings + points.Disciples + points.Grades + points.Harvests + points.Manuals
 	tier := 0
 	for tier+1 < len(meritThresholds) && score >= meritThresholds[tier+1] {
@@ -80,10 +79,9 @@ func (s *Sect) claimMeritStipend(expectedDay string, now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	// 先拒绝旧页面，再结算离线产出并按剩余容量发放。当天升降阶都不会改写回执。
-	evs := s.Tick(now)
-	gain := v.Preview.cappedByStock(s.Res)
-	if gain == (Cost{}) {
-		return nil, ErrUnavailable
+	evs, gain, err := s.tickForReward(now, v.Preview, false)
+	if err != nil {
+		return nil, err
 	}
 	s.MeritDay, s.MeritGain = v.Day, &gain
 	return append(evs, s.gain(gain)...), nil

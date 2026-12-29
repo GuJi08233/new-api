@@ -56,7 +56,7 @@ func WeeklyDigestFromSave(save *Save, day, week string, now int64, alliance Week
 		CodexTotal:           DaoCardCodexTotal,
 		RoadMaxPoints:        RoadMaxPoints,
 		ActivityMax:          100,
-		AllianceName:         daoCardID(alliance.Name, AllianceNameMaxRunes),
+		AllianceName:         publicAllianceName(alliance.Name),
 		AllianceLevel:        max(alliance.Level, 0),
 		AllianceContribution: max(alliance.Contribution, 0),
 		AllianceWeekDamage:   max(alliance.WeekDamage, 0),
@@ -69,8 +69,8 @@ func WeeklyDigestFromSave(save *Save, day, week string, now int64, alliance Week
 	if save.Hero != nil {
 		h := save.Hero
 		digest.Realm = min(max(h.Realm, 0), MaxRealm)
-		digest.Layer = max(h.Layer, 0)
-		digest.Title = h.DaoTitleViews(save.Sect).displayed(h.Title)
+		digest.Layer = min(max(h.Layer, 0), MaxLayer)
+		digest.Title = h.publicTitle(save.Sect)
 		if h.Tribulation != nil {
 			for _, trial := range h.Tribulation.Trials {
 				if trial.Seal != nil {
@@ -79,31 +79,51 @@ func WeeklyDigestFromSave(save *Save, day, week string, now int64, alliance Week
 			}
 		}
 		digest.Seals = min(digest.Seals, tribulationRealms)
-		digest.TowerWeek = max(h.TowerWeekFloor(week), 0)
+		if week != "" {
+			digest.TowerWeek = max(h.TowerWeekFloor(week), 0)
+		}
 		digest.TowerBest = max(h.TowerBestFloor(), 0)
 		digest.CodexDone = min(max(AchieveView(save).Done, 0), DaoCardCodexTotal)
 		road := h.RoadView(RoadMonth(day))
 		digest.RoadPoints = min(max(road.Points, 0), RoadMaxPoints)
 		digest.RoadTier = min(max(road.Tier, 0), RoadTiers)
 		if save.Sect != nil {
-			activity := h.activityChestsView(save.Sect, day)
+			snapshot := *h
+			snapshot.Beasts = make([]*Beast, 0, len(h.Beasts))
+			for _, b := range h.Beasts {
+				if b != nil {
+					snapshot.Beasts = append(snapshot.Beasts, b)
+				}
+			}
+			activity := snapshot.activityChestsView(save.Sect, day)
 			digest.Activity = min(max(activity.Points, 0), activity.MaxPoints)
 			digest.ActivityMax = max(activity.MaxPoints, 100)
 		}
 		digest.SpiritTreeLevel = min(max(h.SpiritTreeView(now, day).Level, 0), 10)
 		if h.Path != nil {
-			digest.SectName = daoCardID(h.Path.Sect, 32)
+			if sect, ok := NpcSectOf(h.Path.Sect); ok {
+				digest.SectName = sect.Id
+			}
 		}
 	}
 	if save.Sect != nil {
-		digest.SectHall = max(save.Sect.Buildings[BuildingHall], 0)
+		digest.SectHall = min(max(save.Sect.Buildings[BuildingHall], 0), MaxBuildingLevel)
 		for _, disciple := range save.Sect.Disciples {
 			if disciple != nil {
 				digest.SectDisciples++
 			}
 		}
 		digest.ExpeditionClears = max(save.Sect.ExpeditionClears, 0)
-		digest.Manuals = min(max(len(save.Sect.Manuals), 0), MaxSectManuals)
+		if save.Sect.manualsUnlocked() {
+			for _, m := range save.Sect.Manuals {
+				if m != nil {
+					digest.Manuals++
+				}
+				if digest.Manuals == MaxSectManuals {
+					break
+				}
+			}
+		}
 	}
 	digest.Verdict = weeklyDigestVerdict(save, digest)
 	return digest
@@ -115,17 +135,15 @@ func weeklyDigestVerdict(save *Save, digest WeeklyDigest) string {
 	}
 	h := save.Hero
 	beastScore := 0
-	if h.BeastOut > 0 {
-		if beast := h.beast(h.BeastOut); beast != nil && beast.Hatch == 0 {
-			beastScore = max(beast.Stage, 0)*15 + max(beast.Awaken, 0)*3
-		}
+	if beast := h.hatchedBeast(h.BeastOut); beast != nil {
+		beastScore = min(max(beast.Stage, 0), len(beastStages)-1)*15 + min(max(beast.Awaken, 0), MaxBeastAwaken)*3
 	}
-	scores := [5]int{
-		max(h.Stats.Breakthroughs, 0)*100 + digest.Realm*10 + digest.Layer,
-		digest.TowerWeek*4 + digest.TowerBest,
-		digest.SectHall*2 + digest.SectDisciples + digest.ExpeditionClears*8 + digest.Manuals*5,
-		beastScore,
-		max(digest.RoadTier, 0) + digest.Activity/20,
+	scores := [5]float64{
+		float64(max(h.Stats.Breakthroughs, 0))*100 + float64(digest.Realm*10+digest.Layer),
+		float64(digest.TowerWeek)*4 + float64(digest.TowerBest),
+		float64(digest.SectHall*2+digest.SectDisciples+digest.Manuals*5) + float64(digest.ExpeditionClears)*8,
+		float64(beastScore),
+		float64(max(digest.RoadTier, 0) + digest.Activity/20),
 	}
 	best := 4
 	for i := 0; i < len(scores); i++ {

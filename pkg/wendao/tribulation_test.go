@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -245,4 +246,28 @@ func TestTribulationBreakthroughAndSixSeals(t *testing.T) {
 	assert.Equal(t, 300, setup.Mods.Damage)
 	_, err = doufa.New(1, setup)
 	require.NoError(t, err)
+}
+
+func TestWorldTribulationInvalidStateAndFullRewardAreAtomic(t *testing.T) {
+	for _, tc := range []struct {
+		step, strike, temper, essence int
+		opt                           string
+	}{
+		{math.MaxInt, 0, 0, 0, ""}, {3, 3, math.MaxInt, 0, "steady"}, {3, 3, 2, math.MaxInt, "steady"},
+	} {
+		h := &Hero{Realm: 1, Essence: tc.essence, Tribulation: &TribulationState{}}
+		s := NewSect(1, 0)
+		trial := TribulationTrial{Step: tc.step, Strike: tc.strike, Temper: tc.temper}
+		h.Tribulation.Trials[0] = trial
+		a := tribulationAction(1, tc.step, tc.opt)
+		a.Item = PillHeal
+		stock, pills, rng := s.Res, s.Pills[PillHeal], s.Rng
+		_, err := h.applyTribulation(s, a, 100)
+		assert.Error(t, err)
+		assert.Equal(t, trial, h.Tribulation.Trials[0])
+		assert.Equal(t, tc.essence, h.Essence)
+		assert.Equal(t, stock, s.Res)
+		assert.Equal(t, pills, s.Pills[PillHeal])
+		assert.Equal(t, rng, s.Rng)
+	}
 }

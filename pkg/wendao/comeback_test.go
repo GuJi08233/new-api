@@ -227,3 +227,12 @@ func TestResumeOldSaveFallbackAndBottleneck(t *testing.T) {
 	assert.Nil(t, empty.Back, "a player without idle progress has no income to summarize")
 	assert.Equal(t, int64(100000), empty.Seen)
 }
+
+func TestWorldResumeDoesNotPartiallySettleBackdatedSave(t *testing.T) {
+	sv := looseSave(t)
+	sv.Seen, sv.Hero.Last = 1000, 4000
+	sv.Resume(3000)
+	assert.Equal(t, int64(1000), sv.Sect.Last)
+	assert.Equal(t, int64(1000), sv.Seen)
+	assert.Nil(t, sv.Back)
+}

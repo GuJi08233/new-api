@@ -1,7 +1,9 @@
 package wendao
 
 import (
+	"math"
 	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
@@ -128,10 +130,23 @@ type PathView struct {
 func (sv *Save) PathView(day string) PathView {
 	v := PathView{Identity: sv.Identity()}
 	if sv.Hero != nil {
-		v.Path, v.Realm = sv.Hero.Path, sv.Hero.Realm
+		v.Realm = sv.Hero.Realm
+		if sv.Hero.Path != nil {
+			p := *sv.Hero.Path
+			v.Path = &p
+		}
 	}
-	v.StipendReady = v.Identity == "disciple" && v.Path.Stipend != day
+	v.StipendReady = v.Identity == "disciple" && v.Path.stipendReady(day)
 	return v
+}
+
+func (p *Path) stipendReady(day string) bool {
+	if p == nil || p.Stipend >= day || p.Rank < RankOuter || p.Rank > RankElder {
+		return false
+	}
+	_, ok := NpcSectOf(p.Sect)
+	_, err := time.Parse(time.DateOnly, day)
+	return ok && err == nil
 }
 
 // NpcSectOf 按标识找宗门。
@@ -182,11 +197,11 @@ func (sv *Save) JoinSect(id string, now int64) error {
 	if _, ok := NpcSectOf(id); !ok {
 		return ErrAction
 	}
-	if sv.Identity() != "loose" {
+	if sv.Identity() != "loose" || now < sv.Seen {
 		return ErrUnavailable
 	}
 	h := sv.Hero
-	if h.Path != nil && h.Path.Left > 0 && now-h.Path.Left < PathRejoinWait {
+	if h.Path != nil && h.Path.Left > 0 && (now < h.Path.Left || now-h.Path.Left < PathRejoinWait) {
 		return ErrUnavailable
 	}
 	left := int64(0)
@@ -205,6 +220,11 @@ func (sv *Save) LeaveSect(now int64) error {
 	if sv.Identity() != "disciple" || sv.Duels.hasActive(DuelTask) {
 		return ErrUnavailable
 	}
+	joined := sv.Hero.Path.Joined
+	// 旧版入门试炼可能使用早于储物处建档时间的独立时钟，沿用其入门时刻作下界。
+	if now < max(sv.Seen, joined) || ((joined == 0 || joined >= sv.Sect.Created) && sv.ActivityClockAhead(now)) {
+		return ErrUnavailable
+	}
 	sv.TickHero(now)
 	sv.Hero.Path = &Path{Left: now}
 	sv.refreshDailyEligibility()
@@ -219,6 +239,12 @@ func (sv *Save) FoundSect(now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	s := sv.Sect
+	if now < max(s.Last, sv.Hero.Last) || now > math.MaxInt64-30*60 {
+		return nil, ErrUnavailable
+	}
+	if !s.afford(Cost{Stone: FoundCost}) {
+		return nil, ErrCost
+	}
 	s.Tick(now)
 	if err := s.pay(Cost{Stone: FoundCost}); err != nil {
 		return nil, err
@@ -247,8 +273,11 @@ func (sv *Save) ClaimStipend(day string) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	p := sv.Hero.Path
-	if p.Stipend == day {
+	if !p.stipendReady(day) {
 		return nil, ErrUnavailable
+	}
+	if reward := RankStipend[p.Rank]; reward.cappedByStock(sv.Sect.Res) != reward {
+		return nil, ErrItemLimit
 	}
 	p.Stipend = day
 	return append([]Ev{{K: "path_stipend", N: p.Rank}}, sv.Sect.gain(RankStipend[p.Rank])...), nil
@@ -262,6 +291,10 @@ func (sv *Save) Donate(c Cost) ([]Ev, error) {
 	merit := c.Stone/DonateRate.Stone + c.Herb/DonateRate.Herb + c.Ore/DonateRate.Ore
 	if merit <= 0 {
 		return nil, ErrAction
+	}
+	p := sv.Hero.Path
+	if p.Merit < 0 || p.Earned < 0 || stockGain(p.Merit, merit) != merit || stockGain(p.Earned, merit) != merit {
+		return nil, ErrItemLimit
 	}
 	spent := Cost{Stone: c.Stone / DonateRate.Stone * DonateRate.Stone, Herb: c.Herb / DonateRate.Herb * DonateRate.Herb,
 		Ore: c.Ore / DonateRate.Ore * DonateRate.Ore}
@@ -277,9 +310,13 @@ func (sv *Save) GrantMerit(n int) []Ev {
 		return nil
 	}
 	p := sv.Hero.Path
-	p.Merit += n
-	p.Earned += n
-	evs := []Ev{{K: "path_merit", N: n}}
+	gain := stockGain(p.Merit, n)
+	p.Merit += gain
+	p.Earned += stockGain(p.Earned, n)
+	var evs []Ev
+	if gain > 0 {
+		evs = append(evs, Ev{K: "path_merit", N: gain})
+	}
 	return append(evs, sv.promote()...)
 }
 
@@ -287,7 +324,7 @@ func (sv *Save) GrantMerit(n int) []Ev {
 func (sv *Save) promote() []Ev {
 	p := sv.Hero.Path
 	var evs []Ev
-	for p.Rank+1 < len(RankMerit) && p.Earned >= RankMerit[p.Rank+1] && sv.Hero.Realm >= RankRealm[p.Rank+1] {
+	for p.Rank >= RankOuter && p.Rank < RankElder && p.Earned >= RankMerit[p.Rank+1] && sv.Hero.Realm >= RankRealm[p.Rank+1] {
 		p.Rank++
 		evs = append(evs, Ev{K: "path_rank", N: p.Rank})
 	}
@@ -300,7 +337,10 @@ func (sv *Save) Exchange(id string) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	p := sv.Hero.Path
-	sect, _ := NpcSectOf(p.Sect)
+	sect, ok := NpcSectOf(p.Sect)
+	if !ok || p.Rank < RankOuter || p.Rank > RankElder {
+		return nil, ErrUnavailable
+	}
 	for _, g := range sect.Goods {
 		if g.Id != id {
 			continue
@@ -314,8 +354,14 @@ func (sv *Save) Exchange(id string) ([]Ev, error) {
 		s := sv.Sect
 		switch {
 		case len(id) > 5 && id[:5] == "pill_":
+			if s.Pills == nil || stockGain(s.Pills[id[5:]], 1) == 0 {
+				return nil, ErrItemLimit
+			}
 			s.Pills[id[5:]]++
 		case len(id) > 5 && id[:5] == "rare_":
+			if s.Rare == nil || stockGain(s.Rare[id[5:]], 1) == 0 {
+				return nil, ErrItemLimit
+			}
 			s.Rare[id[5:]]++
 		case strings.HasPrefix(id, goodsArm) || strings.HasPrefix(id, goodsSkill):
 			if err := sv.Hero.unlockArm(id); err != nil {

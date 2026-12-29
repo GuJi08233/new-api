@@ -85,12 +85,18 @@ func (sv *Save) discoverTravelCurio(t *Travel) {
 }
 
 func (h *Hero) canClaimTravelAtlas(region int) bool {
+	if region < 0 || region >= len(Regions) || !h.validCultivation() {
+		return false
+	}
 	mask := h.AtlasMask >> (4 * region)
 	return mask&atlasCurios == atlasCurios && mask&atlasSeal == 0 && h.TravelReached(region)
 }
 
 // 半小时基础修行奖励，灵气直接计入修为。预览与领印共用容量限制。
 func (h *Hero) travelAtlasReward(s *Sect, region int) (exp float64, stone int) {
+	if !h.validCultivation() {
+		return 0, 0
+	}
 	exp = min(h.expCapacity(), heroExpPerHour*float64(int(1)<<region)/2)
 	stone = stockGain(s.Res.Stone, 60*(region+1))
 	return exp, stone

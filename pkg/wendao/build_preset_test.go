@@ -160,3 +160,19 @@ func TestBuildPresetOldSaveCompatibility(t *testing.T) {
 	assert.NotNil(t, view.BuildPresets)
 	assert.Empty(t, view.BuildPresets)
 }
+
+func TestWorldPresetMissingBeastsAndOutOfRangeSlots(t *testing.T) {
+	h, err := NewHero(dungeon.ClassMage, 0)
+	require.NoError(t, err)
+	h.Presets = make([]*DeckPreset, MaxPresets+1)
+	h.Presets[MaxPresets] = &DeckPreset{Deck: h.Deck}
+	assert.Error(t, h.loadPreset(MaxPresets))
+	assert.Error(t, h.deletePreset(MaxPresets))
+	h.BeastOut = 3
+	h.Beasts = []*Beast{nil, {Id: 3, Kind: BeastFox, Level: 1}}
+	require.NoError(t, h.saveBuildPreset(0, "plan"))
+	h.BeastOut = 0
+	_, err = h.applyBuildPreset(0)
+	require.NoError(t, err)
+	assert.Equal(t, 3, h.BeastOut)
+}

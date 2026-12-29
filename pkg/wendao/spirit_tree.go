@@ -1,5 +1,7 @@
 package wendao
 
+import "math"
+
 const (
 	treeMaxCharges = 12
 	treeRecharge   = 30 * 60
@@ -85,12 +87,14 @@ func (state *SpiritTreeState) normalize(last int64) {
 	if *state == (SpiritTreeState{}) {
 		state.Charges = treeMaxCharges
 	}
+	state.TotalShakes = max(0, state.TotalShakes)
+	state.Today = max(0, state.Today)
 	state.Pity = min(max(state.Pity, 0), treePityLimit-1)
 	state.Charges = min(max(state.Charges, 0), treeMaxCharges)
 	if state.Charges == treeMaxCharges {
 		state.NextChargeAt = 0
 	} else if state.NextChargeAt <= 0 {
-		state.NextChargeAt = last + treeRecharge
+		state.NextChargeAt = min(max(last, 0), math.MaxInt64-treeRecharge) + treeRecharge
 	}
 }
 
@@ -110,7 +114,8 @@ func (h *Hero) SpiritTreeView(now int64, day string) SpiritTreeView {
 		if state.Charges == treeMaxCharges {
 			state.NextChargeAt = 0
 		} else {
-			state.NextChargeAt += gained * treeRecharge
+			delta := gained * treeRecharge
+			state.NextChargeAt = min(state.NextChargeAt, math.MaxInt64-delta) + delta
 		}
 	}
 	level := 1
@@ -137,6 +142,9 @@ func (h *Hero) shakeSpiritTree(s *Sect, a HeroAction, now int64, day string) ([]
 	if count != 1 && count != 5 {
 		return nil, ErrAction
 	}
+	if now < max(h.Last, s.Last) || now > math.MaxInt64-treeRecharge {
+		return nil, ErrStaleState
+	}
 	v := h.SpiritTreeView(now, day)
 	if a.ExpectedLevel != nil && *a.ExpectedLevel != v.Level {
 		return nil, ErrStaleState
@@ -161,16 +169,29 @@ func (h *Hero) shakeSpiritTree(s *Sect, a HeroAction, now int64, day string) ([]
 			reward.Resources = Cost{Stone: 65, Herb: 30, Ore: 20}
 			reward.Essence = 5
 			if v.Pool.GearPct > 0 && s.Rng.Chance(v.Pool.GearPct) {
-				drop := h.RollGuaranteedGearDrop(s, h.Realm, v.Pool.MinQuality)[0]
+				// 行囊或编号已满时沿用原掉落掷点和熔炼规则，在空库存副本中计算折算量。
+				recipient := h
+				if !h.canStoreGear() {
+					recipient = &Hero{GearBag: make([]*Gear, MaxGearBag)}
+				}
+				drop := recipient.RollGuaranteedGearDrop(s, h.Realm, v.Pool.MinQuality)[0]
 				reward.GearSlot, reward.Quality = drop.S, drop.V
 				if drop.K == "hero_gear_overflow" {
-					reward.Overflow = drop.N
+					reward.Overflow = stockGain(h.Essence, drop.N)
+					h.Essence += reward.Overflow
 				} else {
 					reward.GearID = drop.N
 				}
 			} else {
 				reward.Rare = v.Pool.Rare[s.Rng.Intn(len(v.Pool.Rare))]
-				s.Rare[reward.Rare]++
+				if s.Rare == nil {
+					s.Rare = map[string]int{}
+				}
+				if stockGain(s.Rare[reward.Rare], 1) > 0 {
+					s.Rare[reward.Rare]++
+				} else {
+					reward.Rare = ""
+				}
 			}
 		case roll < v.Pool.GoldPct+v.Pool.SpiritPct:
 			grade = "spirit"
@@ -188,15 +209,21 @@ func (h *Hero) shakeSpiritTree(s *Sect, a HeroAction, now int64, day string) ([]
 				reward.Resources.Ore = s.Rng.Range(4, 7)
 			}
 		}
-		reward.Resources = reward.Resources.scale(float64(v.Pool.YieldPct) / 100)
+		reward.Resources = reward.Resources.scale(float64(v.Pool.YieldPct) / 100).cappedByStock(s.Res)
 		s.gain(reward.Resources)
-		reward.Essence = reward.Essence * v.Pool.YieldPct / 100
+		reward.Essence = stockGain(h.Essence, reward.Essence*v.Pool.YieldPct/100)
 		h.Essence += reward.Essence
-		v.TotalShakes++
-		v.Today++
+		v.TotalShakes += stockGain(v.TotalShakes, 1)
+		v.Today += stockGain(v.Today, 1)
 		if v.Today == 5 {
-			reward.RoadPoints = 10
-			h.AddRoadPoints(day, reward.RoadPoints)
+			month := RoadMonth(day)
+			if month != "" && (h.Road == nil || h.Road.Month <= month) {
+				reward.RoadPoints = 10
+				if h.Road != nil && h.Road.Month == month {
+					reward.RoadPoints = stockGain(h.Road.Points, 10)
+				}
+				h.AddRoadPoints(day, reward.RoadPoints)
+			}
 		}
 		// 升级后的概率与倍率从下一摇生效，五连与逐次单摇完全一致。
 		if v.Level < v.MaxLevel && v.TotalShakes == treeThresholds[v.Level] {

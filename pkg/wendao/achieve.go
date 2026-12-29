@@ -1,9 +1,11 @@
 package wendao
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
+	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
 // 仙途图鉴与称号：跨历练、洞府、世界、宗门、秘境五大板块的 50 项服务端核验里程碑。
@@ -247,7 +249,7 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 1
 			}
 			for _, g := range sv.Hero.GearBag {
-				if g != nil && g.Quality >= 3 {
+				if g != nil && g.Quality >= 3 && g.Quality < EquipQualities {
 					return 1, 1
 				}
 			}
@@ -264,7 +266,7 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 1
 			}
 			for _, g := range sv.Hero.GearBag {
-				if g != nil && g.Quality >= 4 {
+				if g != nil && g.Quality >= 4 && g.Quality < EquipQualities {
 					return 1, 1
 				}
 			}
@@ -280,7 +282,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 4
 			}
-			summary := sv.Hero.EquipSummary()
+			summary, _ := sv.Hero.previewEquipment()
 			if slices.ContainsFunc(summary.Sets, func(s EquipSetBonus) bool { return s.Pieces == 4 }) {
 				return 4, 4
 			}
@@ -309,14 +311,12 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero.Golden > 0 {
 				return 5, 5
 			}
-			for _, grades := range sv.Hero.Elixirs {
-				if grades[GradeHigh] > 0 {
+			total := 0
+			for _, recipe := range ElixirRecipes {
+				if sv.Hero.Elixirs[recipe.Id][GradeHigh] > 0 {
 					return 5, 5
 				}
-			}
-			total := 0
-			for _, n := range sv.Hero.Mastery {
-				total += n
+				total += min(max(sv.Hero.Mastery[recipe.Id], 0), masteryMax)
 			}
 			return min(total, 5), 5
 		},
@@ -331,7 +331,7 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 1
 			}
 			for _, b := range sv.Hero.Beasts {
-				if b != nil && b.Stage >= 1 {
+				if b != nil && b.Hatch == 0 && containsBeastKind(b.Kind) && b.Stage >= 1 && b.Stage < len(beastStages) {
 					return 1, 1
 				}
 			}
@@ -349,7 +349,7 @@ var achieveSpecs = []AchieveSpec{
 			}
 			best := 0
 			for _, g := range sv.Hero.GearBag {
-				if g != nil && g.Enhance > best {
+				if g != nil && g.Enhance <= MaxGearEnhance && g.Enhance > best {
 					best = g.Enhance
 				}
 			}
@@ -390,7 +390,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 3
 			}
-			return min(len(sv.Hero.BeastDex), 3), 3
+			return min(len(sv.Hero.BeastDexView()), 3), 3
 		},
 	},
 	{
@@ -403,7 +403,7 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Hero == nil {
 				return 0, 6
 			}
-			return min(len(sv.Hero.BeastDex), 6), 6
+			return min(len(sv.Hero.BeastDexView()), 6), 6
 		},
 	},
 	{
@@ -536,11 +536,19 @@ var achieveSpecs = []AchieveSpec{
 				return 0, 2
 			}
 			if len(sv.Hero.Relics) >= 6 {
-				return 2, 2
+				collected := 0
+				for _, id := range dungeon.Relics() {
+					if slices.Contains(sv.Hero.Relics, id) {
+						collected++
+					}
+				}
+				if collected >= 6 {
+					return 2, 2
+				}
 			}
 			unlocked := 0
 			if sv.Hero.Arms != nil {
-				unlocked = len(sv.Hero.Arms.Weapons) + len(sv.Hero.Arms.Skills)
+				unlocked = len(sv.Hero.ownedWeapons()) - len(doufa.StartingWeapons(sv.Hero.Class)) + len(sv.Hero.ownedSkills()) - 1
 			}
 			return min(unlocked, 2), 2
 		},
@@ -597,7 +605,14 @@ var achieveSpecs = []AchieveSpec{
 		Id: "s_appoint_officer", Category: AchieveCatSect,
 		Reward: Cost{Stone: 600, Rep: 60},
 		eval: func(sv *Save) (int, int) {
-			return boolInt(sv.Sect != nil && len(sv.Sect.Officers) >= 1), 1
+			if s := sv.Sect; s != nil {
+				for _, post := range OfficerPosts {
+					if id := s.Officers[post]; id > 0 && s.disciple(id) != nil {
+						return 1, 1
+					}
+				}
+			}
+			return 0, 1
 		},
 	},
 	{
@@ -606,7 +621,12 @@ var achieveSpecs = []AchieveSpec{
 		Rare:   map[string]int{RareFruit: 1},
 		Title:  "chronicler",
 		eval: func(sv *Save) (int, int) {
-			return boolInt(sv.Sect != nil && len(sv.Sect.Chronicles) >= 1), 1
+			for _, story := range []string{StoryHerbalCodex, StoryAncientSword, StorySpiritOrphan} {
+				if sv.Sect.chronicleChoice(story) != "" {
+					return 1, 1
+				}
+			}
+			return 0, 1
 		},
 	},
 	{
@@ -629,8 +649,10 @@ var achieveSpecs = []AchieveSpec{
 			if sv.Sect == nil {
 				return 0, 1
 			}
-			if len(sv.Sect.Outposts) >= 1 {
-				return 1, 1
+			for _, o := range sv.Sect.Outposts {
+				if o.Region > 0 && o.Region < len(Regions) {
+					return 1, 1
+				}
 			}
 			for _, d := range sv.Sect.Disciples {
 				if d != nil && d.Generation >= 2 {
@@ -753,6 +775,10 @@ func bestRiftFloors(sv *Save) int {
 func AchieveRulesOf() AchieveRules {
 	specs := make([]AchieveSpec, len(achieveSpecs))
 	copy(specs, achieveSpecs)
+	for i := range specs {
+		specs[i].Pills = maps.Clone(specs[i].Pills)
+		specs[i].Rare = maps.Clone(specs[i].Rare)
+	}
 	return AchieveRules{
 		Categories: slices.Clone(AchieveCategories),
 		Specs:      specs,
@@ -807,8 +833,8 @@ func AchieveView(sv *Save) *AchieveOverview {
 			Progress:  prog,
 			Target:    target,
 			Reward:    spec.Reward,
-			Pills:     spec.Pills,
-			Rare:      spec.Rare,
+			Pills:     maps.Clone(spec.Pills),
+			Rare:      maps.Clone(spec.Rare),
 			Essence:   spec.Essence,
 			Title:     spec.Title,
 		})
@@ -826,15 +852,18 @@ func (sv *Save) claimAchieve(id string, now int64) ([]Ev, error) {
 		return nil, ErrAction
 	}
 	h, s := sv.Hero, sv.Sect
-	if h.Achieves == nil {
-		h.Achieves = map[string]int64{}
-	}
 	if h.Achieves[id] > 0 {
 		return nil, ErrUnavailable
 	}
 	prog, target := spec.eval(sv)
 	if prog < max(target, 1) {
 		return nil, ErrUnavailable
+	}
+	if spec.Reward.cappedByStock(s.Res) != spec.Reward || stockGain(h.Essence, spec.Essence) != spec.Essence || !s.canStoreDrops(spec.Pills, spec.Rare) {
+		return nil, ErrItemLimit
+	}
+	if h.Achieves == nil {
+		h.Achieves = map[string]int64{}
 	}
 	if now <= 0 {
 		now = 1

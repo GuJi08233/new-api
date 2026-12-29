@@ -77,11 +77,34 @@ func hearthFeedback(flame string, target int) *HearthFeedback {
 	return f
 }
 
+func (h *AlchemyHearth) valid(target int) bool {
+	if len(h.Turns) > hearthAttempts {
+		return false
+	}
+	points := 0
+	for i, turn := range h.Turns {
+		feedback := hearthFeedback(turn.Flame, target)
+		if feedback == nil || turn.RequestId == "" {
+			return false
+		}
+		for _, prev := range h.Turns[:i] {
+			if prev.RequestId == turn.RequestId {
+				return false
+			}
+		}
+		points += feedback.Points
+	}
+	return points == h.Resonance
+}
+
 // AlchemyHearthView 读档时只给线索和上次实收，跨日预览不会改写存档。
 func (s *Sect) AlchemyHearthView(userId int, now int64) *AlchemyHearthView {
+	if s == nil || s.Last > now || userId <= 0 {
+		return nil
+	}
 	day, target := hearthForecast(userId, now)
 	h := s.AlchemyHearth
-	if h != nil && h.Day > day {
+	if h != nil && (h.Day > day || (h.Day == day && !h.valid(target))) {
 		// 时钟回退时温养会拒绝旧日期，不给页面虚假的三次机会。
 		return nil
 	}
@@ -125,7 +148,8 @@ func (sv *Save) TuneAlchemyHearth(userId int, a Action, now int64) ([]Ev, error)
 	}
 	day, target := hearthForecast(userId, now)
 	h := s.AlchemyHearth
-	if a.ExpectedDay != day || (h != nil && h.Day > day) {
+	if sv.ActivityClockAhead(now) || (sv.Hero != nil && !sv.Hero.validCultivation()) || a.ExpectedDay != day ||
+		(h != nil && (h.Day > day || (h.Day == day && !h.valid(target)))) {
 		return nil, ErrStaleState
 	}
 	f := hearthFeedback(a.Flame, target)
@@ -147,15 +171,15 @@ func (sv *Save) TuneAlchemyHearth(userId int, a Action, now int64) ([]Ev, error)
 		return nil, ErrUnavailable
 	}
 
-	evs := s.Tick(now)
 	earnedGift := h.Resonance < hearthGoal && h.Resonance+f.Points >= hearthGoal
 	gain := Cost{Herb: f.Herb}
 	if earnedGift {
 		gain.Herb += hearthGift.Herb
 		gain.Stone += hearthGift.Stone
 	}
-	if gain.cappedByStock(s.Res) != gain {
-		return nil, ErrItemLimit
+	evs, _, err := s.tickForReward(now, gain, true)
+	if err != nil {
+		return nil, err
 	}
 	s.AlchemyHearth = h
 	h.Turns = append(h.Turns, HearthTurn{RequestId: a.RequestId, Flame: a.Flame})

@@ -182,3 +182,69 @@ func TestAlchemyHearthRewardCapacity(t *testing.T) {
 	assert.Equal(t, 1.0, v.GiftExp)
 	assert.True(t, h.Bottleneck())
 }
+
+func TestWorldFullAfterProductionIsAtomic(t *testing.T) {
+	const now = int64(1798156800)
+	day, target := hearthForecast(1, now)
+	sector := 0
+	for _, a := range []Action{
+		{Type: "hearth_tune", Flame: Fires[target].Key, RequestId: "heat", ExpectedDay: day},
+		{Type: "tome_milestone_claim", Tier: 1, RequestId: "read"},
+		{Type: "merit_stipend", ExpectedDay: day},
+		{Type: "patrol_bounty", Sector: &sector, Disciple: 1, RequestId: "patrol", ExpectedDay: day},
+	} {
+		t.Run(a.Type, func(t *testing.T) {
+			s := tomeSect(now-3600, 3)
+			s.Res = Cost{Stone: math.MaxInt - 1, Herb: math.MaxInt - 1, Ore: math.MaxInt}
+			s.RecruitAt, s.NextEventAt = now, now
+			before, err := common.Marshal(s)
+			require.NoError(t, err)
+			var events []Ev
+			if a.Type == "hearth_tune" {
+				events, err = (&Save{Sect: s}).TuneAlchemyHearth(1, a, now)
+			} else {
+				events, err = s.Apply(a, now)
+			}
+			require.Error(t, err)
+			assert.Empty(t, events)
+			after, err := common.Marshal(s)
+			require.NoError(t, err)
+			assert.JSONEq(t, string(before), string(after))
+			s.Res = Cost{}
+			if a.Type == "hearth_tune" {
+				_, err = (&Save{Sect: s}).TuneAlchemyHearth(1, a, now)
+			} else {
+				_, err = s.Apply(a, now)
+			}
+			require.NoError(t, err)
+			assert.Equal(t, now, s.Last)
+		})
+	}
+}
+func TestWorldHearthRejectsForgedResonance(t *testing.T) {
+	sv := newHearthSave(t, 100)
+	day, target := hearthForecast(1, 100)
+	s := sv.Sect
+	s.AlchemyHearth = &AlchemyHearth{Day: day, Resonance: 3}
+	_, err := sv.TuneAlchemyHearth(1, Action{Flame: Fires[target].Key, RequestId: "a", ExpectedDay: day}, 100)
+	require.Error(t, err)
+	assert.Empty(t, s.AlchemyHearth.Turns)
+	assert.Nil(t, s.AlchemyHearthView(1, 100))
+}
+
+func TestWorldInvalidExpCannotConsumeDailyRewards(t *testing.T) {
+	sv := newHearthSave(t, 100)
+	s, h := sv.Sect, sv.Hero
+	h.Exp = math.NaN()
+	day, target := hearthForecast(1, 100)
+	_, err := sv.TuneAlchemyHearth(1, Action{Flame: Fires[target].Key, RequestId: "a", ExpectedDay: day}, 101)
+	assert.Error(t, err)
+	assert.Nil(t, s.AlchemyHearth)
+	s.Buildings[BuildingHall] = ManualMinHall
+	s.Manuals = []*SectManual{{School: ManualSchoolArray, Level: 3}}
+	_, err = s.ApplyWithHero(Action{Type: "tome_study", RequestId: "b", ExpectedDay: day}, 101, h)
+	assert.Error(t, err)
+	assert.Nil(t, s.TomeStudy)
+	assert.Nil(t, sv.SparBountyView(1, 101))
+	assert.Equal(t, int64(100), s.Last)
+}

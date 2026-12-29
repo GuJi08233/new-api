@@ -58,8 +58,8 @@ func (h *Hero) SavedBuildPresetCount() int {
 		return 0
 	}
 	count := 0
-	for _, p := range h.BuildPresets {
-		if p != nil {
+	for _, p := range h.BuildPresets[:min(len(h.BuildPresets), MaxBuildPresets)] {
+		if p != nil && len(p.Weapons) > 0 && len(p.Weapons) <= 2 && p.Skill != "" {
 			count++
 		}
 	}
@@ -88,7 +88,7 @@ func (h *Hero) saveBuildPreset(index int, name string) error {
 	loadout := h.Loadout()
 	beast := 0
 	if h.BeastOut > 0 {
-		if _, err := h.availableBeast(h.BeastOut); err == nil {
+		if !h.isBeastPatrolling(h.BeastOut) && h.hatchedBeast(h.BeastOut) != nil {
 			beast = h.BeastOut
 		}
 	}
@@ -142,7 +142,7 @@ func (h *Hero) applyBuildPreset(index int) ([]Ev, error) {
 
 	if p.Beast == 0 {
 		h.BeastOut = 0
-	} else if _, err := h.availableBeast(p.Beast); err == nil {
+	} else if h.hatchedBeast(p.Beast) != nil {
 		h.BeastOut = p.Beast
 	}
 

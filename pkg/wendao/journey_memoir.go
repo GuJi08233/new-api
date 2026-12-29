@@ -42,7 +42,7 @@ func JourneyMemoirFromSave(save *Save, now int64, allianceLevel int) JourneyMemo
 		layer = min(max(h.Layer, 1), MaxLayer)
 		// 道号与旧图鉴称号共用佩戴位，手札不展示秘境称号。
 		if spec := achieveIndex[titleToAchieve[h.Title]]; spec == nil || spec.Category != AchieveCatAbyss {
-			title = h.DaoTitleViews(save.Sect).displayed(h.Title)
+			title = h.publicTitle(save.Sect)
 		}
 		for _, id := range dungeon.Relics() {
 			refine = max(refine, min(h.Refine[id], MaxRefine))

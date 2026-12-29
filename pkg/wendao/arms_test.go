@@ -320,3 +320,12 @@ func TestComprehendRound6ArmsAndSkills(t *testing.T) {
 		require.NoError(t, err, "contract fight with %s", skill)
 	}
 }
+
+func TestWorldArmViewDetached(t *testing.T) {
+	h := &Hero{Class: dungeon.ClassWarrior}
+	l := h.Loadout()
+	require.NoError(t, h.Equip(l.Weapons, l.Skill))
+	v := h.ArmsView()
+	v.Loadout.Weapons[0] = "forged"
+	assert.Equal(t, l.Weapons, h.Arms.Loadout.Weapons)
+}

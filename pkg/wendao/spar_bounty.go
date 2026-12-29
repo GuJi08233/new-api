@@ -153,7 +153,7 @@ func (sv *Save) sparBountyClockAhead(now int64) bool {
 }
 
 func (sv *Save) SparBountyView(userID int, now int64) *SparBountyView {
-	if sv.Sect == nil || sv.Hero == nil || sv.sparBountyClockAhead(now) {
+	if sv == nil || sv.Sect == nil || sv.Hero == nil || sv.sparBountyClockAhead(now) {
 		return nil
 	}
 	return sv.Hero.SparBountyView(userID, now)
@@ -161,7 +161,7 @@ func (sv *Save) SparBountyView(userID int, now int64) *SparBountyView {
 
 // 仅当今天已盖章且战报完整时揭晓。只读预览不写存档。
 func (h *Hero) SparBountyView(userID int, now int64) *SparBountyView {
-	if h == nil || userID <= 0 || h.Last > now {
+	if !h.validCultivation() || userID <= 0 || h.Last > now {
 		return nil
 	}
 	day := sparBountyDay(now)
@@ -189,7 +189,11 @@ func (h *Hero) SparBountyView(userID int, now int64) *SparBountyView {
 		return nil
 	}
 	view.Claimed = true
-	view.Result = h.SparBountyResult
+	result := *h.SparBountyResult
+	result.Moves = slices.Clone(result.Moves)
+	result.FriendMoves = slices.Clone(result.FriendMoves)
+	result.Rounds = slices.Clone(result.Rounds)
+	view.Result = &result
 	return view
 }
 
@@ -218,7 +222,10 @@ func (result *SparBountyResult) ValidForDay(day string) bool {
 			wins++
 		}
 	}
-	return result.Wins == wins && result.Outcome == sparBountyOutcome(wins)
+	reward, exp := sparBountyReward(sparBountyOutcome(wins))
+	return result.Wins == wins && result.Outcome == sparBountyOutcome(wins) &&
+		result.Reward.nonNegative() && result.Reward.Stone <= reward.Stone && result.Reward.Herb <= reward.Herb && result.Reward.Rep == 0 && result.Reward.Ore == 0 &&
+		result.Exp >= 0 && result.Exp <= exp
 }
 
 // HeroApply 已在闭关、切日之前校验三招与当日资格。
@@ -238,7 +245,9 @@ func (h *Hero) applySparBounty(s *Sect, moves []int, challenge sparBountyChallen
 	result.Outcome = sparBountyOutcome(result.Wins)
 	reward, exp := sparBountyReward(result.Outcome)
 	result.Reward = reward.cappedByStock(s.Res)
-	result.Exp = min(exp, h.expCapacity())
+	if h.validCultivation() {
+		result.Exp = min(exp, h.expCapacity())
+	}
 
 	// 即使满仓且修为圆满，仍保存本次战报和全胜进度。
 	h.SparBountyDay, h.SparBountyClaimed = challenge.Day, true

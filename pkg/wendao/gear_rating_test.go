@@ -116,3 +116,9 @@ func TestGearRatingMalformedGearStaysBounded(t *testing.T) {
 		assert.LessOrEqual(t, build.FitPct, 100)
 	}
 }
+
+func TestWorldGearRatingDuplicateAffixesAreOneFamily(t *testing.T) {
+	h := &Hero{GearBag: []*Gear{{Id: 1, Slot: EquipRobe, Quality: 4, Affixes: []GearAffix{{Stat: "damage", Val: 2}, {Stat: "damage", Val: 3}, {Stat: "damage", Val: 4}}}},
+		Equipped: map[string]int{EquipRobe: 1}}
+	assert.Equal(t, 33, h.GearRating().AffixCoverage)
+}

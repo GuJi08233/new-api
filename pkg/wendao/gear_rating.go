@@ -1,6 +1,11 @@
 package wendao
 
-import "github.com/QuantumNous/new-api/pkg/doufa"
+import (
+	"math"
+	"slices"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+)
 
 // GearRating 是法器页面上的体检结果。它完全由当前穿戴的法器即时推导，
 // 不写回 Hero，因此不会改变存档格式、资源或任何战斗结算。
@@ -113,23 +118,13 @@ func gearValidAffixCount(g *Gear) int {
 	if g == nil {
 		return 0
 	}
-	quality := min(max(g.Quality, 0), EquipQualities-1)
 	count := 0
-	for _, affix := range g.Affixes {
-		if affix.Val > 0 && gearAffixAllowed(affix.Stat, quality) {
+	for _, spec := range gearAffixPool {
+		if g.hasRolledAffix(spec) {
 			count++
 		}
 	}
 	return count
-}
-
-func gearAffixAllowed(stat string, quality int) bool {
-	for _, spec := range gearAffixPool {
-		if spec.stat == stat {
-			return quality >= spec.minQual
-		}
-	}
-	return false
 }
 
 func gearRatingGrade(score int) string {
@@ -183,7 +178,8 @@ func gearBuildRatings(h *Hero) []GearBuildRating {
 	if len(gearBuildWeightRules) == 0 {
 		return nil
 	}
-	var mods = h.EquipSummary().TotalMods
+	summary, _ := h.previewEquipment()
+	mods := summary.TotalMods
 	// EquipSummary already includes the active two/four-piece effects.
 	result := make([]GearBuildRating, 0, len(gearBuildWeightRules))
 	for _, rule := range gearBuildWeightRules {
@@ -227,4 +223,32 @@ func gearModValue(mods doufa.Mods, stat string) int {
 	default:
 		return 0
 	}
+}
+
+// previewEquipment 只把已装备部位交给评分器，并隔离返回的词条切片。
+// 每个部位为强化乘法、最高 30 倍评分和套装固定分预留空间，正常词条不变。
+func (h *Hero) previewEquipment() (EquipSummary, [Elements]int) {
+	if h == nil {
+		return h.equipSummary()
+	}
+	preview := Hero{Equipped: h.Equipped}
+	for _, slot := range EquipSlots {
+		id := h.Equipped[slot]
+		if id <= 0 {
+			continue
+		}
+		_, g := h.gearByID(id)
+		if g == nil || g.Slot != slot {
+			continue
+		}
+		gear := *g
+		gear.Affixes = slices.Clone(g.Affixes)
+		limit := math.MaxInt / len(EquipSlots) / (len(gear.Affixes) + 1) / (100 + MaxGearEnhance*EnhancePctPerLevel) / 2
+		gear.Base.Val = min(gear.Base.Val, limit)
+		for i := range gear.Affixes {
+			gear.Affixes[i].Val = min(gear.Affixes[i].Val, limit)
+		}
+		preview.GearBag = append(preview.GearBag, &gear)
+	}
+	return preview.equipSummary()
 }

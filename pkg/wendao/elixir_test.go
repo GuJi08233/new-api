@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -462,4 +463,56 @@ func TestElixirOutOfRangeMasteryAndBrewSnapshot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, h.Elixirs[ElixirTemper][GradeHigh])
 	assert.Equal(t, 10, h.Mastery[ElixirTemper])
+}
+
+func TestWorldElixirBatchFailurePreservesFurnacesAndRNG(t *testing.T) {
+	sv := newBrewSave(t, 9)
+	h, s := sv.Hero, sv.Sect
+	h.Furnaces = []*Brew{{Recipe: ElixirTemper, Fire: FireGentle, End: 100}, {Recipe: "missing", Fire: FireSteady, End: 101}}
+	before, err := common.Marshal(sv)
+	require.NoError(t, err)
+	_, err = h.collectAll(s, 110)
+	require.Error(t, err)
+	after, err := common.Marshal(sv)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(before), string(after))
+}
+func TestWorldElixirDamagedSlotsAndDeadlines(t *testing.T) {
+	sv := newBrewSave(t, 9)
+	h, s := sv.Hero, sv.Sect
+	before := s.Res
+	_, err := h.brew(s, ElixirTemper, FireGentle, math.MaxInt64-1)
+	assert.Error(t, err)
+	assert.Equal(t, before, s.Res)
+	h.Furnaces = []*Brew{{Recipe: ElixirTemper, Fire: "missing", End: 1}}
+	_, err = h.collect(s, 0, 2)
+	assert.Error(t, err)
+	h.Furnaces = []*Brew{nil}
+	_, err = h.stoke(0, 1)
+	assert.Error(t, err)
+	_, err = h.collectAll(s, 2)
+	assert.Error(t, err)
+}
+func TestWorldInsightPillInvalidRate(t *testing.T) {
+	h := &Hero{Layer: 1, Realm: -1, Elixirs: map[string][3]int{ElixirInsight: {1, 0, 0}}}
+	_, err := h.takeElixir(NewSect(7, 1), ElixirInsight, 0, nil, 1)
+	assert.Error(t, err)
+	assert.Zero(t, h.QiReady)
+	assert.Equal(t, 1, h.Elixirs[ElixirInsight][0])
+}
+
+func TestWorldElixirMissingMapsAndBuff(t *testing.T) {
+	h := &Hero{Layer: 1, Furnaces: []*Brew{{Recipe: ElixirGuard, Fire: FireGentle, End: 100}}}
+	s := NewSect(1, 0)
+	evs, err := h.collect(s, 0, 100)
+	require.NoError(t, err)
+	require.Len(t, evs, 1)
+	assert.Equal(t, 1, h.Mastery[ElixirGuard])
+	_, err = h.takeElixir(s, ElixirGuard, evs[0].V, nil, 100)
+	require.NoError(t, err)
+	assert.NotNil(t, h.Buffs[ElixirGuard])
+	h.Buffs[ElixirTiger] = nil
+	h.spendBuffs()
+	assert.NotContains(t, h.Buffs, ElixirTiger)
+	assert.Zero(t, h.QualityScoreWithTide(s, nil, 100, ""))
 }

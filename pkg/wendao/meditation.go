@@ -40,6 +40,9 @@ func MeditationBonus(region int) int {
 }
 
 func (h *Hero) cultivateWithTide(s *Sect, day string) float64 {
+	if h == nil || s == nil || h.Realm < 0 || h.Realm > MaxRealm {
+		return 0
+	}
 	rate := h.CultivateRate(s)
 	if pct := TideCultivateBonusPct(day) + h.divinationBonus(day, "cultivate"); pct > 0 {
 		rate *= 1 + float64(pct)/100
@@ -49,7 +52,7 @@ func (h *Hero) cultivateWithTide(s *Sect, day string) float64 {
 
 // IdleRateAt 按指定日期的灵潮与卦象计算主角自然闭关或灵脉打坐每小时修为。
 func (h *Hero) IdleRateAt(s *Sect, day string) float64 {
-	if h.Travel != nil {
+	if h == nil || h.Travel != nil {
 		return 0
 	}
 	rate := h.cultivateWithTide(s, day)
@@ -74,7 +77,7 @@ func (h *Hero) meditationProgress(s *Sect, day string) *MeditationProgress {
 
 // MeditationView 返回可以前往的灵脉与正在打坐的位置；出生地以外要先真正到达对应章节。
 func (sv *Save) MeditationView(now int64) *MeditationView {
-	if sv.Hero == nil || sv.Sect == nil {
+	if sv == nil || sv.Hero == nil || sv.Sect == nil {
 		return nil
 	}
 	h := sv.Hero
@@ -94,7 +97,7 @@ func (sv *Save) MeditationView(now int64) *MeditationView {
 func (sv *Save) StartMeditation(region int, now int64) error {
 	h := sv.Hero
 	if h == nil || sv.Sect == nil || h.Meditation != nil || h.Travel != nil || h.Battle != nil ||
-		(sv.Duels != nil && sv.Duels.Active != nil) || now < h.Last {
+		(sv.Duels != nil && sv.Duels.Active != nil) || sv.ActivityClockAhead(now) || !h.validCultivation() {
 		return ErrUnavailable
 	}
 	if region < 0 || region >= len(Regions) {
@@ -112,10 +115,14 @@ func (sv *Save) StartMeditation(region int, now int64) error {
 func (sv *Save) LeaveMeditation(token string, now int64) error {
 	h := sv.Hero
 	if h == nil || sv.Sect == nil || h.Meditation == nil || token == "" || token != h.Meditation.Token ||
-		now < h.Meditation.Started || now < h.Last {
+		h.Meditation.Started > h.Last || now < h.Meditation.Started || sv.ActivityClockAhead(now) || !h.validCultivation() {
 		return ErrUnavailable
 	}
 	h.tick(sv.Sect, now)
 	h.Meditation = nil
 	return nil
+}
+
+func (h *Hero) validCultivation() bool {
+	return h != nil && h.Realm >= 0 && h.Realm <= MaxRealm && h.Layer >= 1 && h.Layer <= MaxLayer && h.Exp >= 0 && h.Exp <= ExpNeed(h.Realm, h.Layer)
 }

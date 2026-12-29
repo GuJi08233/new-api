@@ -33,10 +33,13 @@ var tipOrders = map[string][]string{
 // reviewDefeat 复盘服务端重放出的落败结果。只列现在做得到的路：境界够、屋子建了、还没
 // 到顶；空明天象本来就不让带丹符、随行弟子与灵兽，不拿这几条说事。
 func (h *Hero) reviewDefeat(s *Sect, battle *HeroBattle, fight *doufa.Fight, now int64) []Ev {
-	left, total := 0, 0
+	var left, total float64
 	for _, foe := range fight.Foes {
-		left += max(foe.HP, 0)
-		total += foe.MaxHP
+		if foe == nil || foe.MaxHP <= 0 {
+			continue
+		}
+		left += float64(max(foe.HP, 0))
+		total += float64(foe.MaxHP)
 	}
 	cause := CauseSlow
 	switch {
@@ -113,7 +116,7 @@ func (h *Hero) reviewDefeat(s *Sect, battle *HeroBattle, fight *doufa.Fight, now
 		if len(battle.Team) == 0 {
 			ready := 0
 			for _, d := range s.Disciples {
-				if d.home(now) {
+				if d != nil && d.home(now) {
 					ready++
 				}
 			}
@@ -123,7 +126,7 @@ func (h *Hero) reviewDefeat(s *Sect, battle *HeroBattle, fight *doufa.Fight, now
 		}
 		if battle.Beast == 0 {
 			for _, b := range h.Beasts {
-				if b.Hatch == 0 {
+				if b != nil && b.Hatch == 0 {
 					open["beast"] = 0
 					break
 				}

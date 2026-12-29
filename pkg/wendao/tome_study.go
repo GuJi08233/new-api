@@ -122,9 +122,9 @@ func (s *Sect) applyTomeStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 		if !m.Claimable {
 			return nil, ErrUnavailable
 		}
-		evs := s.Tick(now)
-		if m.Reward.cappedByStock(s.Res) != m.Reward {
-			return nil, ErrItemLimit
+		evs, _, err := s.tickForReward(now, m.Reward, true)
+		if err != nil {
+			return nil, err
 		}
 		r.Seals |= 1 << (a.Tier - 1)
 		s.TomeStudy = &r
@@ -132,7 +132,7 @@ func (s *Sect) applyTomeStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 		return append(evs, Ev{K: a.Type, N: m.Tier}), nil
 	}
 
-	if a.ExpectedDay != v.Day || v.StudiedToday || now < s.Last {
+	if a.ExpectedDay != v.Day || v.StudiedToday || now < s.Last || (hero != nil && (now < hero.Last || !hero.validCultivation())) {
 		return nil, ErrStaleState
 	}
 	evs := s.Tick(now)

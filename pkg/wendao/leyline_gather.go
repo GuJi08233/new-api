@@ -63,6 +63,16 @@ func (sv *Save) LeylineGatherView(userID int, now int64) *LeylineGatherView {
 	}
 	if v.Claimed && h.LeylineResult != nil {
 		result := *h.LeylineResult
+		if !validElementSequence(result.Picks[:], len(result.Picks)) {
+			return nil
+		}
+		expected := v.gatherReward(LeylinePicks(result.Picks[:]))
+		if result.Elements != expected.Elements || result.Abundance != expected.Abundance || result.Links != expected.Links ||
+			result.BonusPct != expected.BonusPct || result.Perfect != expected.Perfect || !result.Gain.nonNegative() ||
+			result.Gain.Stone > expected.Gain.Stone || result.Gain.Herb > expected.Gain.Herb || result.Gain.Ore > expected.Gain.Ore ||
+			result.Gain.Rep != 0 || result.Essence < 0 || result.Essence > expected.Essence || result.Capped != (result.Gain != expected.Gain || result.Essence != expected.Essence) {
+			return nil
+		}
 		v.Result = &result
 	}
 	return v
@@ -86,7 +96,7 @@ func (sv *Save) checkLeylineGather(a HeroAction, now int64, day string) (*Leylin
 	return v, nil
 }
 
-func (h *Hero) applyLeylineGather(s *Sect, v *LeylineGatherView, picks LeylinePicks) []Ev {
+func (v *LeylineGatherView) gatherReward(picks LeylinePicks) *LeylineGatherResult {
 	r := &LeylineGatherResult{Day: v.Day, Picks: [3]int(picks)}
 	for i, pick := range picks {
 		node := v.Nodes[pick]
@@ -101,8 +111,14 @@ func (h *Hero) applyLeylineGather(s *Sect, v *LeylineGatherView, picks LeylinePi
 
 	// 每点丰度给 8 灵石、5 灵草、3 玄铁和 1 器魂。合计后逐项四舍五入，再按仓位截断。
 	units := r.Abundance * (100 + r.BonusPct)
-	reward := Cost{Stone: (8*units + 50) / 100, Herb: (5*units + 50) / 100, Ore: (3*units + 50) / 100}
-	essence := (units + 50) / 100
+	r.Gain = Cost{Stone: (8*units + 50) / 100, Herb: (5*units + 50) / 100, Ore: (3*units + 50) / 100}
+	r.Essence = (units + 50) / 100
+	return r
+}
+
+func (h *Hero) applyLeylineGather(s *Sect, v *LeylineGatherView, picks LeylinePicks) []Ev {
+	r := v.gatherReward(picks)
+	reward, essence := r.Gain, r.Essence
 	r.Gain = reward.cappedByStock(s.Res)
 	r.Essence = stockGain(h.Essence, essence)
 	r.Capped = r.Gain != reward || r.Essence != essence

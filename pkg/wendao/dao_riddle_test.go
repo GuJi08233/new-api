@@ -140,3 +140,29 @@ func TestDaoRiddleSchema23AndFullInventory(t *testing.T) {
 	assert.ErrorIs(t, err, ErrStaleState)
 	assert.Equal(t, now, restored.Sect.Last)
 }
+
+func TestWorldRiddleRollbackAndSaturatedStreak(t *testing.T) {
+	now := time.Date(2026, 12, 31, 23, 0, 1, 0, time.UTC)
+	s := NewSect(10, now.Unix())
+	s.DaoRiddle = &DaoRiddleRecord{Day: "2026-12-30", Streak: math.MaxInt}
+	a := Action{Type: "dao_riddle", ExpectedDay: "2026-12-31", Choice: daoRiddleForDay(now).correct}
+	_, err := s.Apply(a, now.Unix()-1)
+	require.ErrorIs(t, err, ErrStaleState)
+	_, err = s.Apply(a, now.Unix())
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, s.DaoRiddle.Streak)
+	v := s.DaoRiddleView(now.Unix())
+	*v.Choice = -1
+	assert.Equal(t, a.Choice, s.DaoRiddle.Choice)
+}
+
+func TestWorldInvalidRiddleKeepsSolutionHidden(t *testing.T) {
+	s := NewSect(1, 0)
+	s.DaoRiddle = &DaoRiddleRecord{Day: "1970-01-01", Choice: -1}
+	v := s.DaoRiddleView(1)
+	require.NotNil(t, v)
+	assert.Nil(t, v.CorrectChoice)
+	assert.Empty(t, v.Explanation)
+	_, err := s.answerDaoRiddle(Action{Choice: 1, ExpectedDay: "1970-01-01"}, 1)
+	assert.Error(t, err)
+}

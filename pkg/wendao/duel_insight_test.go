@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -200,4 +201,16 @@ func TestDuelInsightBottleneckReportsOnlyStoredExp(t *testing.T) {
 		assert.Equal(t, math.MaxInt, sv.Sect.Res.Stone)
 		assert.Equal(t, 1, sv.Hero.DuelInsight.Wins)
 	}
+}
+
+func TestWorldInsightNoNegativeWinsOrViewAlias(t *testing.T) {
+	h := &Hero{Layer: 1, DuelInsight: &DuelInsightState{Day: "2026-12-31", Wins: -8}}
+	now := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
+	day, q := h.duelInsightForDay(1, now)
+	h.answerDuelInsight(NewSect(1, now), day, q, q.correct)
+	v := h.DuelInsightView(1, now)
+	require.NotNil(t, v)
+	assert.Equal(t, 1, v.Wins)
+	*v.Chosen = -1
+	assert.Equal(t, q.correct, h.DuelInsight.Chosen)
 }

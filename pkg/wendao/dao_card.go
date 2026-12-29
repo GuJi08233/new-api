@@ -1,6 +1,11 @@
 package wendao
 
-import "unicode/utf8"
+import (
+	"slices"
+	"unicode/utf8"
+
+	"github.com/QuantumNous/new-api/pkg/dungeon"
+)
 
 // DaoCardCodexTotal 是问道仙途图鉴的固定总数。道牒只展示进度，不下发图鉴明细。
 const DaoCardCodexTotal = 50
@@ -60,9 +65,9 @@ func DaoCardRankFromSave(save *Save, week string) DaoCardRankProjection {
 		return DaoCardRankProjection{}
 	}
 	h := save.Hero
-	equip, counts := h.equipSummary()
+	equip, counts := h.previewEquipment()
 	rank := DaoCardRankProjection{
-		HeroClass: h.Class, HeroTitle: h.DaoTitleViews(save.Sect).displayed(h.Title), Transmog: h.activeTransmog(), Realm: h.Realm, Layer: h.Layer,
+		HeroClass: h.Class, HeroTitle: h.publicTitle(save.Sect), Transmog: h.activeTransmog(), Realm: h.Realm, Layer: h.Layer,
 		HeroWins: h.Stats.Wins, GearScore: equip.Score,
 		TowerBestFloor: h.TowerBestFloor(), TowerWeekFloor: h.TowerWeekFloor(week), TowerWeek: week,
 		SpiritTreeLevel: h.SpiritTreeView(h.Last, h.Day).Level,
@@ -89,39 +94,77 @@ func DaoCardRankFromSave(save *Save, week string) DaoCardRankProjection {
 			}
 		}
 	}
-	if h.BeastOut > 0 {
-		if b := h.beast(h.BeastOut); b != nil && b.Hatch == 0 {
-			rank.BeastKind, rank.BeastStage, rank.BeastAwaken = b.Kind, b.Stage, b.Awaken
-			rank.BeastResonance = b.resonates(counts)
-		}
+	if b := h.hatchedBeast(h.BeastOut); b != nil {
+		rank.BeastKind, rank.BeastStage, rank.BeastAwaken = b.Kind, b.Stage, b.Awaken
+		rank.BeastResonance = b.resonates(counts)
 	}
-	return rank
+	return rank.publicFields()
 }
 
 // DaoCardViewFromSave 仅本人可见仙盟名和贡献。
 func DaoCardViewFromSave(save *Save, week, allianceName string, allianceContribution int64) DaoCardView {
 	view := DaoCardViewFromRank(DaoCardRankFromSave(save, week), week)
-	if allianceName != "" && utf8.RuneCountInString(allianceName) <= AllianceNameMaxRunes {
-		view.AllianceName, view.AllianceContribution = allianceName, allianceContribution
+	if allianceName = publicAllianceName(allianceName); allianceName != "" {
+		view.AllianceName, view.AllianceContribution = allianceName, max(allianceContribution, 0)
 	}
 	return view
 }
 
-// 道牒只传短标识。SQLite 不强制 varchar 长度，超长的异常值不能进入分享内容。
-func daoCardID(id string, maxBytes int) string {
-	if len(id) > maxBytes {
+// 盟名与创建时一样按字符计数，避免把合法的中文名当成超长字符串。
+func publicAllianceName(name string) string {
+	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > AllianceNameMaxRunes {
 		return ""
 	}
-	return id
+	return name
+}
+
+func (h *Hero) hatchedBeast(id int) *Beast {
+	if id > 0 {
+		for _, b := range h.Beasts {
+			if b != nil && b.Id == id && b.Hatch == 0 && containsBeastKind(b.Kind) {
+				return b
+			}
+		}
+	}
+	return nil
+}
+
+// 排行记录也可能来自旧版本。只允许公开目录中的标识进入道牒。
+func (r DaoCardRankProjection) publicFields() DaoCardRankProjection {
+	if !dungeon.IsClass(r.HeroClass) {
+		r.HeroClass = ""
+	}
+	if _, ok := titleToAchieve[r.HeroTitle]; !ok && r.HeroTitle != "" {
+		titles := (&Hero{}).DaoTitleViews(nil)
+		if !slices.ContainsFunc(titles, func(title DaoTitleView) bool { return title.Id == r.HeroTitle }) {
+			r.HeroTitle = ""
+		}
+	}
+	if _, ok := NpcSectOf(r.SectName); !ok {
+		r.SectName = ""
+	}
+	if r.TowerWeek == "" {
+		r.TowerWeekFloor = 0
+	}
+	r.Realm = min(max(0, r.Realm), MaxRealm)
+	r.Layer = min(max(0, r.Layer), MaxLayer)
+	r.SpiritTreeLevel = min(max(0, r.SpiritTreeLevel), len(treeThresholds))
+	if !containsBeastKind(r.BeastKind) {
+		r.BeastKind, r.BeastStage, r.BeastAwaken, r.BeastResonance = "", 0, 0, false
+	}
+	r.BeastStage = min(max(r.BeastStage, 0), len(beastStages)-1)
+	r.BeastAwaken = min(max(r.BeastAwaken, 0), MaxBeastAwaken)
+	return r
 }
 
 // DaoCardViewFromRank 从公开榜单投影构造道牒，绝不会触碰玩家完整存档。
 func DaoCardViewFromRank(rank DaoCardRankProjection, week string) DaoCardView {
+	rank = rank.publicFields()
 	if transmogByID(rank.Transmog) == nil {
 		rank.Transmog = defaultTransmog
 	}
 	activeSet := -1
-	if rank.GearSetPieces >= 2 {
+	if rank.GearSetPieces >= 2 && rank.GearSetPieces <= len(EquipSlots) && rank.GearSetElement >= 0 && rank.GearSetElement < Elements {
 		activeSet = rank.GearSetElement
 	}
 	towerWeek := rank.TowerWeekFloor
@@ -129,11 +172,11 @@ func DaoCardViewFromRank(rank DaoCardRankProjection, week string) DaoCardView {
 		towerWeek = 0
 	}
 	return DaoCardView{
-		Realm: rank.Realm, Layer: rank.Layer, Class: daoCardID(rank.HeroClass, 24), Title: daoCardID(rank.HeroTitle, 48),
+		Realm: rank.Realm, Layer: rank.Layer, Class: rank.HeroClass, Title: rank.HeroTitle,
 		Seals: min(max(rank.DaoSeals, 0), tribulationRealms), GearScore: max(rank.GearScore, 0), ActiveSet: activeSet, Transmog: rank.Transmog,
-		BeastKind: daoCardID(rank.BeastKind, 24), BeastStage: max(rank.BeastStage, 0), BeastAwaken: min(max(rank.BeastAwaken, 0), MaxBeastAwaken),
+		BeastKind: rank.BeastKind, BeastStage: rank.BeastStage, BeastAwaken: rank.BeastAwaken,
 		BeastResonance: rank.BeastResonance, TowerBest: max(rank.TowerBestFloor, 0), TowerWeek: max(towerWeek, 0),
 		CodexDone: min(max(rank.CodexDone, 0), DaoCardCodexTotal), CodexTotal: DaoCardCodexTotal,
-		SpiritTreeLevel: max(rank.SpiritTreeLevel, 0), Wins: max(rank.HeroWins, 0), SectName: daoCardID(rank.SectName, 32),
+		SpiritTreeLevel: rank.SpiritTreeLevel, Wins: max(rank.HeroWins, 0), SectName: rank.SectName,
 	}
 }

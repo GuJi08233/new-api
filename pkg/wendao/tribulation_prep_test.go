@@ -186,3 +186,9 @@ func TestTribulationPrepEmptyStockAndLimits(t *testing.T) {
 		assert.Equal(t, strike, trial.Strike)
 	}
 }
+
+func TestWorldTribulationPrepBoundedHP(t *testing.T) {
+	v := &HeroView{FightMaxHP: math.MaxInt}
+	prep := v.tribulationPrepView(nil)
+	assert.Equal(t, math.MaxInt, prep.HPCap)
+}

@@ -73,3 +73,14 @@ func (titles DaoTitles) displayed(id string) string {
 	}
 	return ""
 }
+
+// 旧版称号可以早于成就时间戳。明确标记为未领取的记录不能用于公开展示。
+func (h *Hero) publicTitle(s *Sect) string {
+	if id, legacy := titleToAchieve[h.Title]; legacy {
+		if at, recorded := h.Achieves[id]; recorded && at <= 0 {
+			return ""
+		}
+		return h.Title
+	}
+	return h.DaoTitleViews(s).displayed(h.Title)
+}

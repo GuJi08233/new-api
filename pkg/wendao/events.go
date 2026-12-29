@@ -1,5 +1,10 @@
 package wendao
 
+import (
+	"math"
+	"slices"
+)
+
 // 奇遇：每隔两到五小时出现一件，等掌门在两个选项里拿主意，没处理之前不会出现新的。花费与收获随主殿等级增长。
 
 var EventKeys = []string{"wanderer", "raid", "vein", "treasure", "caravan", "insight", "visitor", "pest", "challenge"}
@@ -37,7 +42,7 @@ func (s *Sect) spawnEvent(now int64) {
 
 // eventCost 是奇遇各选项要花的资源，按主殿等级放大。
 func (s *Sect) eventCost(key string, choice int) Cost {
-	hall := s.Buildings[BuildingHall]
+	hall := min(max(s.Buildings[BuildingHall], 0), MaxBuildingLevel)
 	switch {
 	case key == "caravan" && choice == 0:
 		return Cost{Stone: 100 * hall}
@@ -53,16 +58,16 @@ func (s *Sect) eventCost(key string, choice int) Cost {
 
 // eventGain 是奇遇各选项固定的收获(要比斗的选项是赢了之后的收获)，按主殿与相关建筑等级放大。
 func (s *Sect) eventGain(key string, choice int) Cost {
-	hall := s.Buildings[BuildingHall]
+	hall := min(max(s.Buildings[BuildingHall], 0), MaxBuildingLevel)
 	switch {
 	case key == "wanderer" && choice == 0:
 		return Cost{Rep: 15}
 	case key == "raid" && choice == 0:
 		return Cost{Stone: 150 * hall, Rep: 20}
 	case key == "vein" && choice == 0:
-		return Cost{Ore: 80 * (s.Buildings[BuildingMine] + 1)}
+		return Cost{Ore: 80 * (min(max(s.Buildings[BuildingMine], 0), MaxBuildingLevel) + 1)}
 	case key == "vein" && choice == 1:
-		return Cost{Stone: 120 * (s.Buildings[BuildingArray] + 1)}
+		return Cost{Stone: 120 * (min(max(s.Buildings[BuildingArray], 0), MaxBuildingLevel) + 1)}
 	case key == "caravan" && choice == 0:
 		return Cost{Herb: 250 * hall}
 	case key == "caravan" && choice == 1:
@@ -85,7 +90,7 @@ func fightEvent(key string, choice int) bool {
 // EventChoices 返回当前奇遇的两个选项现在能不能选。
 func (s *Sect) EventChoices(now int64) [2]bool {
 	var choices [2]bool
-	if s.Event == nil {
+	if s.Event == nil || !slices.Contains(EventKeys, s.Event.Key) || s.Buildings[BuildingHall] > MaxBuildingLevel || now < s.Event.At || now > math.MaxInt64-eventMaxGap {
 		return choices
 	}
 	for choice := range choices {
@@ -107,7 +112,7 @@ func (s *Sect) EventChoices(now int64) [2]bool {
 
 // EventThreat 是需要比斗的奇遇里对手的战力。
 func (s *Sect) EventThreat(key string) int {
-	threat := HallPower(s.Buildings[BuildingHall])
+	threat := HallPower(min(s.Buildings[BuildingHall], MaxBuildingLevel))
 	if key == "treasure" {
 		threat *= 1.2
 	}
@@ -128,7 +133,7 @@ func (s *Sect) resolveEvent(choice int, now int64) ([]Ev, error) {
 		return nil, err
 	}
 	evs = append(evs, s.spent(cost)...)
-	gain := s.eventGain(key, choice)
+	gain := s.eventGain(key, choice).cappedByStock(s.Res)
 
 	// 比斗：最强的弟子以八到十二成的发挥对上对手。
 	var fighter *Disciple
@@ -164,7 +169,7 @@ func (s *Sect) resolveEvent(choice int, now int64) ([]Ev, error) {
 		if won {
 			evs = append(evs, s.gain(gain)...)
 		} else {
-			evs = append(evs, s.gain(Cost{Stone: -s.Res.Stone * 15 / 100})...)
+			evs = append(evs, s.gain(Cost{Stone: -percentOf(s.Res.Stone, 15)})...)
 			hurt(fighter)
 		}
 	case pick{"raid", 1}:
@@ -177,8 +182,10 @@ func (s *Sect) resolveEvent(choice int, now int64) ([]Ev, error) {
 			if s.Buildings[BuildingHall] >= 5 && s.Rng.Chance(25) {
 				pill = PillMarrow
 			}
-			s.Pills[pill]++
-			evs = append(evs, Ev{K: "pill", S: pill, N: 1})
+			if stockGain(s.Pills[pill], 1) > 0 {
+				s.Pills[pill]++
+				evs = append(evs, Ev{K: "pill", S: pill, N: 1})
+			}
 		} else {
 			hurt(fighter)
 		}
@@ -192,7 +199,7 @@ func (s *Sect) resolveEvent(choice int, now int64) ([]Ev, error) {
 			}
 		}
 	case pick{"pest", 1}:
-		evs = append(evs, s.gain(Cost{Herb: -s.Res.Herb * 40 / 100})...)
+		evs = append(evs, s.gain(Cost{Herb: -percentOf(s.Res.Herb, 40)})...)
 	case pick{"challenge", 0}:
 		if won {
 			evs = append(evs, s.gain(gain)...)

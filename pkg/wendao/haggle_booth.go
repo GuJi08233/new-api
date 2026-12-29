@@ -126,6 +126,9 @@ func (s *Sect) haggleBoothView(now int64) *HaggleBoothView {
 	view := &HaggleBoothView{Day: b.Day}
 	for i, o := range b.offers() {
 		p := b.Progress[i]
+		if p.Spent < 0 || p.Spent > hagglePatience || o.currentPrice(p) < o.floor || o.currentPrice(p) > o.list {
+			return nil
+		}
 		item := HaggleItemView{
 			Slot: i, Goods: o.goods, Count: o.count, ListPrice: o.list,
 			CurrentPrice: o.currentPrice(p), Patience: hagglePatience - p.Spent, Status: "open", Hint: "welcome",
@@ -171,6 +174,9 @@ func (o haggleOffer) bid(price, patience int, option string, rng *Rng) int {
 
 func (s *Sect) applyHaggle(a Action) ([]Ev, error) {
 	b := s.Haggle
+	if b == nil {
+		return nil, ErrUnavailable
+	}
 	if a.Slot == nil || *a.Slot < 0 || *a.Slot >= haggleSlots {
 		return nil, ErrAction
 	}

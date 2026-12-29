@@ -214,3 +214,17 @@ func TestHeartMirrorPartialDisclosureAndCorruptProgress(t *testing.T) {
 		assert.Zero(t, h.Exp)
 	}
 }
+
+func TestWorldSameDayActivityRollback(t *testing.T) {
+	sv := newHearthSave(t, 101)
+	h, s := sv.Hero, sv.Sect
+	assert.Nil(t, h.HeartMirrorView(1, 100))
+	assert.Nil(t, h.DuelInsightView(1, 100))
+	assert.Nil(t, h.CaveIncenseView(s, 100))
+	assert.Nil(t, h.CurioBoxView(100))
+	assert.Nil(t, s.AlchemyHearthView(1, 100))
+	_, err := sv.prepareCurioBox(HeroAction{ExpectedDay: "1970-01-01", RequestId: "x"}, 100, "1970-01-01")
+	assert.ErrorIs(t, err, ErrStaleState)
+	h.Last = 100
+	assert.Nil(t, h.ArrayTuningView(s, 1, 100))
+}

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -316,4 +317,24 @@ func TestTideCannotRollBackDay(t *testing.T) {
 	assert.Equal(t, 14, sv.Hero.Essence)
 	assert.Equal(t, 2, sv.Hero.DayRepeats)
 	assert.Equal(t, 3, sv.Hero.Salvaged)
+}
+
+func TestWorldTideFullRewardDoesNotTakeCost(t *testing.T) {
+	h := &Hero{Layer: 1}
+	s := NewSect(1, 0)
+	s.Pills[PillQi] = math.MaxInt
+	day := "2024-01-02"
+	enc := WorldEncounterOfDay(day, h)
+	a := HeroAction{Option: "a", EncounterKey: enc.Key, Day: day}
+	before := s.Res
+	_, err := h.resolveTideEncounter(s, a, day)
+	assert.Error(t, err)
+	assert.Equal(t, before, s.Res)
+	assert.False(t, h.TideDone)
+	assert.Equal(t, math.MaxInt, s.Pills[PillQi])
+	h.TideCount = math.MaxInt
+	s.Pills[PillQi] = 0
+	_, err = h.resolveTideEncounter(s, a, "2024-01-02")
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, h.TideCount)
 }

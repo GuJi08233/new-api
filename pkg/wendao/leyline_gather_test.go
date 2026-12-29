@@ -195,3 +195,14 @@ func TestLeylineGatherPartialCapacityAndCounterSaturation(t *testing.T) {
 	assert.Equal(t, math.MaxInt, sv.Hero.LeylineCount)
 	assert.Equal(t, math.MaxInt, sv.Hero.LeylinePerfect)
 }
+
+func TestWorldLeylineCorruptReceiptCannotExposeOrReopenBoard(t *testing.T) {
+	sv := newHearthSave(t, 100)
+	a := HeroAction{Type: "leyline_gather", UserID: 1, ExpectedDay: "1970-01-01", RequestId: "line", Picks: []int{0, 1, 2}}
+	_, err := sv.HeroApply(a, 100, a.ExpectedDay, 0)
+	require.NoError(t, err)
+	sv.Hero.LeylineResult.Picks[0] = math.MaxInt
+	assert.Nil(t, sv.LeylineGatherView(1, 100))
+	_, err = sv.HeroApply(a, 100, a.ExpectedDay, 0)
+	assert.ErrorIs(t, err, ErrStaleState)
+}

@@ -25,7 +25,7 @@ type DeckPreset struct {
 
 // preset 是第 slot 格的预设，没有存过时为 nil。
 func (h *Hero) preset(slot int) *DeckPreset {
-	if slot < 0 || slot >= len(h.Presets) {
+	if slot < 0 || slot >= MaxPresets || slot >= len(h.Presets) {
 		return nil
 	}
 	return h.Presets[slot]

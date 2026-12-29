@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -80,27 +81,30 @@ func (s *Sect) mentorTeach(a Action, now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	v := s.MentorTeachingView(now)
-	if a.ExpectedDay != "" && a.ExpectedDay != v.Day {
+	if (len(v.Records) > 0 && v.Records[0].Day > v.Day) || (a.ExpectedDay != "" && a.ExpectedDay != v.Day) {
 		return nil, ErrStaleState
 	}
 	if v.TaughtToday {
 		return nil, ErrUnavailable
 	}
 
-	evs := s.Tick(now)
 	p := v.Preview
+	if a.Style == "body" && now > math.MaxInt64-int64(p.MoraleHours)*3600 {
+		return nil, ErrUnavailable
+	}
+	evs := s.Tick(now)
 	exp := p.Exp
 	switch a.Style {
 	case "dao":
 		exp = p.DaoExp
-		d.Insight = min(d.Insight+1, p.InsightMax)
+		d.Insight = min(max(d.Insight, 0), p.InsightMax-1) + 1
 	case "body":
 		d.MoraleUntil = now + int64(p.MoraleHours)*3600
 		if d.Injured > now {
 			d.Injured = max(now, d.Injured-int64(p.ReliefMinutes)*60)
 		}
 	case "craft":
-		evs = append(evs, s.gain(Cost{Stone: p.Stone, Herb: p.Herb})...)
+		evs = append(evs, s.gain(Cost{Stone: p.Stone, Herb: p.Herb}.cappedByStock(s.Res))...)
 	}
 	growth := s.addExp(d, float64(exp))
 	s.record(now, growth)

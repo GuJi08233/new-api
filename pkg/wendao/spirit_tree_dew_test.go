@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -110,4 +111,32 @@ func TestSpiritTreeDewCultivationRewardStopsAtBottleneck(t *testing.T) {
 		}
 		assert.NotEqual(t, "hero_exp", event.K)
 	}
+}
+
+func TestWorldDewRejectsRollbackAndCapsActualGift(t *testing.T) {
+	h := &Hero{Layer: 1, SpiritTreeDew: &SpiritTreeDewState{LastDay: "2024-01-02", Streak: 4}}
+	s := NewSect(7, 0)
+	_, err := h.waterSpiritTree(s, dewAction(dewStart), dewStart)
+	assert.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, "2024-01-02", h.SpiritTreeDew.LastDay)
+	h.SpiritTreeDew = &SpiritTreeDewState{LastDay: "2023-12-31", Streak: 4, TotalDays: math.MaxInt, CycleCount: math.MaxInt, Nourishment: math.MaxInt}
+	s.Res.Stone = math.MaxInt - 1
+	_, err = h.waterSpiritTree(s, dewAction(dewStart), dewStart)
+	require.NoError(t, err)
+	state := h.SpiritTreeDew
+	assert.Equal(t, math.MaxInt, state.TotalDays)
+	assert.Equal(t, math.MaxInt, state.CycleCount)
+	assert.Equal(t, math.MaxInt, state.Nourishment)
+	assert.Equal(t, math.MaxInt, s.Res.Stone)
+	assert.Equal(t, 1, state.LastReward.Resources.Stone)
+	assert.Zero(t, state.LastReward.Nourishment)
+}
+
+func TestWorldDewCannotReplaceFutureLedgerThroughLocalRollover(t *testing.T) {
+	sv := newHearthSave(t, dewStart)
+	sv.Hero.SpiritTreeDew = &SpiritTreeDewState{LastDay: "2024-01-02", TotalDays: 10}
+	_, err := sv.HeroApply(dewAction(dewStart), dewStart, "2024-01-01", 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, "2024-01-02", sv.Hero.SpiritTreeDew.LastDay)
+	assert.Equal(t, 10, sv.Hero.SpiritTreeDew.TotalDays)
 }

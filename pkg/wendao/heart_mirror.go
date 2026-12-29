@@ -56,13 +56,17 @@ func (h *Hero) HeartMirrorView(userID int, now int64) *HeartMirrorView {
 	today := time.Unix(now, 0).UTC().Truncate(24 * time.Hour)
 	// 其他操作可能已经结算到下一 UTC 日，而心魔镜还停在昨日第二境。
 	// 本地记账日未变时，也不能让时钟落后的节点再完成昨日试炼。
-	if h == nil || userID <= 0 || h.Last >= today.Add(24*time.Hour).Unix() {
+	if h == nil || userID <= 0 || h.Last > now || !h.validCultivation() {
 		return nil
 	}
 	v := &HeartMirrorView{Day: today.Format(time.DateOnly)}
 	var choices []int
 	if state := h.HeartMirror; state != nil && state.Day == v.Day {
-		choices, v.Gift = state.Choices, state.Gift
+		choices = state.Choices
+		if state.Gift != nil {
+			gift := *state.Gift
+			v.Gift = &gift
+		}
 	} else if state != nil && state.Day > v.Day {
 		return nil
 	}

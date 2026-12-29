@@ -92,3 +92,28 @@ func TestDaoCardViewFromRankIsProjectionOnly(t *testing.T) {
 	assert.NotContains(t, string(encoded), "balance")
 	assert.NotContains(t, string(encoded), "Data")
 }
+
+func TestWorldCardUsesPublicCatalogAndValidRanges(t *testing.T) {
+	rank := DaoCardRankProjection{HeroClass: "secret", HeroTitle: "seed", SectName: "private",
+		BeastKind: "id", BeastStage: 99, BeastResonance: true,
+		GearSetElement: 99, GearSetPieces: 4,
+		Realm: -1, Layer: 999, SpiritTreeLevel: 99}
+	card := DaoCardViewFromRank(rank, "2026-W53")
+	assert.Empty(t, card.Class)
+	assert.Empty(t, card.Title)
+	assert.Empty(t, card.SectName)
+	assert.Empty(t, card.BeastKind)
+	assert.Zero(t, card.BeastStage)
+	assert.False(t, card.BeastResonance)
+	assert.Equal(t, -1, card.ActiveSet)
+	assert.Equal(t, 0, card.Realm)
+	assert.Equal(t, MaxLayer, card.Layer)
+	assert.Equal(t, 10, card.SpiritTreeLevel)
+	sv := &Save{Hero: &Hero{Path: &Path{Sect: "secret"}, Class: "seed", Title: "dao_smith", BeastOut: 1, Beasts: []*Beast{nil, {Id: 1, Kind: BeastTiger, Stage: 2}}}}
+	v := DaoCardViewFromSave(sv, "2026-W53", "云", -99)
+	assert.Empty(t, v.Title)
+	assert.Empty(t, v.SectName)
+	assert.Equal(t, BeastTiger, v.BeastKind)
+	assert.Zero(t, v.AllianceContribution)
+	assert.Equal(t, "dao_smith", sv.Hero.Title)
+}
