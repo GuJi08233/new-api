@@ -5922,6 +5922,24 @@ export const SandwichIcon = createGameIcon('SandwichIcon', (id) => (
   </>
 ));
 
+export const AntiknightIcon = createGameIcon('AntiknightIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'night'} x2='.8' y2='1'>
+        <stop stopColor='#216b80' />
+        <stop offset='1' stopColor='#10213e' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}night)`} />
+    <path d='M9 2V30M16 2V30M23 2V30M2 9H30M2 16H30M2 23H30' stroke='#a0e1e6' strokeOpacity='.26' strokeWidth='.45' />
+    <path d='M20 6H26V19' stroke='#ffce7a' strokeWidth='1.6' strokeLinecap='round' strokeLinejoin='round' />
+    <circle cx='26' cy='20' r='2' fill='#ffce7a' />
+    <path d='M8 23C8 18 15 18 14 13L10 15L7 18L4.8 15.5L10 8L10 4L14 6C21 7 23 16 21 23Z' fill='#fff5da' stroke='#112d46' strokeLinejoin='round' />
+    <circle cx='11' cy='10' r='1.1' fill='#11314a' />
+    <path d='M7 26H22' stroke='#ffce7a' strokeWidth='2.6' strokeLinecap='round' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -6017,6 +6035,7 @@ export const BESPOKE_GAME_ICONS = {
   regionalyajilin: RegionalyajilinIcon,
   killer: KillerIcon,
   sandwich: SandwichIcon,
+  antiknight: AntiknightIcon,
   herugolf: HerugolfIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,

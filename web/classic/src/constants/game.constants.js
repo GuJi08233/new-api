@@ -423,6 +423,11 @@ export const getGameLevelNames = (t) => ({
     t('games.sandwich.medium'),
     t('games.sandwich.hard'),
   ],
+  antiknight: [
+    t('games.antiknight.easy'),
+    t('games.antiknight.medium'),
+    t('games.antiknight.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -661,6 +666,7 @@ export const GAME_ORDER = [
   'regionalyajilin',
   'killer',
   'sandwich',
+  'antiknight',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -833,6 +839,7 @@ export const GAME_SECTIONS = [
       'regionalyajilin',
       'killer',
       'sandwich',
+      'antiknight',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1675,6 +1682,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.sandwich.description'),
     score: 'level',
     scoreName: t('games.sandwich.score'),
+    isNew: true,
+  },
+  antiknight: {
+    kind: 'skill',
+    name: t('games.antiknight.name'),
+    description: t('games.antiknight.description'),
+    score: 'level',
+    scoreName: t('games.antiknight.score'),
     isNew: true,
   },
   moonsun: {

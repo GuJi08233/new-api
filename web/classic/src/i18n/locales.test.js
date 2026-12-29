@@ -16929,3 +16929,75 @@ test('Sandwich Sudoku localizes every clue, input and receipt after the protecte
     }
   }
 });
+
+test('Anti-Knight Sudoku localizes every board size, control, error and receipt', () => {
+  const prefix = 'games.antiknight.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/antiknight/index.jsx',
+    'pages/Games/antiknight/AntiknightGame.jsx',
+    'pages/Games/antiknight/Board.jsx',
+    'pages/Games/antiknight/request.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.antiknight\.\w+)['"]/g))
+      used.add(key);
+  }
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(62);
+  const variables = {
+    board: ['size', 'size'],
+    candidates: ['values'],
+    cell: ['col', 'row', 'state'],
+    clue: ['value'],
+    digit: ['value'],
+    progress: ['filled', 'total'],
+    recover: ['id'],
+    selectBox: ['number'],
+  };
+  const names = {
+    'zh-CN': '骑士禁数独',
+    'zh-TW': '騎士禁數獨',
+    en: 'Anti-Knight Sudoku',
+    ja: 'アンチナイト数独',
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (names[lang]) expect(translation[prefix + 'name']).toBe(names[lang]);
+    for (const size of ['5×5', '6×6', '2×3', '9×9', '3×3'])
+      expect(translation[prefix + 'boxes'], lang).toContain(size);
+    for (const step of ['1', '2'])
+      expect(translation[prefix + 'knight'], lang).toContain(step);
+    if (lang === 'ja') {
+      for (const suffix of ['name', 'rules', 'boxes', 'knight']) {
+        expect(translation[prefix + suffix]).toMatch(/\p{Script=Han}/u);
+        expect(translation[prefix + suffix]).toMatch(/[ぁ-んァ-ヶ]/u);
+      }
+    }
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(/[骑红绿标达难盘线侧续选关联页储奖额币规则这过认请题码键进简头复开闭环处长两总从图实显记涂黑应损坏]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[骑独宫复转点个处长两总从断图实显记续联换对邻红绿标达难盘线侧选关连边页储奖额币规则这过认请题数码键横进简头开闭环区签读预览设余级门条涂应损坏谜弃确载继满网张试发游戏账圆异让与仅间笔挡动删]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

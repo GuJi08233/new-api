@@ -164,6 +164,7 @@ type GameSetting struct {
 	Regionalyajilin SkillRule `json:"regionalyajilin"`
 	Killer          SkillRule `json:"killer"`
 	Sandwich        SkillRule `json:"sandwich"`
+	Antiknight      SkillRule `json:"antiknight"`
 	Herugolf     SkillRule `json:"herugolf"`
 	Nurimisaki   SkillRule `json:"nurimisaki"`
 	Corral       SkillRule `json:"corral"`
@@ -484,6 +485,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"regionalyajilin": {Kind: GameKindSkill, MaxTierScore: 3},
 	"killer":          {Kind: GameKindSkill, MaxTierScore: 3},
 	"sandwich":        {Kind: GameKindSkill, MaxTierScore: 3},
+	"antiknight":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"herugolf":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"nurimisaki":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
@@ -989,6 +991,7 @@ func DefaultGameSetting() *GameSetting {
 		Regionalyajilin: dailyCoinRule(2, 180),
 		Killer:          dailyCoinRule(2, 180),
 		Sandwich:        dailyCoinRule(2, 180),
+		Antiknight:      dailyCoinRule(2, 180),
 		Herugolf:     dailyCoinRule(2, 180),
 		Nurimisaki:   dailyCoinRule(2, 180),
 		Corral:       dailyCoinRule(2, 180),
@@ -1281,6 +1284,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Killer, true
 	case "sandwich":
 		return s.Sandwich, true
+	case "antiknight":
+		return s.Antiknight, true
 	case "herugolf":
 		return s.Herugolf, true
 	case "nurimisaki":
