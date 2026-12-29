@@ -57,7 +57,7 @@ export function usePuzzleStorage(
     remove = removeGameStorage,
     storage = browserStorage,
     events = globalThis.window,
-    locks = globalThis.navigator?.locks,
+    locks,
     getUserId,
   } = {},
 ) {
@@ -213,7 +213,16 @@ export function usePuzzleStorage(
   const persist = useCallback(
     (commit) => {
       if (!current()) return null;
-      if (!locks) return commit();
+      let manager = locks;
+      if (manager === undefined) {
+        try {
+          manager = globalThis.navigator?.locks;
+        } catch {
+          // Even reading the getter can be denied in restricted frames.
+          setWarning(true);
+        }
+      }
+      if (!manager) return commit();
       let started = false;
       const denied = () => {
         if (!current()) return null;
@@ -223,7 +232,7 @@ export function usePuzzleStorage(
         return started ? null : commit();
       };
       try {
-        return locks
+        return manager
           .request(key, () => {
             started = true;
             return current() ? commit() : null;

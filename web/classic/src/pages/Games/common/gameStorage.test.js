@@ -41,7 +41,7 @@ export function replayStorage() {
 }
 
 describe('待结算录像的账户隔离与生命周期', () => {
-  test('连通三限和巧克方阵的大小和序列化限制不影响同一账号的旧版 Hitori 草稿与录像', () => {
+  test('连通三限、巧克方阵和巧克香蕉的大小和序列化限制不影响同一账号的旧版 Hitori 草稿与录像', () => {
     const disk = replayStorage();
     const storage = () => disk;
     const now = () => 1000;
@@ -49,7 +49,7 @@ describe('待结算录像的账户隔离与生命周期', () => {
     const legacy = { session_id: 7, difficulty: 1, cells };
     const grid = Array.from({ length: 6 }, () => Array(6).fill(0));
     grid[0][0] = 1;
-    for (const game of ['hitori', 'chocona', 'aqre']) {
+    for (const game of ['hitori', 'chocona', 'aqre', 'chocobanana']) {
       const draft = { session_id: 7, marks: game === 'hitori' ? cells : grid };
       const payload = game === 'hitori' ? legacy : { session_id: 7, grid };
       const key = `${game}:v1:1`;
@@ -72,6 +72,7 @@ describe('待结算录像的账户隔离与生命周期', () => {
     expect(disk.getItem('game-replay:v1:1:hitori:7')).not.toBeNull();
     expect(disk.getItem('game-replay:v1:1:chocona:7')).toBeNull();
     expect(disk.getItem('game-replay:v1:1:aqre:7')).toBeNull();
+    expect(disk.getItem('game-replay:v1:1:chocobanana:7')).toBeNull();
   });
 
   test('雕像公园和群岛连珠的严格校验不影响其他游戏的存档格式和长度', () => {

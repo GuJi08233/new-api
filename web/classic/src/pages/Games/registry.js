@@ -71,6 +71,7 @@ export const GAME_PAGES = {
   chocona: lazy(() => import('./chocona')),
   aqre: lazy(() => import('./aqre')),
   mochikoro: lazy(() => import('./mochikoro')),
+  chocobanana: lazy(() => import('./chocobanana')),
   masyu: lazy(() => import('./masyu')),
   galaxies: lazy(() => import('./galaxies')),
   fillomino: lazy(() => import('./fillomino')),

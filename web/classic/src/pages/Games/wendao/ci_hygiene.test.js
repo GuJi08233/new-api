@@ -1528,6 +1528,7 @@ const lightweightGames = [
   'statuepark',
   'chocona',
   'mochikoro',
+  'chocobanana',
   'balanceloop',
   'midloop',
   'aqre',
@@ -1665,6 +1666,7 @@ test.each([
   ['statuepark', '.statuepark-page button'],
   ['chocona', '.chocona-page button'],
   ['mochikoro', '.mochikoro-page button'],
+  ['chocobanana', '.chocobanana-page button'],
   ['balanceloop', '.balanceloop-page button'],
   ['midloop', '.midloop-page button'],
   ['aqre', '.aqre-page button'],
@@ -1676,16 +1678,16 @@ test.each([
       'utf8',
     ).split('*/', 1)[0];
     const files = [...gameFiles('*.{js,jsx}', game)];
-    if (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'balanceloop', 'midloop', 'aqre'].includes(game)) files.push(`${game}/${game}.css`);
+    if (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre'].includes(game)) files.push(`${game}/${game}.css`);
     if (game === 'battleship') files.push('common/usePuzzleStorage.js');
     if (game === 'statuepark') files.push('common/usePuzzleRequest.js');
     for (const file of files) {
-      if (game === 'battleship' || (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'balanceloop', 'midloop', 'aqre'].includes(game) && !file.endsWith('.css'))) expect(importsSemi(file), file).toBe(false);
+      if (game === 'battleship' || (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre'].includes(game) && !file.endsWith('.css'))) expect(importsSemi(file), file).toBe(false);
       const source = readFileSync(join(games, file), 'utf8');
       expect(source.startsWith(header + '*/'), file).toBe(true);
       expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       if (
-        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'balanceloop', 'midloop', 'aqre'].includes(
+        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre'].includes(
           game,
         )
       )
@@ -1722,7 +1724,7 @@ test.each([
         expect(palettes.dark[prop]).not.toBe(palettes.light[prop]);
       }
     }
-    if (game === 'ripple' || game === 'corral' || game === 'easyasabc' || game === 'castlewall' || game === 'aquapelago' || game === 'tetrominous' || game === 'suguru' || game === 'kurotto' || game === 'shimaguni' || game === 'tatamibari' || game === 'nuribou' || game === 'compass' || game === 'tracks' || game === 'undead' || game === 'statuepark' || game === 'chocona' || game === 'mochikoro' || game === 'balanceloop' || game === 'midloop' || game === 'aqre') {
+    if (game === 'ripple' || game === 'corral' || game === 'easyasabc' || game === 'castlewall' || game === 'aquapelago' || game === 'tetrominous' || game === 'suguru' || game === 'kurotto' || game === 'shimaguni' || game === 'tatamibari' || game === 'nuribou' || game === 'compass' || game === 'tracks' || game === 'undead' || game === 'statuepark' || game === 'chocona' || game === 'mochikoro' || game === 'chocobanana' || game === 'balanceloop' || game === 'midloop' || game === 'aqre') {
       // PageLayout clips the game viewport. Small screens need a scrollable
       // page to reach the keypad, submit button and instructions.
       const viewport = {};
@@ -1735,7 +1737,7 @@ test.each([
       expect(viewport['overflow-y']).toBe('auto');
     }
     if (
-      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'balanceloop', 'midloop', 'aqre'].includes(
+      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre'].includes(
         game,
       )
     ) {
@@ -1786,6 +1788,7 @@ test.each([
         statuepark: 'statuepark',
         chocona: 'chocona',
         mochikoro: 'mochikoro',
+        chocobanana: 'chocobanana',
         balanceloop: 'balanceloop',
         midloop: 'midloop',
         aqre: 'aqre',
@@ -1926,7 +1929,7 @@ test('四A消牌的牌桌与恢复提交按钮至少为 44px', () => {
   }
 });
 
-test('游戏中心九十款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
+test('游戏中心九十一款小游戏的无 DOM 测试隔离 Semi UI，无限动画遵循系统减弱动效设置', () => {
   const leaks = [];
   const gamesToCheck = [
     'suika',
@@ -1937,7 +1940,7 @@ test('游戏中心九十款小游戏的无 DOM 测试隔离 Semi UI，无限动�
     'wordle',
     ...lightweightGames,
   ];
-  expect(new Set(gamesToCheck).size).toBe(90);
+  expect(new Set(gamesToCheck).size).toBe(91);
   for (const game of gamesToCheck) {
     const tests = [...gameFiles('*.test.{js,jsx}', game)];
     const styles = [...gameFiles('*.css', game)];

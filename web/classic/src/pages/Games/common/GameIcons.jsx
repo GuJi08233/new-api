@@ -5458,6 +5458,27 @@ export const ChoconaIcon = createGameIcon('ChoconaIcon', (id) => (
   </>
 ));
 
+export const ChocobananaIcon = createGameIcon('ChocobananaIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'cocoa'} x2='.45' y2='1'>
+        <stop stopColor='#b8683f' />
+        <stop offset='1' stopColor='#452015' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#482116' />
+    <g fill={`url(#${id}cocoa)`} stroke='#dc9560' strokeWidth='.7'>
+      <rect x='4' y='4' width='8' height='8' rx='1.6' />
+      <rect x='13' y='4' width='8' height='8' rx='1.6' />
+      <rect x='4' y='13' width='8' height='8' rx='1.6' />
+      <rect x='13' y='13' width='8' height='8' rx='1.6' />
+    </g>
+    <path d='M5 23Q23 24 25 7l2-.5C32 21 19 34 5 25Z' fill='#ffca3a' />
+    <path d='M7 24Q23 27 26 10' stroke='#fff6b3' strokeWidth='1.4' />
+    <path d='M24 8l-.8-3 3-.6.9 3' fill='#b4ca7a' />
+  </>
+));
+
 export const MochikoroIcon = createGameIcon('MochikoroIcon', (id) => (
   <>
     <defs>
@@ -5542,6 +5563,7 @@ export const BESPOKE_GAME_ICONS = {
   chocona: ChoconaIcon,
   aqre: AqreIcon,
   mochikoro: MochikoroIcon,
+  chocobanana: ChocobananaIcon,
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,
   slant: SlantIcon,
