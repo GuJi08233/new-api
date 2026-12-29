@@ -728,7 +728,6 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | 24CC 洞府器室 · [控火淬炼「灵火淬锋试炼」](forge_temper.go) | `POST /cave/forge/temper`，每步的 `action` 选 `gentle`、`fierce`、`quench` 或 `steady` | 每日一炉，共 3 步。温度、杂质、纯度初值为 50、30、40。终局按纯度减杂质再减两倍温差评分，`spirit` 或 `masterwork` 累计印记。原主角动作 `forge_temper` 仍用于[温炉共鸣](forge_pity.go) |
 | 24CD 世界 · [观星阁星象拼图「天机观星台」](star_observatory.go) | `POST /world/star-observatory`，仅传 `cell`（0–8）或 `row`、`col`（各 0–2）之一及日期、请求编号 | 3×3 盘藏 3 颗主星。公开行列星数，未命中时给出距未发现主星的最短曼哈顿距离和同行同列未发现的星数。不可重复探格，找齐或第 4 步按命中数结算灵石和修为 |
 | R25-CJ 洞府丹室 · [丹炉控火「九转丹诀」](pill_refine.go) | `GET /pill-refine`，`POST /pill-refine/probe`、`POST /pill-refine/settle`。选择三味不同灵药，最多试丹两次，再选文火或武火开炉 | 每个 UTC 日一炉。服务端按灵药命中数、阴阳火候和真传配方判定丹品，结算灵石、灵草、修为与丹韵，不发游戏币 |
-| `GET /pill-balance`、`POST /pill-balance/probe`、`POST /pill-balance/settle` | [丹秤鉴真](pill_balance.go)每日可称两次、揭晓一次。两种操作均带 `expected_day` 和 `request_id`。称量提交 `left`、`right` 两个等长且互不重叠的数组，各含 1–4 个不同的索引（0–8）。揭晓只需另传所选索引 `pick`。 |
 | R25-CK 世界 · [灵符连印](talisman_seal.go) | `GET /talisman-seal`、`POST /talisman-seal/settle`。在九宫盘提交 1–9 个格号（0–8）组成的 `moves` | 点按一符会翻转自身和上下左右相邻符。每日一次，按点亮九符及步数判定常品、良品或天工神符，奖励灵石、灵草与器魂，不发游戏币 |
 | R26-CO 世界 · [周天引气](vein_breath.go) | `GET /vein-breath`、`POST /vein-breath/settle`。提交 1–10 步五行窍位（0–4） | 五窍成环，点一窍使本窍和顺时针下一窍各升一档、再下一窍降一档，目标均为衡。每日一次，按最短解外的步数判定品阶，奖励修为、灵石与聚气丹，不发游戏币 |
 | R27-CT 洞府经脉 · [周天贯脉](meridian_flow.go) | `GET /meridian-flow`、`POST /meridian-flow/settle`。从服务端给出的起点提交经过八脉的 `path` | 亮线组成八脉图，八脉各经过一次才可结算，经过灵潮通道增加灵韵。每日一次，按灵韵判定品阶并发放灵石、玄铁与器魂，不发游戏币 |
@@ -779,6 +778,7 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 | `POST /world/star-observatory` | [观星](../../controller/game_wendao_world.go)将两种坐标写法统一为 `cell` 后计算摘要，拒绝混用。当前星图在 `hero.star_observatory`，本步收据在 `star_observatory_result` |
 | `GET /talisman-seal`、`POST /talisman-seal/settle` | [灵符连印](talisman_seal.go)按 UTC 日免费结算一次。提交 `expected_day`、`request_id` 和 1–9 个格号（0–8）组成的 `moves`。仅已结算的战报含 `reference_moves`，不发游戏币 |
 | `GET /pill-refine`、`POST /pill-refine/probe`、`POST /pill-refine/settle` | [丹炉控火](pill_refine.go)按 UTC 日读取、试丹和开炉，每日一炉，结算修仙资源，不发游戏币 |
+| `GET /pill-balance`、`POST /pill-balance/probe`、`POST /pill-balance/settle` | [丹秤鉴真](pill_balance.go)每日可称两次、揭晓一次。两种操作均带 `expected_day` 和 `request_id`。称量提交 `left`、`right` 两个等长且互不重叠的数组，各含 1–4 个不同的索引（0–8）。揭晓只需另传所选索引 `pick`。 |
 | `GET /vein-breath`、`POST /vein-breath/settle` | [周天引气](vein_breath.go)按 UTC 日读取五行灵脉盘并结算一次，不发游戏币 |
 | `GET /meridian-flow`、`POST /meridian-flow/settle` | [周天贯脉](meridian_flow.go)按 UTC 日读取八脉路径并结算一次，不发游戏币 |
 | `GET /tribulation-ward`、`POST /tribulation-ward/settle` | [四象护阵](tribulation_ward.go)每个 UTC 日定阵一次。只提交 `request_id`、`expected_day`、`moves`（0–16 步，乾坤震巽依次为 0–3）。空数组可领保底。初盘、目标步数和战报由专用接口提供，次日未定阵时还可回看昨日战报 |
