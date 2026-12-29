@@ -80,6 +80,8 @@ import { sectGardenAdvisorView } from '../sect/sect_garden_advisor';
 import GardenBrewCard from '../sect/GardenBrewCard';
 import GardenWardCard from '../sect/GardenWardCard';
 import SectEconomyPanel from '../sect/SectEconomyPanel';
+import SectEconomyAdvisorPanel from '../sect/SectEconomyAdvisorPanel';
+import * as economyAdvisor from '../sect/sect_economy_advisor';
 import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
 import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
@@ -6362,6 +6364,88 @@ test('R33-FC 道号顾问折叠零派生，展开后忽略逐秒心跳和佩戴�
     act(() => find('toggle').props.onClick());
     act(() => tree.update(page(titles)));
     expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FD 收支顾问折叠零派生，秒级心跳零重绘，跨 UTC 日和快照更新才重算', () => {
+  const start = Date.parse('2026-12-31T23:59:56Z') / 1000;
+  const clock = testClock(start);
+  const render = spyOn(SectEconomyAdvisorPanel, 'type');
+  const derive = spyOn(economyAdvisor, 'deriveSectEconomyAdvisor');
+  const sect = {
+    founded: true,
+    now: start,
+    res: { stone: 42 },
+    rates: { stone: 15, herb: 1, ore: 1 },
+    buildings: [],
+  };
+  function Parent({ snapshot, outposts }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <SectEconomyPanel
+          sect={snapshot}
+          outposts={outposts}
+          utcDay={chronicleAdvisor.chronicleDay(time)}
+        />
+      </>
+    );
+  }
+  const page = (snapshot, outposts) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} outposts={outposts} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(sect));
+    });
+    expect(render).not.toHaveBeenCalled();
+    act(() =>
+      tree.root.findByProps({ className: 'sc-economy-toggle' }).props.onClick(),
+    );
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-economy-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-economy-advisor-report',
+    });
+    const props = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(start + 3)]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(props);
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('The day has changed');
+    const fresh = { ...sect, now: start + 4 };
+    act(() => tree.update(page(fresh)));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('The day has changed');
+    act(() => tree.update(page(fresh, { total: { stone: 6 } })));
+    expect(derive).toHaveBeenCalledTimes(4);
+    expect(JSON.stringify(tree.toJSON())).toContain('40%');
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(sect)));
+    expect(derive).toHaveBeenCalledTimes(4);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

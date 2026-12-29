@@ -1,0 +1,179 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-economy-advisor {
+  --sea-jade: #245d45;
+  --sea-red: #923429;
+  box-sizing: border-box;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html.dark .sc-economy-advisor,
+body[theme-mode='dark'] .sc-economy-advisor {
+  --sea-jade: #91d4b2;
+  --sea-red: #ffa998;
+}
+
+.sc-economy-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--sea-jade);
+  font: 700 15px/1.45 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sc-economy-advisor button:hover {
+  background: var(--wd-paper-2);
+}
+
+.sc-economy-advisor button:focus-visible {
+  outline: 2px solid var(--sea-jade);
+  outline-offset: -3px;
+}
+
+.sc-economy-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-economy-advisor button svg {
+  flex: none;
+}
+
+.sc-economy-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-sea-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 10px 12px;
+}
+
+.sc-sea-report p,
+.sc-sea-report dl,
+.sc-sea-report dd,
+.sc-sea-report h4 {
+  margin: 0;
+  min-width: 0;
+}
+
+.sc-sea-report p,
+.sc-sea-report dt {
+  color: var(--wd-ink-2);
+}
+
+.sc-sea-totals,
+.sc-sea-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 6px;
+}
+
+.sc-sea-totals > div {
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--wd-paper-2);
+}
+
+.sc-sea-totals dd {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.sc-sea-gain {
+  color: var(--sea-jade);
+}
+
+.sc-sea-risk {
+  color: var(--sea-red);
+}
+
+.sc-sea-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px 16px;
+}
+
+.sc-sea-columns h4,
+.sc-sea-columns dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding-block: 3px;
+  border-bottom: 1px dashed var(--wd-line-2);
+}
+
+.sc-sea-report h4 {
+  color: var(--wd-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sc-sea-advice {
+  border-inline-start: 3px solid var(--sea-jade);
+  padding-inline-start: 9px;
+}
+
+.sc-sea-advice p {
+  color: var(--wd-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-economy-advisor button svg {
+    transition: transform 150ms ease;
+  }
+}
+
+[data-motion='lite'] .sc-economy-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-economy-advisor button svg {
+    transition: none;
+  }
+}

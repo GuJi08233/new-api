@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatAmount } from './format';
+import SectEconomyAdvisorPanel from './SectEconomyAdvisorPanel';
 import { deriveSectEconomy, RESOURCE_CAP, RESOURCE_KEYS } from './sect_economy';
 
 const RESOURCE_ICONS = { stone: Gem, herb: Leaf, ore: Hammer, rep: Star };
@@ -326,7 +327,7 @@ const Recommendation = ({ candidate, label, t }) => {
   );
 };
 
-const SectEconomyPanel = ({ sect, outposts, economy: snapshot }) => {
+const SectEconomyPanel = ({ sect, outposts, economy: snapshot, utcDay }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -383,6 +384,13 @@ const SectEconomyPanel = ({ sect, outposts, economy: snapshot }) => {
         {open && (
           <div className='sc-economy-body'>
             <p className='sc-economy-note'>{t('wendao.sectEconomy.kicker')}</p>
+            {sect && (
+              <SectEconomyAdvisorPanel
+                sect={sect}
+                outposts={outposts}
+                utcDay={utcDay}
+              />
+            )}
             <div className='sc-economy-grid'>
               {resources.map((resource) => (
                 <ResourceRow key={resource.key} resource={resource} t={t} />

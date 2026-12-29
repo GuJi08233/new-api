@@ -3776,6 +3776,56 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('Overview 传递下院快照，收支面板跳过同日心跳并在 UTC 换日撤下旧数据', async () => {
+    const { default: Economy } = await import('./SectEconomyPanel');
+    const { default: Advisor } = await import('./SectEconomyAdvisorPanel');
+    const { value } = makeShell();
+    const start = Date.parse('2026-12-31T23:59:58Z') / 1000;
+    const sect = makeSect({ now: start, has_outpost: true });
+    const outposts = {
+      total: { stone: 30 },
+      regions: [{ region: 1, level: 3, built: true, rate: { stone: 30 } }],
+    };
+    const page = (now) =>
+      wrap(<Overview sect={sect} outposts={outposts} now={now} />, value);
+    const economy = spyOn(Economy, 'type');
+    const advisor = spyOn(Advisor, 'type');
+    let tree;
+    try {
+      act(() => {
+        tree = create(page(start));
+      });
+      act(() =>
+        tree.root.findByProps({ className: 'sc-economy-toggle' }).props.onClick(),
+      );
+      act(() =>
+        tree.root
+          .findByProps({ 'data-testid': 'sect-economy-advisor-toggle' })
+          .props.onClick(),
+      );
+      const report = tree.root.findByProps({
+        'data-testid': 'sect-economy-advisor-report',
+      });
+      expect(textOf(report)).toContain('25%');
+      economy.mockClear();
+      advisor.mockClear();
+      act(() => tree.update(page(start + 1)));
+      expect(economy).not.toHaveBeenCalled();
+      expect(advisor).not.toHaveBeenCalled();
+      act(() => tree.update(page(start + 2)));
+      expect(economy).toHaveBeenCalledTimes(1);
+      expect(advisor).toHaveBeenCalledTimes(1);
+      expect(textOf(report.findByProps({ role: 'status' }))).toBe(
+        i18n.t('games.wendao.sectEconomyAdvisor.stale'),
+      );
+      expect(textOf(report)).not.toContain('25%');
+    } finally {
+      act(() => tree?.unmount());
+      advisor.mockRestore();
+      economy.mockRestore();
+    }
+  });
+
   test('Overview 将秘卷、库存和换日边界传给典籍顾问，保留原精进动作', async () => {
     const { value } = makeShell();
     const submit = mock(() => Promise.resolve(true));

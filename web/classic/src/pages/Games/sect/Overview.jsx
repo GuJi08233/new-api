@@ -49,7 +49,7 @@ import {
 } from './sect_build_advisor';
 import SectStewardBriefPanel from './SectStewardBriefPanel';
 import { ChroniclesStele, PendingStoryCard } from './ChroniclePanel';
-import { chronicleView } from './chronicle_advisor';
+import { chronicleDay, chronicleView } from './chronicle_advisor';
 import {
   CostChips,
   canAfford,
@@ -219,7 +219,11 @@ const Overview = ({
       {brief}
       <PendingStoryCard sect={journal} busy={busy} act={act} />
       <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
-      <SectEconomyPanel sect={sect} outposts={outposts} />
+      <SectEconomyPanel
+        sect={sect}
+        outposts={outposts}
+        utcDay={chronicleDay(now)}
+      />
       <DaoRiddleCard sect={sect} now={now} busy={busy} act={act} />
       <BellChimeCard sect={sect} busy={busy} onRefresh={onArrayRefresh} />
       <SpiritSpringCard sect={sect} busy={busy} act={act} />

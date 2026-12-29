@@ -15152,3 +15152,53 @@ test('R33-FC 道号解锁与佩戴顾问七语键、插值和字形一致，位�
     }
   }
 });
+
+test('R33-FD 宗门收支顾问七语、插值及字形一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.sectEconomyAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectEconomyAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.sectEconomyAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const expected = Object.keys(readLocale('zh-CN').data.translation).filter(
+    (key) => key.startsWith(prefix),
+  );
+  expect(expected).toHaveLength(28);
+  expect(used).toEqual(new Set(expected));
+  const variables = { scope: ['hours'], defer: ['item'], reserve: ['used'] };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(/[门顾问灵阵计级额预时净卖]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[门与余顾问数请后时灵产当锁级项计现减预结额净总阵护筑暂无费储备卖买实见仅记录从这据动还库对检伤闲帮为并将开]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

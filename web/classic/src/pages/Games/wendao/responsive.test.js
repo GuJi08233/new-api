@@ -724,3 +724,31 @@ test('道号顾问的佩戴信息、解锁差额与长译文可换行，触控�
   });
   expect(stele['.wd-title-tile button:disabled'].opacity).toBe('1');
 });
+
+test('R33-FD 宗门收支的长数字和七语标签可换行，两种主题的盈余和缺口都清晰可读', () => {
+  const styles = breakpointStyles('../sect/sect_economy_advisor.css');
+  const root = '.sc-economy-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  for (const group of ['.sc-sea-totals', '.sc-sea-columns']) {
+    expect(styles[group]['grid-template-columns']).toContain('min(100%,');
+  }
+  expect(styles['.sc-sea-columns dl > div']['flex-wrap']).toBe('wrap');
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--sea-jade'], colors['--sea-red']];
+  });
+});
