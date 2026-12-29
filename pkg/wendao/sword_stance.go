@@ -227,11 +227,7 @@ func (sv *Save) ApplySwordStance(a SwordStanceAction, userID int, now int64, gam
 	if err != nil {
 		return nil, nil, err
 	}
-	r := sv.Receipt(a.RequestID)
-	if r == nil {
-		r = sv.archivedReceipt(a.RequestID)
-	}
-	if r != nil && r.At/86400 >= now/86400-1 {
+	if r := sv.retainedReceipt(a.RequestID, now); r != nil {
 		if r.SwordStance == nil || r.Sum != sum || a.ExpectedDay != r.SwordStance.Action.ExpectedDay ||
 			!slices.Equal(a.Picks, r.SwordStance.Action.Picks) {
 			return nil, nil, ErrRequestReused
@@ -271,7 +267,7 @@ func (sv *Save) ApplySwordStance(a SwordStanceAction, userID int, now int64, gam
 	if v.History != nil {
 		report.Previous = sv.SwordStance.Head
 	}
-	r = sv.Receipt(a.RequestID)
+	r := sv.Receipt(a.RequestID)
 	r.SwordStance = report
 	state, err := sv.swordStanceLedger().signedState(r, v.Day, userID, keys[0])
 	if err != nil {

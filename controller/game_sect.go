@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package controller
 
 import (
@@ -129,6 +148,13 @@ func newSectSeed() (uint64, error) {
 	return uint64(high)<<32 | uint64(low), err
 }
 
+// 存档解码错误可能包含私有字段路径、原始数值或出错位置的字符。
+func isWendaoSaveDecodeError(err error) bool {
+	var field *json.UnmarshalTypeError
+	var syntax *json.SyntaxError
+	return errors.As(err, &field) || errors.As(err, &syntax)
+}
+
 // respondSectError 把规则包的错误写成响应。
 func respondSectError(c *gin.Context, err error) {
 	switch {
@@ -156,6 +182,8 @@ func respondSectError(c *gin.Context, err error) {
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoStaleState)
 	case errors.Is(err, wendao.ErrBattleMoved):
 		common.ApiErrorI18n(c, i18n.MsgGameWendaoBattleMoved)
+	case isWendaoSaveDecodeError(err):
+		common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
 	default:
 		common.ApiError(c, err)
 	}

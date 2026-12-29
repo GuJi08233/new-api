@@ -273,11 +273,7 @@ func (sv *Save) ApplyYinYangFlip(a YinYangFlipAction, userID int, now int64, gam
 	if err != nil {
 		return nil, nil, err
 	}
-	r := sv.Receipt(a.RequestID)
-	if r == nil {
-		r = sv.archivedReceipt(a.RequestID)
-	}
-	if r != nil && r.At/86400 >= now/86400-1 {
+	if r := sv.retainedReceipt(a.RequestID, now); r != nil {
 		if r.YinYangFlip == nil || r.Sum != sum || a.ExpectedDay != r.YinYangFlip.Action.ExpectedDay ||
 			!slices.Equal(a.Moves, r.YinYangFlip.Action.Moves) {
 			return nil, nil, ErrRequestReused
@@ -315,7 +311,7 @@ func (sv *Save) ApplyYinYangFlip(a YinYangFlipAction, userID int, now int64, gam
 	if v.History != nil {
 		report.Previous = sv.YinYangFlip.Head
 	}
-	r = sv.Receipt(a.RequestID)
+	r := sv.Receipt(a.RequestID)
 	r.YinYangFlip = report
 	state, err := sv.yinYangFlipLedger().signedState(r, v.Day, userID, keys[0])
 	if err != nil {

@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package controller
 
 import (
@@ -65,4 +84,44 @@ func TestWendaoDailyTasksThroughTheApi(t *testing.T) {
 	tasks := sectOf(t, friend).Daily.Tasks
 	assert.Equal(t, 1, tasks[2].Have, "the seller's trade counts too")
 	assert.Equal(t, 0, tasks[1].Have, "being watered is not watering")
+}
+
+func TestWendaoDailyPuzzlePrivateSaveErrors(t *testing.T) {
+	p := newRelicPlayer(t)
+	// 解码错误会包含存档字段路径和原始数值。任何读盘和写盘入口都只应返回公开错误。
+	const raw = `{"schema":23,"hero":{"exp":1e999}}`
+	require.NoError(t, p.env.db.Model(&model.GameSave{}).
+		Where("user_id = ? AND game = ?", p.user.Id, wendao.SaveKey).Update("data", raw).Error)
+	want := map[string]any{"success": false, "message": i18n.Translate(i18n.LangEn, i18n.MsgGamePlayFailed)}
+	for _, path := range []string{
+		lampPath, drillPath, relicPath, veinPath, graftPath, talismanPath, flowPath, "/api/game/wendao/pill-refine",
+		"/api/game/wendao", "/api/game/wendao/hero", "/api/game/wendao/digest", "/api/game/wendao/agenda",
+	} {
+		assert.Equal(t, want, p.call(http.MethodGet, path, nil), path)
+	}
+	for _, tc := range []struct {
+		path string
+		body map[string]any
+	}{
+		{lampProbePath, map[string]any{"request_id": "probe", "expected_day": relicUTC}},
+		{lampSettlePath, map[string]any{"request_id": "settle", "expected_day": relicUTC, "taps": []int{0}}},
+		{drillPath + "/probe", drillBody("probe")},
+		{relicProbePath, map[string]any{"request_id": "probe", "expected_day": relicUTC, "cell": 0}},
+		{veinSettlePath, map[string]any{"request_id": "settle", "expected_day": relicUTC, "moves": []int{0}}},
+		{graftSettlePath, map[string]any{"request_id": "settle", "expected_day": relicUTC, "moves": []int{0}}},
+		{settleSealPath, sealSubmission("settle")},
+		{settleFlowPath, map[string]any{"request_id": "settle", "expected_day": relicUTC, "path": []int{4, 1, 5, 3, 7, 0, 6, 2}}},
+		{"/api/game/wendao/pill-refine/probe", map[string]any{"request_id": "probe", "expected_day": relicUTC, "herbs": []int{0, 1, 2}, "fire": 0}},
+		{starPath, map[string]any{"request_id": "star", "expected_day": relicUTC, "cell": 0}},
+		{temperPath, temperBody("gentle", "temper")},
+	} {
+		assert.Equal(t, want, p.call(http.MethodPost, tc.path, tc.body), tc.path)
+	}
+	saved, err := model.GetGameSave(p.user.Id, wendao.SaveKey)
+	require.NoError(t, err)
+	assert.Equal(t, raw, saved)
+
+	require.NoError(t, p.env.db.Model(&model.GameSave{}).
+		Where("user_id = ? AND game = ?", p.user.Id, wendao.SaveKey).Update("data", `{"schema":23,"heart_lamp":{"head":X}}`).Error)
+	assert.Equal(t, want, p.call(http.MethodGet, lampPath, nil))
 }

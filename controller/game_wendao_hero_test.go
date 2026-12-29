@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package controller
 
 import (
@@ -349,6 +368,8 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 	editWendao(t, player, func(save *wendao.Save) {
 		active := save.Hero.Battle.Fight
 		require.NotNil(t, active)
+		// 固定在旧夹具把坐标差误作方向时会超时的出生点。
+		active.Seed = 20
 		active.Setup.Room, active.Setup.Waves = "glade", [][]doufa.Group{{{Foe: "slime", N: 1}}}
 		active.Setup.Scale = scale
 		active.Issued = wendaoNow().Unix() - 3600
@@ -360,35 +381,16 @@ func journeyReplay(t *testing.T, player *gamePlayer, win bool) (map[string]any, 
 	require.NoError(t, err)
 	var inputs []int
 	for !fight.Over {
-		dx, dy := -1, -1
-		for _, foe := range fight.Foes {
-			if foe.HP > 0 {
-				dx, dy = 0, 0
-				if foe.X > fight.P.X {
-					dx = 1
-				} else if foe.X < fight.P.X {
-					dx = -1
-				}
-				if foe.Y > fight.P.Y {
-					dy = 1
-				} else if foe.Y < fight.P.Y {
-					dy = -1
-				}
-				break
-			}
+		// 原地等敌人靠近，胜局留足提前提交校验所需的帧数后再自动瞄准普攻。
+		buttons := 0
+		if win && fight.Tick >= 5*doufa.FPS {
+			buttons = doufa.BtnAttack
 		}
-		input := doufa.Pack(dx, dy, 0)
-		if win {
-			// 先拉扯过最短对局校验阈值，再贴脸普攻，保证任意随机种子都能稳赢且触发过快拦截测试。
-			if len(inputs) < 200 {
-				input = doufa.Pack(-dx, -dy, 0)
-			} else {
-				input = doufa.Pack(dx, dy, doufa.BtnAttack)
-			}
-		}
+		input := doufa.Pack(-1, -1, buttons)
 		inputs = append(inputs, input)
 		fight.Step(input)
 	}
+	require.Less(t, fight.Tick, doufa.MaxTicks, "胜负都应由战斗决定")
 	require.Equal(t, win, fight.Won)
 	return map[string]any{"inputs": doufa.EncodeInputs(inputs), "seed": active.Seed, "issued": active.Issued, "battle_token": save.Hero.Battle.Token}, fight
 }

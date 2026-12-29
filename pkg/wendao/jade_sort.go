@@ -251,11 +251,7 @@ func (sv *Save) ApplyJadeSort(a JadeSortAction, userID int, now int64, gameDay s
 	if err != nil {
 		return nil, nil, err
 	}
-	r := sv.Receipt(a.RequestID)
-	if r == nil {
-		r = sv.archivedReceipt(a.RequestID)
-	}
-	if r != nil && r.At/86400 >= now/86400-1 {
+	if r := sv.retainedReceipt(a.RequestID, now); r != nil {
 		if r.JadeSort == nil || r.Sum != sum || a.ExpectedDay != r.JadeSort.Action.ExpectedDay ||
 			!slices.Equal(a.Swaps, r.JadeSort.Action.Swaps) {
 			return nil, nil, ErrRequestReused
@@ -293,7 +289,7 @@ func (sv *Save) ApplyJadeSort(a JadeSortAction, userID int, now int64, gameDay s
 	if v.History != nil {
 		report.Previous = sv.JadeSort.Head
 	}
-	r = sv.Receipt(a.RequestID)
+	r := sv.Receipt(a.RequestID)
 	r.JadeSort = report
 	state, err := sv.jadeSortLedger().signedState(r, v.Day, userID, keys[0])
 	if err != nil {

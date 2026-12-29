@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 package wendao
 
 import (
@@ -316,14 +335,6 @@ func (ledger sectSealLedger[A, B]) verifiedDay(userID int, now int64, gameDay st
 	day = sv.elementBoardDay(userID, now, last)
 	if day == "" {
 		return "", nil
-	}
-	// 有些操作只记收据，不推进 Seen、Hero.Last 或 Sect.Last。回拨时不能补领旧盘或重放过期奖励。
-	for _, list := range append(sv.dailyReceiptArchives(), &sv.Receipts) {
-		for i := range *list {
-			if (*list)[i].At > now {
-				return "", nil
-			}
-		}
 	}
 	chain, ok := ledger.receipts()
 	if !ok {

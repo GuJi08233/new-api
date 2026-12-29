@@ -291,11 +291,7 @@ func (sv *Save) ApplyFourPalace(a FourPalaceAction, userID int, now int64, gameD
 	if err != nil {
 		return nil, nil, err
 	}
-	r := sv.Receipt(a.RequestID)
-	if r == nil {
-		r = sv.archivedReceipt(a.RequestID)
-	}
-	if r != nil && r.At/86400 >= now/86400-1 {
+	if r := sv.retainedReceipt(a.RequestID, now); r != nil {
 		if r.FourPalace == nil || r.Sum != sum || a != r.FourPalace.Action {
 			return nil, nil, ErrRequestReused
 		}
@@ -336,7 +332,7 @@ func (sv *Save) ApplyFourPalace(a FourPalaceAction, userID int, now int64, gameD
 	if v.History != nil {
 		report.Previous = sv.FourPalace.Head
 	}
-	r = sv.Receipt(a.RequestID)
+	r := sv.Receipt(a.RequestID)
 	r.FourPalace = report
 	state, err := sv.fourPalaceLedger().signedState(r, v.Day, userID, keys[0])
 	if err != nil {
