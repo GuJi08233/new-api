@@ -1415,7 +1415,9 @@ test('R34-GM 法器评分顾问在窄屏换行，支持键盘焦点和双主题'
     'white-space': 'normal',
   });
   expect(css[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(css['.jn-gra-report dl']['grid-template-columns']).toContain('min(100%,');
+  expect(css['.jn-gra-report dl']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expect(css['.jn-gra-report dl > div']['flex-wrap']).toBe('wrap');
   expectPaperContrast((prefix) => [css[prefix + root]['--gra-accent']]);
 });

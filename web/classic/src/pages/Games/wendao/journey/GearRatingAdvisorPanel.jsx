@@ -17,16 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { ChartNoAxesColumnIncreasing, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ownGearField } from '../cave/text';
 import { deriveGearRatingAdvisor } from './gear_rating_advisor';
 import './gear_rating_advisor.css';
 
-const rangeText = ({ min, max }) => min === max ? String(min) : `${min}–${max}`;
+const rangeText = (range) =>
+  range.min === range.max ? String(range.min) : `${range.min}–${range.max}`;
 
-function GearRatingAdvice({ report, t }) {
+function GearRatingAdvice(props) {
+  const { report, t } = props;
   if (!report) return <p>{t('games.wendao.gearRatingAdvisor.unavailable')}</p>;
   const { nextGrade, gap, priorities, gains, missing } = report;
   return (
@@ -81,53 +83,64 @@ function GearRatingAdvice({ report, t }) {
   );
 }
 
-const GearRatingAdvisorPanel = React.memo(function GearRatingAdvisorPanel(props) {
-  const { t } = useTranslation();
-  const id = useId();
-  const rating = ownGearField(props, 'rating');
-  // Reset the disclosure on a different snapshot without replacing its button.
-  const [opened, setOpened] = useState(null);
-  const expanded = opened !== null && Object.is(opened.rating, rating);
-  if (opened && !expanded) setOpened(null);
-  const getReport = useMemo(() => {
-    let report;
-    return () => {
-      if (report === undefined) report = deriveGearRatingAdvisor(rating);
-      return report;
-    };
-  }, [rating]);
+const GearRatingAdvisorPanel = React.memo(
+  function GearRatingAdvisorPanel(props) {
+    const { t } = useTranslation();
+    const id = useId();
+    // Keep the first result (including null) across toggles and language changes.
+    // A new snapshot starts closed without reading even the rating property.
+    const [view, setView] = useState(null);
+    const current = view?.source === props ? view : null;
+    if (view && !current) setView(null);
+    const expanded = current?.expanded ?? false;
 
-  return (
-    <section
-      className='jn-gear-rating-advisor'
-      data-testid='gear-rating-advisor-panel'
-      aria-labelledby={id + '-title'}
-    >
-      <button
-        type='button'
-        data-testid='gear-rating-advisor-toggle'
-        aria-expanded={expanded}
-        aria-controls={id}
-        onClick={() => setOpened(expanded ? null : { rating })}
+    const toggle = () => {
+      if (current) {
+        setView({ ...current, expanded: !expanded });
+        return;
+      }
+      setView({
+        source: props,
+        expanded: true,
+        report: deriveGearRatingAdvisor(ownGearField(props, 'rating')),
+      });
+    };
+
+    return (
+      <section
+        className='jn-gear-rating-advisor'
+        data-testid='gear-rating-advisor-panel'
+        aria-labelledby={id + '-title'}
       >
-        <ChartNoAxesColumnIncreasing size={18} aria-hidden />
-        <strong id={id + '-title'}>
-          {t('games.wendao.gearRatingAdvisor.title')}
-        </strong>
-        <ChevronDown size={17} aria-hidden />
-      </button>
-      <div id={id} hidden={!expanded}>
-        {expanded && (
-          <div className='jn-gra-report' data-testid='gear-rating-advisor-report'>
-            <GearRatingAdvice report={getReport()} t={t} />
-            <p className='jn-gra-note'>
-              {t('games.wendao.gearRatingAdvisor.readOnly')}
-            </p>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-});
+        <button
+          type='button'
+          data-testid='gear-rating-advisor-toggle'
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={toggle}
+        >
+          <ChartNoAxesColumnIncreasing size={18} aria-hidden />
+          <strong id={id + '-title'}>
+            {t('games.wendao.gearRatingAdvisor.title')}
+          </strong>
+          <ChevronDown size={17} aria-hidden />
+        </button>
+        <div id={id} hidden={!expanded}>
+          {expanded && (
+            <div
+              className='jn-gra-report'
+              data-testid='gear-rating-advisor-report'
+            >
+              <GearRatingAdvice report={current.report} t={t} />
+              <p className='jn-gra-note'>
+                {t('games.wendao.gearRatingAdvisor.readOnly')}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  },
+);
 
 export default GearRatingAdvisorPanel;

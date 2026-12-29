@@ -69,7 +69,8 @@ const GearRatingCard = React.memo(function GearRatingCard(props) {
     const fits = Object.create(null);
     for (const row of rows ?? []) {
       const key = read(row, 'key');
-      if (BUILD_KEYS.includes(key)) fits[key] = meterValue(read(row, 'fit_pct'));
+      if (BUILD_KEYS.includes(key))
+        fits[key] = meterValue(read(row, 'fit_pct'));
     }
     return Object.freeze(fits);
   }, [expanded, rating]);

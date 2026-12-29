@@ -38,7 +38,12 @@ function* qualityProfiles(slots, first = 0, sum = 0, required = 0) {
     return;
   }
   for (let q = first; q <= MAX_QUALITY; q++) {
-    yield* qualityProfiles(slots - 1, q, sum + q, required + GEAR_AFFIX_COUNTS[q]);
+    yield* qualityProfiles(
+      slots - 1,
+      q,
+      sum + q,
+      required + GEAR_AFFIX_COUNTS[q],
+    );
   }
 }
 
@@ -58,8 +63,7 @@ function ratingGains(score, slots, pieces, coverage) {
     if (Math.round((have * 100) / required) !== coverage) continue;
     const quality = Math.floor((sum * 100) / (SLOTS * MAX_QUALITY)) * 45;
     for (let e = 0; e <= slots * MAX_GEAR_ENHANCE; e++) {
-      const enhance =
-        Math.floor((e * 100) / (SLOTS * MAX_GEAR_ENHANCE)) * 25;
+      const enhance = Math.floor((e * 100) / (SLOTS * MAX_GEAR_ENHANCE)) * 25;
       const total = quality + enhance + affix;
       if (Math.floor(total / 100) + set !== score) continue;
 
@@ -95,7 +99,8 @@ export function deriveGearRatingAdvisor(rating) {
     !within(pieces, slots) ||
     !within(coverage, 100) ||
     (!slots && (score || coverage))
-  ) return null;
+  )
+    return null;
 
   const estimate = slots ? ratingGains(score, slots, pieces, coverage) : null;
   if (slots && !estimate) return null;
@@ -111,15 +116,23 @@ export function deriveGearRatingAdvisor(rating) {
     if (needed && needed < missing.min) priorities.push('set');
     if (missing.min) priorities.push('affix');
     if (needed && needed >= missing.min) priorities.push('set');
-    const upgrades = gains.quality.min > gains.enhance.min
-      ? ['quality', 'enhance']
-      : ['enhance', 'quality'];
+    const upgrades =
+      gains.quality.min > gains.enhance.min
+        ? ['quality', 'enhance']
+        : ['enhance', 'quality'];
     for (const key of upgrades) {
       if (gains[key].max > 0) priorities.push(key);
     }
   }
 
-  const [nextGrade, target] = score < 50 ? ['B', 50] : score < 75 ? ['A', 75] : score < 90 ? ['S', 90] : [null, 100];
+  const [nextGrade, target] =
+    score < 50
+      ? ['B', 50]
+      : score < 75
+        ? ['A', 75]
+        : score < 90
+          ? ['S', 90]
+          : [null, 100];
   return Object.freeze({
     nextGrade,
     gap: target - score,

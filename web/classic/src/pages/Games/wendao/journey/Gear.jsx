@@ -124,10 +124,11 @@ const Gear = React.memo(function Gear({
   const text = useDungeonText();
   const shell = useContext(WendaoContext);
   const hero = snapshot ?? {};
-  const { view, codex } = useMemo(
+  const { view, codex, rating } = useMemo(
     () => ({
       view: readGearField(snapshot, 'transmog'),
       codex: readGearField(snapshot, 'affix_codex'),
+      rating: readGearField(snapshot, 'gear_rating'),
     }),
     [snapshot],
   );
@@ -474,7 +475,7 @@ const Gear = React.memo(function Gear({
         </div>
       </div>
 
-      <GearRatingCard rating={hero.gear_rating} />
+      <GearRatingCard rating={rating} />
       {/* The comparison needs the original IDs, including malformed duplicates
           omitted from the display list. */}
       <ArtifactComparePanel hero={hero} info={info} busy={busy} equip={equip} />
