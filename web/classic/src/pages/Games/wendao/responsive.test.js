@@ -490,6 +490,27 @@ test('图鉴选中项用正文墨色保持深色渐变背景上的可读性', ()
   });
 });
 
+test('R34-GI 八脉图鉴顾问在窄屏换行，明暗主题保持对比度和键盘焦点', () => {
+  const styles = breakpointStyles('./cave/meridian_codex_advisor.css');
+  const root = '.wd-mca-panel';
+  expect(styles[root]).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  for (const selector of ['.wd-mca-plans', '.wd-mca-nodes']) {
+    expect(styles[selector]['grid-template-columns']).toContain('min(100%,');
+  }
+  expect(styles['.wd-mca-gaps']['flex-wrap']).toBe('wrap');
+  expectPaperContrast((prefix) => [styles[prefix + root]['--mca-accent']]);
+});
+
 test('R32-EV 共鸣顾问窄屏自适应，明暗主题均保留焦点和禁用对比度', () => {
   const styles = breakpointStyles('./cave/meridian_resonance_advisor.css');
   expect(styles['.wd-mra-panel']).toMatchObject({

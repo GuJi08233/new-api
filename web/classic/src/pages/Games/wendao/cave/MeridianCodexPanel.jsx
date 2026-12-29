@@ -22,8 +22,10 @@ import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getRealmNames } from '../../sect/text';
 import { activeModsList } from '../doufa/text';
-import { deriveMeridianCodex } from './meridian_codex';
+import { deriveMeridianCodex, MERIDIAN_IDS } from './meridian_codex';
+import { readMeridianCodexSnapshot } from './meridian_codex_advisor';
 import './meridian_codex.css';
+import MeridianCodexAdvisorPanel from './MeridianCodexAdvisorPanel';
 
 const materialLabel = (t, key) =>
   key === 'stone'
@@ -312,18 +314,21 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const id = useId();
-  const codex = useMemo(() => {
+  const snapshot = useMemo(() => {
     if (!expanded) return null;
-    return deriveMeridianCodex({
-      specs,
-      maxLevel,
-      resonanceRules,
-      levels,
-      inBattle,
-      realm,
-      stone,
-      essence,
-    });
+    return readMeridianCodexSnapshot(
+      {
+        specs,
+        maxLevel,
+        resonanceRules,
+        levels,
+        inBattle,
+        realm,
+        stone,
+        essence,
+      },
+      { effects: true },
+    );
   }, [
     expanded,
     specs,
@@ -336,6 +341,10 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
     essence,
   ]);
 
+  const codex = useMemo(
+    () => snapshot && deriveMeridianCodex(snapshot),
+    [snapshot],
+  );
   const realms = expanded ? getRealmNames(t) : null;
   return (
     <section
@@ -379,6 +388,9 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
                   })}
                 </span>
               </div>
+              {codex.channels.length === MERIDIAN_IDS.length && (
+                <MeridianCodexAdvisorPanel {...snapshot} />
+              )}
               {codex.allMaxed ? (
                 <strong className='wd-mc-good'>
                   {t('wendao.meridianCodex.allMaxed')}

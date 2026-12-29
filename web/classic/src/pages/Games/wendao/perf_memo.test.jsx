@@ -140,6 +140,8 @@ import MeridianAdvisorPanel from './cave/MeridianAdvisorPanel';
 import * as meridianAdvisor from './cave/meridian_advisor';
 import meridianRules from './cave/meridian_rules.fixture.json';
 import MeridianCodexPanel from './cave/MeridianCodexPanel';
+import MeridianCodexAdvisorPanel from './cave/MeridianCodexAdvisorPanel';
+import * as meridianCodexAdvisor from './cave/meridian_codex_advisor';
 import { meridianView } from './cave/meridian_codex';
 import MeridianResonancePanel from './cave/MeridianResonancePanel';
 import MeridianResonanceAdvisorPanel from './cave/MeridianResonanceAdvisorPanel';
@@ -5664,6 +5666,62 @@ test('宗门晨钟折叠零派生与请求，展开后每秒心跳零重绘且�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R34-GI 八脉图鉴顾问折叠零计算，心跳不重绘，库存变化才更新缺口', () => {
+  const clock = testClock();
+  const paint = spyOn(MeridianCodexAdvisorPanel, 'type');
+  const derive = spyOn(meridianCodexAdvisor, 'deriveMeridianCodexAdvisor');
+  const view = meridianView({
+    info: meridianRules,
+    levels: { ren: 1 },
+    essence: 15,
+  });
+  function Parent({ stone }) {
+    const second = useWendaoNow();
+    return (
+      <>
+        <time>{second}</time>
+        <MeridianCodexPanel {...view} stone={stone} />
+      </>
+    );
+  }
+  const page = (stone) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent stone={stone} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  const toggle = (id) =>
+    act(() => tree.root.findByProps({ 'data-testid': id }).props.onClick());
+  try {
+    act(() => {
+      tree = create(page(0));
+    });
+    toggle('meridian-codex-toggle');
+    act(() => tree.update(page(119)));
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    toggle('meridian-codex-advisor-toggle');
+    paint.mockClear();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000002']);
+    expect(clock.listeners.size).toBe(1);
+    expect(paint).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(120)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    toggle('meridian-codex-advisor-toggle');
+    act(() => tree.update(page(0)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    paint.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

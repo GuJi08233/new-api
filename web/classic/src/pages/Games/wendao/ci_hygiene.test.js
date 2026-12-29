@@ -147,6 +147,13 @@ test.each([
     'button',
   ],
   ['cave', 'MeridianCodexPanel', 'meridian_codex', '.wd-mc-panel', 'button'],
+  [
+    'cave',
+    'MeridianCodexAdvisorPanel',
+    'meridian_codex_advisor',
+    '.wd-mca-panel',
+    'button',
+  ],
   ['cave', 'PillRefineCard', 'pill_refine', '.wd-pill-refine', 'button'],
   [
     'sect',
@@ -614,6 +621,7 @@ test.each([
           name === 'talisman_codex_advisor' ||
           name === 'gear_set_advisor' ||
           name === 'meridian_resonance_advisor' ||
+          name === 'meridian_codex_advisor' ||
           name === 'alchemy_codex_advisor'
         ) {
           expect(source, file).not.toMatch(
@@ -801,6 +809,7 @@ test.each([
       name === 'talisman_codex_advisor' ||
       name === 'gear_set_advisor' ||
       name === 'meridian_resonance_advisor' ||
+      name === 'meridian_codex_advisor' ||
       name === 'artifact_compare_advisor' ||
       name === 'road_advisor' ||
       name === 'newbie_track_advisor' ||
@@ -1342,6 +1351,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/meridian_advisor.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
+    'wendao/cave/MeridianCodexAdvisorPanel.jsx',
+    'wendao/cave/meridian_codex_advisor.js',
+    'wendao/cave/meridian_codex_advisor.test.jsx',
     'wendao/cave/meridian_advisor.test.jsx',
     'wendao/cave/MeridianResonanceAdvisorPanel.jsx',
     'wendao/cave/meridian_resonance_advisor.js',
@@ -1890,6 +1902,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/meridian_resonance_advisor.js',
     'wendao/cave/MeridianCodexPanel.jsx',
     'wendao/cave/meridian_codex.js',
+    'wendao/cave/MeridianCodexAdvisorPanel.jsx',
+    'wendao/cave/meridian_codex_advisor.js',
     'sect/SectAlchemyAdvisorPanel.jsx',
     'sect/sect_alchemy_advisor.js',
     'sect/AlmanacAdvisorPanel.jsx',
