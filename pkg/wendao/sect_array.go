@@ -222,7 +222,7 @@ func (s *Sect) switchArray(element int, now int64) ([]Ev, error) {
 	if !s.IsFounded() || s.GrandArrayLevel() < 1 {
 		return nil, ErrUnavailable
 	}
-	if element == s.GrandArrayElement() || now < s.GrandArray.SwitchAt {
+	if s.clockAhead(now) || element == s.GrandArrayElement() || now < s.GrandArray.SwitchAt {
 		return nil, ErrUnavailable
 	}
 	s.GrandArray.Element = element

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -331,4 +332,37 @@ func TestOutpostUpgradeLv1ToLv3AndLegacyLevelZero(t *testing.T) {
 	assert.Nil(t, v3.UpgradeCost)
 	_, err = save.OutpostApply(OutpostAction{Type: "upgrade", Region: 1, TargetLevel: 4}, 100)
 	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestOutpostRejectsStaleAndOversizedLevel(t *testing.T) {
+	sv := newOutpostSave(t)
+	s := sv.Sect
+	s.Outposts = []Outpost{{Region: 1, Level: math.MaxInt}}
+	before := auditSnapshot(t, sv)
+	require.NotPanics(t, func() {
+		_, err := sv.OutpostApply(OutpostAction{Type: "upgrade", Region: 1, TargetLevel: math.MinInt}, hour)
+		assert.Error(t, err)
+	})
+	assert.Equal(t, before, auditSnapshot(t, sv))
+	s.Outposts[0].Level = 1
+	for _, tc := range []string{"token", "clock", "away"} {
+		t.Run(tc, func(t *testing.T) {
+			test := newOutpostSave(t)
+			test.Sect.Outposts = []Outpost{{Region: 1}}
+			a := OutpostAction{Type: "station", Region: 1, Disciple: 1}
+			switch tc {
+			case "token":
+				a.Type = "recall"
+				a.Token = "wrong"
+			case "clock":
+				test.Hero.Last = hour + 1
+			case "away":
+				test.Sect.Expedition = &Expedition{Team: []int{1, 2}}
+			}
+			before := auditSnapshot(t, test)
+			_, err := test.OutpostApply(a, hour)
+			require.Error(t, err)
+			assert.Equal(t, before, auditSnapshot(t, test))
+		})
+	}
 }

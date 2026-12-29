@@ -212,3 +212,37 @@ func TestDiscipleStudyFullStockRecordsOnlyActualGain(t *testing.T) {
 	assert.Equal(t, Cost{}, s.DiscipleStudyLast.Gain)
 	assert.True(t, s.DiscipleStudyView(now+86400).DrawnToday)
 }
+
+func TestDiscipleStudyBattleAndClock(t *testing.T) {
+	sv := newHeroSave(t, "warrior")
+	s := sv.Sect
+	s.Last = 2
+	assert.True(t, s.DiscipleStudyView(1).DrawnToday)
+	sv.Hero.Battle = &HeroBattle{Team: []int{1}}
+	before := auditSnapshot(t, sv)
+	_, err := sv.ApplySectAction(Action{Type: "disciple_study", Team: []int{1, 2}, ExpectedDay: discipleStudyDay(2)}, 2)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, auditSnapshot(t, sv))
+	assert.Equal(t, 100, discipleStudyFit(&Disciple{Talent: math.MaxInt, Realm: math.MaxInt}, &Disciple{Talent: 5, Realm: MaxRealm}))
+}
+
+func TestSectCorruptDailyKeysDoNotPermanentlyLockActions(t *testing.T) {
+	s := NewSect(1, 0)
+	s.DiscipleStudyDay = "zzz"
+	s.GardenWardLast = &GardenWardReport{Day: "zzz"}
+	assert.False(t, s.DiscipleStudyView(0).DrawnToday)
+	assert.False(t, s.GardenWardView(0).ClockStale)
+	_, err := s.Apply(Action{Type: "disciple_study", ExpectedDay: "1970-01-01", Team: []int{1, 2}}, 0)
+	require.NoError(t, err)
+	_, err = s.Apply(Action{Type: "garden_ward", ExpectedDay: "1970-01-01", Bed: new(0), Ward: new(0)}, 0)
+	require.NoError(t, err)
+}
+
+func TestDiscipleStudyDamagedStockCannotCreateReport(t *testing.T) {
+	s := NewSect(23, 0)
+	s.Res.Ore = -1
+	before := auditSnapshot(t, s)
+	_, err := s.Apply(Action{Type: "disciple_study", Team: []int{1, 2}, Route: 1, ExpectedDay: "1970-01-01"}, hour)
+	require.ErrorIs(t, err, ErrItemLimit)
+	assert.Equal(t, before, auditSnapshot(t, s))
+}

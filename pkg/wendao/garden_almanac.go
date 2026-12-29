@@ -119,13 +119,15 @@ func (s *Sect) gardenAlmanacClaimed(crop, milestone string) bool {
 func (s *Sect) GardenAlmanacView(now int64) GardenAlmanacView {
 	day := time.Unix(now, 0).UTC().Format(time.DateOnly)
 	view := GardenAlmanacView{Day: day, Term: SolarTermAt(now), Entries: make([]GardenHerbAlmanacEntry, 0, len(Crops))}
+	stock := s.projectedStock(now)
+	eligible := s.IsFounded() && !s.clockAhead(now) && stock.nonNegative()
 	for _, spec := range Crops {
 		entry := GardenHerbAlmanacEntry{Key: spec.Key, Count: s.gardenAlmanacCount(spec.Key), Milestones: make([]GardenAlmanacMilestoneView, 0, len(GardenAlmanacMilestones))}
 		for _, milestone := range GardenAlmanacMilestones {
 			claimed := s.gardenAlmanacClaimed(spec.Key, milestone.Key)
 			entry.Milestones = append(entry.Milestones, GardenAlmanacMilestoneView{
 				Key: milestone.Key, Target: milestone.Target, Reward: milestone.Reward,
-				Claimed: claimed, Claimable: !claimed && entry.Count >= milestone.Target,
+				Claimed: claimed, Claimable: eligible && !claimed && entry.Count >= milestone.Target && milestone.Reward.cappedByStock(stock) == milestone.Reward,
 			})
 		}
 		view.Entries = append(view.Entries, entry)
@@ -217,6 +219,9 @@ func (s *Sect) claimGardenAlmanac(a Action) ([]Ev, error) {
 	milestone := GardenAlmanacMilestones[index]
 	if s.gardenAlmanacCount(spec.Key) < milestone.Target || s.gardenAlmanacClaimed(spec.Key, milestone.Key) {
 		return nil, ErrUnavailable
+	}
+	if !s.Res.nonNegative() || milestone.Reward.cappedByStock(s.Res) != milestone.Reward {
+		return nil, ErrItemLimit
 	}
 	if s.Garden.AlmanacClaims == nil {
 		s.Garden.AlmanacClaims = map[string]bool{}

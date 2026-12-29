@@ -80,19 +80,19 @@ func (s *Sect) naturalCultivationRate(d *Disciple, manualPct, arrayPct int) floa
 }
 
 // LineageApply 从当前候选里收一名亲传，花费与宗门容量沿用普通招募。结算后核对候选摘要，既拒绝旧页，也允许读取副本预览的新候选。
-func (sv *Save) LineageApply(a LineageAction, now int64) ([]Ev, error) {
+func (sv *Save) LineageApply(a LineageAction, now int64) (events []Ev, err error) {
 	if a.Type != "recruit" || a.CandidateSum == "" {
 		return nil, ErrAction
 	}
 	s, h := sv.Sect, sv.Hero
-	if h == nil || s == nil || !s.IsFounded() || now < s.Last {
+	if h == nil || s == nil || !s.IsFounded() || s.clockAhead(now) || sv.ActivityClockAhead(now) {
 		return nil, ErrUnavailable
 	}
 	teacher := s.disciple(a.Teacher)
 	if teacher == nil {
 		return nil, ErrAction
 	}
-	if teacher.Realm < LineageMinRealm || teacher.Generation == math.MaxInt || !teacher.home(now) || len(s.Disciples) >= s.Cap() ||
+	if teacher.Realm < LineageMinRealm || teacher.Generation == math.MaxInt || !teacher.home(now) || s.assignedElsewhere(teacher.Id, nil) || len(s.Disciples) >= s.Cap() ||
 		(h.Battle != nil && slices.Contains(h.Battle.Team, teacher.Id)) {
 		return nil, ErrUnavailable
 	}
@@ -105,6 +105,7 @@ func (sv *Save) LineageApply(a LineageAction, now int64) ([]Ev, error) {
 	if students >= LineageSlots {
 		return nil, ErrUnavailable
 	}
+	defer s.guardSettlement(&err)()
 	evs := s.Tick(now)
 	// Tick 可能换新一批候选，摘要必须仍然对应这个格子中的同一个人。
 	if a.Index < 0 || a.Index >= len(s.Recruits) || s.Recruits[a.Index] == nil {

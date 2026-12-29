@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -9,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func springDay(now int64) string { return time.Unix(now, 0).Format(time.DateOnly) }
+func springDay(now int64) string { return time.Unix(now, 0).UTC().Format(time.DateOnly) }
 
 func drawSpring(t *testing.T, s *Sect, now int64) Cost {
 	t.Helper()
@@ -138,4 +139,44 @@ func TestSectSpringKeepsSaveSchema23OldSavesReadable(t *testing.T) {
 	assert.Equal(t, SaveSchema, loaded.Schema)
 	assert.Equal(t, 0, loaded.Sect.SpringStreak)
 	assert.Nil(t, loaded.Sect.SpringLast)
+}
+
+func TestSpringUTCAndReportIntegrity(t *testing.T) {
+	local := time.Local
+	time.Local = time.FixedZone("UTC-8", -8*3600)
+	t.Cleanup(func() { time.Local = local })
+	now := time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC).Unix()
+	s := NewSect(7, now)
+	s.Res = Cost{Stone: math.MaxInt - 1, Herb: math.MaxInt, Ore: math.MaxInt, Rep: math.MaxInt}
+	assert.Equal(t, "2027-01-04", s.SpiritSpringView(now).Day)
+	_, err := s.Apply(Action{Type: "spring_draw", ExpectedDay: "2027-01-04"}, now)
+	require.NoError(t, err)
+	assert.Equal(t, Cost{Stone: 1}, s.SpringLast.Gain)
+	v := s.SpiritSpringView(now)
+	before := auditSnapshot(t, s)
+	v.LastReport.Day = ""
+	v.LastReport.DiscipleName[0] = -1
+	assert.Equal(t, before, auditSnapshot(t, s))
+}
+
+func TestSpringCannotReopenEarlierDay(t *testing.T) {
+	for _, tc := range []string{"future", "report", "clock", "full"} {
+		t.Run(tc, func(t *testing.T) {
+			s := NewSect(3, 0)
+			switch tc {
+			case "future":
+				s.SpringDay = "1970-01-02"
+			case "report":
+				s.SpringLast = &SpringReport{Day: "1970-01-01"}
+			case "clock":
+				s.Last = hour + 1
+			case "full":
+				s.Res = Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt, Rep: math.MaxInt}
+			}
+			before := auditSnapshot(t, s)
+			_, err := s.Apply(Action{Type: "spring_draw", ExpectedDay: spiritSpringDay(hour)}, hour)
+			require.Error(t, err)
+			assert.Equal(t, before, auditSnapshot(t, s))
+		})
+	}
 }

@@ -1,6 +1,9 @@
 package wendao
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 // 论剑：掌门之间的异步对战。每个宗门设一套守擂阵容(最多 TeamSize 名弟子)，别的掌门带自己的弟子来挑战，规则与大比的斗法相同：
 // 守擂弟子按顺序满血上场、由电脑按亮出的招式出手，挑战方依次打败全部守擂弟子就赢，输一场就结束；回春丹同样从库存里带。
@@ -85,27 +88,32 @@ type ArenaStats struct {
 
 // ArenaSeasonOfDay 从 YYYY-MM-DD 日期字符串里切出 YYYY-MM 赛季标识。
 func ArenaSeasonOfDay(day string) string {
-	if len(day) < 7 {
+	if !validGameDay(day) {
 		return ""
 	}
 	return day[:7]
 }
 
+// 切月时在值副本上生成新赛季，预览和领奖失败均不写入。
+func (a ArenaStats) seasonAt(season string, rating int) (ArenaStats, bool) {
+	if !validGameDay(season+"-01") || (validGameDay(a.Season+"-01") && season < a.Season) || season < ArenaSeasonOfDay(a.Day) {
+		return ArenaStats{}, false
+	}
+	if a.Season != season {
+		a.Season = season
+		a.SeasonBattles, a.SeasonWins, a.SeasonPeak, a.SeasonClaimed = 0, 0, 0, 0
+	}
+	a.SeasonPeak = max(a.SeasonPeak, rating, 0)
+	return a, true
+}
+
 // RollArenaSeason 在换月时重置赛季战绩与领奖位图，并把当前积分记入本月峰值。
 func (s *Sect) RollArenaSeason(season string, rating int) {
-	if s == nil || season == "" {
+	if s == nil {
 		return
 	}
-	if s.Arena.Season != season {
-		s.Arena.Season = season
-		s.Arena.SeasonBattles = 0
-		s.Arena.SeasonWins = 0
-		s.Arena.SeasonPeak = max(rating, 0)
-		s.Arena.SeasonClaimed = 0
-		return
-	}
-	if rating > s.Arena.SeasonPeak {
-		s.Arena.SeasonPeak = rating
+	if stats, ok := s.Arena.seasonAt(season, rating); ok {
+		s.Arena = stats
 	}
 }
 
@@ -157,19 +165,8 @@ type ArenaSeasonSummary struct {
 // ArenaSeasonSummary 返回当月赛季只读快照，不改写宗门存档。rating 为玩家当前的论剑积分(未上榜时传 0)。
 func (s *Sect) ArenaSeasonSummary(season string, rating int) ArenaSeasonSummary {
 	var stats ArenaStats
-	if s != nil {
-		stats = s.Arena
-	}
-	if season != "" {
-		if stats.Season != season {
-			stats.Season = season
-			stats.SeasonBattles = 0
-			stats.SeasonWins = 0
-			stats.SeasonPeak = max(rating, 0)
-			stats.SeasonClaimed = 0
-		} else if rating > stats.SeasonPeak {
-			stats.SeasonPeak = rating
-		}
+	if s != nil && s.IsFounded() {
+		stats, _ = s.Arena.seasonAt(season, rating)
 	}
 	goals := make([]ArenaSeasonGoalView, 0, len(ArenaSeasonGoals))
 	for _, g := range ArenaSeasonGoals {
@@ -208,17 +205,29 @@ func (s *Sect) ClaimArenaSeasonGoal(goalId int, season string, rating int) ([]Ev
 	if !ok {
 		return nil, ErrAction
 	}
-	s.RollArenaSeason(season, rating)
-	if !s.Arena.SeasonGoalReached(g) || s.Arena.SeasonClaimed&g.Bit != 0 {
+	stats, valid := s.Arena.seasonAt(season, rating)
+	if !valid || !stats.SeasonGoalReached(g) || stats.SeasonClaimed&g.Bit != 0 {
 		return nil, ErrUnavailable
 	}
+	if !s.Res.nonNegative() || g.Reward.cappedByStock(s.Res) != g.Reward ||
+		(g.Pill != "" && (s.Pills[g.Pill] < 0 || s.Pills[g.Pill] > math.MaxInt-g.PillCount)) ||
+		(g.Rare != "" && (s.Rare[g.Rare] < 0 || s.Rare[g.Rare] > math.MaxInt-g.RareCount)) {
+		return nil, ErrItemLimit
+	}
+	s.Arena = stats
 	s.Arena.SeasonClaimed |= g.Bit
 	evs := s.gain(g.Reward)
 	if g.Pill != "" && g.PillCount > 0 {
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
 		s.Pills[g.Pill] += g.PillCount
 		evs = append(evs, Ev{K: "pill", S: g.Pill, N: g.PillCount})
 	}
 	if g.Rare != "" && g.RareCount > 0 {
+		if s.Rare == nil {
+			s.Rare = map[string]int{}
+		}
 		s.Rare[g.Rare] += g.RareCount
 		evs = append(evs, Ev{K: "rare", S: g.Rare, N: g.RareCount})
 	}
@@ -227,6 +236,9 @@ func (s *Sect) ClaimArenaSeasonGoal(goalId int, season string, rating int) ([]Ev
 
 // ArenaLineup 校验并整理守擂阵容：一到 TeamSize 名宗门里的弟子，不能重复。弟子在不在宗门里不要紧。
 func (s *Sect) ArenaLineup(ids []int) ([]int, error) {
+	if s == nil || !s.IsFounded() {
+		return nil, ErrUnavailable
+	}
 	if len(ids) < 1 || len(ids) > TeamSize {
 		return nil, ErrAction
 	}
@@ -240,8 +252,17 @@ func (s *Sect) ArenaLineup(ids []int) ([]int, error) {
 
 // ArenaDefenders 是守擂阵容按宗门现在的实力上场的样子。已经离开宗门的弟子跳过；一个都不剩时返回空。
 func (s *Sect) ArenaDefenders(ids []int) []*Fighter {
+	if s == nil || !s.IsFounded() {
+		return nil
+	}
 	var fighters []*Fighter
-	for _, id := range ids {
+	for i, id := range ids {
+		if len(fighters) == TeamSize {
+			break
+		}
+		if slices.Contains(ids[:i], id) {
+			continue
+		}
 		if d := s.disciple(id); d != nil {
 			f := s.fighter(d)
 			f.Sect = -1
@@ -255,7 +276,9 @@ func (s *Sect) ArenaDefenders(ids []int) []*Fighter {
 func ArenaPower(defenders []*Fighter) int {
 	sum := 0
 	for _, f := range defenders {
-		sum += f.Power
+		if f != nil && f.Power > 0 {
+			sum += stockGain(sum, f.Power)
+		}
 	}
 	return sum
 }
@@ -265,7 +288,15 @@ func NewArenaBattle(seed uint64, s *Sect, team []int, defenders []*Fighter, now 
 	if len(defenders) < 1 || len(defenders) > TeamSize {
 		return nil, ErrAction
 	}
-	fighters, err := s.teamFighters(team, now)
+	if s == nil || !s.IsFounded() || s.clockAhead(now) || s.Pills[PillHeal] < 0 {
+		return nil, ErrUnavailable
+	}
+	for _, f := range defenders {
+		if f == nil || f.MaxHp <= 0 || f.Power <= 0 {
+			return nil, ErrAction
+		}
+	}
+	fighters, err := s.challengeFighters(team, now)
 	if err != nil {
 		return nil, err
 	}
@@ -279,6 +310,9 @@ func NewArenaBattle(seed uint64, s *Sect, team []int, defenders []*Fighter, now 
 
 // ArenaReward 是一场论剑给宗门的声望与灵石：每打败一名守擂弟子 4 声望、20×主殿等级灵石，全部打败另加 8 声望。
 func ArenaReward(t *Tournament, hall int) Cost {
+	if t == nil || len(t.Arena) < 1 || len(t.Arena) > TeamSize || t.Wins < 0 || t.Wins > len(t.Arena) || hall < 1 || hall > MaxBuildingLevel {
+		return Cost{}
+	}
 	reward := Cost{Stone: 20 * hall * t.Wins, Rep: 4 * t.Wins}
 	if t.Champion() {
 		reward.Rep += 8
@@ -288,25 +322,37 @@ func ArenaReward(t *Tournament, hall int) Cost {
 
 // RecordArena 把论剑的结果记进宗门：放回没用完的回春丹，记战绩与本月赛季场次，今天前 ArenaDailyRuns 次论剑发声望与灵石，返回发了多少。
 func (s *Sect) RecordArena(t *Tournament, day string, now int64) Cost {
-	s.Pills[PillHeal] += t.Pills
+	if s == nil || !s.IsFounded() || !s.Res.nonNegative() || s.clockAhead(now) || t == nil || len(t.Arena) < 1 || len(t.Arena) > TeamSize ||
+		t.Wins < 0 || t.Wins > len(t.Arena) || t.Pills < 0 || t.Pills > t.Taken || t.Taken > PouchPills || s.Pills[PillHeal] < 0 ||
+		(validGameDay(s.Arena.Day) && day < s.Arena.Day) || (day == s.Arena.Day && s.Arena.DayRuns < 0) {
+		return Cost{}
+	}
+	stats, ok := s.Arena.seasonAt(ArenaSeasonOfDay(day), 0)
+	if !ok {
+		return Cost{}
+	}
+	if t.Pills > 0 {
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
+		s.Pills[PillHeal] += stockGain(s.Pills[PillHeal], t.Pills)
+	}
+	s.Arena = stats
 	if s.Arena.Day != day {
 		s.Arena.Day, s.Arena.DayRuns = day, 0
 	}
-	if season := ArenaSeasonOfDay(day); season != "" {
-		s.RollArenaSeason(season, 0)
-	}
-	s.Arena.Battles++
-	s.Arena.SeasonBattles++
+	s.Arena.Battles += stockGain(s.Arena.Battles, 1)
+	s.Arena.SeasonBattles += stockGain(s.Arena.SeasonBattles, 1)
 	if t.Champion() {
-		s.Arena.Wins++
-		s.Arena.SeasonWins++
+		s.Arena.Wins += stockGain(s.Arena.Wins, 1)
+		s.Arena.SeasonWins += stockGain(s.Arena.SeasonWins, 1)
 	}
 	var reward Cost
 	if s.Arena.DayRuns < ArenaDailyRuns {
-		reward = ArenaReward(t, s.Buildings[BuildingHall])
+		reward = ArenaReward(t, s.Buildings[BuildingHall]).cappedByStock(s.Res)
 		s.gain(reward)
 	}
-	s.Arena.DayRuns++
+	s.Arena.DayRuns += stockGain(s.Arena.DayRuns, 1)
 	n := 0
 	if t.Champion() {
 		n = 1

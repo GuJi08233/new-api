@@ -40,7 +40,7 @@ func outpostLevel(o *Outpost) int {
 	if o == nil {
 		return 0
 	}
-	return max(o.Level, 1)
+	return min(max(o.Level, 1), OutpostMaxLevel)
 }
 
 func outpostSlots(level int) int {
@@ -137,7 +137,7 @@ func (s *Sect) outpostRate(region int, at int64) Rates {
 		if d.Trait == TraitClever {
 			bonus *= 1.3
 		}
-		bonus *= 1 + AllianceBonusPerLevel*float64(s.AllianceLevel)
+		bonus *= 1 + AllianceBonusPerLevel*float64(min(max(s.AllianceLevel, 0), AllianceMaxLevel))
 		if pct := s.GrandArrayBonuses().OutpostPct; pct > 0 {
 			bonus *= 1 + float64(pct)/100
 		}
@@ -190,14 +190,15 @@ func (sv *Save) OutpostView(now int64) *OutpostView {
 }
 
 // OutpostApply 在改变驻守与产出来源前结清旧状态。主动大比、论剑的占用由调用方在同一存档锁内检查。
-func (sv *Save) OutpostApply(a OutpostAction, now int64) ([]Ev, error) {
+func (sv *Save) OutpostApply(a OutpostAction, now int64) (events []Ev, err error) {
 	if a.Region < 1 || a.Region >= len(Regions) || (a.Type != "build" && a.Type != "upgrade" && a.Type != "station" && a.Type != "recall") {
 		return nil, ErrAction
 	}
 	s, h := sv.Sect, sv.Hero
-	if h == nil || s == nil || !s.IsFounded() || now < s.Last {
+	if h == nil || s == nil || !s.IsFounded() || s.clockAhead(now) || sv.ActivityClockAhead(now) {
 		return nil, ErrUnavailable
 	}
+	defer s.guardSettlement(&err)()
 	evs := s.Tick(now)
 	var more []Ev
 	switch a.Type {
@@ -232,7 +233,7 @@ func (sv *Save) OutpostApply(a OutpostAction, now int64) ([]Ev, error) {
 			return nil, ErrAction
 		}
 		outpost := s.outpost(a.Region)
-		if outpost == nil || d.Realm < OutpostMinRealm || !d.home(now) ||
+		if outpost == nil || d.Realm < OutpostMinRealm || !d.home(now) || s.assignedElsewhere(d.Id, nil) ||
 			(h.Battle != nil && slices.Contains(h.Battle.Team, d.Id)) {
 			return nil, ErrUnavailable
 		}

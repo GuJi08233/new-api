@@ -38,8 +38,9 @@ type AllianceWish struct {
 }
 
 type AllianceWishState struct {
-	Day    string         `json:"day"`
-	Wishes []AllianceWish `json:"wishes"`
+	Day        string         `json:"day"`
+	Wishes     []AllianceWish `json:"wishes"`
+	clockStale bool
 }
 
 // ReadAllianceWish 对旧行、跨日行和损坏行采取空榜策略。未来日期会保留，避免时钟回拨清掉已经写入的状态。
@@ -69,6 +70,7 @@ func ReadAllianceWish(data, day string) AllianceWishState {
 			boosted[id] = true
 		}
 	}
+	state.clockStale = state.Day > day
 	return state
 }
 
@@ -91,8 +93,11 @@ func (s AllianceWishState) Find(userId int) *AllianceWish {
 }
 
 func (s *AllianceWishState) Publish(userId int, kind string) error {
-	if s == nil || userId <= 0 || !validAllianceWishKind(kind) || s.Day == "" || s.Find(userId) != nil {
+	if s == nil || userId <= 0 || !validAllianceWishKind(kind) || !validGameDay(s.Day) || s.Find(userId) != nil {
 		return ErrAction
+	}
+	if s.clockStale {
+		return ErrStaleState
 	}
 	if len(s.Wishes) >= AllianceWishMaxEntries {
 		return ErrUnavailable
@@ -105,6 +110,9 @@ func (s *AllianceWishState) Boost(targetUserId, boosterUserId int) error {
 	if s == nil || targetUserId <= 0 || boosterUserId <= 0 || targetUserId == boosterUserId {
 		return ErrAction
 	}
+	if s.clockStale {
+		return ErrStaleState
+	}
 	wish := s.Find(targetUserId)
 	if wish == nil {
 		return ErrUnavailable
@@ -112,7 +120,7 @@ func (s *AllianceWishState) Boost(targetUserId, boosterUserId int) error {
 	if slices.Contains(wish.Boosters, boosterUserId) {
 		return ErrUnavailable
 	}
-	if wish.Boosts >= AllianceWishRequired {
+	if !validGameDay(s.Day) || wish.Boosts != len(wish.Boosters) || wish.Boosts >= AllianceWishRequired {
 		return ErrUnavailable
 	}
 	wish.Boosters = append(wish.Boosters, boosterUserId)
@@ -148,7 +156,7 @@ func (s AllianceWishState) View(userId int, sect *Sect, names map[int]string) Al
 	view := AllianceWishView{
 		Day: s.Day, Kinds: slices.Clone(AllianceWishKinds), Wishes: []AllianceWishCard{},
 		BoostUsed: used, BoostLimit: AllianceWishBoostLimit, Required: AllianceWishRequired,
-		Published: sect != nil && sect.AllianceWishDay == s.Day,
+		Published: sect != nil && sect.IsFounded() && userId > 0 && validGameDay(s.Day) && sect.AllianceWishDay == s.Day,
 	}
 	view.Claimed = view.Published && sect.AllianceWishClaimed
 	for _, wish := range s.Wishes {
@@ -159,7 +167,9 @@ func (s AllianceWishState) View(userId int, sect *Sect, names map[int]string) Al
 		card := AllianceWishCard{UserId: wish.UserId, Name: name, Kind: wish.Kind, Boosts: wish.Boosts}
 		if wish.UserId == userId {
 			view.Mine = &card
-			view.Claimable = view.Published && !view.Claimed && sect.AllianceWishKind == wish.Kind && wish.Boosts == AllianceWishRequired
+			reward, ok := AllianceWishReward(wish.Kind)
+			view.Claimable = !s.clockStale && view.Published && !view.Claimed && savedGameDay(sect.AllianceBoostDay) <= s.Day && sect.AllianceWishKind == wish.Kind &&
+				wish.Boosts == AllianceWishRequired && ok && sect.Res.nonNegative() && reward.cappedByStock(sect.Res) != (Cost{})
 			continue
 		}
 		card.Boosted = slices.Contains(boosted, wish.UserId) || slices.Contains(wish.Boosters, userId)
@@ -173,35 +183,45 @@ func (s *Save) AdmitAllianceWish(id, sum string, now int64, day string) error {
 	if s == nil || s.Sect == nil || !s.Sect.IsFounded() {
 		return ErrUnavailable
 	}
-	if strings.TrimSpace(id) == "" || sum == "" || day == "" {
+	if strings.TrimSpace(id) == "" || sum == "" || !validGameDay(day) {
 		return ErrAction
 	}
-	if err := s.Admit(id, sum, now); err != nil {
-		return err
-	}
 	sect := s.Sect
-	last := max(sect.AllianceWishDay, sect.AllianceBoostDay)
-	if last > day {
+	last := max(savedGameDay(sect.AllianceWishDay), savedGameDay(sect.AllianceBoostDay))
+	if last > day || s.ActivityClockAhead(now) || s.Sect.clockAhead(now) {
 		return ErrStaleState
 	}
-	if last < day || sect.AllianceWishRequests == nil {
-		sect.AllianceWishRequests = make(map[string]string)
-	}
-	if prior, ok := sect.AllianceWishRequests[id]; ok {
+	if prior, ok := sect.AllianceWishRequests[id]; ok && last == day {
 		if prior != sum {
 			return ErrRequestReused
 		}
 		return ErrReplayed
+	}
+	// Admit 会清理其他过期记录，先只读检查通用收据，重放时保留整份存档。
+	if prior := s.retainedReceipt(id, now); prior != nil {
+		if prior.Sum != sum {
+			return ErrRequestReused
+		}
+		return ErrReplayed
+	}
+	if time.Unix(now, 0).UTC().Format(time.DateOnly) != day {
+		return ErrStaleState
+	}
+	if err := s.Admit(id, sum, now); err != nil {
+		return err
+	}
+	if last < day || sect.AllianceWishRequests == nil {
+		sect.AllianceWishRequests = make(map[string]string)
 	}
 	sect.AllianceWishRequests[id] = sum
 	return nil
 }
 
 func (s *Sect) PublishAllianceWish(day, kind string, userId int) error {
-	if s == nil || !s.IsFounded() || day == "" || userId <= 0 || !validAllianceWishKind(kind) {
+	if s == nil || !s.IsFounded() || !validGameDay(day) || userId <= 0 || !validAllianceWishKind(kind) {
 		return ErrAction
 	}
-	if s.AllianceWishDay > day || s.AllianceBoostDay > day {
+	if savedGameDay(s.AllianceWishDay) > day || savedGameDay(s.AllianceBoostDay) > day {
 		return ErrStaleState
 	}
 	if s.AllianceWishDay == day {
@@ -212,11 +232,14 @@ func (s *Sect) PublishAllianceWish(day, kind string, userId int) error {
 }
 
 func (s *Sect) BoostAllianceWish(day string, targetUserId int) error {
-	if s == nil || !s.IsFounded() || day == "" || targetUserId <= 0 {
+	if s == nil || !s.IsFounded() || !validGameDay(day) || targetUserId <= 0 {
 		return ErrAction
 	}
-	if s.AllianceBoostDay > day || s.AllianceWishDay > day {
+	if savedGameDay(s.AllianceBoostDay) > day || savedGameDay(s.AllianceWishDay) > day {
 		return ErrStaleState
+	}
+	if !s.Res.nonNegative() || AllianceWishBoostReward.cappedByStock(s.Res) == (Cost{}) {
+		return ErrItemLimit
 	}
 	if s.AllianceBoostDay != day {
 		s.AllianceBoostDay, s.AllianceBoostCount, s.AllianceBoosted = day, 0, nil
@@ -230,10 +253,10 @@ func (s *Sect) BoostAllianceWish(day string, targetUserId int) error {
 }
 
 func (s *Sect) ClaimAllianceWish(day, kind string) (Cost, error) {
-	if s == nil || !s.IsFounded() || day == "" || !validAllianceWishKind(kind) {
+	if s == nil || !s.IsFounded() || !validGameDay(day) || !validAllianceWishKind(kind) {
 		return Cost{}, ErrAction
 	}
-	if s.AllianceWishDay > day || s.AllianceBoostDay > day {
+	if savedGameDay(s.AllianceWishDay) > day || savedGameDay(s.AllianceBoostDay) > day {
 		return Cost{}, ErrStaleState
 	}
 	if s.AllianceWishDay != day || s.AllianceWishKind != kind || s.AllianceWishClaimed {
@@ -243,20 +266,23 @@ func (s *Sect) ClaimAllianceWish(day, kind string) (Cost, error) {
 	if !ok {
 		return Cost{}, ErrAction
 	}
+	if !s.Res.nonNegative() || reward.cappedByStock(s.Res) == (Cost{}) {
+		return Cost{}, ErrItemLimit
+	}
 	s.AllianceWishClaimed = true
 	return reward, nil
 }
 
 // ApplyAllianceWishBoostReward 与 ApplyAllianceWishReward 只把免费祈愿资源写进宗门存档，不涉及游戏币。
 func (s *Sect) ApplyAllianceWishBoostReward() []Ev {
-	if s == nil {
+	if s == nil || !s.IsFounded() || !s.Res.nonNegative() {
 		return nil
 	}
 	return s.gain(AllianceWishBoostReward.cappedByStock(s.Res))
 }
 
 func (s *Sect) ApplyAllianceWishReward(reward Cost) []Ev {
-	if s == nil {
+	if s == nil || !s.IsFounded() || !s.Res.nonNegative() || !reward.nonNegative() {
 		return nil
 	}
 	return s.gain(reward.cappedByStock(s.Res))

@@ -115,3 +115,26 @@ func TestAllianceAstrolabeStockLimit(t *testing.T) {
 	assert.Equal(t, []Ev{{K: "res", S: "herb", N: 2}}, events)
 	assert.Equal(t, Cost{Stone: math.MaxInt, Rep: math.MaxInt, Herb: math.MaxInt}, sect.Res)
 }
+
+func TestAstrolabeRejectsMismatchedDayAndEmptyPayout(t *testing.T) {
+	s := NewSect(1, 0)
+	for _, pair := range [][2]string{{"2026-W52", "2026-12-27"}, {"2026-W53", "2027-01-03"}, {"2027-W01", "2027-01-04"}} {
+		_, err := s.InfuseAllianceAstrolabe(pair[0], pair[1])
+		require.NoError(t, err)
+	}
+	before := auditSnapshot(t, s)
+	_, err := s.InfuseAllianceAstrolabe("2027-W02", "2027-01-04")
+	assert.Error(t, err)
+	assert.Equal(t, before, auditSnapshot(t, s))
+	state := AllianceAstrolabeState{Week: "2027-W01", Points: 15}
+	s.AstrolabeWeek, s.AstrolabeDay = state.Week, "2027-01-06"
+	assert.False(t, s.AllianceAstrolabeView(state, state.Week, "2027-01-05").Claimable)
+	s.Res = Cost{Stone: math.MaxInt, Herb: math.MaxInt, Rep: math.MaxInt}
+	assert.False(t, s.AllianceAstrolabeView(state, state.Week, s.AstrolabeDay).Claimable)
+	_, err = s.ClaimAllianceAstrolabe(state.Week, 15, -1)
+	assert.Error(t, err)
+	assert.Zero(t, s.AstrolabeTierMask)
+	_, err = s.InfuseAllianceAstrolabe(state.Week, "2027-01-07")
+	assert.Error(t, err)
+	assert.Equal(t, "2027-01-06", s.AstrolabeDay)
+}

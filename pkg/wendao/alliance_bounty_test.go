@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -85,4 +86,22 @@ func TestAllianceBountyPartialClaimAndWeekRollback(t *testing.T) {
 	assert.ErrorIs(t, err, ErrStaleState)
 	assert.Equal(t, before, s.Res)
 	assert.True(t, s.AllianceBounties("2027-W01", state, 1)[0].Claimed)
+}
+
+func TestAllianceBountyInvalidContributorsAndCapacity(t *testing.T) {
+	state := AllianceBountyState{Progress: [3]int{math.MaxInt, 6, 0}, Contributors: []int{0, 1}}
+	s := NewSect(1, 0)
+	const week = "2026-W53"
+	assert.False(t, s.AllianceBounties(week, state, 0)[0].Claimable)
+	_, _, err := s.ClaimAllianceBounty(week, state, 0, 0, "claim")
+	assert.Error(t, err)
+	s.Res = Cost{Stone: math.MaxInt, Herb: math.MaxInt, Rep: math.MaxInt}
+	before := auditSnapshot(t, s)
+	assert.False(t, s.AllianceBounties(week, state, 1)[1].Claimable)
+	_, _, err = s.ClaimAllianceBounty(week, state, 1, -1, "full")
+	assert.Error(t, err)
+	assert.Equal(t, before, auditSnapshot(t, s))
+	state.Record(0, 1)
+	assert.Equal(t, math.MaxInt, state.Progress[0])
+	require.NotPanics(t, func() { state.Record(-1, 1) })
 }

@@ -3,6 +3,7 @@ package wendao
 import (
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -23,9 +24,10 @@ type BanquetGuest struct {
 }
 
 type AllianceBanquetState struct {
-	Day    string         `json:"day"`
-	Count  int            `json:"count"`
-	Guests []BanquetGuest `json:"guests"`
+	Day        string         `json:"day"`
+	Count      int            `json:"count"`
+	Guests     []BanquetGuest `json:"guests"`
+	clockStale bool
 }
 
 // ReadAllianceBanquet 旧行、跨日或损坏的宴席从空席开始。保留有效的未来记录，防止时钟回拨覆盖它。
@@ -47,6 +49,7 @@ func ReadAllianceBanquet(data, day string) AllianceBanquetState {
 		}
 		seen[guest.UserId] = true
 	}
+	b.clockStale = b.Day > day
 	return b
 }
 
@@ -68,9 +71,10 @@ type AllianceBanquetView struct {
 func (b AllianceBanquetState) View(s *Sect, level int) AllianceBanquetView {
 	extra := min(max(level, 1), AllianceMaxLevel) - 1
 	mask := 0
-	if s != nil && s.BanquetDay == b.Day {
+	if s != nil && s.IsFounded() && s.BanquetDay == b.Day {
 		mask = s.BanquetTierMask
 	}
+	b.Guests = slices.Clone(b.Guests)
 	view := AllianceBanquetView{
 		AllianceBanquetState: b,
 		Tea:                  Cost{Stone: 80 + 5*extra, Herb: 20 + 2*extra, Rep: 8 + extra},
@@ -85,7 +89,7 @@ func (b AllianceBanquetState) View(s *Sect, level int) AllianceBanquetView {
 		tier := &view.Tiers[i]
 		tier.Reached = b.Count >= tier.Target
 		tier.Claimed = mask&(2<<i) != 0
-		if view.Toasted && tier.Reached && !tier.Claimed {
+		if !b.clockStale && view.Toasted && tier.Reached && !tier.Claimed && s.Res.nonNegative() && tier.Reward.cappedByStock(s.Res) != (Cost{}) {
 			view.Claimable = true
 		}
 	}
@@ -98,40 +102,58 @@ func (s *Sect) ToastAllianceBanquet(b *AllianceBanquetState, level int, guest Ba
 	if s == nil || !s.IsFounded() {
 		return nil, ErrUnavailable
 	}
-	if b == nil || b.Day == "" || guest.UserId <= 0 || guest.At <= 0 || requestID == "" || len(requestID) > RequestIdMaxLen {
+	if b == nil || !validGameDay(b.Day) || guest.UserId <= 0 || guest.At <= 0 || strings.TrimSpace(requestID) == "" || len(requestID) > RequestIdMaxLen {
 		return nil, ErrAction
 	}
-	if s.BanquetDay > b.Day {
+	if b.clockStale || s.clockAhead(guest.At) || (validGameDay(s.BanquetDay) && s.BanquetDay > b.Day) {
 		return nil, ErrStaleState
 	}
 	if s.BanquetDay == b.Day && slices.Contains(s.BanquetReceipts, requestID) {
 		return nil, ErrReplayed
 	}
 	first := s.BanquetDay != b.Day || s.BanquetTierMask&banquetTea == 0
-	if first {
-		if b.Count < banquetSeats {
-			guest.Toast = b.Count % banquetToasts
-			b.Guests = append(b.Guests, guest)
-		}
-		b.Count++
+	if b.Count < 0 || b.Count >= math.MaxInt-1 || len(b.Guests) != min(b.Count, banquetSeats) {
+		return nil, ErrUnavailable
 	}
-	view := b.View(s, level)
+	next := *b
+	if first {
+		for _, prior := range b.Guests {
+			if prior.UserId == guest.UserId {
+				return nil, ErrUnavailable
+			}
+		}
+		next.Count++
+	}
+	view := next.View(s, level)
 	if !first && !view.Claimable {
 		return nil, ErrUnavailable
 	}
 	var reward Cost
+	mask := s.BanquetTierMask
 	if first {
-		s.BanquetDay, s.BanquetTierMask, s.BanquetReceipts = b.Day, banquetTea, nil
+		mask = banquetTea
 		reward = view.Tea
 	}
 	for i, tier := range view.Tiers {
 		if tier.Reached && !tier.Claimed {
-			s.BanquetTierMask |= 2 << i
+			mask |= 2 << i
 			reward.Stone += tier.Reward.Stone
 			reward.Herb += tier.Reward.Herb
 			reward.Rep += tier.Reward.Rep
 		}
 	}
+	if !s.Res.nonNegative() || reward.cappedByStock(s.Res) == (Cost{}) {
+		return nil, ErrUnavailable
+	}
+	if first {
+		if b.Count < banquetSeats {
+			guest.Toast = b.Count % banquetToasts
+			b.Guests = append(b.Guests, guest)
+		}
+		b.Count = next.Count
+		s.BanquetDay, s.BanquetReceipts = b.Day, nil
+	}
+	s.BanquetTierMask = mask
 	s.BanquetReceipts = append(s.BanquetReceipts, requestID)
 	return s.gain(reward), nil
 }

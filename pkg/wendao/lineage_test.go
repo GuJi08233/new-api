@@ -400,3 +400,17 @@ func TestLineageSaveUpgradeAndOrdinaryRecruitRemainCompatible(t *testing.T) {
 	assert.Equal(t, loaded.LineageView(0), again.LineageView(0))
 	assert.Equal(t, loaded.Sect.View(0).Recruits[2].Sum, again.Sect.View(0).Recruits[2].Sum)
 }
+
+func TestLineageStaleRecruitmentIsAtomicInMemory(t *testing.T) {
+	sv := newLineageSave(t)
+	sv.Sect.RecruitAt = 1
+	a := LineageAction{Type: "recruit", Teacher: 1, CandidateSum: sv.Sect.View(0).Recruits[0].Sum}
+	before := auditSnapshot(t, sv)
+	_, err := sv.LineageApply(a, hour)
+	require.Error(t, err)
+	assert.Equal(t, before, auditSnapshot(t, sv))
+	sv.Hero.Last = hour + 1
+	a.CandidateSum = sv.Sect.View(0).Recruits[0].Sum
+	_, err = sv.LineageApply(a, 0)
+	assert.Error(t, err)
+}

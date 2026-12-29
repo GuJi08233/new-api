@@ -136,27 +136,40 @@ func (sv *Save) allianceMentorReward(bonus int) AllianceMentorReward {
 func (state AllianceMentorState) View(userID int, sv *Save, now int64) AllianceMentorView {
 	day := time.Unix(now, 0).UTC().Format(time.DateOnly)
 	v := AllianceMentorView{Day: day, Posts: []AllianceMentorEntry{}, Locked: true, Generates: generatingElement}
-	if state.Day != day || state.At > now || sv == nil || sv.Sect == nil || !sv.Sect.IsFounded() || sv.ActivityClockAhead(now) {
+	if userID <= 0 || state.Day != day || state.At > now || sv == nil || sv.Sect == nil || !sv.Sect.IsFounded() || sv.ActivityClockAhead(now) {
 		return v
 	}
 	if r := sv.Sect.AllianceMentor; r != nil {
-		if r.Day > day || r.At > now {
+		// 无效旧日键不永久锁墙，但当天已有写入时不能清掉资格重新参悟。
+		if savedGameDay(r.Day) > day || r.At > now ||
+			(r.Day != day && r.At > 0 && time.Unix(r.At, 0).UTC().Format(time.DateOnly) == day) {
 			return v
 		}
 		v.TotalTaught = r.TotalTaught
 		if r.Day == day {
-			v.Posted, v.Learned, v.Gain = r.Post != nil, r.Learn != nil, r.Gain
+			v.Posted, v.Learned = r.Post != nil, r.Learn != nil
+			if r.Gain != nil {
+				v.Gain = new(*r.Gain)
+			}
 			v.TaughtToday, v.Feedback = r.TaughtToday, r.Feedback
 		}
 	}
-	v.Locked, v.Posts = false, state.Posts
+	v.Locked = false
+	for _, p := range state.Posts {
+		if p.Element != nil {
+			p.Element = new(*p.Element)
+		}
+		v.Posts = append(v.Posts, p)
+	}
 	v.Reward = sv.allianceMentorReward(0)
 	v.BonusReward = sv.allianceMentorReward(AllianceMentorBonusPct)
-	v.StockFull = v.Reward.Cost == (Cost{}) && (sv.Hero == nil || v.Reward.Essence == 0)
+	v.StockFull = !sv.Sect.Res.nonNegative() || (sv.Hero != nil && sv.Hero.Essence < 0) ||
+		(sv.Hero == nil && sv.Sect.AllianceMentor != nil && sv.Sect.AllianceMentor.PendingEssence < 0) ||
+		(v.Reward.Cost == (Cost{}) && (sv.Hero == nil || v.Reward.Essence == 0))
 	for _, p := range state.Posts {
 		if p.UserID == userID {
 			v.Posted = true
-		} else {
+		} else if p.Learners >= 0 && p.Learners < math.MaxInt && p.Element != nil && *p.Element >= 0 && *p.Element < Elements {
 			v.Learnable = !v.Learned && !v.StockFull
 		}
 	}
@@ -200,12 +213,12 @@ func (sv *Save) ApplyAllianceMentor(state *AllianceMentorState, userID int, teac
 		if !v.Postable {
 			return nil, ErrUnavailable
 		}
-		state.Posts = append(state.Posts, AllianceMentorEntry{UserID: userID, Element: req.Element})
+		state.Posts = append(state.Posts, AllianceMentorEntry{UserID: userID, Element: new(*req.Element)})
 		state.At, record.At, record.Post = now, now, &req
 		sv.Sect.AllianceMentor = record
 		return []Ev{}, nil
 	}
-	if v.Learned || teacher == nil || teacher == sv || teacher.Sect == nil || !teacher.Sect.IsFounded() {
+	if v.Learned || teacher == nil || teacher == sv || teacher.Sect == nil || teacher.Sect == sv.Sect || !teacher.Sect.IsFounded() {
 		return nil, ErrUnavailable
 	}
 	author := teacher.Sect.AllianceMentor
@@ -225,7 +238,7 @@ func (sv *Save) ApplyAllianceMentor(state *AllianceMentorState, userID int, teac
 	}
 	if post == nil || post.Element == nil || *post.Element < 0 || *post.Element >= Elements ||
 		author.Post.Element == nil || *post.Element != *author.Post.Element ||
-		post.Learners != author.TaughtToday || post.Learners == math.MaxInt || author.TotalTaught == math.MaxInt {
+		post.Learners < 0 || post.Learners != author.TaughtToday || author.TotalTaught < post.Learners || author.TotalTaught == math.MaxInt {
 		return nil, ErrUnavailable
 	}
 	if v.StockFull {
@@ -236,7 +249,7 @@ func (sv *Save) ApplyAllianceMentor(state *AllianceMentorState, userID int, teac
 		reward = v.BonusReward
 	}
 	gift := Cost{Stone: 20, Herb: 4}.scale(float64(100+reward.BonusPct) / 100).cappedByStock(teacher.Sect.Res)
-	if gift == (Cost{}) || gift.cappedByStock(author.Feedback) != gift {
+	if !teacher.Sect.Res.nonNegative() || !author.Feedback.nonNegative() || gift == (Cost{}) || gift.cappedByStock(author.Feedback) != gift {
 		return nil, ErrItemLimit
 	}
 

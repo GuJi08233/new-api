@@ -389,3 +389,69 @@ func TestAllianceVaultCannotRollBackWeek(t *testing.T) {
 	assert.Equal(t, 2, sv.Sect.Pills[PillQi])
 	assert.Zero(t, sv.Hero.Essence)
 }
+
+func TestAllianceDonationAndClaimArithmetic(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Res = Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt}
+	before := s.Res
+	for _, c := range []Cost{{Ore: math.MaxInt}, {Stone: math.MaxInt, Herb: math.MaxInt, Ore: 2}} {
+		assert.Equal(t, int64(-1), DonationFunds(c))
+		_, err := s.Donate(c)
+		assert.Error(t, err)
+		assert.Equal(t, before, s.Res)
+	}
+	store := NewStorehouse(3, 0)
+	store.Res.Stone = 100
+	_, err := store.Donate(Cost{Stone: 1})
+	assert.Error(t, err)
+	s.Pills[PillBreak] = math.MaxInt - 1
+	assert.Equal(t, []Ev{{K: "pill", S: PillBreak, N: 1}}, s.ClaimAlliance(Cost{Herb: 2}, 3))
+	assert.Equal(t, math.MaxInt, s.Pills[PillBreak])
+	assert.Empty(t, s.ClaimAlliance(Cost{Stone: -1}, 0))
+	assert.Equal(t, before, s.Res)
+}
+
+func TestAllianceBossExtremeHealthAndReports(t *testing.T) {
+	assert.Zero(t, AllianceStageReachedMask(math.MaxInt64, math.MaxInt64))
+	assert.Equal(t, 1, AllianceStageReachedMask(math.MaxInt64/2, math.MaxInt64))
+	assert.Equal(t, 7, AllianceStageReachedMask(0, math.MaxInt64))
+	assert.Zero(t, AllianceBossBonusPct(AllianceBossBloodFury, 1, 1, math.MaxInt64, math.MaxInt64, 0))
+	assert.Equal(t, AllianceCap(AllianceMaxLevel), AllianceCap(math.MaxInt))
+	assert.Positive(t, AllianceBossHp(math.MaxInt, math.MaxInt))
+	assert.Equal(t, AllianceKillReward(AllianceMaxLevel), AllianceKillReward(math.MaxInt))
+	assert.Equal(t, Cost{}, AllianceAttackReward(-1))
+	assert.Equal(t, math.MaxInt, ComputeAllianceArray([]int{math.MaxInt, 1}, 0).RawStrokes)
+	var log AllianceBossLog
+	log.RecordAttack(1, "a", 20, 10, false)
+	log.WeeklyReport().FirstStriker.Name = "edit"
+	assert.Equal(t, "a", log.Entries[0].Name)
+	log.Strokes = math.MaxInt
+	log.RecordAttack(2, "b", 1, 12, false)
+	assert.Equal(t, math.MaxInt, log.Strokes)
+	assert.False(t, (AllianceBossLog{Strokes: 2, ContributorIDs: []int{1, 1}}).Valid())
+}
+
+func TestAllianceCannotBypassDailyAndWeeklyLimits(t *testing.T) {
+	sv := newHeroSave(t, "mage")
+	s := sv.Sect
+	s.AllianceBoss = &AllianceBossRecord{VaultWeek: "2026-W53", VaultBought: map[string]int{"vault_qi": -2}, AssistDay: "2027-01-03", Assisted: []int{1, 2, 3}}
+	for _, week := range []string{"2026-W53", "2027-W53", "2027-W1", "bad"} {
+		before := auditSnapshot(t, s)
+		_, _, err := sv.RedeemAllianceVault("vault_qi", 1, 50, week)
+		assert.Error(t, err)
+		assert.Equal(t, before, auditSnapshot(t, s))
+	}
+	_, err := s.AssistAllianceMember(4, "2027-01-03")
+	assert.Error(t, err)
+	_, err = s.AssistAllianceMember(4, "invalid")
+	assert.Error(t, err)
+	s.Res = Cost{Stone: math.MaxInt, Rep: math.MaxInt}
+	_, err = s.AssistAllianceMember(4, "2027-01-04")
+	assert.Error(t, err)
+	assert.Equal(t, "2027-01-03", s.AllianceBoss.AssistDay)
+	s.Last = 10
+	rng := s.Rng
+	_, err = s.AllianceAttack([]int{1}, 9)
+	assert.Error(t, err)
+	assert.Equal(t, rng, s.Rng)
+}

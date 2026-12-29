@@ -83,3 +83,49 @@ func TestAllianceWishFullStockOfflinePreview(t *testing.T) {
 	sect.Tick(hour)
 	assert.Equal(t, math.MaxInt, sect.Res.Stone, "点香后预览离线产出不能把满仓库存变成负数")
 }
+
+func TestAllianceWishRefusalDoesNotReserveReceipt(t *testing.T) {
+	const day = "2027-01-04"
+	sv := &Save{Sect: NewSect(1, 0)}
+	s := sv.Sect
+	s.AllianceWishDay, s.AllianceWishKind = day, "stone"
+	s.AllianceWishRequests = map[string]string{"repeat": "sum"}
+	for _, tc := range []struct {
+		id, day string
+		want    error
+	}{{"repeat", day, ErrReplayed}, {"old", "2027-01-03", ErrStaleState}} {
+		before := auditSnapshot(t, sv)
+		assert.ErrorIs(t, sv.AdmitAllianceWish(tc.id, "sum", 1799107200, tc.day), tc.want)
+		assert.Equal(t, before, auditSnapshot(t, sv))
+	}
+	state := AllianceWishState{Day: day, Wishes: []AllianceWish{{UserId: 1, Kind: "stone", Boosts: 2, Boosters: []int{2, 3}}}}
+	s.AllianceBoostDay = "2027-01-05"
+	assert.False(t, state.View(1, s, nil).Claimable)
+	s.AllianceBoostDay = day
+	s.Res.Stone = math.MaxInt
+	assert.False(t, state.View(1, s, nil).Claimable)
+	_, err := s.ClaimAllianceWish(day, "stone")
+	assert.Error(t, err)
+	assert.False(t, s.AllianceWishClaimed)
+}
+
+func TestAllianceWishFutureWallAndFullBoost(t *testing.T) {
+	state := ReadAllianceWish(`{"day":"2027-01-05","wishes":[{"user_id":1,"kind":"stone","boosts":2,"boosters":[2,3]}]}`, "2027-01-04")
+	s := NewSect(1, 0)
+	s.AllianceWishDay, s.AllianceWishKind = "2027-01-05", "stone"
+	assert.False(t, state.View(1, s, nil).Claimable)
+	s.Res.Stone, s.Res.Rep = math.MaxInt, math.MaxInt
+	assert.Error(t, s.BoostAllianceWish("2027-01-05", 2))
+	assert.Zero(t, s.AllianceBoostCount)
+}
+
+func TestAllianceWishReplayPreservesOtherReceipts(t *testing.T) {
+	const now = 1799020800
+	sv := &Save{Sect: NewSect(1, 0)}
+	require.NoError(t, sv.Admit("same", "sum", now))
+	sv.Receipts = append(sv.Receipts, Receipt{Id: "older", Sum: "other", At: now - 3*86400})
+	before := auditSnapshot(t, sv)
+	err := sv.AdmitAllianceWish("same", "sum", now, "2027-01-04")
+	require.ErrorIs(t, err, ErrReplayed)
+	assert.Equal(t, before, auditSnapshot(t, sv))
+}

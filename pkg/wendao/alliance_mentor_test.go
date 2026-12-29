@@ -219,3 +219,67 @@ func TestAllianceMentorEssenceBeforeHeroCreation(t *testing.T) {
 	assert.Equal(t, 5, learner.Hero.Essence)
 	assert.Zero(t, learner.Sect.AllianceMentor.PendingEssence)
 }
+
+func TestAllianceMentorRejectsAliasedAndDamagedSaves(t *testing.T) {
+	for _, tc := range []string{"alias", "negative", "essence", "preview"} {
+		t.Run(tc, func(t *testing.T) {
+			teacher, learner, state, req, now := mentorPair(t, 0)
+			switch tc {
+			case "alias":
+				learner.Sect = teacher.Sect
+			case "negative":
+				teacher.Sect.AllianceMentor.TotalTaught = -1
+			case "essence":
+				learner.Hero.Essence = -1
+			case "preview":
+				v := state.View(2, learner, now)
+				*v.Posts[0].Element = 4
+				assert.Zero(t, *state.Posts[0].Element)
+				assert.Zero(t, *teacher.Sect.AllianceMentor.Post.Element)
+				return
+			}
+			before := auditSnapshot(t, []any{teacher, learner, state})
+			_, err := learner.ApplyAllianceMentor(&state, 2, teacher, now, req)
+			require.Error(t, err)
+			assert.Equal(t, before, auditSnapshot(t, []any{teacher, learner, state}))
+		})
+	}
+}
+
+func TestAllianceMentorCannotLearnFromExhaustedPost(t *testing.T) {
+	_, learner, state, _, now := mentorPair(t, 0)
+	state.Posts[0].Learners = math.MaxInt
+	assert.False(t, state.View(2, learner, now).Learnable)
+}
+
+func TestAllianceMentorMalformedPersonalDayDoesNotLockFutureWall(t *testing.T) {
+	_, learner, state, req, now := mentorPair(t, 0)
+	learner.Sect.AllianceMentor = &AllianceMentorRecord{Day: "zzz", At: now - 86400, TotalTaught: 9}
+	before := auditSnapshot(t, learner)
+	v := state.View(2, learner, now)
+	assert.False(t, v.Locked)
+	assert.Equal(t, before, auditSnapshot(t, learner))
+	req.Action, req.TargetUserID = AllianceMentorPost, 0
+	_, err := learner.ApplyAllianceMentor(&state, 2, nil, now, req)
+	require.NoError(t, err)
+	assert.Equal(t, 9, learner.Sect.AllianceMentor.TotalTaught)
+	assert.Equal(t, mentorDay, learner.Sect.AllianceMentor.Day)
+}
+
+func TestAllianceMentorFullSectWithoutHeroCannotConsumeLesson(t *testing.T) {
+	teacher, learner, state, req, now := mentorPair(t, 0)
+	learner.Hero = nil
+	learner.Sect.Res = Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt}
+	before := auditSnapshot(t, []any{learner, teacher, state})
+	v := state.View(2, learner, now)
+	assert.True(t, v.StockFull)
+	assert.False(t, v.Learnable)
+	_, err := learner.ApplyAllianceMentor(&state, 2, teacher, now, req)
+	require.ErrorIs(t, err, ErrItemLimit)
+	assert.Equal(t, before, auditSnapshot(t, []any{learner, teacher, state}))
+	learner.Sect.Res.Ore--
+	_, err = learner.ApplyAllianceMentor(&state, 2, teacher, now, req)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, learner.Sect.Res.Ore)
+	assert.Positive(t, learner.Sect.AllianceMentor.PendingEssence)
+}

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -82,4 +83,14 @@ func TestGardenAlmanacOldSaveRemainsCompact(t *testing.T) {
 	assert.Equal(t, 10, entry.Count, "legacy harvest counters feed the derived almanac")
 	assert.True(t, entry.Milestones[0].Claimable)
 	assert.True(t, entry.Milestones[1].Claimable)
+}
+
+func TestGardenAlmanacFullStockPreservesClaim(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Res.Herb = math.MaxInt
+	s.Garden.Harvests["qingcao"] = 1
+	assert.False(t, s.GardenAlmanacView(0).Entries[0].Milestones[0].Claimable)
+	_, err := s.Apply(Action{Type: "almanac_claim", Crop: "qingcao"}, 0)
+	assert.Error(t, err)
+	assert.Empty(t, s.Garden.AlmanacClaims)
 }

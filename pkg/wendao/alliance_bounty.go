@@ -1,6 +1,9 @@
 package wendao
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // 悬赏下标也是个人领取位图的位号，跨周、跨盟均固定。
 const (
@@ -18,6 +21,9 @@ type AllianceBountyState struct {
 }
 
 func (state *AllianceBountyState) Record(index, userID int) {
+	if state == nil || index < 0 || index >= AllianceBountyCount || userID <= 0 || state.Progress[index] < 0 || stockGain(state.Progress[index], 1) == 0 {
+		return
+	}
 	state.Progress[index]++
 	if !state.Active(userID) {
 		state.Contributors = append(state.Contributors, userID)
@@ -25,7 +31,7 @@ func (state *AllianceBountyState) Record(index, userID int) {
 }
 
 func (state AllianceBountyState) Active(userID int) bool {
-	return slices.Contains(state.Contributors, userID)
+	return userID > 0 && slices.Contains(state.Contributors, userID)
 }
 
 type AllianceBounty struct {
@@ -52,12 +58,13 @@ func (s *Sect) AllianceBounties(week string, state AllianceBountyState, userID i
 		{Stone: 200, Herb: 50, Rep: 20},
 	}
 	mask := 0
-	active := state.Active(userID)
-	if rec := s.AllianceBoss; rec != nil {
+	active := s != nil && s.IsFounded() && state.Active(userID) && validGameWeek(week) && s.Res.nonNegative()
+	if active && s.AllianceBoss != nil {
+		rec := s.AllianceBoss
 		if rec.BountyWeek == week {
 			mask = rec.BountyMask
 		}
-		if rec.BountyWeek > week {
+		if isoWeekAhead(rec.BountyWeek, week) {
 			active = false
 		}
 	}
@@ -65,12 +72,13 @@ func (s *Sect) AllianceBounties(week string, state AllianceBountyState, userID i
 	offset := allianceWeekOffset(week)
 	var board [AllianceBountyCount]AllianceBounty
 	for i, kind := range kinds {
+		reward := rewards[mod(i+offset, len(rewards))]
 		completed := state.Progress[i] >= target
 		claimed := mask&(1<<i) != 0
 		board[i] = AllianceBounty{
 			Index: i, Kind: kind, Target: target, Progress: state.Progress[i],
-			Reward: rewards[mod(i+offset, len(rewards))], Contribution: 20,
-			Completed: completed, Claimed: claimed, Claimable: active && completed && !claimed,
+			Reward: reward, Contribution: 20,
+			Completed: completed, Claimed: claimed, Claimable: active && completed && !claimed && reward.cappedByStock(s.Res) != (Cost{}),
 		}
 	}
 	return board
@@ -81,11 +89,11 @@ func (s *Sect) ClaimAllianceBounty(week string, state AllianceBountyState, userI
 	if s == nil || !s.IsFounded() {
 		return 0, nil, ErrUnavailable
 	}
-	if week == "" || index < -1 || index >= AllianceBountyCount || requestID == "" || len(requestID) > RequestIdMaxLen {
+	if !validGameWeek(week) || userID <= 0 || index < -1 || index >= AllianceBountyCount || strings.TrimSpace(requestID) == "" || len(requestID) > RequestIdMaxLen {
 		return 0, nil, ErrAction
 	}
 	if rec := s.AllianceBoss; rec != nil {
-		if week < rec.BountyWeek {
+		if isoWeekAhead(rec.BountyWeek, week) {
 			return 0, nil, ErrStaleState
 		}
 		if previous, ok := rec.BountyReceipts[requestID]; ok && week == rec.BountyWeek {

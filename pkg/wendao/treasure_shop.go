@@ -36,9 +36,31 @@ type TreasureShopView struct {
 	Full         [4]bool `json:"full"`
 }
 
+type treasureGood struct {
+	item        string
+	count, base int
+}
+
+// 大包逐境增加，珍品每两境多一份。货架生成和旧报价上限检查使用同一张表。
+func treasureCatalog(realm int) []treasureGood {
+	n := 1 + realm/2
+	return []treasureGood{
+		{"herb", 200 + 60*realm, 100 + 30*realm},
+		{"ore", 150 + 50*realm, 120 + 40*realm},
+		{MarketGoodEssence, 20 + 5*realm, 160 + 40*realm},
+		{"rare_" + RareFruit, 2 * n, 140 * n},
+		{"rare_" + RareLingzhi, n, 180 * n},
+		{"rare_" + RareLotus, n, 360 * n},
+		{"pill_" + PillQi, 3 * n, 180 * n},
+		{"pill_" + PillPeiyuan, 2 * n, 220 * n},
+		{"pill_" + PillMarrow, n, 600 * n},
+		{treasureChest, n, 320 * n},
+	}
+}
+
 // 首次查看和锁内换日使用相同的独立随机序列，不推进宗门随机数，也不在 GET 时改档。
 func (h *Hero) treasureShopAt(s *Sect, day string) *TreasureShopState {
-	if h.TreasureShop != nil && h.TreasureShop.Day >= day {
+	if h.TreasureShop != nil && savedGameDay(h.TreasureShop.Day) >= day {
 		return h.TreasureShop
 	}
 	return h.newTreasureShop(s, day, 0)
@@ -51,7 +73,7 @@ func (h *Hero) newTreasureShop(s *Sect, day string, refreshes int) *TreasureShop
 	}
 	realm := min(max(h.Realm, 0), MaxRealm)
 	shop := &TreasureShopState{Day: day, Refreshes: refreshes, Version: 1, Realm: realm}
-	if h.TreasureShop != nil {
+	if h.TreasureShop != nil && h.TreasureShop.Version > 0 {
 		if h.TreasureShop.Version == math.MaxInt {
 			return nil
 		}
@@ -60,23 +82,7 @@ func (h *Hero) newTreasureShop(s *Sect, day string, refreshes int) *TreasureShop
 	rng := Rng{S: uint64(s.Created)}
 	rng.S = rng.Next() ^ uint64(date.Unix()) ^ uint64(shop.Version)
 
-	// 大包逐境增加，珍品每两境多一份。原价均为十的倍数，折后为整灵石。
-	n := 1 + realm/2
-	pool := [...]struct {
-		item        string
-		count, base int
-	}{
-		{"herb", 200 + 60*realm, 100 + 30*realm},
-		{"ore", 150 + 50*realm, 120 + 40*realm},
-		{MarketGoodEssence, 20 + 5*realm, 160 + 40*realm},
-		{"rare_" + RareFruit, 2 * n, 140 * n},
-		{"rare_" + RareLingzhi, n, 180 * n},
-		{"rare_" + RareLotus, n, 360 * n},
-		{"pill_" + PillQi, 3 * n, 180 * n},
-		{"pill_" + PillPeiyuan, 2 * n, 220 * n},
-		{"pill_" + PillMarrow, n, 600 * n},
-		{treasureChest, n, 320 * n},
-	}
+	pool := treasureCatalog(realm)
 	// 付费刷新时先移除上一架的四种货，再无放回地抽商品和朱印。
 	left := len(pool)
 	if refreshes > 0 {
@@ -112,30 +118,60 @@ func (shop *TreasureShopState) refreshStone() int {
 	return treasureRefreshCosts[shop.Refreshes] + 10*shop.Realm
 }
 
-func (offer TreasureOffer) pillsFull(s *Sect) bool {
-	if offer.Item == treasureChest {
-		return max(s.Pills[PillBreak], s.Pills[PillQi]) > MaxItemStack-offer.Count
+// 冻结报价不随主角境界变化。兼容只存成交价的旧报价，有原价时核对折扣关系。
+func (offer TreasureOffer) valid() bool {
+	if offer.Count <= 0 || offer.PriceStone <= 0 || offer.PriceStone > MarketMaxPrice {
+		return false
 	}
-	pill, ok := strings.CutPrefix(offer.Item, "pill_")
-	return ok && s.Pills[pill] > MaxItemStack-offer.Count
+	if offer.BaseStone != 0 || offer.DiscountPct != 0 {
+		if offer.BaseStone <= 0 || offer.BaseStone > MarketMaxPrice || offer.DiscountPct < 50 || offer.DiscountPct > 80 || offer.DiscountPct%10 != 0 || offer.PriceStone*100 != offer.BaseStone*offer.DiscountPct {
+			return false
+		}
+	}
+	for _, good := range treasureCatalog(MaxRealm) {
+		if offer.Item == good.item {
+			return offer.Count <= good.count
+		}
+	}
+	return false
+}
+
+func (offer TreasureOffer) stockFull(s *Sect, h *Hero) bool {
+	if offer.Item == treasureChest {
+		return min(s.Pills[PillBreak], s.Pills[PillQi]) < 0 || max(s.Pills[PillBreak], s.Pills[PillQi]) > MaxItemStack-offer.Count
+	}
+	stock, limit := h.Essence, math.MaxInt
+	if offer.Item != MarketGoodEssence {
+		stock, _, _ = s.stock(offer.Item)
+		if strings.HasPrefix(offer.Item, "pill_") {
+			limit = MaxItemStack
+		}
+	}
+	return stock < 0 || stock > limit-offer.Count
 }
 
 func (h *Hero) treasureShopView(s *Sect, day string) *TreasureShopView {
 	shop := h.treasureShopAt(s, day)
-	if shop == nil || shop.Day != day {
+	if shop == nil || shop.Day != day || shop.Version <= 0 || !validGameDay(day) {
 		return nil
 	}
 	view := &TreasureShopView{TreasureShopState: *shop, RefreshLimit: len(treasureRefreshCosts), RefreshStone: shop.refreshStone()}
 	for i, offer := range shop.Offers {
-		view.Full[i] = offer.pillsFull(s)
+		view.Full[i] = !offer.valid() || offer.stockFull(s, h)
 	}
 	return view
 }
 
 // HeroApply 已在结算前核对日期和版本，买卖只使用服务端冻结的报价。
 func (sv *Save) applyTreasureShop(a HeroAction) ([]Ev, error) {
+	if sv == nil || sv.Hero == nil || sv.Sect == nil {
+		return nil, ErrUnavailable
+	}
 	h, s := sv.Hero, sv.Sect
 	shop := h.TreasureShop
+	if shop == nil || shop.Version <= 0 || a.ExpectedVersion == nil || *a.ExpectedVersion != shop.Version || a.ExpectedDay != shop.Day || !validGameDay(shop.Day) {
+		return nil, ErrStaleState
+	}
 	if a.Type == "treasure_refresh" {
 		price := shop.refreshStone()
 		if price <= 0 {
@@ -152,20 +188,23 @@ func (sv *Save) applyTreasureShop(a HeroAction) ([]Ev, error) {
 		s.Res.Stone -= price
 		return []Ev{{K: "res", S: "stone", N: -price}}, nil
 	}
-	if a.Index < 0 || a.Index >= len(shop.Offers) {
+	if a.Type != "treasure_buy" || a.Index < 0 || a.Index >= len(shop.Offers) {
 		return nil, ErrAction
 	}
 	offer := &shop.Offers[a.Index]
-	if offer.Bought || offer.Count <= 0 || offer.PriceStone <= 0 {
+	if offer.Bought || !offer.valid() {
 		return nil, ErrUnavailable
 	}
 	if s.Res.Stone < offer.PriceStone {
 		return nil, ErrCost
 	}
-	if offer.pillsFull(s) {
+	if offer.stockFull(s, h) {
 		return nil, ErrItemLimit
 	}
 	if offer.Item == treasureChest {
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
 		s.Pills[PillBreak] += offer.Count
 		s.Pills[PillQi] += offer.Count
 	} else if err := sv.PutMarketGoods(offer.Item, offer.Count); err != nil {

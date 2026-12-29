@@ -1,6 +1,9 @@
 package wendao
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 const (
 	DiscipleStudyRouteCount    = len(discipleStudyBase)
@@ -65,7 +68,9 @@ func discipleStudyGain(route, fit int) Cost {
 
 // 资质、境界与相同特质共同决定契合度。
 func discipleStudyFit(a, b *Disciple) int {
-	fit := 24 + 8*(a.Talent+b.Talent) + 5*(a.Realm+b.Realm)
+	talent := min(max(a.Talent, 0), len(talentMult)-1) + min(max(b.Talent, 0), len(talentMult)-1)
+	realm := min(max(a.Realm, 0), MaxRealm) + min(max(b.Realm, 0), MaxRealm)
+	fit := 24 + 8*talent + 5*realm
 	if a.Trait != "" && a.Trait == b.Trait {
 		fit += 16
 	}
@@ -74,10 +79,11 @@ func discipleStudyFit(a, b *Disciple) int {
 
 // 日限独立于短期请求收据，缺少日期标记时仍可由手札恢复。
 func (s *Sect) lastDiscipleStudyDay() string {
+	last := savedGameDay(s.DiscipleStudyDay)
 	if s.DiscipleStudyLast != nil {
-		return max(s.DiscipleStudyDay, s.DiscipleStudyLast.Day)
+		last = max(last, savedGameDay(s.DiscipleStudyLast.Day))
 	}
-	return s.DiscipleStudyDay
+	return last
 }
 
 // DiscipleStudyView 只展示当日手札的副本。换日无需改写旧存档。
@@ -86,7 +92,7 @@ func (s *Sect) DiscipleStudyView(now int64) DiscipleStudyView {
 	day := midnight.Format(time.DateOnly)
 	view := DiscipleStudyView{
 		Day: day, ResetAt: midnight.Add(24 * time.Hour).Unix(),
-		DrawnToday: s.lastDiscipleStudyDay() >= day,
+		DrawnToday: s.clockAhead(now) || s.lastDiscipleStudyDay() >= day,
 		Preview:    make([]DiscipleStudyPreview, DiscipleStudyRouteCount),
 	}
 	for route, gain := range discipleStudyBase {
@@ -117,7 +123,7 @@ func (a Action) DiscipleStudyPair() []int {
 	return a.Team
 }
 
-func (s *Sect) discipleStudy(a Action, now int64) ([]Ev, error) {
+func (s *Sect) discipleStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 	if a.Route < 0 || a.Route >= DiscipleStudyRouteCount {
 		return nil, ErrAction
 	}
@@ -125,7 +131,7 @@ func (s *Sect) discipleStudy(a Action, now int64) ([]Ev, error) {
 	if a.ExpectedDay != day || s.lastDiscipleStudyDay() >= day {
 		return nil, ErrStaleState
 	}
-	if !s.IsFounded() || now < s.Last {
+	if !s.IsFounded() || s.clockAhead(now) {
 		return nil, ErrUnavailable
 	}
 	pair := a.DiscipleStudyPair()
@@ -145,8 +151,14 @@ func (s *Sect) discipleStudy(a Action, now int64) ([]Ev, error) {
 	if first == nil || second == nil || first.Id == second.Id {
 		return nil, ErrAction
 	}
-	if !first.home(now) || !second.home(now) || s.inExpedition(first.Id) || s.inExpedition(second.Id) {
+	if hero != nil && hero.Battle != nil && (slices.Contains(hero.Battle.Team, first.Id) || slices.Contains(hero.Battle.Team, second.Id)) {
 		return nil, ErrUnavailable
+	}
+	if !first.home(now) || !second.home(now) || s.assignedElsewhere(first.Id, nil) || s.assignedElsewhere(second.Id, nil) {
+		return nil, ErrUnavailable
+	}
+	if !s.Res.nonNegative() {
+		return nil, ErrItemLimit
 	}
 
 	// 校验通过后先结算离线产出，再按剩余容量入账，手札和事件都只记录实际所得。

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -234,4 +235,82 @@ func TestPeiyuanSharesQiCooldown(t *testing.T) {
 	assert.InDelta(t, rate*peiyuanPillHours, total, 1e-6)
 	_, err = s.usePill(PillQi, d.Id, 60)
 	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestGardenHarvestRejectsDamagedOrFullBatchAtomically(t *testing.T) {
+	for _, tc := range []string{"unknown", "negative", "oversized", "pill", "rare", "herb"} {
+		t.Run(tc, func(t *testing.T) {
+			s := NewSect(3, 0)
+			s.Buildings[BuildingField] = 4
+			s.normalizeGarden()
+			*s.Garden.Plots[0] = Plot{Crop: "tieteng", Ripe: 1}
+			p := s.Garden.Plots[1]
+			*p = Plot{Crop: "qingcao", Ripe: 1}
+			switch tc {
+			case "unknown":
+				p.Crop = "invalid"
+			case "negative":
+				p.Taken = -10
+			case "oversized":
+				p.Taken = 130
+			case "pill":
+				p.Crop = "xueshen"
+				s.Pills[PillHeal] = math.MaxInt - 1
+			case "rare":
+				p.Crop = RareFruit
+				s.Rare[RareFruit] = math.MaxInt
+			case "herb":
+				s.Res.Herb = math.MaxInt
+			}
+			before := auditSnapshot(t, s)
+			_, err := s.harvestAll(2)
+			require.Error(t, err)
+			assert.Equal(t, before, auditSnapshot(t, s))
+		})
+	}
+}
+
+func TestGardenLegacyCountersAndReadOnlyViews(t *testing.T) {
+	s := NewSect(8, 0)
+	s.Garden = Garden{}
+	before := auditSnapshot(t, s)
+	assert.Len(t, s.VisitView(2, 0), 2)
+	s.GardenNeeds(2, 0)
+	assert.Len(t, s.View(0).Garden.Plots, 2)
+	assert.Equal(t, before, auditSnapshot(t, s))
+	s.Garden.Plots = []*Plot{nil, {Crop: "qingcao", Ripe: 1}}
+	require.NotPanics(t, func() { s.VisitView(3, 0); s.View(0) })
+	s.Garden.Harvests = map[string]int{"qingcao": math.MaxInt}
+	s.Garden.Almanac = map[string]int{"qingcao": math.MaxInt}
+	_, err := s.harvest(1, 1)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, s.Garden.Harvests["qingcao"])
+	assert.Equal(t, math.MaxInt, s.Garden.Almanac["qingcao"])
+	v := s.View(1).Garden
+	v.Harvests["qingcao"] = 0
+	assert.Equal(t, math.MaxInt, s.Garden.Harvests["qingcao"])
+}
+
+func TestGardenVisitClockAndRewardValidation(t *testing.T) {
+	s := NewSect(2, 50)
+	p := s.Garden.Plots[0]
+	*p = Plot{Crop: "qingcao", Planted: 50, Ripe: math.MaxInt64}
+	assert.False(t, p.CanPick(1, 60))
+	assert.False(t, p.CanWater(1, 49))
+	assert.False(t, p.CanWater(0, 60))
+	assert.Error(t, s.WaterFor(1, "", 0, 49))
+	s.Garden.Water = LootDay{Day: "2027-01-05", Runs: 1}
+	s.Garden.Pick = LootDay{Day: "2027-01-04", Runs: -1}
+	water, pick := s.GardenDayLeft("2027-01-04")
+	assert.Zero(t, water)
+	assert.Zero(t, pick)
+	_, err := s.GardenThanks("pick", Cost{Herb: 10}, "2027-01-04")
+	assert.Error(t, err)
+	s.Res.Herb = math.MaxInt
+	before := auditSnapshot(t, s)
+	for _, c := range []Cost{{}, {Ore: -1}, {Rep: 10}, {Herb: 1}} {
+		_, err = s.GardenThanks("pick", c, "2027-01-05")
+		assert.Error(t, err)
+	}
+	assert.Equal(t, before, auditSnapshot(t, s))
 }
