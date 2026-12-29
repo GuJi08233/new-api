@@ -197,20 +197,8 @@ test.each([
     '.sc-alliance-mentor-advisor',
     'button',
   ],
-  [
-    'sect',
-    'GiftAdvisorPanel',
-    'gift_advisor',
-    '.sc-gift-advisor',
-    'button',
-  ],
-  [
-    'sect',
-    'WishAdvisorPanel',
-    'wish_advisor',
-    '.sc-wish-advisor',
-    'button',
-  ],
+  ['sect', 'GiftAdvisorPanel', 'gift_advisor', '.sc-gift-advisor', 'button'],
+  ['sect', 'WishAdvisorPanel', 'wish_advisor', '.sc-wish-advisor', 'button'],
   [
     'sect',
     'BountyAdvisorPanel',
@@ -295,13 +283,7 @@ test.each([
     '.sc-chronicle-advisor',
     'button',
   ],
-  [
-    'sect',
-    'TomeAdvisorPanel',
-    'tome_advisor',
-    '.sc-tome-advisor',
-    'button',
-  ],
+  ['sect', 'TomeAdvisorPanel', 'tome_advisor', '.sc-tome-advisor', 'button'],
   [
     'sect',
     'SectManualAdvisorPanel',
@@ -480,7 +462,13 @@ test.each([
     '.wd-memoir-advisor',
     'button',
   ],
-  ['doufa', 'AbyssAdvisorPanel', 'abyss_advisor', '.wd-abyss-advisor', 'button'],
+  [
+    'doufa',
+    'AbyssAdvisorPanel',
+    'abyss_advisor',
+    '.wd-abyss-advisor',
+    'button',
+  ],
   [
     'doufa',
     'BeastSynergyAdvisorPanel',
@@ -552,7 +540,13 @@ test.each([
     'button',
   ],
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
-  ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
+  [
+    'cave',
+    'MeridianAdvisorPanel',
+    'meridian_advisor',
+    '.wd-ma-panel',
+    'button',
+  ],
   [
     'journey',
     'TribulationAdvisorPanel',
@@ -583,7 +577,13 @@ test.each([
     'button',
   ],
   ['journey', 'StatAdvisorPanel', 'stat_advisor', '.jn-stat-advisor', 'button'],
-  ['journey', 'BuildAdvisorPanel', 'build_advisor', '.jn-build-advisor', 'button'],
+  [
+    'journey',
+    'BuildAdvisorPanel',
+    'build_advisor',
+    '.jn-build-advisor',
+    'button',
+  ],
   ['journey', 'GearAdvisorPanel', 'gear_advisor', '.jn-gear-advisor', 'button'],
   [
     'journey',
@@ -655,12 +655,19 @@ test.each([
           /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
         );
       }
-      if (['array_advisor', 'expedition_advisor', 'mentor_advisor'].includes(name)) {
+      if (
+        ['array_advisor', 'expedition_advisor', 'mentor_advisor'].includes(name)
+      ) {
         expect(source, file).not.toMatch(
           /\b(?:WendaoClockContext|useWendao\w*|Date\.now|gameGet|gamePost\w*|fetch|localStorage)\b/,
         );
       }
-      if (name === 'cave_advisor' || name === 'mission_advisor' || name === 'sect_alchemy_advisor' || name === 'sect_garden_advisor') {
+      if (
+        name === 'cave_advisor' ||
+        name === 'mission_advisor' ||
+        name === 'sect_alchemy_advisor' ||
+        name === 'sect_garden_advisor'
+      ) {
         expect(source, file).not.toMatch(
           /\b(?:WendaoClockContext|useWendaoDeadline|Date\.now)\b/,
         );
@@ -710,16 +717,60 @@ test.each([
             /\b(?:WendaoClockContext|useWendao\w*|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
         }
-        if (['alliance_advisor', 'tournament_advisor', 'mission_advisor', 'map_advisor', 'officers_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor'].includes(name)) {
+        if (
+          [
+            'alliance_advisor',
+            'tournament_advisor',
+            'mission_advisor',
+            'map_advisor',
+            'officers_advisor',
+            'sect_alchemy_advisor',
+            'sect_garden_advisor',
+            'sect_arena_advisor',
+          ].includes(name)
+        ) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['almanac_advisor', 'haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'collection_advisor', 'transmog_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
+        if (
+          [
+            'almanac_advisor',
+            'haggle_advisor',
+            'astrolabe_advisor',
+            'alliance_boss_advisor',
+            'banquet_advisor',
+            'bounty_advisor',
+            'alliance_mentor_advisor',
+            'wish_advisor',
+            'gift_advisor',
+            'collection_advisor',
+            'transmog_advisor',
+            'gear_advisor',
+            'build_advisor',
+            'sect_manual_advisor',
+            'tome_advisor',
+            'travel_advisor',
+            'atlas_advisor',
+            'sect_shop_advisor',
+            'spirit_tree_advisor',
+            'sect_path_advisor',
+            'furnace_advisor',
+            'meridian_advisor',
+            'forge_advisor',
+            'sect_build_advisor',
+            'treasure_pavilion_advisor',
+            'stat_advisor',
+          ].includes(name)
+        )
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
-        if (['arms_advisor', 'meditation_advisor', 'sect_daily_advisor'].includes(name)) {
+        if (
+          ['arms_advisor', 'meditation_advisor', 'sect_daily_advisor'].includes(
+            name,
+          )
+        ) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|gameGet|gamePost\w*|fetch|localStorage|sessionStorage|now)\b/,
           );
@@ -739,7 +790,14 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
         }
-        if (name === 'beast_patrol_advisor' || name === 'lineage_advisor' || name === 'artifact_compare_advisor' || name === 'road_advisor' || name === 'gear_set_advisor' || name === 'beast_bonds_advisor')
+        if (
+          name === 'beast_patrol_advisor' ||
+          name === 'lineage_advisor' ||
+          name === 'artifact_compare_advisor' ||
+          name === 'road_advisor' ||
+          name === 'gear_set_advisor' ||
+          name === 'beast_bonds_advisor'
+        )
           expect(source, file).not.toMatch(
             /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
           );
@@ -749,7 +807,20 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (['rift_codex', 'rift_codex_advisor', 'abyss_advisor', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
+    if (
+      [
+        'rift_codex',
+        'rift_codex_advisor',
+        'abyss_advisor',
+        'rift_history_advisor',
+        'trials_advisor',
+        'mission_advisor',
+        'map_advisor',
+        'meditation_advisor',
+        'treasure_pavilion_advisor',
+        'beast_patrol_advisor',
+      ].includes(name)
+    )
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (name === 'build_guide_advisor') expect(stylesheet).toStartWith(header);
@@ -765,7 +836,8 @@ test.each([
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
     }
-    if (name === 'rift_history_advisor') expect(unguardedAnimations(css)).toEqual([]);
+    if (name === 'rift_history_advisor')
+      expect(unguardedAnimations(css)).toEqual([]);
     if (
       name === 'collection_advisor' ||
       name === 'beast_advisor' ||
@@ -818,8 +890,13 @@ test.each([
       }
     }
     if (name === 'almanac_advisor') {
-      const original = parse(readFileSync(join(directory, 'garden_almanac.css'), 'utf8'));
-      for (const selector of ['.wendao-almanac-toggle', '.wendao-almanac-milestone button']) {
+      const original = parse(
+        readFileSync(join(directory, 'garden_almanac.css'), 'utf8'),
+      );
+      for (const selector of [
+        '.wendao-almanac-toggle',
+        '.wendao-almanac-milestone button',
+      ]) {
         const sizes = {};
         original.walkRules((rule) => {
           if (!rule.selectors.includes(selector)) return;
@@ -829,11 +906,18 @@ test.each([
         });
         for (const prop of ['min-width', 'min-height']) {
           expect(sizes[prop], selector).toMatch(/^\d+px$/);
-          expect(parseInt(sizes[prop], 10), selector).toBeGreaterThanOrEqual(44);
+          expect(parseInt(sizes[prop], 10), selector).toBeGreaterThanOrEqual(
+            44,
+          );
         }
       }
     }
-    if (name === 'banquet_advisor' || name === 'alliance_mentor_advisor' || name === 'almanac_advisor' || name === 'gift_advisor') {
+    if (
+      name === 'banquet_advisor' ||
+      name === 'alliance_mentor_advisor' ||
+      name === 'almanac_advisor' ||
+      name === 'gift_advisor'
+    ) {
       // A more specific transition can otherwise override the reduce rule.
       css.walkDecls('transition', (decl) => {
         if (decl.value === 'none') return;
@@ -855,7 +939,44 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'chronicle_advisor', 'sect_theme_advisor', 'sect_economy_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (
+      [
+        'almanac_advisor',
+        'astrolabe_advisor',
+        'mentor_advisor',
+        'alliance_boss_advisor',
+        'banquet_advisor',
+        'bounty_advisor',
+        'alliance_mentor_advisor',
+        'wish_advisor',
+        'gift_advisor',
+        'expedition_advisor',
+        'tournament_advisor',
+        'officers_advisor',
+        'arms_advisor',
+        'sect_alchemy_advisor',
+        'sect_garden_advisor',
+        'sect_arena_advisor',
+        'gear_advisor',
+        'transmog_advisor',
+        'build_advisor',
+        'sect_manual_advisor',
+        'chronicle_advisor',
+        'sect_theme_advisor',
+        'sect_economy_advisor',
+        'tome_advisor',
+        'travel_advisor',
+        'atlas_advisor',
+        'sect_shop_advisor',
+        'spirit_tree_advisor',
+        'sect_path_advisor',
+        'furnace_advisor',
+        'meridian_advisor',
+        'forge_advisor',
+        'sect_build_advisor',
+        'stat_advisor',
+      ].includes(name)
+    ) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -928,7 +1049,11 @@ test.each([
       });
       expect(reduced).toContain('none');
     }
-    if (name === 'sect_market_advisor' || name === 'sect_daily_advisor' || name === 'haggle_advisor') {
+    if (
+      name === 'sect_market_advisor' ||
+      name === 'sect_daily_advisor' ||
+      name === 'haggle_advisor'
+    ) {
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -965,7 +1090,10 @@ test.each([
       const booth = readFileSync(join(directory, 'haggle_booth.css'), 'utf8');
       expect(booth).toStartWith(header);
       expect(unguardedAnimations(parse(booth))).toEqual([]);
-      const boothTest = readFileSync(join(directory, 'haggle_booth.test.jsx'), 'utf8');
+      const boothTest = readFileSync(
+        join(directory, 'haggle_booth.test.jsx'),
+        'utf8',
+      );
       expect(boothTest).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
     }
     for (const property of ['min-width', 'min-height']) {
@@ -1061,8 +1189,9 @@ test('道号顾问两种主题的标题、统计与解锁提示对比度至少�
     ]) {
       const a = relativeLuminance(colors[text]);
       const b = relativeLuminance(colors[surface]);
-      expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
-        .toBeGreaterThanOrEqual(4.5);
+      expect(
+        (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
   expect(palettes).toBe(2);
@@ -1070,7 +1199,12 @@ test('道号顾问两种主题的标题、统计与解锁提示对比度至少�
 
 test('R33-FH 法宝对比顾问两种主题的标题、正文与说明对比度至少为 4.5:1', () => {
   const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
-  const css = parse(readFileSync(join(games, 'wendao/journey/artifact_compare_advisor.css'), 'utf8'));
+  const css = parse(
+    readFileSync(
+      join(games, 'wendao/journey/artifact_compare_advisor.css'),
+      'utf8',
+    ),
+  );
   const panel = '.jn-artifact-compare-advisor';
   const styles = {};
   css.walkRules((rule) => {
@@ -1185,9 +1319,12 @@ test('灵兽巡游两种主题的正文、禁用项与高亮文字满足 4.5:1',
   const palettes = [];
   theme.walkRules((rule) => {
     const colors = {};
-    rule.walkDecls(/^--wd-(paper|paper-2|ink|ink-2|red|red-btn|on-red)$/, ({ prop, value }) => {
-      colors[`var(${prop})`] = value;
-    });
+    rule.walkDecls(
+      /^--wd-(paper|paper-2|ink|ink-2|red|red-btn|on-red)$/,
+      ({ prop, value }) => {
+        colors[`var(${prop})`] = value;
+      },
+    );
     if (colors['var(--wd-paper)']) palettes.push(colors);
   });
   expect(palettes).toHaveLength(2);
@@ -1214,7 +1351,9 @@ test('灵兽巡游两种主题的正文、禁用项与高亮文字满足 4.5:1',
       ['.beast-patrol-field select:disabled'],
     ]) {
       const fg = relativeLuminance(palette[styles[selector].color]);
-      const bg = relativeLuminance(palette[styles[surface ?? selector].background]);
+      const bg = relativeLuminance(
+        palette[styles[surface ?? selector].background],
+      );
       const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
       expect(ratio, selector).toBeGreaterThanOrEqual(4.5);
     }
@@ -1821,7 +1960,12 @@ test('宗门执事巡检看板保留版权头、布局隔离和触控尺寸', ()
 });
 
 test.each([
-  ['wendao/world', 'StarObservatoryCard', 'star_observatory', '.wd-observatory'],
+  [
+    'wendao/world',
+    'StarObservatoryCard',
+    'star_observatory',
+    '.wd-observatory',
+  ],
   ['wendao/world', 'TalismanSealCard', 'talisman_seal', '.wd-seal'],
   ['wendao/world', 'HeartLampCard', 'heart_lamp', '.wd-lamp'],
   ['wendao/world', 'VeinBreathCard', 'vein_breath', '.wd-breath'],
@@ -1869,7 +2013,19 @@ test.each([
       'four_palace',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort', 'qi_slide', 'pill_balance', 'rune_nonogram'].includes(name))
+    if (
+      [
+        'array_align',
+        'bell_chime',
+        'sword_stance',
+        'four_palace',
+        'yin_yang_flip',
+        'jade_sort',
+        'qi_slide',
+        'pill_balance',
+        'rune_nonogram',
+      ].includes(name)
+    )
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -1891,11 +2047,7 @@ test.each([
       if (name === 'talisman_seal' || strict) {
         expect(code, file).not.toContain('WendaoClockContext');
       }
-      if (
-        name === 'star_observatory' ||
-        name === 'talisman_seal' ||
-        strict
-      ) {
+      if (name === 'star_observatory' || name === 'talisman_seal' || strict) {
         const header =
           readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
             '*/',
@@ -2590,8 +2742,10 @@ test.each(lightweightGames)('%s 的游戏代码不直接引入 Semi UI', (game) 
 
 test('灵蛇行径保留版权头、棋盘隔离、减弱动效和 44px 触控区域', () => {
   const header =
-    readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split('*/', 1)[0] +
-    '*/';
+    readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
+      '*/',
+      1,
+    )[0] + '*/';
   for (const file of gameFiles('*.{js,jsx}', 'snakegrid')) {
     const source = readFileSync(join(games, file), 'utf8');
     expect(source, file).toStartWith(header);
@@ -2747,18 +2901,225 @@ test.each([
       'utf8',
     ).split('*/', 1)[0];
     const files = [...gameFiles('*.{js,jsx}', game)];
-    if (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre', 'nurimaze', 'nanro', 'doubleback', 'moonsun', 'fivecells', 'sashigane', 'geradeweg', 'dosunfuwari', 'hotaru', 'tilepaint', 'tasquare', 'lookair', 'kuroshiro', 'reflectlink', 'kuroshuto', 'herugolf', 'dbchoco', 'fillmat', 'pentominous', 'regionalyajilin', 'killer', 'sandwich', 'antiknight', 'fourwinds', 'renban', 'lighthouses'].includes(game)) files.push(`${game}/${game}.css`);
+    if (
+      [
+        'shakashaka',
+        'thermometers',
+        'numberlink',
+        'norinori',
+        'lits',
+        'stitches',
+        'kakurasu',
+        'kropki',
+        'creek',
+        'ripple',
+        'yinyang',
+        'shingoki',
+        'nurimisaki',
+        'countryroad',
+        'corral',
+        'easyasabc',
+        'castlewall',
+        'aquapelago',
+        'yajikazu',
+        'tetrominous',
+        'suguru',
+        'kurotto',
+        'shimaguni',
+        'tatamibari',
+        'nuribou',
+        'compass',
+        'tracks',
+        'undead',
+        'statuepark',
+        'chocona',
+        'mochikoro',
+        'chocobanana',
+        'balanceloop',
+        'midloop',
+        'aqre',
+        'nurimaze',
+        'nanro',
+        'doubleback',
+        'moonsun',
+        'fivecells',
+        'sashigane',
+        'geradeweg',
+        'dosunfuwari',
+        'hotaru',
+        'tilepaint',
+        'tasquare',
+        'lookair',
+        'kuroshiro',
+        'reflectlink',
+        'kuroshuto',
+        'herugolf',
+        'dbchoco',
+        'fillmat',
+        'pentominous',
+        'regionalyajilin',
+        'killer',
+        'sandwich',
+        'antiknight',
+        'fourwinds',
+        'renban',
+        'lighthouses',
+      ].includes(game)
+    )
+      files.push(`${game}/${game}.css`);
     if (game === 'battleship') files.push('common/usePuzzleStorage.js');
     if (game === 'statuepark') files.push('common/usePuzzleRequest.js');
     for (const file of files) {
-      if (game === 'battleship' || (['shakashaka', 'thermometers', 'numberlink', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre', 'nurimaze', 'nanro', 'doubleback', 'moonsun', 'fivecells', 'sashigane', 'geradeweg', 'dosunfuwari', 'hotaru', 'tilepaint', 'tasquare', 'lookair', 'kuroshiro', 'reflectlink', 'kuroshuto', 'herugolf', 'dbchoco', 'fillmat', 'pentominous', 'regionalyajilin', 'killer', 'sandwich', 'antiknight', 'fourwinds', 'renban', 'lighthouses'].includes(game) && !file.endsWith('.css'))) expect(importsSemi(file), file).toBe(false);
+      if (
+        game === 'battleship' ||
+        ([
+          'shakashaka',
+          'thermometers',
+          'numberlink',
+          'norinori',
+          'lits',
+          'stitches',
+          'kakurasu',
+          'kropki',
+          'creek',
+          'ripple',
+          'yinyang',
+          'shingoki',
+          'nurimisaki',
+          'countryroad',
+          'corral',
+          'easyasabc',
+          'castlewall',
+          'aquapelago',
+          'yajikazu',
+          'tetrominous',
+          'suguru',
+          'kurotto',
+          'shimaguni',
+          'tatamibari',
+          'nuribou',
+          'compass',
+          'tracks',
+          'undead',
+          'statuepark',
+          'chocona',
+          'mochikoro',
+          'chocobanana',
+          'balanceloop',
+          'midloop',
+          'aqre',
+          'nurimaze',
+          'nanro',
+          'doubleback',
+          'moonsun',
+          'fivecells',
+          'sashigane',
+          'geradeweg',
+          'dosunfuwari',
+          'hotaru',
+          'tilepaint',
+          'tasquare',
+          'lookair',
+          'kuroshiro',
+          'reflectlink',
+          'kuroshuto',
+          'herugolf',
+          'dbchoco',
+          'fillmat',
+          'pentominous',
+          'regionalyajilin',
+          'killer',
+          'sandwich',
+          'antiknight',
+          'fourwinds',
+          'renban',
+          'lighthouses',
+        ].includes(game) &&
+          !file.endsWith('.css'))
+      )
+        expect(importsSemi(file), file).toBe(false);
       const source = readFileSync(join(games, file), 'utf8');
       expect(source.startsWith(header + '*/'), file).toBe(true);
       expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
       if (
-        ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre', 'nurimaze', 'nanro', 'doubleback', 'moonsun', 'fivecells', 'sashigane', 'geradeweg', 'dosunfuwari', 'hotaru', 'tilepaint', 'tasquare', 'lookair', 'kuroshiro', 'reflectlink', 'kuroshuto', 'herugolf', 'dbchoco', 'fillmat', 'pentominous', 'regionalyajilin', 'killer', 'sandwich', 'antiknight', 'fourwinds', 'renban', 'lighthouses'].includes(
-          game,
-        )
+        [
+          'aquarium',
+          'starbattle',
+          'battleship',
+          'dominosa',
+          'magnets',
+          'masyu',
+          'galaxies',
+          'fillomino',
+          'slant',
+          'shikaku',
+          'shakashaka',
+          'heyawake',
+          'kurodoko',
+          'yajilin',
+          'thermometers',
+          'numberlink',
+          'tapa',
+          'hidato',
+          'norinori',
+          'lits',
+          'stitches',
+          'kakurasu',
+          'kropki',
+          'creek',
+          'ripple',
+          'yinyang',
+          'shingoki',
+          'nurimisaki',
+          'countryroad',
+          'corral',
+          'easyasabc',
+          'castlewall',
+          'aquapelago',
+          'yajikazu',
+          'tetrominous',
+          'suguru',
+          'kurotto',
+          'shimaguni',
+          'tatamibari',
+          'nuribou',
+          'compass',
+          'tracks',
+          'undead',
+          'statuepark',
+          'chocona',
+          'mochikoro',
+          'chocobanana',
+          'balanceloop',
+          'midloop',
+          'aqre',
+          'nurimaze',
+          'nanro',
+          'doubleback',
+          'moonsun',
+          'fivecells',
+          'sashigane',
+          'geradeweg',
+          'dosunfuwari',
+          'hotaru',
+          'tilepaint',
+          'tasquare',
+          'lookair',
+          'kuroshiro',
+          'reflectlink',
+          'kuroshuto',
+          'herugolf',
+          'dbchoco',
+          'fillmat',
+          'pentominous',
+          'regionalyajilin',
+          'killer',
+          'sandwich',
+          'antiknight',
+          'fourwinds',
+          'renban',
+          'lighthouses',
+        ].includes(game)
       )
         expect(source, file).not.toMatch(
           /\b(?:requestAnimationFrame|setInterval)\s*\(/,
@@ -2793,7 +3154,55 @@ test.each([
         expect(palettes.dark[prop]).not.toBe(palettes.light[prop]);
       }
     }
-    if (game === 'ripple' || game === 'corral' || game === 'easyasabc' || game === 'castlewall' || game === 'aquapelago' || game === 'tetrominous' || game === 'suguru' || game === 'kurotto' || game === 'shimaguni' || game === 'tatamibari' || game === 'nuribou' || game === 'compass' || game === 'tracks' || game === 'undead' || game === 'statuepark' || game === 'chocona' || game === 'mochikoro' || game === 'chocobanana' || game === 'balanceloop' || game === 'midloop' || game === 'aqre' || game === 'nurimaze' || game === 'nanro' || game === 'doubleback' || game === 'moonsun' || game === 'fivecells' || game === 'sashigane' || game === 'geradeweg' || game === 'dosunfuwari' || game === 'hotaru' || game === 'tilepaint' || game === 'tasquare' || game === 'lookair' || game === 'kuroshiro' || game === 'reflectlink' || game === 'kuroshuto' || game === 'herugolf' || game === 'dbchoco' || game === 'fillmat' || game === 'pentominous' || game === 'regionalyajilin' || game === 'killer' || game === 'sandwich' || game === 'antiknight' || game === 'fourwinds' || game === 'renban' || game === 'lighthouses') {
+    if (
+      game === 'ripple' ||
+      game === 'corral' ||
+      game === 'easyasabc' ||
+      game === 'castlewall' ||
+      game === 'aquapelago' ||
+      game === 'tetrominous' ||
+      game === 'suguru' ||
+      game === 'kurotto' ||
+      game === 'shimaguni' ||
+      game === 'tatamibari' ||
+      game === 'nuribou' ||
+      game === 'compass' ||
+      game === 'tracks' ||
+      game === 'undead' ||
+      game === 'statuepark' ||
+      game === 'chocona' ||
+      game === 'mochikoro' ||
+      game === 'chocobanana' ||
+      game === 'balanceloop' ||
+      game === 'midloop' ||
+      game === 'aqre' ||
+      game === 'nurimaze' ||
+      game === 'nanro' ||
+      game === 'doubleback' ||
+      game === 'moonsun' ||
+      game === 'fivecells' ||
+      game === 'sashigane' ||
+      game === 'geradeweg' ||
+      game === 'dosunfuwari' ||
+      game === 'hotaru' ||
+      game === 'tilepaint' ||
+      game === 'tasquare' ||
+      game === 'lookair' ||
+      game === 'kuroshiro' ||
+      game === 'reflectlink' ||
+      game === 'kuroshuto' ||
+      game === 'herugolf' ||
+      game === 'dbchoco' ||
+      game === 'fillmat' ||
+      game === 'pentominous' ||
+      game === 'regionalyajilin' ||
+      game === 'killer' ||
+      game === 'sandwich' ||
+      game === 'antiknight' ||
+      game === 'fourwinds' ||
+      game === 'renban' ||
+      game === 'lighthouses'
+    ) {
       // PageLayout clips the game viewport. Small screens need a scrollable
       // page to reach the keypad, submit button and instructions.
       const viewport = {};
@@ -2806,9 +3215,84 @@ test.each([
       expect(viewport['overflow-y']).toBe('auto');
     }
     if (
-      ['aquarium', 'starbattle', 'battleship', 'dominosa', 'magnets', 'masyu', 'galaxies', 'fillomino', 'slant', 'shikaku', 'shakashaka', 'heyawake', 'kurodoko', 'yajilin', 'thermometers', 'numberlink', 'tapa', 'hidato', 'norinori', 'lits', 'stitches', 'kakurasu', 'kropki', 'creek', 'ripple', 'yinyang', 'shingoki', 'nurimisaki', 'countryroad', 'corral', 'easyasabc', 'castlewall', 'aquapelago', 'yajikazu', 'tetrominous', 'suguru', 'kurotto', 'shimaguni', 'tatamibari', 'nuribou', 'compass', 'tracks', 'undead', 'statuepark', 'chocona', 'mochikoro', 'chocobanana', 'balanceloop', 'midloop', 'aqre', 'nurimaze', 'nanro', 'doubleback', 'moonsun', 'fivecells', 'sashigane', 'geradeweg', 'dosunfuwari', 'hotaru', 'tilepaint', 'tasquare', 'lookair', 'kuroshiro', 'reflectlink', 'kuroshuto', 'herugolf', 'dbchoco', 'fillmat', 'pentominous', 'regionalyajilin', 'killer', 'sandwich', 'antiknight', 'fourwinds', 'renban', 'lighthouses'].includes(
-        game,
-      )
+      [
+        'aquarium',
+        'starbattle',
+        'battleship',
+        'dominosa',
+        'magnets',
+        'masyu',
+        'galaxies',
+        'fillomino',
+        'slant',
+        'shikaku',
+        'shakashaka',
+        'heyawake',
+        'kurodoko',
+        'yajilin',
+        'thermometers',
+        'numberlink',
+        'tapa',
+        'hidato',
+        'norinori',
+        'lits',
+        'stitches',
+        'kakurasu',
+        'kropki',
+        'creek',
+        'ripple',
+        'yinyang',
+        'shingoki',
+        'nurimisaki',
+        'countryroad',
+        'corral',
+        'easyasabc',
+        'castlewall',
+        'aquapelago',
+        'yajikazu',
+        'tetrominous',
+        'suguru',
+        'kurotto',
+        'shimaguni',
+        'tatamibari',
+        'nuribou',
+        'compass',
+        'tracks',
+        'undead',
+        'statuepark',
+        'chocona',
+        'mochikoro',
+        'chocobanana',
+        'balanceloop',
+        'midloop',
+        'aqre',
+        'nurimaze',
+        'nanro',
+        'doubleback',
+        'moonsun',
+        'fivecells',
+        'sashigane',
+        'geradeweg',
+        'dosunfuwari',
+        'hotaru',
+        'tilepaint',
+        'tasquare',
+        'lookair',
+        'kuroshiro',
+        'reflectlink',
+        'kuroshuto',
+        'herugolf',
+        'dbchoco',
+        'fillmat',
+        'pentominous',
+        'regionalyajilin',
+        'killer',
+        'sandwich',
+        'antiknight',
+        'fourwinds',
+        'renban',
+        'lighthouses',
+      ].includes(game)
     ) {
       const prefix = {
         aquarium: 'aq',

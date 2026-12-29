@@ -498,7 +498,9 @@ test('灵符顾问允许窄屏标题、品阶与长译文换行并保留 44px �
     'white-space': 'normal',
   });
   expect(panel['.wd-talisman-advisor button strong']['min-width']).toBe('0');
-  expect(panel['.wd-tca-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(panel['.wd-tca-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expect(panel['.wd-tca-ranks']['flex-wrap']).toBe('wrap');
 });
 
@@ -544,7 +546,9 @@ test('R32-EV 共鸣顾问窄屏自适应，明暗主题均保留焦点和禁用�
     'white-space': 'normal',
     'overflow-wrap': 'anywhere',
   });
-  expect(styles['.wd-mra-panel button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-mra-panel button:focus-visible'].outline).toContain(
+    'solid',
+  );
   expect(styles['.wd-mra-panel button:disabled']).toMatchObject({
     opacity: '1',
     color: 'var(--wd-ink-2)',
@@ -633,7 +637,10 @@ test('灵兽巡游顾问在窄屏可换行，触控区域和布局隔离符合�
   }
   expect(mobile['.wd-bpa-recommendation p']['flex-basis']).toBe('auto');
   const form = breakpointStyles('./cave/beast_patrol.css');
-  for (const selector of ['.beast-patrol-button', '.beast-patrol-field select']) {
+  for (const selector of [
+    '.beast-patrol-button',
+    '.beast-patrol-field select',
+  ]) {
     expect(form[selector]).toMatchObject({
       'min-height': '44px',
       'min-width': '44px',
@@ -668,7 +675,9 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     color: 'var(--wd-ink-2)',
     background: 'var(--wd-paper-2)',
   });
-  expect(styles['.wd-trib-grid']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-trib-grid']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expectPaperContrast((prefix) => {
     const colors = styles[prefix + root];
     return [colors['--trib-accent'], colors['--trib-risk']];
@@ -695,7 +704,9 @@ test('R33-EZ 套装顾问在窄屏换行，双主题保留键盘焦点和禁用�
     'white-space': 'normal',
     'overflow-wrap': 'anywhere',
   });
-  expect(styles['.wd-gsa-panel button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-gsa-panel button:focus-visible'].outline).toContain(
+    'solid',
+  );
   expect(styles['.wd-gsa-panel button:disabled']).toMatchObject({
     opacity: '1',
     color: 'var(--wd-ink-2)',
@@ -766,7 +777,9 @@ test('道号顾问的佩戴信息、解锁差额与长译文可换行，触控�
     'white-space': 'normal',
   });
   expect(panel['.wd-dao-title-advisor button strong']['min-width']).toBe('0');
-  expect(panel['.wd-dta-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(panel['.wd-dta-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expect(panel['.wd-dta-counts']['grid-template-columns']).toBe(
     'repeat(2, minmax(0, 1fr))',
   );
@@ -829,7 +842,9 @@ test('R33-FI 层情顾问可换行，触控区保留焦点，双主题文字对�
   });
   expect(styles[root + ' button strong']['min-width']).toBe('0');
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(styles['.wd-tia-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.wd-tia-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expect(styles['.wd-tia-report p']['min-width']).toBe('0');
   expect(styles['.wd-tia-plan'].background).toBe('var(--wd-paper-2)');
   expect(styles['.wd-tia-gap'].color).toBe('var(--wd-ink-2)');
@@ -890,13 +905,20 @@ test('R34-GK 图鉴顾问窄屏单列，保留触控尺寸、键盘焦点、减�
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
   expect(styles[root + ' dl']['grid-template-columns']).toBe('minmax(0, 1fr)');
   expect(styles[root + ' dl > div']['min-width']).toBe('0');
-  for (const [width, columns] of [[440, 2], [860, 4]]) {
+  for (const [width, columns] of [
+    [440, 2],
+    [860, 4],
+  ]) {
     const wide = breakpointStyles(file, 'container', `(min-width: ${width}px)`);
     expect(wide[root + ' dl']['grid-template-columns']).toBe(
       `repeat(${columns}, minmax(0, 1fr))`,
     );
   }
-  const reduced = breakpointStyles(file, 'media', '(prefers-reduced-motion: reduce)');
+  const reduced = breakpointStyles(
+    file,
+    'media',
+    '(prefers-reduced-motion: reduce)',
+  );
   expect(reduced[root + ' button svg'].transition).toBe('none');
   for (const { color, background } of Object.values(styles)) {
     if (color) expect(['var(--wd-ink)', 'var(--wd-ink-2)']).toContain(color);
@@ -927,7 +949,9 @@ test('R34-GN 灵植图鉴顾问窄屏单列换行，触控、焦点和双主题�
   });
   expect(styles[root + ' button strong']['min-width']).toBe('0');
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(styles[report + ' dl']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles[report + ' dl']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expect(styles[report + ' li']['flex-wrap']).toBe('wrap');
   expect(styles[report + ' strong'].color).toBe('var(--garden-accent)');
   expectPaperContrast((prefix) => [styles[prefix + root]['--garden-accent']]);
@@ -954,12 +978,16 @@ test('R33-FL 榜单顾问的标题和差距可换行，触控、焦点及双主�
   });
   expect(styles[root + ' button strong']['min-width']).toBe('0');
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(styles['.wd-rankings-report dl']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-rankings-report dl']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expect(styles['.wd-rankings-report dl > div']).toMatchObject({
     'min-width': '0',
     background: 'var(--wd-paper-2)',
   });
-  expect(styles['.wd-rankings-report p:last-child'].color).toBe('var(--wd-ink-2)');
+  expect(styles['.wd-rankings-report p:last-child'].color).toBe(
+    'var(--wd-ink-2)',
+  );
   expectPaperContrast((prefix) => [styles[prefix + root]['--rankings-accent']]);
 });
 
@@ -987,7 +1015,9 @@ test('R33-FA 丹方顾问窄屏可换行，双主题强调色与触控区域保�
   expect(styles['.wd-aca-report']['grid-template-columns']).toBe(
     'minmax(0, 1fr)',
   );
-  expect(styles['.wd-aca-order']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-aca-order']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expectPaperContrast((prefix) => [styles[prefix + root]['--aca-accent']]);
 });
 
@@ -1013,7 +1043,9 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     color: 'var(--wd-ink-2)',
     background: 'var(--wd-paper-2)',
   });
-  expect(styles['.wd-trib-grid']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-trib-grid']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expectPaperContrast((prefix) => {
     const colors = styles[prefix + root];
     return [colors['--trib-accent'], colors['--trib-risk']];
@@ -1042,7 +1074,9 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     color: 'var(--wd-ink-2)',
     background: 'var(--wd-paper-2)',
   });
-  expect(styles['.wd-trib-grid']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-trib-grid']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expectPaperContrast((prefix) => {
     const colors = styles[prefix + root];
     return [colors['--trib-accent'], colors['--trib-risk']];
@@ -1115,7 +1149,9 @@ test('四宫道阵在窄屏保持四列和触控尺寸，明暗主题含冲突�
 
 function expectPuzzleContrast(css, name) {
   const prefix = '--' + name + '-';
-  const palettes = Object.values(css).filter((style) => style[prefix + 'paper']);
+  const palettes = Object.values(css).filter(
+    (style) => style[prefix + 'paper'],
+  );
   expect(palettes).toHaveLength(2);
   for (const palette of palettes) {
     const luminance = (name) => {
@@ -1157,9 +1193,15 @@ test('R33-FH 法宝对比顾问允许长标题和差值换行，触控与键盘�
     'white-space': 'normal',
   });
   expect(styles[panel + ' button strong']['min-width']).toBe('0');
-  expect(styles[panel + ' button:focus-visible'].outline).toContain('currentColor');
-  expect(styles['.jn-aca-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
-  expect(styles['.jn-aca-deltas']['grid-template-columns']).toContain('min(100%, 12rem)');
+  expect(styles[panel + ' button:focus-visible'].outline).toContain(
+    'currentColor',
+  );
+  expect(styles['.jn-aca-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+  expect(styles['.jn-aca-deltas']['grid-template-columns']).toContain(
+    'min(100%, 12rem)',
+  );
   expect(styles['.jn-aca-deltas dd']['flex-wrap']).toBe('wrap');
 });
 
@@ -1190,7 +1232,9 @@ test('R33-FM 道途顾问在 320px 窄屏换行，双主题沿用高对比正文
   for (const [selector, style] of Object.entries(styles)) {
     if (style.transition) expect(reduced[selector]?.transition).toBe('none');
   }
-  expect(styles['.rd-order ol']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.rd-order ol']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expectPaperContrast(() => []);
 });
 
@@ -1201,8 +1245,9 @@ test('R33-FR 伤害顾问窄屏换行，双主题文字和焦点对比度至少 
   expect(recap['.df-dmg-kpi small'].color).toBe('var(--wd-ink-2)');
   const css = breakpointStyles('./doufa/damage_breakdown_advisor.css');
   const root = '.wd-damage-advisor';
-  expect(css['.df-dmg-breakdown:not(.is-compact) .df-dmg-legend-item small'].color)
-    .toBe('var(--wd-ink-2)');
+  expect(
+    css['.df-dmg-breakdown:not(.is-compact) .df-dmg-legend-item small'].color,
+  ).toBe('var(--wd-ink-2)');
   expect(css[root]).toMatchObject({
     contain: 'layout style',
     'min-width': '0',
@@ -1310,7 +1355,9 @@ test('R33-FY 日程效率顾问可换行，战报按钮和双主题文字满足�
   expect(
     styles[".wd-sheet-panel[data-sheet-id='return-report'] .wd-sheet-close"],
   ).toMatchObject({ 'min-width': '44px', 'min-height': '44px' });
-  expect(styles['.wd-ara-item']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.wd-ara-item']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expect(styles['.wd-ara-item dl > div']['flex-wrap']).toBe('wrap');
   expect(styles['.wd-ara-heading']['flex-wrap']).toBe('wrap');
   expectPaperContrast((prefix) => {
@@ -1359,8 +1406,12 @@ test('R33-FU 周报建议支持窄屏换行、44px 控件与双主题 4.5:1 对�
   });
   expect(styles[root + ' button strong']['min-width']).toBe('0');
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(styles['.wd-digest-review .wd-digest-note'].color).toBe('var(--wd-ink-2)');
-  expect(breakpointStyles('./weekly_digest.css')['.wd-weekly-digest-close']).toMatchObject({
+  expect(styles['.wd-digest-review .wd-digest-note'].color).toBe(
+    'var(--wd-ink-2)',
+  );
+  expect(
+    breakpointStyles('./weekly_digest.css')['.wd-weekly-digest-close'],
+  ).toMatchObject({
     width: '44px',
     'min-height': '44px',
   });
@@ -1443,10 +1494,16 @@ test('R33-FX 深渊顾问在窄屏单列换行并保留 44px 触控区域', () =
     'min-height': '44px',
     'white-space': 'normal',
   });
-  expect(panel['.wd-aaa-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
-  expect(panel['.wd-abyss-advisor button:focus-visible'].outline).toContain('solid');
+  expect(panel['.wd-aaa-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+  expect(panel['.wd-abyss-advisor button:focus-visible'].outline).toContain(
+    'solid',
+  );
   const mobile = breakpointStyles(file, 'media', '(max-width: 520px)');
-  expect(mobile['.wd-aaa-summary']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(mobile['.wd-aaa-summary']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   for (const selector of ['.wd-aaa-enemies li', '.wd-aaa-affixes li']) {
     expect(mobile[selector]['flex-direction']).toBe('column');
   }
@@ -1492,7 +1549,9 @@ test('R34-GH 万灵羁绊顾问适应窄屏和长译文，双主题下正文和�
   });
   expect(css[root + ' button strong']['min-width']).toBe('0');
   expect(css[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(css['.wd-bba-columns']['grid-template-columns']).toContain('min(100%,');
+  expect(css['.wd-bba-columns']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expect(css['.wd-bba-goal']['flex-wrap']).toBe('wrap');
   expectPaperContrast((prefix) => [css[prefix + root]['--bba-accent']]);
 });
@@ -1505,11 +1564,17 @@ test('R33-FQ 羁绊顾问窄屏单列换行，双主题增益与正文对比度�
     'overflow-wrap': 'anywhere',
     container: 'beast-bonds / inline-size',
   });
-  expect(css['.df-bsa-columns']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(css['.df-bsa-columns']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expect(css['.df-bsa-label']['flex-wrap']).toBe('wrap');
   expect(css['.df-bsa button']['white-space']).toBe('normal');
   expect(css['.df-bsa button:focus-visible'].outline).toContain('solid');
-  const wide = breakpointStyles(file, 'container', 'beast-bonds (min-width: 520px)');
+  const wide = breakpointStyles(
+    file,
+    'container',
+    'beast-bonds (min-width: 520px)',
+  );
   expect(wide['.df-bsa-columns']['grid-template-columns']).toBe(
     'repeat(2, minmax(0, 1fr))',
   );
@@ -1528,7 +1593,9 @@ test('R33-FS 战败清单在窄屏可折行，双主题归因、序号和操作�
   });
   expect(styles[root + ' button strong']['min-width']).toBe('0');
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(styles['.wd-defeat-report li']['grid-template-columns']).toContain('minmax(0, 1fr)');
+  expect(styles['.wd-defeat-report li']['grid-template-columns']).toContain(
+    'minmax(0, 1fr)',
+  );
   const journey = breakpointStyles('./journey/journey.css');
   for (const button of [
     styles[root + ' button'],
@@ -1601,7 +1668,9 @@ test('R33-FO 仙盟宝库窄屏换行、触控区、焦点和双主题可读性'
   });
   expect(styles[root + ' button strong']['min-width']).toBe('0');
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(styles['.sc-ava-grid']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.sc-ava-grid']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expect(styles['.sc-ava-grid li']['min-width']).toBe('0');
   expectPaperContrast((prefix) => {
     const colors = styles[prefix + root];
@@ -1683,7 +1752,11 @@ test('R34-GO 宗门周考顾问窄屏单列，保留键盘焦点、减弱动效�
   expect(styles[root + ' summary:focus-visible'].outline).toContain('solid');
   expect(styles[root + ' li']['flex-wrap']).toBe('wrap');
   expect(styles[root + ' dl']['grid-template-columns']).toBe('minmax(0, 1fr)');
-  const reduced = breakpointStyles(file, 'media', '(prefers-reduced-motion: reduce)');
+  const reduced = breakpointStyles(
+    file,
+    'media',
+    '(prefers-reduced-motion: reduce)',
+  );
   expect(reduced[root + ' summary svg'].transition).toBe('none');
   for (const { color, background } of Object.values(styles)) {
     if (color) expect(['var(--wd-ink)', 'var(--wd-ink-2)']).toContain(color);
@@ -1713,7 +1786,9 @@ test('R33-FZ 契约比较卡允许窄屏换行，双主题的优先级和风险�
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
   expect(styles[root + ' button:disabled'].opacity).toBe('1');
   expect(styles['.wd-contract-heading']['flex-wrap']).toBe('wrap');
-  expect(styles['.wd-contract-card']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.wd-contract-card']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expectPaperContrast((prefix) => {
     const colors = styles[prefix + root];
     return [colors['--contracts-accent'], colors['--contracts-risk']];
@@ -1829,9 +1904,13 @@ test('R33-FK 总图鉴收集统筹顾问可在窄屏折行，双主题正文对�
   });
   expect(styles[root + ' button strong']['min-width']).toBe('0');
   expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
-  expect(styles['.wd-coa-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.wd-coa-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
   expect(styles['.wd-coa-line']['flex-wrap']).toBe('wrap');
-  expect(styles['.wd-coa-groups']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-coa-groups']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
   expect(styles['.wd-coa-groups > div'].background).toBe('var(--wd-paper-2)');
   expect(styles['.wd-coa-goal small'].color).toBe('var(--wd-ink-2)');
   expectPaperContrast(() => []);
@@ -1875,10 +1954,19 @@ test('阴阳斜翻的按钮从首帧起保持对比度，翻格和领奖时不�
     css[":is(html.dark, body.dark, body[theme-mode='dark']) .cv-flip"],
   ]) {
     for (const ink of ['--flip-ink', '--flip-soft', '--flip-accent']) {
-      expectTextContrast(rgbChannels(palette[ink]), rgbChannels(palette['--flip-paper']));
+      expectTextContrast(
+        rgbChannels(palette[ink]),
+        rgbChannels(palette['--flip-paper']),
+      );
     }
-    expectTextContrast(rgbChannels(palette['--flip-accent']), rgbChannels(palette['--flip-tint']));
-    expectTextContrast(rgbChannels(palette['--flip-soft']), rgbChannels(palette['--flip-tint']));
+    expectTextContrast(
+      rgbChannels(palette['--flip-accent']),
+      rgbChannels(palette['--flip-tint']),
+    );
+    expectTextContrast(
+      rgbChannels(palette['--flip-soft']),
+      rgbChannels(palette['--flip-tint']),
+    );
   }
 });
 
@@ -1917,12 +2005,20 @@ test('玉简归序在窄屏保留四个触控区和换行，启用、禁用及�
   const palettes = Object.values(css).filter((style) => style['--jade-paper']);
   expect(palettes).toHaveLength(2);
   for (const palette of palettes) {
-    for (const fg of ['--jade-ink', '--jade-accent', '--jade-warning', '--jade-muted']) {
+    for (const fg of [
+      '--jade-ink',
+      '--jade-accent',
+      '--jade-warning',
+      '--jade-muted',
+    ]) {
       for (const bg of ['--jade-paper', '--jade-wash']) {
         expectTextContrast(rgbChannels(palette[fg]), rgbChannels(palette[bg]));
       }
     }
-    expectTextContrast(rgbChannels(palette['--jade-paper']), rgbChannels(palette['--jade-accent']));
+    expectTextContrast(
+      rgbChannels(palette['--jade-paper']),
+      rgbChannels(palette['--jade-accent']),
+    );
   }
 });
 
@@ -2002,8 +2098,13 @@ test('R34-GE 图鉴补全顾问窄屏换行、焦点可见，双主题文字对�
 test('玉盘归位三列触控、焦点及双主题启用、禁用和提交文字对比度达标', () => {
   const css = breakpointStyles('./world/qi_slide.css');
   const root = '.cv-qi-slide';
-  expect(css[root]).toMatchObject({ 'min-width': '0', 'overflow-wrap': 'anywhere' });
-  expect(css[root + '-grid']['grid-template-columns']).toBe('repeat(3, minmax(0, 1fr))');
+  expect(css[root]).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css[root + '-grid']['grid-template-columns']).toBe(
+    'repeat(3, minmax(0, 1fr))',
+  );
   expect(css[root + ' button']).toMatchObject({
     'min-width': '44px',
     'min-height': '44px',
@@ -2026,12 +2127,20 @@ test('玉盘归位三列触控、焦点及双主题启用、禁用和提交文�
   const palettes = Object.values(css).filter((style) => style['--qi-paper']);
   expect(palettes).toHaveLength(2);
   for (const palette of palettes) {
-    for (const fg of ['--qi-ink', '--qi-accent', '--qi-warning', '--qi-muted']) {
+    for (const fg of [
+      '--qi-ink',
+      '--qi-accent',
+      '--qi-warning',
+      '--qi-muted',
+    ]) {
       for (const bg of ['--qi-paper', '--qi-wash']) {
         expectTextContrast(rgbChannels(palette[fg]), rgbChannels(palette[bg]));
       }
     }
-    expectTextContrast(rgbChannels(palette['--qi-paper']), rgbChannels(palette['--qi-accent']));
+    expectTextContrast(
+      rgbChannels(palette['--qi-paper']),
+      rgbChannels(palette['--qi-accent']),
+    );
   }
 });
 

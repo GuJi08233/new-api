@@ -2894,9 +2894,9 @@ test('心灯破障折叠和展开推演时，父级每秒心跳零重绘、零�
     expect(tree.root.findByType('time').children).toEqual(['1700000001']);
     expect(render).not.toHaveBeenCalled();
     expect(reads).toBe(0);
-    expect(tree.root.findAllByProps({ className: 'wd-lamp-grid' })).toHaveLength(
-      0,
-    );
+    expect(
+      tree.root.findAllByProps({ className: 'wd-lamp-grid' }),
+    ).toHaveLength(0);
     await act(async () => {
       tree.root.findByProps({ className: 'wd-lamp-toggle' }).props.onClick();
     });
@@ -3306,11 +3306,15 @@ test('兽苑倒计时每秒推进，御兽引契折叠和展开都零重绘，�
       if (open) {
         await act(async () => toggle.props.onClick());
         act(() =>
-          tree.root.findByProps({ className: 'wd-lure-tiles' })
-            .findAllByType('button')[2].props.onClick(),
+          tree.root
+            .findByProps({ className: 'wd-lure-tiles' })
+            .findAllByType('button')[2]
+            .props.onClick(),
         );
       }
-      const slots = tree.root.findAll((node) => node.props['data-slot'] != null);
+      const slots = tree.root.findAll(
+        (node) => node.props['data-slot'] != null,
+      );
       expect(slots).toHaveLength(open ? 4 : 0);
       const before = slots.map((slot) => slot.props);
       if (open) expect(before[0]['data-element']).toBe(2);
@@ -3677,7 +3681,9 @@ test('渡劫面板的每秒心跳不重绘四象护阵，折叠不读盘，展�
         await act(async () => toggle.props.onClick());
         act(() => tree.root.findByProps({ 'data-seal': 0 }).props.onClick());
       }
-      const gates = tree.root.findAll((node) => node.props['data-phase'] != null);
+      const gates = tree.root.findAll(
+        (node) => node.props['data-phase'] != null,
+      );
       expect(gates.map((gate) => gate.props['data-phase'])).toEqual(
         open ? [0, 3, 2, 3] : [],
       );
@@ -4667,7 +4673,9 @@ test('九宫封印折叠零派生与请求，展开选牌后每秒心跳不重�
         await act(async () => toggle.props.onClick());
         act(() => tree.root.findByProps({ 'data-cell': 0 }).props.onClick());
       }
-      const cells = tree.root.findAll((node) => node.props['data-cell'] != null);
+      const cells = tree.root.findAll(
+        (node) => node.props['data-cell'] != null,
+      );
       expect(cells).toHaveLength(open ? 9 : 0);
       if (open) expect(cells[0].props['aria-pressed']).toBe(true);
       if (open) expect(derive).toHaveBeenCalled();
@@ -4899,8 +4907,18 @@ test('配装顾问折叠零派生，展开后只响应配装、背包和方案�
   const clock = testClock();
   const render = spyOn(BuildAdvisorPanel, 'type');
   const derive = spyOn(journeyBuildAdvisor, 'deriveBuildAdvisor');
-  const first = { id: 1, slot: 'robe', element: 3, base: { stat: 'vigor', val: 20 } };
-  const second = { id: 2, slot: 'boots', element: 3, base: { stat: 'speed', val: 5 } };
+  const first = {
+    id: 1,
+    slot: 'robe',
+    element: 3,
+    base: { stat: 'vigor', val: 20 },
+  };
+  const second = {
+    id: 2,
+    slot: 'boots',
+    element: 3,
+    base: { stat: 'speed', val: 5 },
+  };
   const arms = {
     weapons: ['sword'],
     skills: ['quake'],
@@ -4936,7 +4954,8 @@ test('配装顾问折叠零派生，展开后只响应配装、背包和方案�
     act(() => {
       tree = create(page(start));
     });
-    const byId = (id) => tree.root.findByProps({ 'data-testid': 'build-advisor-' + id });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'build-advisor-' + id });
     clock.tick();
     expect(render).toHaveBeenCalledTimes(1);
     expect(derive).not.toHaveBeenCalled();
@@ -4945,7 +4964,9 @@ test('配装顾问折叠零派生，展开后只响应配装、背包和方案�
     render.mockClear();
     for (let sec = 2; sec <= 4; sec++) {
       clock.tick();
-      expect(tree.root.findByType('time').children).toEqual([String(1700000000 + sec)]);
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + sec),
+      ]);
       expect(clock.listeners.size).toBe(1);
       expect(render).not.toHaveBeenCalled();
       expect(derive).toHaveBeenCalledTimes(1);
@@ -4957,7 +4978,10 @@ test('配装顾问折叠零派生，展开后只响应配装、背包和方案�
     const bag = { ...worn, gear_bag: [first, second] };
     act(() => tree.update(page(bag)));
     expect(derive.mock.results.at(-1).value.suggestions[0].id).toBe(2);
-    const saved = { ...bag, build_presets: [{ ...arms.loadout, name: 'Ember' }] };
+    const saved = {
+      ...bag,
+      build_presets: [{ ...arms.loadout, name: 'Ember' }],
+    };
     act(() => tree.update(page(saved)));
     expect(JSON.stringify(tree.toJSON())).toContain('Ember');
     expect(render).toHaveBeenCalledTimes(3);
@@ -5387,7 +5411,9 @@ test('八卦轮转折叠零派生与请求，展开后每秒心跳零重绘且�
         </I18nextProvider>,
       );
     });
-    const toggle = tree.root.findByProps({ className: 'sc-array-align-toggle' });
+    const toggle = tree.root.findByProps({
+      className: 'sc-array-align-toggle',
+    });
     expect(reads).toBe(0);
     expect(derive).not.toHaveBeenCalled();
     render.mockClear();
@@ -6516,7 +6542,13 @@ test('R32-EX 渡劫顾问仅在展开和疗伤结束时派生，普通心跳零�
     return (
       <>
         <time>{now}</time>
-        <TribulationPanel realm={1} now={now} view={view} pills={pills} stone={0} />
+        <TribulationPanel
+          realm={1}
+          now={now}
+          view={view}
+          pills={pills}
+          stone={0}
+        />
       </>
     );
   }
@@ -6534,9 +6566,13 @@ test('R32-EX 渡劫顾问仅在展开和疗伤结束时派生，普通心跳零�
     clock.tick();
     expect(render).toHaveBeenCalledTimes(1);
     expect(derive).not.toHaveBeenCalled();
-    const toggle = tree.root.findByProps({ 'data-testid': 'tribulation-advisor-toggle' });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'tribulation-advisor-toggle',
+    });
     act(() => toggle.props.onClick());
-    const report = tree.root.findByProps({ 'data-testid': 'tribulation-advisor-report' });
+    const report = tree.root.findByProps({
+      'data-testid': 'tribulation-advisor-report',
+    });
     expect(report.findAllByType('ol')).toHaveLength(0);
     const before = report.props;
     render.mockClear();
@@ -6699,10 +6735,7 @@ test('R33-FC 道号顾问折叠零派生，展开后忽略逐秒心跳和佩戴�
     ...hero.dao_titles,
     { id: 'dao_smith', progress: 0, target: 1, unlocked: false },
   ];
-  const unlocked = [
-    titles[0],
-    { ...titles[1], progress: 1, unlocked: true },
-  ];
+  const unlocked = [titles[0], { ...titles[1], progress: 1, unlocked: true }];
   function Parent({ rows, active, busy }) {
     const now = useWendaoNow();
     return (
@@ -6909,7 +6942,11 @@ test('R33-FI 折叠不读阶梯也不派生，展开后心跳和领取状态不�
     act(() => find('toggle').props.onClick());
     expect(derive).toHaveBeenCalledTimes(1);
     expect([previews, ladders]).toEqual([1, 1]);
-    act(() => tree.update(page({ ...tower, next_floor: { floor: 5, hp: 300, dmg: 240 } })));
+    act(() =>
+      tree.update(
+        page({ ...tower, next_floor: { floor: 5, hp: 300, dmg: 240 } }),
+      ),
+    );
     expect(derive).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(tree.toJSON())).toContain(
       i18n.t('games.wendao.towerIntelAdvisor.scale', { hp: 300, dmg: 240 }),
@@ -7119,7 +7156,9 @@ test('R34-GK 图鉴顾问折叠零派生，心跳不重绘，切换试算劫数�
     act(() => tree.update(page(3)));
     expect(derive).toHaveBeenCalledTimes(2);
     const selected = report.findByProps({ 'aria-current': 'true' });
-    expect(selected.findByType('dt').children.join('')).toContain(i18n.t('三劫'));
+    expect(selected.findByType('dt').children.join('')).toContain(
+      i18n.t('三劫'),
+    );
     act(() => toggle.props.onClick());
     act(() => tree.update(page(0)));
     expect(derive).toHaveBeenCalledTimes(2);
@@ -7171,21 +7210,33 @@ test('R33-FL 榜单折叠零派生，普通心跳零重绘，仅周窗口边界�
     expect(render).toHaveBeenCalledTimes(1);
     expect(derive).not.toHaveBeenCalled();
     expect(clock.listeners.size).toBe(1);
-    const toggle = tree.root.findByProps({ 'data-testid': 'rankings-advisor-toggle' });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'rankings-advisor-toggle',
+    });
     act(() => toggle.props.onClick());
-    const report = tree.root.findByProps({ 'data-testid': 'rankings-advisor-report' });
-    const window = report.findByProps({ 'data-testid': 'rankings-advisor-window' });
+    const report = tree.root.findByProps({
+      'data-testid': 'rankings-advisor-report',
+    });
+    const window = report.findByProps({
+      'data-testid': 'rankings-advisor-window',
+    });
     const before = window.props;
     render.mockClear();
     clock.tick();
     clock.tick();
     expect(tree.root.findByType('time').children).toEqual([String(start + 3)]);
     expect(window.props).toBe(before);
-    expect(window.children).toEqual([en.translation['games.wendao.rankingsAdvisor.open']]);
+    expect(window.children).toEqual([
+      en.translation['games.wendao.rankingsAdvisor.open'],
+    ]);
     clock.tick();
-    expect(window.children).toEqual([en.translation['games.wendao.rankingsAdvisor.closing']]);
+    expect(window.children).toEqual([
+      en.translation['games.wendao.rankingsAdvisor.closing'],
+    ]);
     clock.tick(86400);
-    expect(window.children).toEqual([en.translation['games.wendao.rankingsAdvisor.closed']]);
+    expect(window.children).toEqual([
+      en.translation['games.wendao.rankingsAdvisor.closed'],
+    ]);
     expect(render).not.toHaveBeenCalled();
     expect(derive).toHaveBeenCalledTimes(1);
     act(() => toggle.props.onClick());
@@ -7432,8 +7483,12 @@ test('R33-FH 法宝对比顾问折叠零派生，展开后心跳与操作状态�
   const render = spyOn(ArtifactCompareAdvisorPanel, 'type');
   const derive = spyOn(artifactAdvisor, 'deriveArtifactCompareAdvisor');
   const robe = {
-    id: 1, slot: 'robe', quality: 1, element: 0,
-    base: { stat: 'vigor', val: 10 }, affixes: [],
+    id: 1,
+    slot: 'robe',
+    quality: 1,
+    element: 0,
+    base: { stat: 'vigor', val: 10 },
+    affixes: [],
   };
   const gear_bag = [robe, { ...robe, id: 2, enhance: 5 }];
   const hero = { gear_bag, equip: { robe: 1 } };
@@ -7507,7 +7562,13 @@ test('R33-FM 道途顾问折叠零派生，展开后普通一秒心跳零重绘'
         { tier: 0, points: 100, claimed: true, unlocked: true },
         { tier: 1, points: 200, claimed: false, unlocked: true },
         { tier: 2, points: 300, claimed: false, unlocked: true },
-        { tier: 3, points: 400, claimed: false, unlocked: false, gear_drop: true },
+        {
+          tier: 3,
+          points: 400,
+          claimed: false,
+          unlocked: false,
+          gear_drop: true,
+        },
       ],
     },
     rules: null,
@@ -7710,7 +7771,11 @@ test('R33-FY 回流战报折叠时不派生，展开后每秒心跳不重绘或�
     return (
       <>
         <time>{now}</time>
-        <ReturnReport report={report} t={i18n.t.bind(i18n)} onClose={() => {}} />
+        <ReturnReport
+          report={report}
+          t={i18n.t.bind(i18n)}
+          onClose={() => {}}
+        />
       </>
     );
   }
@@ -7889,8 +7954,14 @@ test('R33-FX 深渊顾问折叠零派生，1 秒心跳不重绘，换会话后�
     floor_pool: 'mist',
     max_hp: 140,
     run: Object.freeze({
-      cls: 'warrior', floor: 1, step: 0, cleared: 0,
-      hp: 140, mp: 70, retreats: 2, choices: Object.freeze(['fight']),
+      cls: 'warrior',
+      floor: 1,
+      step: 0,
+      cleared: 0,
+      hp: 140,
+      mp: 70,
+      retreats: 2,
+      choices: Object.freeze(['fight']),
     }),
   });
   function Parent({ current }) {
@@ -7914,9 +7985,12 @@ test('R33-FX 深渊顾问折叠零派生，1 秒心跳不重绘，换会话后�
     act(() => {
       tree = create(page(session));
     });
-    const toggle = () => tree.root.findByProps({
-      'data-testid': 'abyss-advisor-toggle',
-    }).props.onClick();
+    const toggle = () =>
+      tree.root
+        .findByProps({
+          'data-testid': 'abyss-advisor-toggle',
+        })
+        .props.onClick();
     expect(clock.listeners.size).toBe(1);
     render.mockClear();
     clock.tick();
@@ -7927,7 +8001,9 @@ test('R33-FX 深渊顾问折叠零派生，1 秒心跳不重绘，换会话后�
     tree.root.findByProps({ 'data-testid': 'abyss-advisor-threat' });
     render.mockClear();
     clock.tick();
-    expect(tree.root.findByType('time').children).toEqual([String(clock.getSnapshot())]);
+    expect(tree.root.findByType('time').children).toEqual([
+      String(clock.getSnapshot()),
+    ]);
     expect(render).not.toHaveBeenCalled();
     expect(derive).toHaveBeenCalledTimes(1);
     act(toggle);
@@ -7975,9 +8051,13 @@ test('R33-FS 战败复盘折叠零派生，展开后父组件心跳和新回调�
     clock.tick();
     expect(render).toHaveBeenCalledTimes(1);
     expect(derive).not.toHaveBeenCalled();
-    const toggle = tree.root.findByProps({ 'data-testid': 'defeat-review-advisor-toggle' });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'defeat-review-advisor-toggle',
+    });
     act(() => toggle.props.onClick());
-    const report = tree.root.findByProps({ 'data-testid': 'defeat-review-advisor-report' });
+    const report = tree.root.findByProps({
+      'data-testid': 'defeat-review-advisor-report',
+    });
     expect(report.findAllByType('li')).toHaveLength(1);
     const before = report.props;
     render.mockClear();
@@ -8283,7 +8363,14 @@ test('R33-FZ 契约顾问折叠零派生，展开后仅在最后一小时和换�
   const render = spyOn(ContractsAdvisorPanel, 'type');
   const derive = spyOn(contractsAdvisor, 'deriveContractsAdvisor');
   const contracts = [
-    { id: 'b1', kind: 'bounty', region: 0, tier: 1, tries: 2, reward: { stone: 20 } },
+    {
+      id: 'b1',
+      kind: 'bounty',
+      region: 0,
+      tier: 1,
+      tries: 2,
+      reward: { stone: 20 },
+    },
   ];
   const open = [true];
   const daily = { day: '2026-12-29', reset_at: reset };
@@ -8317,14 +8404,20 @@ test('R33-FZ 契约顾问折叠零派生，展开后仅在最后一小时和换�
     clock.tick();
     expect(render).toHaveBeenCalledTimes(1);
     expect(derive).not.toHaveBeenCalled();
-    const toggle = tree.root.findByProps({ 'data-testid': 'contracts-advisor-toggle' });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'contracts-advisor-toggle',
+    });
     act(() => toggle.props.onClick());
-    const report = tree.root.findByProps({ 'data-testid': 'contracts-advisor-report' });
+    const report = tree.root.findByProps({
+      'data-testid': 'contracts-advisor-report',
+    });
     const before = report.props;
     render.mockClear();
     clock.tick();
     clock.tick();
-    expect(tree.root.findByType('time').children).toEqual([String(reset - 3601)]);
+    expect(tree.root.findByType('time').children).toEqual([
+      String(reset - 3601),
+    ]);
     expect(render).not.toHaveBeenCalled();
     expect(report.props).toBe(before);
     expect(derive).toHaveBeenCalledTimes(1);
