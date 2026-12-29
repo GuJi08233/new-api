@@ -120,7 +120,18 @@ export const CodexHubAdvisorPanel = React.memo(
     const id = useId();
     // A new day closes the report without replacing the focused button.
     const [expandedDay, setExpandedDay] = useState();
-    const day = useMemo(() => codexHubField(props, 'day') ?? null, [props]);
+    const day = useMemo(() => {
+      // The host supplies a scalar UTC day. If it cannot be verified
+      // without invoking a getter, never carry the report across snapshots.
+      try {
+        const field = Object.getOwnPropertyDescriptor(props, 'day');
+        if (!field) return null;
+        if (Object.hasOwn(field, 'value')) return field.value ?? null;
+      } catch {
+        // An unreadable descriptor also identifies only this snapshot.
+      }
+      return Symbol('unverified day');
+    }, [props]);
     // A day seen again after a clock correction is a new disclosure scope.
     const scope = useMemo(() => ({ day }), [day]);
     const expanded = expandedDay === scope;

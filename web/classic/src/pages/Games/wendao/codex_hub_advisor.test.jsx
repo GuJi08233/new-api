@@ -629,6 +629,7 @@ test('损坏分馆不会使宿主崩溃或使顾问误报全收集', async () =>
 test('折叠时不取顶层图鉴或继承的里程碑，日期回拨也不自动重开', async () => {
   const inherited = mock(() => achievements());
   const read = mock(() => hub());
+  const readDay = mock(() => 1);
   const input = Object.create(
     {
       get achieves() {
@@ -640,7 +641,10 @@ test('折叠时不取顶层图鉴或继承的里程碑，日期回拨也不自�
   function Panel({ input }) {
     return CodexHubAdvisorPanel.type(input);
   }
-  const ui = await mount(<Panel input={input} />);
+  const deferred = Object.defineProperty({}, 'day', { get: readDay });
+  const ui = await mount(<Panel input={deferred} />);
+  expect(readDay).not.toHaveBeenCalled();
+  ui.update(<Panel input={input} />);
   expect(read).not.toHaveBeenCalled();
   ui.toggle();
   expect(read).toHaveBeenCalledTimes(1);

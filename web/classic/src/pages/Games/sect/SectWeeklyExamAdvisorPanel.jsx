@@ -98,16 +98,26 @@ const SectWeeklyExamAdvisorPanel = React.memo(
     const id = useId();
     // The card supplies the week separately so the summary keeps focus and
     // changing weeks closes the report before touching the new snapshot.
-    const weekKey = useMemo(() => {
-      try {
-        const key = Object.hasOwn(props, 'weekKey') ? props.weekKey : undefined;
-        return key === undefined || typeof key === 'string' ? key : '';
-      } catch {
-        return '';
-      }
+    const getWeek = useMemo(() => {
+      let week;
+      return () => {
+        if (week) return week;
+        try {
+          const key = Object.hasOwn(props, 'weekKey')
+            ? props.weekKey
+            : undefined;
+          week = {
+            key: key === undefined || typeof key === 'string' ? key : '',
+          };
+        } catch {
+          week = { key: '' };
+        }
+        return week;
+      };
     }, [props]);
     const [expandedWeek, setExpandedWeek] = useState(null);
-    const expanded = expandedWeek !== null && expandedWeek === weekKey;
+    const expanded =
+      expandedWeek !== null && expandedWeek.key === getWeek().key;
     if (expandedWeek !== null && !expanded) setExpandedWeek(null);
 
     const getReport = useMemo(() => {
@@ -116,14 +126,14 @@ const SectWeeklyExamAdvisorPanel = React.memo(
         if (report === undefined) {
           try {
             const exam = Object.hasOwn(props, 'exam') ? props.exam : null;
-            report = deriveSectWeeklyExamAdvisor(exam, weekKey);
+            report = deriveSectWeeklyExamAdvisor(exam, getWeek().key);
           } catch {
             report = null;
           }
         }
         return report;
       };
-    }, [props, weekKey]);
+    }, [props, getWeek]);
 
     return (
       <details
@@ -131,7 +141,7 @@ const SectWeeklyExamAdvisorPanel = React.memo(
         data-testid='sect-weekly-exam-advisor-panel'
         open={expanded}
         onToggle={(event) =>
-          setExpandedWeek(event.currentTarget.open ? weekKey : null)
+          setExpandedWeek(event.currentTarget.open ? getWeek() : null)
         }
       >
         <summary
