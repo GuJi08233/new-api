@@ -238,6 +238,7 @@ export function useDailySeal(
       const probing =
         moves && Object.hasOwn(puzzle, 'isProbe') && puzzle.isProbe(moves);
       locked = true;
+      let failure = 'retry';
       setLoading(true);
       setError('');
       try {
@@ -329,6 +330,7 @@ export function useDailySeal(
         // 另一标签页可能在本页休眠跨日时结算，按道印增量判断是否需要同步主角。
         if (start && next.solves > start.solves) pending.current = start.day;
         if (pending.current && (next.done || next.day > pending.current)) {
+          failure = 'sync';
           const ok = await callbacks.current.onRefresh?.({
             signal,
             isCurrent: active,
@@ -340,7 +342,7 @@ export function useDailySeal(
       } catch (error) {
         if (!active()) return;
         if (isSealUnauthorized(error)) return expire();
-        setError('retry');
+        setError(failure);
       } finally {
         if (!signal.aborted) {
           locked = false;

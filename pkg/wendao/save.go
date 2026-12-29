@@ -155,6 +155,9 @@ type Save struct {
 	// 玉算归元只在首次结算时写入。
 	RuneSum        *RuneSumState `json:"rune_sum,omitempty"`
 	RuneSumArchive []Receipt     `json:"rune_sum_archive,omitempty"`
+	// 群峰观澜首次通关后才写入，旧版 23 存档缺省为空。
+	PeakSight        *PeakSightState `json:"peak_sight,omitempty"`
+	PeakSightArchive []Receipt       `json:"peak_sight_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
@@ -239,7 +242,7 @@ func parseSave(data string) (*Save, error) {
 			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
 			if strings.Contains(data, "tribulation_ward") || hasTowerSealKey(data) || hasArrayAlignKey(data) ||
 				hasDailySealKey(data, "bell_chime") || hasDailySealKey(data, "sword_stance") || hasDailySealKey(data, "four_palace") || hasDailySealKey(data, "yin_yang_flip") || hasDailySealKey(data, "jade_sort") || hasDailySealKey(data, "qi_slide") || hasDailySealKey(data, "pill_balance") ||
-				hasDailySealKey(data, "rune_nonogram") || hasDailySealKey(data, "lantern_hall") || hasDailySealKey(data, "lotus_balance") || hasDailySealKey(data, "rune_sum") {
+				hasDailySealKey(data, "rune_nonogram") || hasDailySealKey(data, "lantern_hall") || hasDailySealKey(data, "lotus_balance") || hasDailySealKey(data, "rune_sum") || hasPeakSightKey(data) {
 				return nil, ErrStaleState
 			}
 			var fieldErr *json.UnmarshalTypeError
@@ -334,6 +337,9 @@ func parseSave(data string) (*Save, error) {
 		return nil, ErrStaleState
 	}
 	if (save.RuneSum != nil || save.RuneSumArchive != nil || hasDailySealKey(data, "rune_sum")) && !save.runeSumLedger().validEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.PeakSight != nil || save.PeakSightArchive != nil || hasPeakSightKey(data)) && !save.peakSightLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

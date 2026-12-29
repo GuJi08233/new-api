@@ -114,6 +114,8 @@ import { yinYangFlipPuzzle } from './cave/yin_yang_flip';
 import JadeSortCard from './cave/JadeSortCard';
 import { jadeSortPuzzle } from './cave/jade_sort';
 import RuneSumCard from './cave/RuneSumCard';
+import PeakSightCard from './journey/PeakSightCard';
+import { peakSightPuzzle } from './journey/peak_sight';
 import { runeSumPuzzle } from './cave/rune_sum';
 import runeSumVectors from '../../../../../../pkg/wendao/testdata/rune_sum.json';
 import FourPalaceCard from './journey/FourPalaceCard';
@@ -9063,5 +9065,21 @@ test('R36-GV 玉算归元折叠零读盘零校验，展开后每秒心跳零重�
     { cages: runeSumVectors[0].cages },
     'cv-rune-sum',
     'cv-rune-sum-grid',
+  );
+});
+
+test('R36-GT 群峰观澜折叠零读盘零校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '群峰观澜',
+    PeakSightCard,
+    peakSightPuzzle,
+    {
+      top: [0, 2, 3, 0],
+      bottom: [4, 0, 2, 0],
+      left: [0, 2, 2, 0],
+      right: [0, 3, 0, 1],
+    },
+    'jn-peak',
+    'jn-peak-grid',
   );
 });

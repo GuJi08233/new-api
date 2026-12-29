@@ -2526,3 +2526,57 @@ test('玉算归元在 320px 内保留四列触控区、算笼边框与明暗主�
     }
   }
 });
+
+
+test('群峰观澜的触控、明暗主题线索、选中、冲突、禁用及提交首帧对比度达标', () => {
+  const css = breakpointStyles('./journey/peak_sight.css');
+  expect(css['.jn-peak']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.jn-peak-grid']).toMatchObject({
+    'grid-template-columns': '0.56fr repeat(4, minmax(44px, 1fr)) 0.56fr',
+    'grid-template-rows': '0.56fr repeat(4, minmax(44px, 1fr)) 0.56fr',
+    gap: '3px',
+    width: 'min(100%, 324px)',
+  });
+  expect(css['.jn-peak-choices']['grid-template-columns']).toBe(
+    'repeat(5, minmax(44px, 1fr))',
+  );
+  expect(css['.jn-peak button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    transition: 'none',
+  });
+  expect(css['.jn-peak button:focus-visible'].outline).toContain('solid');
+  expect(css['.jn-peak button:disabled'].opacity).toBe('1');
+  const palettes = Object.values(css).filter((s) => s['--ps-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    for (const fg of ['ink', 'muted', 'accent', 'warning']) {
+      expectTextContrast(
+        rgbChannels(palette['--ps-' + fg]),
+        rgbChannels(palette['--ps-paper']),
+      );
+    }
+    for (const selector of [
+      '.jn-peak button',
+      '.jn-peak button:disabled',
+      '.jn-peak-clue',
+      ".jn-peak-clue[data-match='false']",
+      ".jn-peak-clue[data-match='true']",
+      '.jn-peak .jn-peak-cell',
+      ".jn-peak .jn-peak-cell[aria-pressed='true']",
+      ".jn-peak .jn-peak-cell[data-conflict='true']",
+      '.jn-peak .jn-peak-submit:enabled',
+    ]) {
+      const { color, background } = css[selector];
+      expectTextContrast(
+        rgbChannels(palette[color.slice(4, -1)]),
+        rgbChannels(palette[background.slice(4, -1)]),
+      );
+    }
+  }
+});

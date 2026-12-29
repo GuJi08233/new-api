@@ -1,0 +1,256 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-peak {
+  --ps-paper: #fcfaf2;
+  --ps-ink: #173737;
+  --ps-muted: #445854;
+  --ps-line: #728783;
+  --ps-wash: #e6eae3;
+  --ps-accent: #14534e;
+  --ps-mist: #cce9df;
+  --ps-clue: #653b12;
+  --ps-sand: #f4e6c8;
+  --ps-warning: #8e251b;
+  --ps-blush: #ffe4dc;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--ps-line);
+  border-radius: 14px;
+  background: var(--ps-paper);
+  color: var(--ps-ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+:is(html.dark, body.dark, body[theme-mode='dark']) .jn-peak {
+  --ps-paper: #132426;
+  --ps-ink: #f1f8f1;
+  --ps-muted: #c5d4ce;
+  --ps-line: #799c97;
+  --ps-wash: #263b3b;
+  --ps-accent: #95e9d4;
+  --ps-mist: #204942;
+  --ps-clue: #ffe6ae;
+  --ps-sand: #503c24;
+  --ps-warning: #ffc4b4;
+  --ps-blush: #5a2523;
+}
+
+.jn-peak button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--ps-line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--ps-ink);
+  background: var(--ps-paper);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: none;
+  touch-action: manipulation;
+}
+
+.jn-peak button:enabled:hover {
+  border-color: currentColor;
+}
+
+.jn-peak button:focus-visible,
+.jn-peak [data-recover]:focus-visible {
+  outline: 3px solid var(--ps-accent);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.jn-peak button:disabled {
+  border-style: dashed;
+  color: var(--ps-muted);
+  background: var(--ps-wash);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.jn-peak .jn-peak-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+}
+
+.jn-peak-toggle > svg {
+  grid-row: 1 / 3;
+  color: var(--ps-accent);
+}
+
+.jn-peak-toggle > svg:last-child {
+  grid-column: 3;
+}
+
+.jn-peak-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-peak-toggle > span,
+.jn-peak-keys {
+  color: var(--ps-muted);
+  font-size: 0.875rem;
+}
+
+.jn-peak-session,
+.jn-peak-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.jn-peak-session {
+  max-width: 400px;
+  margin: auto;
+  padding: 6px 3% 14px;
+  text-align: center;
+}
+
+.jn-peak-session p {
+  margin: 0;
+}
+
+.jn-peak-grid,
+.jn-peak-choices {
+  display: grid;
+  gap: 3px;
+  width: min(100%, 324px);
+  margin: auto;
+}
+
+.jn-peak-grid {
+  grid-template-columns: 0.56fr repeat(4, minmax(44px, 1fr)) 0.56fr;
+  grid-template-rows: 0.56fr repeat(4, minmax(44px, 1fr)) 0.56fr;
+  aspect-ratio: 1;
+}
+
+.jn-peak-choices {
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+}
+
+.jn-peak .jn-peak-cell,
+.jn-peak .jn-peak-choices button,
+.jn-peak-clue {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font:
+    bold 1.25rem/1 system-ui,
+    sans-serif;
+}
+
+.jn-peak .jn-peak-cell {
+  color: var(--ps-ink);
+  background: var(--ps-paper);
+}
+
+.jn-peak-cell svg {
+  position: absolute;
+  bottom: 0;
+  width: 90%;
+  opacity: 0.22;
+}
+
+.jn-peak-clue {
+  border-radius: 6px;
+  font-size: 1rem;
+  color: var(--ps-clue);
+  background: var(--ps-sand);
+}
+
+.jn-peak .jn-peak-cell[aria-pressed='true'],
+.jn-peak-clue[data-match='true'] {
+  color: var(--ps-accent);
+  background: var(--ps-mist);
+}
+
+.jn-peak .jn-peak-cell[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.jn-peak .jn-peak-cell[data-conflict='true'],
+.jn-peak-clue[data-match='false'] {
+  color: var(--ps-warning);
+  background: var(--ps-blush);
+}
+
+.jn-peak-grid b {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font-size: 12px;
+}
+
+.jn-peak-progress,
+.jn-peak-receipt {
+  color: var(--ps-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.jn-peak-progress span {
+  display: block;
+}
+
+.jn-peak-progress[data-conflict='true'],
+.jn-peak [role='alert'] {
+  color: var(--ps-warning);
+}
+
+.jn-peak-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.jn-peak-actions svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+
+.jn-peak .jn-peak-submit:enabled {
+  color: var(--ps-paper);
+  background: var(--ps-accent);
+  border-color: var(--ps-accent);
+  font-weight: bold;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-peak * {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}
