@@ -54,6 +54,7 @@ import GearSetCodexPanel from './GearSetCodexPanel';
 import { gearSetView } from './gear_set_codex';
 import HeartMirrorCard from './HeartMirrorCard';
 import JadeSortCard from './JadeSortCard';
+import RuneSumCard from './RuneSumCard';
 import YinYangFlipCard from './YinYangFlipCard';
 import MeridianPanel from './MeridianPanel';
 import MeridianResonancePanel from './MeridianResonancePanel';
@@ -529,6 +530,12 @@ const CaveHeader = React.memo(function CaveHeader({
           act={act}
         />
       )}
+      <RuneSumCard
+        get={sealApi?.get}
+        post={sealApi?.post}
+        onRefresh={graft?.onRefresh}
+        busy={busy || Boolean(hero.battle)}
+      />
       <YinYangFlipCard
         get={sealApi?.get}
         post={sealApi?.post}

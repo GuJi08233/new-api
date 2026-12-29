@@ -1,0 +1,272 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.cv-rune-sum {
+  --rs-paper: #f6faf4;
+  --rs-wash: #e2eee6;
+  --rs-ink: #143731;
+  --rs-muted: #405c53;
+  --rs-accent: #125b4a;
+  --rs-line: #66867a;
+  --rs-jade: #c4ebdc;
+  --rs-warning: #99231d;
+  --rs-blush: #ffe4db;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid var(--rs-line);
+  border-radius: 14px;
+  color: var(--rs-ink);
+  background: var(--rs-paper);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+:is(html.dark, body.dark, body[theme-mode='dark']) .cv-rune-sum {
+  --rs-paper: #122820;
+  --rs-wash: #223e33;
+  --rs-ink: #f2f8e9;
+  --rs-muted: #c3d9ce;
+  --rs-accent: #9be6c9;
+  --rs-line: #89aa99;
+  --rs-jade: #285344;
+  --rs-warning: #ffc2aa;
+  --rs-blush: #562526;
+}
+
+.cv-rune-sum button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--rs-line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--rs-ink);
+  background: var(--rs-paper);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: none;
+}
+
+.cv-rune-sum button:enabled:not([aria-disabled='true']):hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.cv-rune-sum button:focus-visible,
+.cv-rune-sum [data-cell]:focus-visible,
+.cv-rune-sum [data-recover]:focus-visible {
+  outline: 3px solid var(--rs-accent);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.cv-rune-sum button:disabled,
+.cv-rune-sum button[aria-disabled='true'] {
+  color: var(--rs-muted);
+  background: var(--rs-wash);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.cv-rune-sum .cv-rune-sum-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 14px;
+  text-align: start;
+}
+
+.cv-rune-sum-toggle > svg {
+  grid-row: 1 / 3;
+  color: var(--rs-accent);
+}
+
+.cv-rune-sum-toggle > svg:last-child {
+  grid-column: 3;
+}
+
+.cv-rune-sum-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.cv-rune-sum-toggle > span,
+.cv-rune-sum-keys {
+  font-size: 0.875rem;
+  color: var(--rs-muted);
+}
+
+.cv-rune-sum-session,
+.cv-rune-sum-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.cv-rune-sum-session {
+  max-width: 410px;
+  margin: auto;
+  padding: 6px 3% 14px;
+  text-align: center;
+}
+
+.cv-rune-sum-session p {
+  margin: 0;
+}
+
+.cv-rune-sum-grid,
+.cv-rune-sum-digits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(44px, 1fr));
+  width: min(100%, 304px);
+  margin: 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-rune-sum-grid {
+  grid-template-rows: repeat(4, minmax(48px, 1fr));
+  gap: 0;
+  aspect-ratio: 1;
+}
+
+.cv-rune-sum .cv-rune-sum-cell {
+  position: relative;
+  padding: 12px 0 0;
+  border-radius: 0;
+  border: 1px dotted var(--rs-line);
+  font:
+    bold 1.375rem/1 system-ui,
+    sans-serif;
+}
+
+.cv-rune-sum .cv-rune-sum-cell[data-left='true'] {
+  border-left: 2px solid var(--rs-accent);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[data-right='true'] {
+  border-right: 2px solid var(--rs-accent);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[data-top='true'] {
+  border-top: 2px solid var(--rs-accent);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[data-bottom='true'] {
+  border-bottom: 2px solid var(--rs-accent);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[data-fixed='true'] {
+  color: var(--rs-muted);
+  background: var(--rs-wash);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[data-active='true'] {
+  color: var(--rs-ink);
+  background: var(--rs-jade);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[aria-pressed='true'] {
+  color: var(--rs-paper);
+  background: var(--rs-accent);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[data-conflict='true'] {
+  color: var(--rs-warning);
+  background: var(--rs-blush);
+}
+
+.cv-rune-sum .cv-rune-sum-cell[aria-pressed='true'][data-conflict='true'] {
+  color: var(--rs-blush);
+  background: var(--rs-warning);
+}
+
+.cv-rune-sum-clue,
+.cv-rune-sum-cell b {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font:
+    bold 13px/1 system-ui,
+    sans-serif;
+}
+
+.cv-rune-sum-cell b {
+  left: auto;
+  right: 3px;
+}
+
+.cv-rune-sum-digits {
+  gap: 6px;
+  font-size: 1.125rem;
+  font-weight: bold;
+}
+
+.cv-rune-sum-progress,
+.cv-rune-sum-receipt {
+  color: var(--rs-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-rune-sum-progress span {
+  display: block;
+}
+
+.cv-rune-sum-progress[data-conflict='true'],
+.cv-rune-sum [role='alert'] {
+  color: var(--rs-warning);
+}
+
+.cv-rune-sum-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cv-rune-sum-actions button {
+  flex: 1 1 auto;
+}
+
+.cv-rune-sum-actions svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+
+.cv-rune-sum .cv-rune-sum-submit:enabled {
+  color: var(--rs-paper);
+  background: var(--rs-accent);
+  border-color: var(--rs-accent);
+  font-weight: bold;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-rune-sum * {
+    scroll-behavior: auto;
+    transition: none !important;
+    animation: none !important;
+  }
+}

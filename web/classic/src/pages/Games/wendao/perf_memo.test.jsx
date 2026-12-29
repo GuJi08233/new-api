@@ -111,6 +111,9 @@ import YinYangFlipCard from './cave/YinYangFlipCard';
 import { yinYangFlipPuzzle } from './cave/yin_yang_flip';
 import JadeSortCard from './cave/JadeSortCard';
 import { jadeSortPuzzle } from './cave/jade_sort';
+import RuneSumCard from './cave/RuneSumCard';
+import { runeSumPuzzle } from './cave/rune_sum';
+import runeSumVectors from '../../../../../../pkg/wendao/testdata/rune_sum.json';
 import FourPalaceCard from './journey/FourPalaceCard';
 import { fourPalacePuzzle } from './journey/four_palace';
 import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
@@ -8956,5 +8959,16 @@ test('R35-GS 灵灯照殿折叠零读盘零校验，展开后每秒心跳零重�
     { initial: [-2, -2, 1, -2, -2, -2, -2, -2, -2, -2, 1, -2, -2, -2, -1, -1] },
     'wd-lantern',
     'wd-lantern-grid',
+  );
+});
+
+test('R36-GV 玉算归元折叠零读盘零校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '玉算归元',
+    RuneSumCard,
+    runeSumPuzzle,
+    { cages: runeSumVectors[0].cages },
+    'cv-rune-sum',
+    'cv-rune-sum-grid',
   );
 });

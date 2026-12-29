@@ -107,6 +107,7 @@ type Receipt struct {
 	PillBalance     *PillBalanceReport     `json:"pill_balance,omitempty"`
 	RuneNonogram    *RuneNonogramReport    `json:"rune_nonogram,omitempty"`
 	LanternHall     *LanternHallReport     `json:"lantern_hall,omitempty"`
+	RuneSum         *RuneSumReport         `json:"rune_sum,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
@@ -215,6 +216,8 @@ func (s *Save) dailyArchiveFor(r *Receipt) *[]Receipt {
 		return &s.RuneNonogramArchive
 	case r.LanternHall != nil:
 		return &s.LanternHallArchive
+	case r.RuneSum != nil:
+		return &s.RuneSumArchive
 	case r.TalismanSeal != nil:
 		return &s.TalismanSealArchive
 	case r.StarObservatory != nil:
@@ -265,6 +268,7 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 		&s.PillBalanceArchive,
 		&s.RuneNonogramArchive,
 		&s.LanternHallArchive,
+		&s.RuneSumArchive,
 	}
 }
 
