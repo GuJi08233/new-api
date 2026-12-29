@@ -1,0 +1,568 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.aqre-page {
+  --ink: #3f211b;
+  --surface: #fffbf3;
+  --selected: #ffe2b8;
+  --gold: #935309;
+  --wash: #f7ede0;
+  min-width: 0;
+  contain: layout style;
+  --accent: #8c3d22;
+  --faded: #704e41;
+  --line: #88432138;
+  --paper: #fff9ec;
+  --red: #a9212b;
+  --display: Georgia, 'Noto Serif CJK SC', 'Songti SC', 'Yu Mincho', serif;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 0 80%, #a6522424, transparent 55%),
+    radial-gradient(ellipse at 100% 10%, #fac97447, transparent 55%),
+    var(--wash);
+  min-height: 100%;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+html.dark .aqre-page,
+body[theme-mode='dark'] .aqre-page {
+  --accent: #ffc68d;
+  --ink: #fff0d7;
+  --faded: #ebc9ae;
+  --paper: #2d1b19;
+  --wash: #180e0d;
+  --surface: #422722;
+  --selected: #5b3324;
+  --line: #f6bb7b4d;
+  --gold: #f3c37d;
+  --red: #ffaaa2;
+  color-scheme: dark;
+}
+.is-game-viewport .aqre-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.aqre-page *,
+.aqre-page *::before,
+.aqre-page *::after {
+  box-sizing: border-box;
+}
+.aqre-page :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.aqre-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.aqre-page button,
+.aqre-bar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.aqre-page svg {
+  flex-shrink: 0;
+}
+.aqre-page button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.aqre-page :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.aqre-page [role='alert'] {
+  color: var(--red);
+}
+.aqre-page > p,
+.aqre-page main > p {
+  text-align: center;
+  padding: 0.6rem;
+}
+.aqre-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem max(12px, 3vw);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.aqre-bar a,
+.aqre-bar button,
+.aqre-page .aqre-leave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  padding: 6px;
+}
+.aqre-brand,
+.aqre-bar > span,
+.aqre-side :is(h2, h3) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.aqre-brand {
+  margin: 0 auto;
+  font: bold 1.18rem var(--display);
+  letter-spacing: 0.08em;
+}
+.aqre-bar > span,
+.aqre-side strong {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.aqre-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  align-items: start;
+  width: min(1110px, 100%);
+  margin: auto;
+  gap: 1.35rem;
+  padding: clamp(0.8rem, 2.6vw, 2rem);
+}
+.aqre-content main {
+  min-width: 0;
+}
+.aqre-stage,
+.aqre-side section,
+.aqre-pending {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow:
+    0 10px 32px #48210d17,
+    0 2px 2px #733b120d;
+}
+.aqre-stage {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+}
+.aqre-stage > * {
+  max-width: 100%;
+}
+.aqre-stage.aqre-intro {
+  padding: 0 0 2rem;
+  overflow: hidden;
+  background: var(--paper);
+}
+.aqre-art {
+  width: 100%;
+  display: block;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 80%, #357379, #0b2835 83%);
+  border-bottom: 2px solid #c29246;
+}
+.aqre-intro > :not(.aqre-art) {
+  max-width: min(29rem, calc(100% - 28px));
+}
+.aqre-intro h1 {
+  font: bold clamp(2rem, 5vw, 3rem)/1.23 var(--display);
+  letter-spacing: 0.14em;
+  padding-left: 0.14em;
+}
+.aqre-intro > p {
+  color: var(--faded);
+  text-wrap: balance;
+}
+.aqre-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 438px);
+  margin: 0.65rem 0 0.25rem;
+}
+.aqre-levels button {
+  flex-direction: column;
+  padding: 0.9rem 0.2rem;
+  gap: 0.1rem;
+  color: var(--faded);
+}
+.aqre-levels strong {
+  font: bold 1.3rem/1.5 var(--display);
+  color: var(--ink);
+}
+.aqre-tools [aria-pressed='true'],
+.aqre-levels [aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.aqre-actions,
+.aqre-toolbar,
+.aqre-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+}
+.aqre-actions p {
+  width: 100%;
+}
+.aqre-page .aqre-primary {
+  background: #88361f;
+  color: #fffef8;
+  border-color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 3px 7px #54231c32;
+}
+.aqre-actions .aqre-primary {
+  min-width: min(196px, 100%);
+  max-width: 100%;
+  padding: 12px 24px;
+}
+.aqre-side {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--faded);
+}
+.aqre-side section,
+.aqre-pending {
+  padding: 1.15rem 1.2rem;
+}
+.aqre-pending {
+  margin-bottom: 1rem;
+}
+.aqre-side h2 {
+  color: var(--ink);
+  margin-bottom: 0.75rem;
+  font: bold 1.18rem var(--display);
+}
+.aqre-side svg {
+  color: var(--accent);
+}
+.aqre-side p + p {
+  margin-top: 0.5rem;
+}
+.aqre-side h3 {
+  font-size: 0.93rem;
+  margin: 0.8rem 0 0.25rem;
+  color: var(--ink);
+}
+.aqre-tip {
+  margin-top: 0.9rem;
+  background: #eea33b26;
+  border-left: 2px solid #d58a35;
+  padding: 0 0.65rem;
+}
+.aqre-side strong {
+  font: bold 1.6rem/1.5 var(--display);
+}
+.aqre-best {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.aqre-round-head,
+.aqre-nav {
+  display: flex;
+  width: min(100%, 560px);
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.aqre-round-head {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.7rem;
+}
+.aqre-round-head b {
+  font: bold 1.15rem var(--display);
+}
+.aqre-round-head span,
+.aqre-nav {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.aqre-tools {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.aqre-tools button {
+  font-size: 0.9rem;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+.aqre-message {
+  color: var(--accent);
+}
+.aqre-overview {
+  width: 58px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.aqre-nav button {
+  padding: 0;
+}
+.aqre-frame {
+  width: 100%;
+  margin: 0.3rem 0 0.6rem;
+}
+.aqre-board {
+  contain: layout style;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(44px, 1fr));
+  width: min(100%, calc(var(--cols) * 56px));
+  margin: 0 auto;
+  background: linear-gradient(135deg, #fff9ec, #ffe5bd);
+  outline: 1px solid #876a30;
+  box-shadow:
+    0 0 0 5px #4a241b,
+    0 0 0 6px #b49553,
+    0 8px 18px #49201540;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.aqre-page .aqre-cell {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.5px #b784587d;
+  font: bold clamp(1.25rem, 3vw, 1.65rem)/1 var(--display);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.aqre-cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: solid #3c1910;
+  border-width: var(--walls);
+  z-index: 1;
+  pointer-events: none;
+}
+.aqre-page .aqre-cell[data-active='true'] {
+  background-color: #ffdf9b;
+}
+.aqre-cell i {
+  pointer-events: none;
+  position: absolute;
+}
+.aqre-cell[data-value='1'] i {
+  inset: 1px;
+  border-radius: 6%;
+  background: linear-gradient(140deg, #274e5a, #0a222e);
+  box-shadow: inset 0 0 0 1px #091924;
+}
+.aqre-cell[data-value='2'] i {
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffef2;
+  box-shadow:
+    0 0 0 2px #a87948,
+    0 2px 4px #6e32225c;
+}
+.aqre-cell b {
+  pointer-events: none;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 38%;
+  aspect-ratio: 1;
+  font:
+    750 clamp(13px, 1.4vw, 16px)/1 ui-rounded,
+    system-ui,
+    sans-serif;
+  color: #794208;
+  background: #ffe399;
+  border: 1px solid #c78429;
+  border-radius: 5px;
+  box-shadow: 0 1px 2px #4f230c33;
+}
+.aqre-cell[data-status='met'] b,
+.aqre-inspector[data-status='met'] {
+  color: #07533b;
+  border-color: #1a8654;
+  background: #bcf6d0;
+}
+.aqre-cell[data-status='over'] b,
+.aqre-inspector[data-status='over'],
+.aqre-cell[data-status='impossible'] b,
+.aqre-inspector[data-status='impossible'] {
+  color: #9d0f20;
+  border-color: #e4263a;
+  background: #ffcecf;
+}
+/* The clue itself can be outside the visible columns on a narrow screen. */
+.aqre-cell[data-status='over'][data-value='1']::after,
+.aqre-cell[data-status='impossible'][data-value='2']::after,
+.aqre-cell[data-invalid='true']::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 3px solid #ff3542;
+  box-shadow: inset 0 0 0 1px #ffe1bc;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.aqre-cell[data-invalid='true'] b {
+  z-index: 1;
+}
+.aqre-inspector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.7rem;
+  padding: 6px 12px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: #f9edce;
+  color: #69440f;
+  font-size: 0.9rem;
+}
+.aqre-inspector b {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.aqre-page .aqre-cell:focus-visible {
+  outline-offset: -5px;
+  outline: 2px dashed #009cbb;
+  z-index: 1;
+}
+.aqre-page .aqre-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.aqre-hint {
+  color: var(--faded);
+  font-size: 0.93rem;
+}
+.aqre-play {
+  gap: 0.8rem;
+}
+.aqre-play .aqre-leave {
+  font-size: 0.93rem;
+}
+@media (hover: hover) {
+  .aqre-page button:enabled:hover,
+  .aqre-bar a:hover {
+    border-color: #da9153;
+  }
+  .aqre-page .aqre-primary:enabled:hover {
+    background: #672313;
+  }
+  .aqre-page .aqre-cell[data-value='0'][aria-disabled='false']:hover {
+    background-color: #ffd595;
+  }
+}
+@media (max-width: 815px) {
+  .aqre-content {
+    display: block;
+    padding: 10px 6px;
+  }
+  .aqre-stage {
+    gap: 0.8rem;
+    padding: 1rem 8px;
+  }
+  .aqre-side {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1rem;
+  }
+  .aqre-toolbar {
+    gap: 0.4rem;
+  }
+  .aqre-toolbar button {
+    padding: 6px 9px;
+  }
+  .aqre-round-head {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 520px) {
+  .aqre-brand {
+    display: none;
+  }
+  .aqre-bar {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    gap: 0.35rem;
+  }
+  .aqre-bar > span {
+    margin-left: auto;
+  }
+  .aqre-levels {
+    gap: 0.35rem;
+  }
+  .aqre-levels strong {
+    font-size: 1.1rem;
+  }
+  .aqre-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .aqre-tools button {
+    flex-direction: column;
+    padding: 5px 2px;
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .aqre-toolbar button {
+    font-size: 0.88rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aqre-page button,
+  .aqre-bar a {
+    transition: none;
+  }
+}

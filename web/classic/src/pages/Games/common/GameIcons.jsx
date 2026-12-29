@@ -5483,6 +5483,16 @@ export const MochikoroIcon = createGameIcon('MochikoroIcon', (id) => (
   </>
 ));
 
+export const AqreIcon = createGameIcon('AqreIcon', () => (
+  <>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#123b46' />
+    <rect x='4' y='4' width='24' height='24' rx='3' fill='#b9e6df' />
+    <path d='M4 12h24M4 20h24M12 4v24M20 4v24' stroke='#3c8185' strokeWidth='1.3' />
+    <path d='M5 5h7v7H5zm0 8h7v7H5zm8 0h7v7h-7zm0 8h7v6h-7zm8 0h6v6h-6z' fill='#123b46' />
+    <path d='M4 4h24v24H4z' fill='none' stroke='#74c6bd' strokeWidth='1.5' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5530,6 +5540,7 @@ export const BESPOKE_GAME_ICONS = {
   yajilin: YajilinIcon,
   yajikazu: YajikazuIcon,
   chocona: ChoconaIcon,
+  aqre: AqreIcon,
   mochikoro: MochikoroIcon,
   galaxies: GalaxiesIcon,
   fillomino: FillominoIcon,

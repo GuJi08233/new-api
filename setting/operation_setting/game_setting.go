@@ -115,6 +115,7 @@ type GameSetting struct {
 	Yajilin      SkillRule `json:"yajilin"`
 	Yajikazu     SkillRule `json:"yajikazu"`
 	Chocona      SkillRule `json:"chocona"`
+	Aqre         SkillRule `json:"aqre"`
 	Mochikoro    SkillRule `json:"mochikoro"`
 	Galaxies     SkillRule `json:"galaxies"`
 	Fillomino    SkillRule `json:"fillomino"`
@@ -411,6 +412,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"yajilin":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"yajikazu":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"chocona":      {Kind: GameKindSkill, MaxTierScore: 3},
+	"aqre":         {Kind: GameKindSkill, MaxTierScore: 3},
 	"mochikoro":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"galaxies":     {Kind: GameKindSkill, MaxTierScore: 3},
 	"fillomino":    {Kind: GameKindSkill, MaxTierScore: 3},
@@ -892,6 +894,7 @@ func DefaultGameSetting() *GameSetting {
 		Yajilin:      dailyCoinRule(2, 180),
 		Yajikazu:     dailyCoinRule(2, 180),
 		Chocona:      dailyCoinRule(2, 180),
+		Aqre:         dailyCoinRule(2, 180),
 		Mochikoro:    dailyCoinRule(2, 180),
 		Galaxies:     dailyCoinRule(2, 180),
 		Fillomino:    dailyCoinRule(2, 180),
@@ -1111,6 +1114,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Yajikazu, true
 	case "chocona":
 		return s.Chocona, true
+	case "aqre":
+		return s.Aqre, true
 	case "mochikoro":
 		return s.Mochikoro, true
 	case "galaxies":

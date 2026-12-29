@@ -12243,6 +12243,67 @@ test('Chocona localizes every clue, control and receipt in all seven languages',
   }
 });
 
+test('Aqre localizes every clue, control and receipt in all seven languages', () => {
+  const prefix = 'games.aqre.';
+  const used = new Set();
+  for (const file of [
+    'constants/game.constants.js',
+    'pages/Games/aqre/index.jsx',
+    'pages/Games/aqre/AqreGame.jsx',
+    'pages/Games/aqre/Board.jsx',
+    'pages/Games/aqre/request.js',
+  ]) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.aqre\.\w+)['"]/g))
+      used.add(key);
+  }
+  const variables = {
+    cell: ['col', 'row', 'value'],
+    clue: ['count', 'target'],
+    range: ['first', 'last', 'total'],
+    progress: ['filled', 'total'],
+    recover: ['id'],
+  };
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(69);
+  const names = { 'zh-CN': '连通三限', 'zh-TW': '連通三限', ja: '連通三限（Aqre）', en: 'Aqre' };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    if (names[lang]) expect(translation[prefix + 'name']).toBe(names[lang]);
+    if (lang === 'ja') {
+      const rules = translation[prefix + 'runRule'];
+      expect(rules).toMatch(/\p{Script=Han}/u);
+      expect(rules).toMatch(/[ぁ-んァ-ヶ]/u);
+    }
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        expect(text, label).not.toMatch(
+          /[邻红绿标达难盘线侧续选关连边页储奖额币规则这过认请题码键进简头复开闭环处长两总从图实显记联涂黑应损坏]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[号画点个转处长两总从断图实显记续联换对邻红绿标达难盘线侧选关连边页储奖额币规则这过认请题数码键横进简头复开闭环区签读预览设余级门条涂应损坏谜弃确载继满网张试发游戏账]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('九宫封印七语键与占位符一致，日语使用汉字和假名，繁中与日语不混入简体', () => {
   const prefix = 'games.wendao.towerSeal.';
   const card = fs.readFileSync(

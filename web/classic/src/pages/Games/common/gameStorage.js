@@ -55,6 +55,7 @@ export const strictPuzzle = (game) =>
   game === 'mochikoro' ||
   game === 'midloop' ||
   game === 'nuribou' ||
+  game === 'aqre' ||
   game === 'easyasabc' ||
   game === 'castlewall' ||
   game === 'aquapelago' ||
@@ -70,7 +71,7 @@ export const strictPuzzle = (game) =>
   game === 'balanceloop';
 
 const boundedPuzzleKey =
-  /^(?:statuepark|aquapelago|balanceloop|battleship|castlewall|chocona|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):v1:|^game-replay:v1:\d+:(?:statuepark|aquapelago|balanceloop|battleship|castlewall|chocona|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):/;
+  /^(?:statuepark|aquapelago|balanceloop|battleship|castlewall|chocona|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|aqre|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):v1:|^game-replay:v1:\d+:(?:statuepark|aquapelago|balanceloop|battleship|castlewall|chocona|compass|corral|countryroad|creek|dominosa|easyasabc|fillomino|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shakashaka|shikaku|slant|starbattle|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|aqre|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):/;
 
 // 浏览器拒绝存储或配额用完时，游戏继续运行；调用方负责提示无法刷新恢复。
 export function readGameStorage(
@@ -92,8 +93,8 @@ export function readGameStorage(
     if (
       raw !== null &&
       (key.startsWith('dominosa:v1:') ||
-        /^(?:statuepark|aquapelago|balanceloop|castlewall|chocona|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|slant|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):v1:/.test(key) ||
-        /^game-replay:v1:\d+:(?:statuepark|aquapelago|balanceloop|castlewall|chocona|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):/.test(key)) &&
+        /^(?:statuepark|aquapelago|balanceloop|castlewall|chocona|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|slant|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|aqre|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):v1:/.test(key) ||
+        /^game-replay:v1:\d+:(?:statuepark|aquapelago|balanceloop|castlewall|chocona|compass|corral|countryroad|creek|easyasabc|galaxies|heyawake|hidato|kakurasu|kropki|kurodoko|kurotto|lits|norinori|numberlink|nurimisaki|ripple|shingoki|snakegrid|shimaguni|tatamibari|mochikoro|midloop|nuribou|aqre|stitches|suguru|tapa|tetrominous|thermometers|tracks|undead|yajikazu|yajilin|yinyang):/.test(key)) &&
       (!value || JSON.stringify(value) !== raw)
     ) {
       throw new SyntaxError('Invalid puzzle record');
