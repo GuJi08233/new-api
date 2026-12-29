@@ -23944,6 +23944,14 @@
     "games.lighthouses.undo": "元に戻す",
     "games.lighthouses.water": "海の印",
     "games.lighthouses.won": "灯台と船をクリア！",
-    "games.lighthouses.zero": "0 の灯台と同じ行や列には船を置けません。船の総数は自由で、条件を満たす解はすべて正解です。"
+    "games.lighthouses.zero": "0 の灯台と同じ行や列には船を置けません。船の総数は自由で、条件を満たす解はすべて正解です。",
+    "games.wendao.buildGuideAdvisor.title": "R34-GJ · 流派の不足参悟アドバイザー",
+    "games.wendao.buildGuideAdvisor.intro": "現在の剣訣秘録スナップショットだけで不足を順位付けします。ゲーム状態の読み書きはしません。",
+    "games.wendao.buildGuideAdvisor.next": "次に補う項目",
+    "games.wendao.buildGuideAdvisor.met": "達成済み",
+    "games.wendao.buildGuideAdvisor.allComplete": "この流派の秘録条件はすべて達成済みです。",
+    "games.wendao.buildGuideAdvisor.none": "達成済みの条件はまだありません。",
+    "games.wendao.buildGuideAdvisor.unavailable": "このスナップショットは安全に確認できません。",
+    "games.wendao.buildGuideAdvisor.priority": "優先度 {{n}}"
   }
 }

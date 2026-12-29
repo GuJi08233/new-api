@@ -383,6 +383,13 @@ test.each([
   ],
   [
     'doufa',
+    'BuildGuideAdvisorPanel',
+    'build_guide_advisor',
+    '.wd-build-guide-advisor',
+    'button',
+  ],
+  [
+    'doufa',
     'RiftHistoryAdvisorPanel',
     'rift_history_advisor',
     '.wd-rift-history-advisor',

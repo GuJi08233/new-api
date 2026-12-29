@@ -1,0 +1,177 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-build-guide-advisor {
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wd-build-guide-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: 700 14px/1.4 var(--wd-serif);
+  cursor: pointer;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-build-guide-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-build-guide-advisor button:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: -3px;
+}
+
+.wd-build-guide-advisor button svg {
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.wd-build-guide-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-build-guide-advisor > div {
+  padding: 0 10px 10px;
+}
+
+.wd-build-guide-advisor-intro {
+  margin: 0 0 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--wd-line-2);
+  color: var(--wd-ink-2);
+}
+
+.wd-build-guide-advisor-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.wd-build-guide-advisor-row {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 7px;
+  background: var(--wd-paper-2);
+}
+
+.wd-build-guide-advisor-row.is-recommended {
+  border-color: var(--wd-red);
+}
+
+.wd-build-guide-advisor-row-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.wd-build-guide-advisor-row-head > div {
+  min-width: 0;
+}
+
+.wd-build-guide-advisor-row-head strong,
+.wd-build-guide-advisor-row-head small {
+  display: block;
+}
+
+.wd-build-guide-advisor-row-head small,
+.wd-build-guide-advisor-columns small {
+  color: var(--wd-ink-2);
+}
+
+.wd-build-guide-advisor-row-head b {
+  flex: none;
+  color: var(--wd-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.wd-build-guide-advisor-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wd-build-guide-advisor-columns h4 {
+  margin: 0 0 3px;
+  font-size: 12px;
+}
+
+.wd-build-guide-advisor-columns ol,
+.wd-build-guide-advisor-columns ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.wd-build-guide-advisor-columns li {
+  min-width: 0;
+  margin: 2px 0;
+}
+
+.wd-build-guide-advisor-columns li span,
+.wd-build-guide-advisor-columns li small {
+  display: block;
+}
+
+.wd-build-guide-advisor-columns p {
+  margin: 0;
+  color: var(--wd-ink-2);
+}
+
+@container (min-width: 620px) {
+  .wd-build-guide-advisor-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wd-build-guide-advisor-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-build-guide-advisor button svg {
+    transition: none;
+  }
+}

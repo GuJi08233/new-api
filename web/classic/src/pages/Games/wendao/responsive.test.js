@@ -1716,3 +1716,22 @@ test('玉简归序在窄屏保留四个触控区和换行，启用、禁用及�
     expectTextContrast(rgbChannels(palette['--jade-paper']), rgbChannels(palette['--jade-accent']));
   }
 });
+
+test('R34-GJ 流派顾问在窄屏保留隔离布局、触控高度与减弱动效', () => {
+  const css = breakpointStyles('./doufa/build_guide_advisor.css');
+  expect(css['.wd-build-guide-advisor']).toMatchObject({
+    contain: 'layout style',
+    'min-height': '44px',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.wd-build-guide-advisor button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.wd-build-guide-advisor button:focus-visible'].outline).toContain(
+    'solid',
+  );
+});

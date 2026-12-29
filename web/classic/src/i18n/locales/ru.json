@@ -24004,6 +24004,14 @@
     "games.lighthouses.undo": "Отменить",
     "games.lighthouses.water": "Море",
     "games.lighthouses.won": "Головоломка «Маяки» решена!",
-    "games.lighthouses.zero": "Если на маяке 0, в его строке и столбце нет кораблей. Общее число кораблей не задано. Подойдёт любое верное решение."
+    "games.lighthouses.zero": "Если на маяке 0, в его строке и столбце нет кораблей. Общее число кораблей не задано. Подойдёт любое верное решение.",
+    "games.wendao.buildGuideAdvisor.title": "R34-GJ · Советник по пробелам пути",
+    "games.wendao.buildGuideAdvisor.intro": "Приоритеты строятся только по текущему снимку мечевого свитка. Состояние игры не читается и не изменяется.",
+    "games.wendao.buildGuideAdvisor.next": "Следующие приоритеты",
+    "games.wendao.buildGuideAdvisor.met": "Уже выполнено",
+    "games.wendao.buildGuideAdvisor.allComplete": "Все условия этого пути выполнены.",
+    "games.wendao.buildGuideAdvisor.none": "Пока нет выполненных условий.",
+    "games.wendao.buildGuideAdvisor.unavailable": "Этот снимок нельзя безопасно проверить.",
+    "games.wendao.buildGuideAdvisor.priority": "Приоритет {{n}}"
   }
 }

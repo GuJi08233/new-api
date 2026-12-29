@@ -24043,6 +24043,14 @@
     "games.lighthouses.undo": "撤销",
     "games.lighthouses.water": "标海面",
     "games.lighthouses.won": "灯塔照船通关！",
-    "games.lighthouses.zero": "数字 0 表示整行整列都没有船。船的总数不限，符合规则的解都算通关。"
+    "games.lighthouses.zero": "数字 0 表示整行整列都没有船。船的总数不限，符合规则的解都算通关。",
+    "games.wendao.buildGuideAdvisor.title": "R34-GJ · 流派短板参悟顾问",
+    "games.wendao.buildGuideAdvisor.intro": "仅根据当前剑诀秘录快照排序短板，不会读取或改动游戏状态。",
+    "games.wendao.buildGuideAdvisor.next": "优先补齐",
+    "games.wendao.buildGuideAdvisor.met": "当前已达标",
+    "games.wendao.buildGuideAdvisor.allComplete": "此流派的秘录条件已全部达标。",
+    "games.wendao.buildGuideAdvisor.none": "暂无已达标项。",
+    "games.wendao.buildGuideAdvisor.unavailable": "当前快照无法安全核对。",
+    "games.wendao.buildGuideAdvisor.priority": "第 {{n}} 优先"
   }
 }

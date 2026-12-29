@@ -24098,6 +24098,14 @@
     "games.lighthouses.undo": "Undo",
     "games.lighthouses.water": "Sea mark",
     "games.lighthouses.won": "Lighthouses solved!",
-    "games.lighthouses.zero": "A 0 means no ships in that row or column. There is no fixed fleet size. Any valid solution wins."
+    "games.lighthouses.zero": "A 0 means no ships in that row or column. There is no fixed fleet size. Any valid solution wins.",
+    "games.wendao.buildGuideAdvisor.title": "R34-GJ · Build Shortfall Advisor",
+    "games.wendao.buildGuideAdvisor.intro": "Ranks build shortfalls from the current Sword Manual snapshot only. It never reads or changes game state.",
+    "games.wendao.buildGuideAdvisor.next": "Next priorities",
+    "games.wendao.buildGuideAdvisor.met": "Already met",
+    "games.wendao.buildGuideAdvisor.allComplete": "Every manual condition for this path is met.",
+    "games.wendao.buildGuideAdvisor.none": "No conditions met yet.",
+    "games.wendao.buildGuideAdvisor.unavailable": "This snapshot cannot be checked safely.",
+    "games.wendao.buildGuideAdvisor.priority": "Priority {{n}}"
   }
 }

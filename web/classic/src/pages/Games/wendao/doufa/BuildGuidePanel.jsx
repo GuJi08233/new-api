@@ -21,6 +21,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Compass, ScrollText, Swords, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { evaluateBuildArchetypes } from './build_guide';
+import BuildGuideAdvisorPanel from './BuildGuideAdvisorPanel';
 import './build_guide.css';
 
 const BuildGuidePanel = React.memo(function BuildGuidePanel({
@@ -151,6 +152,7 @@ const BuildGuidePanel = React.memo(function BuildGuidePanel({
           </button>
         </div>
       </section>
+      <BuildGuideAdvisorPanel hero={hero} />
     </div>
   );
 });

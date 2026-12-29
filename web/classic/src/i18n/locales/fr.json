@@ -23984,6 +23984,14 @@
     "games.lighthouses.undo": "Annuler",
     "games.lighthouses.water": "Mer",
     "games.lighthouses.won": "Grille des phares résolue !",
-    "games.lighthouses.zero": "Un 0 interdit tout bateau sur la ligne et la colonne. Le nombre total de bateaux est libre. Toute solution valide est acceptée."
+    "games.lighthouses.zero": "Un 0 interdit tout bateau sur la ligne et la colonne. Le nombre total de bateaux est libre. Toute solution valide est acceptée.",
+    "games.wendao.buildGuideAdvisor.title": "R34-GJ · Conseiller des lacunes de voie",
+    "games.wendao.buildGuideAdvisor.intro": "Classe les lacunes à partir du seul instantané du manuel. Aucun état du jeu n’est lu ni modifié.",
+    "games.wendao.buildGuideAdvisor.next": "À compléter en priorité",
+    "games.wendao.buildGuideAdvisor.met": "Déjà atteint",
+    "games.wendao.buildGuideAdvisor.allComplete": "Toutes les conditions de cette voie sont atteintes.",
+    "games.wendao.buildGuideAdvisor.none": "Aucune condition atteinte pour le moment.",
+    "games.wendao.buildGuideAdvisor.unavailable": "Cet instantané ne peut pas être vérifié en sécurité.",
+    "games.wendao.buildGuideAdvisor.priority": "Priorité {{n}}"
   }
 }

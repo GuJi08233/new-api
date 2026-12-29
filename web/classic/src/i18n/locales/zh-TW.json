@@ -23980,6 +23980,14 @@
     "games.lighthouses.undo": "復原",
     "games.lighthouses.water": "標海面",
     "games.lighthouses.won": "燈塔照船過關！",
-    "games.lighthouses.zero": "數字 0 表示整列整欄都沒有船。船的總數不限，符合規則的解都算過關。"
+    "games.lighthouses.zero": "數字 0 表示整列整欄都沒有船。船的總數不限，符合規則的解都算過關。",
+    "games.wendao.buildGuideAdvisor.title": "R34-GJ · 流派短板參悟顧問",
+    "games.wendao.buildGuideAdvisor.intro": "僅根據目前劍訣秘錄快照排序短板，不會讀取或更改遊戲狀態。",
+    "games.wendao.buildGuideAdvisor.next": "優先補齊",
+    "games.wendao.buildGuideAdvisor.met": "目前已達標",
+    "games.wendao.buildGuideAdvisor.allComplete": "此流派的秘錄條件已全部達標。",
+    "games.wendao.buildGuideAdvisor.none": "暫無已達標項。",
+    "games.wendao.buildGuideAdvisor.unavailable": "目前快照無法安全核對。",
+    "games.wendao.buildGuideAdvisor.priority": "第 {{n}} 優先"
   }
 }

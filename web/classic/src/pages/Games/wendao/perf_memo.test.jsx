@@ -118,6 +118,8 @@ import DaoTitlePanel from './DaoTitlePanel';
 import DaoTitleAdvisorPanel from './DaoTitleAdvisorPanel';
 import * as daoTitleAdvisor from './dao_title_advisor';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
+import BuildGuideAdvisorPanel from './doufa/BuildGuideAdvisorPanel';
+import * as buildGuideAdvisor from './doufa/build_guide_advisor';
 import RiftHistoryPanel from './doufa/RiftHistoryPanel';
 import RiftHistoryAdvisorPanel from './doufa/RiftHistoryAdvisorPanel';
 import * as riftHistoryAdvisor from './doufa/rift_history_advisor';
@@ -6685,6 +6687,62 @@ test('R33-FJ 战史复盘折叠零派生，展开后心跳零重绘，新战报�
     expect(report.findAllByType('dd')[0].children.join('')).toBe('50%');
     act(() => toggle.props.onClick());
     act(() => tree.update(page(history)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R34-GJ 流派顾问折叠零读取零派生，心跳不重绘，展开后仅在快照变化时更新', () => {
+  const clock = testClock();
+  const render = spyOn(BuildGuideAdvisorPanel, 'type');
+  const derive = spyOn(buildGuideAdvisor, 'deriveBuildGuideAdvisor');
+  function Parent({ snapshot }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <BuildGuideAdvisorPanel hero={snapshot} />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(hero));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'build-guide-advisor-toggle',
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'build-guide-advisor-report',
+    });
+    const initial = report.props;
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(initial);
+    act(() => tree.update(page({ ...hero, meridians: { chong: 2 } })));
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(hero)));
     expect(derive).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());

@@ -24472,6 +24472,14 @@
     "games.lighthouses.undo": "Hoàn tác",
     "games.lighthouses.water": "Đánh dấu biển",
     "games.lighthouses.won": "Đã giải xong câu đố hải đăng!",
-    "games.lighthouses.zero": "Số 0 nghĩa là không có tàu nào cùng hàng hoặc cùng cột. Tổng số tàu không cố định. Mọi lời giải hợp lệ đều được chấp nhận."
+    "games.lighthouses.zero": "Số 0 nghĩa là không có tàu nào cùng hàng hoặc cùng cột. Tổng số tàu không cố định. Mọi lời giải hợp lệ đều được chấp nhận.",
+    "games.wendao.buildGuideAdvisor.title": "R34-GJ · Cố vấn điểm thiếu của lưu phái",
+    "games.wendao.buildGuideAdvisor.intro": "Xếp hạng điểm thiếu chỉ từ ảnh chụp Cẩm nang Kiếm Quyết hiện tại. Không đọc hay thay đổi trạng thái trò chơi.",
+    "games.wendao.buildGuideAdvisor.next": "Ưu tiên bổ sung",
+    "games.wendao.buildGuideAdvisor.met": "Đã đạt",
+    "games.wendao.buildGuideAdvisor.allComplete": "Lưu phái này đã đạt mọi điều kiện trong cẩm nang.",
+    "games.wendao.buildGuideAdvisor.none": "Chưa có điều kiện nào đạt.",
+    "games.wendao.buildGuideAdvisor.unavailable": "Không thể kiểm tra an toàn ảnh chụp này.",
+    "games.wendao.buildGuideAdvisor.priority": "Ưu tiên {{n}}"
   }
 }
