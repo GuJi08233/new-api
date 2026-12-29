@@ -368,6 +368,11 @@ export const getGameLevelNames = (t) => ({
     t('games.tilepaint.medium'),
     t('games.tilepaint.hard'),
   ],
+  tasquare: [
+    t('games.tasquare.easy'),
+    t('games.tasquare.medium'),
+    t('games.tasquare.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -587,6 +592,7 @@ export const GAME_ORDER = [
   'dosunfuwari',
   'hotaru',
   'tilepaint',
+  'tasquare',
   'moonsun',
   'nurimisaki',
   'corral',
@@ -747,6 +753,7 @@ export const GAME_SECTIONS = [
       'dosunfuwari',
       'hotaru',
       'tilepaint',
+      'tasquare',
       'moonsun',
       'nurimisaki',
       'corral',
@@ -1507,6 +1514,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.tilepaint.description'),
     score: 'level',
     scoreName: t('games.tilepaint.score'),
+    isNew: true,
+  },
+  tasquare: {
+    kind: 'skill',
+    name: t('games.tasquare.name'),
+    description: t('games.tasquare.description'),
+    score: 'level',
+    scoreName: t('games.tasquare.score'),
     isNew: true,
   },
   moonsun: {
