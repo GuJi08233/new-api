@@ -831,3 +831,23 @@ test('跨 UTC 零点重连，昨日战报确认待结算提交时只广播一次
   expect(setItem).toHaveBeenCalledTimes(1);
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+test('相邻算笼角标相同时，读屏描述仍能区分同笼格子', async () => {
+  renderCard({ get: async () => ({ data: start }) });
+  await toggle();
+  const board = cells();
+  // 两个 5+ 在第四行相邻，分别与上方、右侧的格子配对。
+  const descriptions = (i) =>
+    board[i].props['aria-describedby']
+      ?.split(' ')
+      .map(
+        (id) => board.find((cell) => cell.props.id === id)?.props['aria-label'],
+      );
+  expect(descriptions(13)).toEqual(['Row 3, column 2, cage 5+, blank']);
+  expect(descriptions(14)).toEqual(['Row 4, column 4, cage 5+, blank']);
+  expect(descriptions(7)).toEqual([
+    'Row 1, column 4, cage 8+, blank',
+    'Row 3, column 4, cage 8+, blank',
+  ]);
+  expect(descriptions(2)).toBeUndefined();
+});

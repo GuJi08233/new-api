@@ -64,6 +64,7 @@ const directions = {
 
 function RuneSumBoard({ view, locked, submit }) {
   const { t } = useTranslation();
+  const boardId = useId();
   const layout = useMemo(() => runeSumLayout(view.cages), [view.cages]);
   const [boards, setBoards] = useState(() => [
     Array.from({ length: 4 }, (_, row) =>
@@ -143,6 +144,7 @@ function RuneSumBoard({ view, locked, submit }) {
           return (
             <button
               key={i}
+              id={`${boardId}-${i}`}
               type='button'
               className='cv-rune-sum-cell'
               data-cell={i}
@@ -156,6 +158,12 @@ function RuneSumBoard({ view, locked, submit }) {
               aria-pressed={focus === i}
               aria-invalid={conflict}
               aria-disabled={locked}
+              aria-describedby={
+                cage.cells
+                  .filter((peer) => peer !== i)
+                  .map((peer) => `${boardId}-${peer}`)
+                  .join(' ') || undefined
+              }
               aria-label={t('games.wendao.runeSum.cell', {
                 row: row + 1,
                 col: col + 1,
