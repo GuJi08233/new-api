@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useContext, useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo, useRef } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import { ArrowRight, Check, Gift, ListTodo, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -26,21 +26,23 @@ import ActivityChestsBar from '../wendao/journey/ActivityChestsBar';
 import { sectActivityView } from '../wendao/journey/activity_advisor';
 import { Bar, CostChips } from './parts';
 import { getDailyTaskText } from './text';
-import { dailyClaimStatus } from './daily';
+import { dailyClaimStatus, dailyField, readDailySheet } from './daily';
 import SectDailyAdvisorPanel from './SectDailyAdvisorPanel';
+import SectDailyGapAdvisorPanel from './SectDailyGapAdvisorPanel';
 import { sectDailyAdvisorView } from './sect_daily_advisor';
-import { pathReward } from './sect_path_advisor';
+import { isPathTimestamp, pathReward } from './sect_path_advisor';
 
 // 只在功课面板展示当日快照时校准宝箱，避免订阅每秒更新的时钟。
 const DailyActivityChests = React.memo(function DailyActivityChests({
   snapshot,
   sect,
+  daily,
   busy,
   act,
 }) {
   const { syncTravelHero, combatLock } = useWendaoState() || {};
   const { isActive } = useContext(WendaoPanelContext);
-  const { daily, arena } = sect;
+  const { arena } = sect;
   const qi = sect.pills?.qi;
   const { view, refreshKey } = useMemo(
     () => sectActivityView(snapshot, daily, arena, qi),
@@ -67,19 +69,21 @@ const DAILY_GO = {
 };
 
 export function dailyExpired(daily, now) {
-  return daily?.reset_at > 0 && now >= daily.reset_at;
+  const reset = dailyField(daily, 'reset_at');
+  return Number.isSafeInteger(reset) && reset > 0 && now >= reset;
 }
 
-// 演武按 UTC 换日，可能早于本地功课。两个顾问共用已存快照和换日边界。
+// 演武按 UTC 换日，可能早于本地功课。漏项顾问只用实际快照和展开时间。
+const utcDayStart = (now) =>
+  Number.isSafeInteger(now) ? Math.floor(now / 86400) * 86400 : 0;
+
 export function sectAdvisorSnapshotAt(sect, hero, travel, now) {
-  const utcStart = Number.isSafeInteger(now)
-    ? Math.floor(now / 86400) * 86400
-    : 0;
-  return Math.max(
-    utcStart,
-    ...[sect?.now, hero?.now, travel?.now].filter(Number.isSafeInteger),
-    0,
-  );
+  let at = utcDayStart(now);
+  for (const source of [sect, hero, travel]) {
+    const time = dailyField(source, 'now');
+    if (isPathTimestamp(time)) at = Math.max(at, time);
+  }
+  return at;
 }
 
 // 三件功课都领了奖励、宝箱还没开。
@@ -108,13 +112,56 @@ const DailyPanel = ({
   const { t } = useTranslation();
   const { go, agenda, heroState, worldState, sectState, info } =
     useWendaoState() || {};
-  const daily = sect?.daily;
-  if (dailyExpired(daily, now)) return null;
-  const activity = heroState?.hero?.activity_chests;
+  const hero = heroState?.hero;
+  const travelView = worldState?.travel;
+  const { rawDaily, snapshotAt, trip, timers } = useMemo(() => {
+    // TravelView omits active after a return. The older path and hero
+    // snapshots are only fallbacks until the envelope has loaded.
+    const active =
+      travelView != null
+        ? dailyField(travelView, 'active', null)
+        : (travel ?? dailyField(hero, 'travel', null));
+    return {
+      rawDaily: dailyField(sect, 'daily'),
+      snapshotAt: sectAdvisorSnapshotAt(sect, hero, travelView),
+      trip: active,
+      timers: {
+        plots: dailyField(dailyField(sect, 'garden', sect), 'plots'),
+        missions: dailyField(sect, 'missions'),
+        event: dailyField(sect, 'event', null),
+        nextEventAt: dailyField(sect, 'next_event_at'),
+        travelStarted: active === null ? null : dailyField(active, 'started'),
+      },
+    };
+  }, [sect, hero, travelView, travel]);
+  const daily = useMemo(() => {
+    const sheet = readDailySheet(rawDaily);
+    if (!sheet) return null;
+    const cost = dailyField(rawDaily, 'reward');
+    // Cost omits zero fields. Keep unreadable values invalid for pathReward.
+    return {
+      ...sheet,
+      streak_bonus: dailyField(rawDaily, 'streak_bonus'),
+      reward: cost && {
+        stone: dailyField(cost, 'stone'),
+        herb: dailyField(cost, 'herb', 0) ?? null,
+        ore: dailyField(cost, 'ore', 0) ?? null,
+        rep: dailyField(cost, 'rep', 0) ?? null,
+      },
+    };
+  }, [rawDaily]);
+  // 展开时才取当前秒数，心跳不跨过顾问的 memo 边界。
+  const clockRef = useRef(now);
+  useEffect(() => {
+    clockRef.current = now;
+  }, [now]);
+  if (dailyExpired(daily, now) || dailyExpired(daily, snapshotAt)) return null;
+  const activity = hero?.activity_chests;
   const chests = activity && daily && (
     <DailyActivityChests
       snapshot={activity}
       sect={sect}
+      daily={daily}
       busy={busy}
       act={act}
     />
@@ -145,21 +192,23 @@ const DailyPanel = ({
       {chests}
       <SectDailyAdvisorPanel
         {...sectDailyAdvisorView({
-          sect,
+          sect: { daily, founded: sect.founded, res: sect.res },
           standing: standing ?? sectState?.standing,
           rules: rules ?? info?.sect?.path,
           book: book === undefined ? worldState?.duelBook : book,
           world: info?.world,
-          travel: travel ?? worldState?.travel?.active,
+          traveling: !!trip,
           meditation: meditation ?? worldState?.meditation?.active,
-          hero: heroState?.hero,
-          snapshotAt: sectAdvisorSnapshotAt(
-            sect,
-            heroState?.hero,
-            worldState?.travel,
-            now,
-          ),
+          hero,
+          snapshotAt: Math.max(snapshotAt, utcDayStart(now)),
         })}
+      />
+      <SectDailyGapAdvisorPanel
+        key={typeof daily.day === 'string' ? daily.day : undefined}
+        daily={daily}
+        clockRef={clockRef}
+        snapshotAt={snapshotAt || null}
+        {...timers}
       />
       <div className='sc-daily-head'>
         <h4 className='sc-heading'>
@@ -249,7 +298,7 @@ const DailyPanel = ({
                           {t('去做')}
                         </Button>
                       )}
-                      {daily.rerolls_left > 0 && (
+                      {daily.rerolls_left === 1 && (
                         <Button
                           size='small'
                           type='tertiary'

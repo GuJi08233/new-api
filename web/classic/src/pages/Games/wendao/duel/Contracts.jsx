@@ -17,150 +17,149 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
-import { Button, Modal } from '@douyinfe/semi-ui';
+import React, { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSectText } from '../../sect/parts';
-import { getDuelShell } from './shellBridge';
+import { getResourceNames } from '../../sect/text';
+import { useWendaoNow } from '../context';
+import ContractsAdvisorPanel from './ContractsAdvisorPanel';
+import {
+  activeDuelKind,
+  contractListView,
+  contractPeriod,
+  contractStatus,
+} from './contracts_advisor';
 import {
   REGION_IDS,
+  contractRewardLine,
   getDuelKindNames,
   getRegionText,
   getTierNames,
 } from './text';
 import './duel.css';
 
-// 一张契约的报酬写成一行：宗门资源，宗门任务另有贡献。
-const rewardLine = (contract, text, t) => {
-  const parts = ['stone', 'herb', 'ore']
-    .filter((key) => contract.reward?.[key] > 0)
-    .map((key) => `${text.resources[key]} ${contract.reward[key]}`);
-  if (contract.merit > 0) {
-    parts.unshift(t('贡献 +{{n}}', { n: contract.merit }));
-  }
-  return parts.join(' · ');
-};
-
-// ContractList 是一排契约(悬赏或宗门任务)：难度、地域、报酬、还剩几次挑战，和「接下」。open 是每个地域主角够不够得着，
-// 不够的灰掉；有一场进行中、做完了或次数用完时不能接。
+// ContractList 是一排契约(悬赏或宗门任务)。顾问与原列表共用一次安全读取，
+// 只把跨过换日或最后一小时的变化传给顾问，不传心跳或接取回调。
 export function ContractList({
   contracts,
   open,
   active,
-  blocked,
-  busy,
   maxTries,
+  blocked = false,
+  busy = false,
   onStart,
+  day,
+  daily,
+  kind,
+  partial,
 }) {
   const { t } = useTranslation();
-  const text = useSectText();
+  const listId = useId();
+  const view = useMemo(
+    () =>
+      contractListView({
+        contracts,
+        open,
+        active,
+        maxTries,
+        day,
+        daily,
+        kind,
+        partial,
+      }),
+    [contracts, open, active, maxTries, day, daily, kind, partial],
+  );
+  const period = useWendaoNow((seconds) =>
+    contractPeriod(view.calendar, seconds),
+  );
+  if (contracts == null || (!view.rows.length && !view.partial)) return null;
   const regions = getRegionText(t);
   const tiers = getTierNames(t);
-  if (!contracts?.length) return null;
+  const resources = getResourceNames(t);
   return (
-    <div className='dl-list'>
-      {contracts.map((c) => {
-        const region = regions[REGION_IDS[c.region]];
-        const reachable = open?.[c.region];
-        const spent = c.done || c.tries <= 0;
-        return (
-          <div key={c.id} className={`dl-row ${c.done ? 'is-done' : ''}`}>
-            <div className='dl-row-top'>
-              <span className={`dl-tier is-t${c.tier}`}>
-                {tiers[c.tier - 1]}
-              </span>
-              <strong className='dl-region-name'>{region?.name}</strong>
-              <span className='dl-tries na-tabular-nums'>
-                {c.done
-                  ? t('已完成')
-                  : t('挑战 {{n}}/{{max}}', { n: c.tries, max: maxTries })}
-              </span>
+    <>
+      <ContractsAdvisorPanel
+        view={view}
+        period={period}
+        busy={busy}
+        blocked={blocked}
+      />
+      <div className='dl-list'>
+        {view.rows.map((c) => {
+          const status = contractStatus(c, view, period, blocked, busy);
+          const id = listId + '-' + c.id;
+          return (
+            <div key={c.id} className={`dl-row ${c.done ? 'is-done' : ''}`}>
+              <div className='dl-row-top' id={id}>
+                <span className={`dl-tier is-t${c.tier}`}>
+                  {tiers[c.tier - 1]}
+                </span>
+                <strong className='dl-region-name'>
+                  {regions[REGION_IDS[c.region]].name}
+                </strong>
+                <span className='dl-tries na-tabular-nums'>
+                  {c.done
+                    ? t('games.wendao.contractsAdvisor.done')
+                    : c.tries === null
+                      ? '—'
+                      : t('games.wendao.contractsAdvisor.tries', {
+                          n: c.tries,
+                          max: view.maxTries,
+                        })}
+                </span>
+              </div>
+              <div className='dl-row-bottom'>
+                <small className='dl-rewards' id={id + '-reward'}>
+                  {contractRewardLine(c, resources, t)}
+                </small>
+                <button
+                  type='button'
+                  className='dl-accept'
+                  aria-describedby={`${id} ${id}-reward`}
+                  disabled={status !== 'ready'}
+                  onClick={() => onStart(c)}
+                >
+                  {t('接下')}
+                </button>
+              </div>
             </div>
-            <div className='dl-row-bottom'>
-              <small className='dl-rewards'>{rewardLine(c, text, t)}</small>
-              <Button
-                size='small'
-                theme='solid'
-                disabled={busy || blocked || !!active || spent || !reachable}
-                onClick={() => onStart(c)}
-              >
-                {t('接下')}
-              </Button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
-const ShellConfirmGiveUpButton = ({ useWendaoConfirm, busy, onGiveUp }) => {
-  const { t } = useTranslation();
-  const confirm = useWendaoConfirm();
-  return (
-    <Button
-      size='small'
-      disabled={busy}
-      onClick={() =>
-        confirm({
-          title: t('放弃这一场'),
-          content: t('离开后无法续战，本次挑战次数不退，确定放弃吗？'),
-          okType: 'danger',
-          onOk: onGiveUp,
-        })
-      }
-    >
-      {t('放弃这一场')}
-    </Button>
-  );
-};
-
-const ConfirmGiveUpButton = ({ busy, onGiveUp }) => {
-  const { t } = useTranslation();
-  const shell = getDuelShell();
-  if (shell?.useWendaoConfirm) {
-    return (
-      <ShellConfirmGiveUpButton
-        useWendaoConfirm={shell.useWendaoConfirm}
-        busy={busy}
-        onGiveUp={onGiveUp}
-      />
-    );
-  }
-  return (
-    <Button
-      size='small'
-      disabled={busy}
-      onClick={() =>
-        Modal.confirm({
-          title: t('放弃这一场'),
-          content: t('离开后无法续战，本次挑战次数不退，确定放弃吗？'),
-          okType: 'danger',
-          onOk: onGiveUp,
-        })
-      }
-    >
-      {t('放弃这一场')}
-    </Button>
-  );
-};
-
 // ActiveDuelNotice 是读到一场没打完的契约时的提示：页面关掉重开以后种子拿不回来了，只能放弃(用掉的挑战不退)。
-export function ActiveDuelNotice({ active, busy, onGiveUp }) {
+export function ActiveDuelNotice({ active, busy, onGiveUp, confirm }) {
   const { t } = useTranslation();
-  const kinds = getDuelKindNames(t);
   if (!active) return null;
+  const kinds = getDuelKindNames(t);
+  const kind = activeDuelKind(active);
   return (
     <div className='dl-active' role='status'>
       <span>
-        {t(
-          '有一场{{kind}}没打完。离开后无法续战，本次挑战次数不退。',
-          {
-            kind: kinds[active.kind],
-          },
-        )}
+        {t('有一场{{kind}}没打完。离开后无法续战，本次挑战次数不退。', {
+          kind:
+            typeof kind === 'string' && Object.hasOwn(kinds, kind)
+              ? kinds[kind]
+              : '—',
+        })}
       </span>
-      <ConfirmGiveUpButton busy={busy} onGiveUp={onGiveUp} />
+      <button
+        type='button'
+        className='dl-give-up'
+        disabled={busy}
+        onClick={() =>
+          confirm({
+            title: t('放弃这一场'),
+            content: t('离开后无法续战，本次挑战次数不退，确定放弃吗？'),
+            okType: 'danger',
+            onOk: onGiveUp,
+          })
+        }
+      >
+        {t('放弃这一场')}
+      </button>
     </div>
   );
 }

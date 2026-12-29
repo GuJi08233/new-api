@@ -892,6 +892,130 @@ describe('每日宝箱连签倒计时', () => {
     act(() => tree.unmount());
   });
 
+  test('漏项顾问独立展开，采用当前游历进度，换日时与旧功课一起撤下', async () => {
+    const locale = i18next.createInstance();
+    await locale.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+    const reset = BASE_NOW + 3600;
+    const daily = {
+      day: '2023-11-14',
+      reset_at: reset,
+      tasks: [{ key: 'travel', need: 1, have: 0, claimed: false }],
+      chest: false,
+      streak: 4,
+    };
+    const action = mock();
+    const page = (time) => (
+      <I18nextProvider i18n={locale}>
+        <DailyPanel
+          sect={{ daily, now: BASE_NOW }}
+          now={time}
+          travel={{ started: BASE_NOW - 60 }}
+          act={action}
+        />
+      </I18nextProvider>
+    );
+    let tree;
+    act(() => {
+      tree = create(page(BASE_NOW));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-daily-gap-advisor-toggle',
+    });
+    act(() => tree.update(page(reset - 61)));
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-daily-gap-advisor-report',
+    });
+    expect(textOf(report)).toContain('还要等约 1 秒，之后剩 1 分 0 秒');
+    const rewardsToggle = tree.root.findByProps({
+      'data-testid': 'sect-daily-advisor-toggle',
+    });
+    expect(rewardsToggle.props['aria-expanded']).toBe(false);
+    const { default: Advisor } = await import('./SectDailyGapAdvisorPanel');
+    const render = spyOn(Advisor, 'type');
+    try {
+      act(() => tree.update(page(reset - 60)));
+      expect(render).not.toHaveBeenCalled();
+      expect(textOf(report)).toContain('还要等约 1 秒');
+    } finally {
+      render.mockRestore();
+    }
+    act(() => tree.update(page(reset)));
+    expect(tree.toJSON()).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  test('漏项顾问以游历信封为准，不能把已结束的旧行程或不可选的奇遇当成就绪', async () => {
+    const locale = i18next.createInstance();
+    await locale.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+    const reset = BASE_NOW + 1800;
+    const readTrip = mock(() => ({ started: BASE_NOW - 7200 }));
+    const hero = Object.defineProperty({}, 'travel', { get: readTrip });
+    const readStone = mock(() => 100);
+    const readTasks = mock(() => [
+      { key: 'travel', need: 1, have: 0, claimed: false },
+      { key: 'event', need: 1, have: 0, claimed: false },
+    ]);
+    const daily = {
+      day: '2023-11-14',
+      reset_at: reset,
+      streak: 1,
+      chest: false,
+      reward: Object.defineProperty({}, 'stone', { get: readStone }),
+      get tasks() {
+        return readTasks();
+      },
+    };
+    const page = (travel, choices) => (
+      <I18nextProvider i18n={locale}>
+        <WendaoContext.Provider
+          value={{ heroState: { hero }, worldState: { travel } }}
+        >
+          <SectTextProvider>
+            <DailyPanel
+              sect={{
+                daily,
+                now: BASE_NOW,
+                event: { key: 'caravan', at: BASE_NOW, choices },
+              }}
+              now={BASE_NOW}
+            />
+          </SectTextProvider>
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    let tree;
+    act(() => {
+      tree = create(page({ now: BASE_NOW, rates: [] }, [false, false]));
+    });
+    try {
+      const toggle = tree.root.findByProps({
+        'data-testid': 'sect-daily-gap-advisor-toggle',
+      });
+      act(() => toggle.props.onClick());
+      const report = () =>
+        textOf(
+          tree.root.findByProps({
+            'data-testid': 'sect-daily-gap-advisor-report',
+          }),
+        );
+      expect(report()).toContain('来不及在换日前游历满一小时并归来');
+      expect(report()).toContain('暂时无法确认');
+      expect(report()).not.toContain('等待已结束');
+      expect(readTrip).not.toHaveBeenCalled();
+      act(() => tree.update(page(null, [false, true])));
+      expect(report().match(/等待已结束/g)).toHaveLength(2);
+      expect(readTasks).toHaveBeenCalledTimes(1);
+      expect(readStone).toHaveBeenCalledTimes(1);
+      expect(readTrip).toHaveBeenCalledTimes(1);
+      act(() => tree.update(page({ now: reset, rates: [] }, [false, true])));
+      expect(tree.toJSON()).toBeNull();
+    } finally {
+      act(() => tree.unmount());
+    }
+  });
+
   test('没有功课或任务为空时不展示面板', () => {
     for (const daily of [undefined, { tasks: [] }]) {
       const tree = create(wrap(<DailyPanel sect={{ daily }} />, {}));
@@ -4805,6 +4929,84 @@ test('精简的身份快照不显示无效数值，缺失限次或门槛不能�
     expect(textOf(tree.root)).not.toMatch(/NaN|Infinity|undefined|\{\{|晋升/);
     expect(button('接下')?.props.disabled ?? true).toBe(true);
     expect(button('上交').props.disabled).toBe(true);
+  } finally {
+    act(() => tree?.unmount());
+  }
+});
+
+test('宗门任务列表和契约顾问共用一次快照，异常报价不接取，跨日停用', async () => {
+  const language = i18next.createInstance();
+  await language.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+  const day = '2026-12-29';
+  const reset = Date.parse(day + 'T16:00:00Z') / 1000;
+  const { value } = makeShell();
+  const task = {
+    id: 't1',
+    kind: 'task',
+    region: 0,
+    tier: 3,
+    tries: 1,
+    merit: 90,
+    reward: { stone: 30 },
+  };
+  const broken = mock(() => {
+    throw Error('bad reward');
+  });
+  const deadline = mock(() => reset);
+  const tasks = mock(() =>
+    Object.freeze([
+      task,
+      Object.defineProperty({ ...task, id: 't2' }, 'reward', { get: broken }),
+    ]),
+  );
+  const book = Object.freeze(
+    Object.defineProperty({ day, open: [true] }, 'tasks', { get: tasks }),
+  );
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: { book } } });
+  const sect = {
+    founded: false,
+    res: {},
+    daily: Object.defineProperty({ day }, 'reset_at', { get: deadline }),
+  };
+  const page = (now) =>
+    wrap(
+      <I18nextProvider i18n={language}>
+        <PathPanel
+          rules={value.info.sect.path}
+          sect={sect}
+          standing={{
+            identity: 'disciple',
+            realm: 0,
+            path: { sect: 'tianjian' },
+          }}
+          now={now}
+          busy={false}
+        />
+      </I18nextProvider>,
+      { ...value, now },
+    );
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(reset - 1));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'contracts-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'contracts-advisor-report',
+    });
+    expect(textOf(report)).toContain('每波约 30 贡献');
+    expect(textOf(report)).toContain('仅剩一次');
+    const actions = tree.root.findAllByProps({ className: 'dl-accept' });
+    expect(actions.map((b) => b.props.disabled)).toEqual([false, true]);
+    act(() => tree.update(page(reset)));
+    expect(actions.map((b) => b.props.disabled)).toEqual([true, true]);
+    expect(textOf(report)).toContain('榜单已过期');
+    expect(postSpy).not.toHaveBeenCalled();
+    for (const read of [tasks, broken, deadline])
+      expect(read).toHaveBeenCalledTimes(1);
   } finally {
     act(() => tree?.unmount());
   }

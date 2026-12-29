@@ -1499,3 +1499,92 @@ test('谱系顾问窄屏允许长师徒名和标题换行，宽屏按容器扩�
     'repeat(3, minmax(0, 1fr))',
   );
 });
+
+test('R33-FW 日常漏项、长标题和时间可折行，双主题正文与风险提示可读', () => {
+  const styles = breakpointStyles('../sect/sect_daily_gap_advisor.css');
+  const root = '.sc-daily-gap-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.sc-gap-report ul']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--gap-accent'], colors['--gap-risk']];
+  });
+});
+
+test('R33-FZ 契约比较卡允许窄屏换行，双主题的优先级和风险提示均可读', () => {
+  const styles = breakpointStyles('./duel/contracts_advisor.css');
+  const root = '.wd-contracts-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles[root + ' button:disabled'].opacity).toBe('1');
+  expect(styles['.wd-contract-heading']['flex-wrap']).toBe('wrap');
+  expect(styles['.wd-contract-card']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--contracts-accent'], colors['--contracts-risk']];
+  });
+  const list = breakpointStyles('./duel/duel.css');
+  for (const button of ['.dl-accept', '.dl-give-up']) {
+    expect(list[button]).toMatchObject({
+      'min-width': '44px',
+      'min-height': '44px',
+      'white-space': 'normal',
+    });
+  }
+});
+
+test('R33-FK 总图鉴收集统筹顾问可在窄屏折行，双主题正文对比度至少 4.5', () => {
+  const styles = breakpointStyles('./codex_overview_advisor.css');
+  const root = '.wd-codex-overview-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    background: 'var(--wd-paper)',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    color: 'inherit',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-coa-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.wd-coa-line']['flex-wrap']).toBe('wrap');
+  expect(styles['.wd-coa-groups']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.wd-coa-groups > div'].background).toBe('var(--wd-paper-2)');
+  expect(styles['.wd-coa-goal small'].color).toBe('var(--wd-ink-2)');
+  expectPaperContrast(() => []);
+});

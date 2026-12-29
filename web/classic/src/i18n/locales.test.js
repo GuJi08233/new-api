@@ -16368,3 +16368,165 @@ test('R33-FP 师徒传承谱系七语键与面板一致，位于受保护区块�
     }
   }
 });
+
+test('R33-FW 日常漏项顾问的七语键、插值与字形一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.sectDailyGapAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/SectDailyGapAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.sectDailyGapAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(19);
+  const variables = {
+    left: ['time'],
+    risk: ['n'],
+    short: ['n'],
+    window: ['left', 'wait'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const labels = keys.filter((key) => key.startsWith(prefix));
+    expect(new Set(labels), lang).toEqual(used);
+    expect(keys.indexOf(labels[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of labels) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationVariables(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toBe('');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[务与风险顾问录记过后间换开项请断连签还领奖励仅续单从余动个数认暂计进确发这齐轮结]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('R33-FZ 契约顾问七语键、插值和字形一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.contractsAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/duel/ContractsAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.contractsAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(25);
+  const variables = {
+    day: ['day'],
+    rank: ['n'],
+    scale: ['damage', 'hp'],
+    tries: ['max', 'n'],
+    meritRate: ['rate'],
+    stoneRate: ['rate'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const labels = keys.filter((key) => key.startsWith(prefix));
+    expect(new Set(labels), lang).toEqual(used);
+    expect(keys.indexOf(labels[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of labels) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationVariables(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toBe('');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[约难与顾问换单过请时废战弃还会权优级顺选类机试从两敌后领气伤灵贡献余仅败进结游历无处开数资荐关动胜为计]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('R33-FK 总图鉴顾问七语文案、字形和插值一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.codexOverviewAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/CodexOverviewAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.codexOverviewAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const variables = {
+    rate: ['percent'],
+    missing: ['n'],
+    priority: ['category', 'name'],
+    progress: ['gap', 'progress', 'target'],
+    closest: ['gap', 'name'],
+  };
+  expect(used.size).toBe(11);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const id = key.slice(prefix.length);
+      expect(interpolationMultiset(value), label).toEqual(variables[id] ?? []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        expect(text, label).not.toMatch(/[总图鉴统筹顾问录进还优补标项数]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[总图鉴统筹顾问录项优补进还荐标时较达暂数仅计实条无]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      }
+    }
+  }
+});

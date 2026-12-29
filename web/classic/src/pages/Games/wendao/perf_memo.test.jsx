@@ -263,6 +263,13 @@ import * as vaultAdvisor from '../sect/alliance_vault_advisor';
 import { LineageOverview } from '../sect/LineageDetails';
 import LineageAdvisorPanel from '../sect/LineageAdvisorPanel';
 import * as lineageAdvisor from '../sect/lineage_advisor';
+import SectDailyGapAdvisorPanel from '../sect/SectDailyGapAdvisorPanel';
+import * as gapAdvisor from '../sect/sect_daily_gap_advisor';
+import { ContractList } from './duel/Contracts';
+import ContractsAdvisorPanel from './duel/ContractsAdvisorPanel';
+import * as contractsAdvisor from './duel/contracts_advisor';
+import CodexOverviewAdvisorPanel from './CodexOverviewAdvisorPanel';
+import * as codexOverview from './codex_overview_advisor';
 
 const i18n = i18next.createInstance();
 
@@ -7756,6 +7763,218 @@ test('谱系顾问折叠零派生，展开后心跳不重绘，结缘与师长�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FW 折叠零派生，展开后不随心跳重绘，重新展开才用当前秒数', () => {
+  const clock = testClock();
+  const render = spyOn(SectDailyGapAdvisorPanel, 'type');
+  const derive = spyOn(gapAdvisor, 'deriveSectDailyGapAdvisor');
+  const daily = {
+    day: '2023-11-14',
+    reset_at: 1700003600,
+    tasks: [{ key: 'travel', have: 0, need: 1, claimed: false }],
+    chest: false,
+    streak: 3,
+  };
+  function Parent({ started }) {
+    const time = useWendaoNow();
+    const clockRef = React.useRef(time);
+    React.useEffect(() => {
+      clockRef.current = time;
+    }, [time]);
+    return (
+      <>
+        <time>{time}</time>
+        <SectDailyGapAdvisorPanel
+          clockRef={clockRef}
+          daily={daily}
+          travelStarted={started}
+        />
+      </>
+    );
+  }
+  const page = (started) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent started={started} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(null));
+    });
+    const toggle = tree.root.findByType('button');
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive.mock.results[0].value.left).toBe(3599);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(1699999900)));
+    expect(derive.mock.results[1].value.work[0].window.left).toBe(100);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(null)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => toggle.props.onClick());
+    expect(derive.mock.results[2].value.left).toBe(3597);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FZ 契约顾问折叠零派生，展开后仅在最后一小时和换日边界更新', () => {
+  const reset = Date.parse('2026-12-30T00:00:00Z') / 1000;
+  const clock = testClock(reset - 3604);
+  const render = spyOn(ContractsAdvisorPanel, 'type');
+  const derive = spyOn(contractsAdvisor, 'deriveContractsAdvisor');
+  const contracts = [
+    { id: 'b1', kind: 'bounty', region: 0, tier: 1, tries: 2, reward: { stone: 20 } },
+  ];
+  const open = [true];
+  const daily = { day: '2026-12-29', reset_at: reset };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <ContractList
+          contracts={contracts}
+          open={open}
+          day={daily.day}
+          daily={daily}
+          maxTries={2}
+          onStart={() => {}}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({ 'data-testid': 'contracts-advisor-toggle' });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({ 'data-testid': 'contracts-advisor-report' });
+    const before = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(reset - 3601)]);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+    clock.tick();
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    const accept = tree.root.findByProps({ className: 'dl-accept' });
+    expect(accept.props.disabled).toBe(false);
+    clock.tick(3599);
+    expect(accept.props.disabled).toBe(true);
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FK 总图鉴顾问折叠零派生，展开后心跳不重绘，快照更新时重新统筹', () => {
+  const clock = testClock();
+  const render = spyOn(CodexOverviewAdvisorPanel, 'type');
+  const derive = spyOn(codexOverview, 'deriveCodexOverviewAdvisor');
+  const item = {
+    id: 'j_steps_10',
+    category: 'journey',
+    progress: 9,
+    target: 10,
+    done: false,
+    claimed: false,
+  };
+  const start = [item];
+  const complete = [{ ...item, progress: 10, done: true }];
+  function Parent({ items }) {
+    const now = useWendaoNow();
+    const { source, total } = codexOverview.readCodexOverview({
+      achieves: { items, total: 1 },
+    });
+    const snapshot = React.useMemo(
+      () => codexOverview.readCodexItems(source),
+      [source],
+    );
+    return (
+      <>
+        <time>{now}</time>
+        <CodexOverviewAdvisorPanel snapshot={snapshot} total={total} />
+      </>
+    );
+  }
+  const page = (items) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent items={items} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(start));
+    });
+    const find = (id) =>
+      tree.root.findByProps({ 'data-testid': 'codex-overview-advisor-' + id });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => find('toggle').props.onClick());
+    const open = find('report').props;
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(find('report').props).toBe(open);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(complete)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.codexOverviewAdvisor.complete'),
+    );
+    act(() => find('toggle').props.onClick());
+    act(() => tree.update(page(start)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

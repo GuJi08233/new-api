@@ -50,6 +50,11 @@ import { useWendaoConfirm } from '../confirm';
 import SparBountyCard from '../doufa/SparBountyCard';
 import { getWeaponNames } from '../doufa/text';
 import { ActiveDuelNotice, ContractList } from '../duel/Contracts';
+import {
+  contractTriesLimit,
+  readContractBook,
+  readContractDaily,
+} from '../duel/contracts_advisor';
 import DuelRun from '../duel/DuelRun';
 import { registerDuelShell } from '../duel/shellBridge';
 import { REGION_IDS, getRegionText, getTierNames } from '../duel/text';
@@ -135,6 +140,7 @@ const TravelTime = ({ travel }) => {
 
 const WorldPage = () => {
   const { t, i18n } = useTranslation();
+  const confirm = useWendaoConfirm();
   const text = useSectText();
   const { info } = useWendaoPart('world');
   const panel = useContext(WendaoPanelContext);
@@ -150,6 +156,7 @@ const WorldPage = () => {
     patchState,
     syncTravelHero,
     syncDuelState,
+    syncSectState,
     refreshAgenda,
   } = useWendaoState() || {};
 
@@ -211,7 +218,22 @@ const WorldPage = () => {
       latestHero.current = null;
     };
   }, [hero]);
-  const book = worldState?.duelBook || null;
+  const book = useMemo(
+    () => readContractBook(worldState?.duelBook),
+    [worldState?.duelBook],
+  );
+  const daily = useMemo(
+    () => readContractDaily(sectState?.sect),
+    [sectState?.sect],
+  );
+  const maxTries = contractTriesLimit(info);
+  const bounties = useMemo(
+    () =>
+      REGION_IDS.map((_, i) =>
+        book?.bounties.filter((row) => row.region === i),
+      ),
+    [book],
+  );
   const standing = worldState?.standing || null;
   const travel = worldState?.travel || null;
   const atlas = worldState?.atlas;
@@ -240,6 +262,31 @@ const WorldPage = () => {
       syncDuelState?.();
     }
   }, [hero, book, worldState?.loading, worldState?.error, syncDuelState]);
+
+  // 直接进入世界时可能从未加载宗门。只有功课快照带服务端换榜时间。
+  const boardOpen = isActive && activeView === 'bounties';
+  const resetAt = daily?.reset_at;
+  const needsCalendar = useWendaoNow(
+    (now) =>
+      boardOpen && (!resetAt || (Number.isSafeInteger(now) && now >= resetAt)),
+  );
+  const boardDay = book?.day;
+  const dailyDay = daily?.day;
+  useEffect(() => {
+    if (!boardOpen || typeof boardDay !== 'string') return;
+    if (needsCalendar || typeof dailyDay !== 'string' || dailyDay < boardDay) {
+      syncSectState?.();
+    } else if (dailyDay > boardDay) {
+      syncDuelState?.();
+    }
+  }, [
+    boardOpen,
+    boardDay,
+    dailyDay,
+    needsCalendar,
+    syncSectState,
+    syncDuelState,
+  ]);
 
   // 主角在其它标签突破境界后，保活的世界页自动同步最新地域开放与悬赏。
   useEffect(() => {
@@ -572,7 +619,7 @@ const WorldPage = () => {
   const isGuixu = here === 5;
   const gxMeta = getGuixuSeaMeta(t);
   const sect = info?.regions?.[here]?.sect;
-  const todays = (book.bounties || []).filter((c) => c.region === here);
+  const todays = bounties[here];
   const openBountyCount = todays.filter((c) => !c.done).length;
   const travelActive = travel?.active || null;
   // 历史快照可能省略打坐信封或其中的 now。只传日键，不让心跳重绘预演盘。
@@ -732,7 +779,7 @@ const WorldPage = () => {
         divination={divination}
         utcDay={utcDay}
         snapshotSec={snapshotTime.getTime() / 1000 || undefined}
-        daily={sectState?.sect?.daily}
+        daily={daily}
         tideDay={hero.tide?.day}
         realm={hero.realm}
         stone={res?.stone}
@@ -787,7 +834,7 @@ const WorldPage = () => {
           <WorldMapSvg
             selected={here}
             open={book.open ?? undefined}
-            bounties={book.bounties ?? undefined}
+            bounties={book.bounties}
             travelRegion={travelRegion}
             meditationRegion={meditationRegion}
             regionInfo={info?.regions}
@@ -804,9 +851,7 @@ const WorldPage = () => {
             data-testid='world-region-pills'
           >
             {regionIds.map((key, i) => {
-              const count = (book.bounties || []).filter(
-                (c) => c.region === i && !c.done,
-              ).length;
+              const count = bounties[i].filter((c) => !c.done).length;
               const isTravelHere = travelRegion === i;
               const isMedHere = meditationRegion === i;
               return (
@@ -841,6 +886,7 @@ const WorldPage = () => {
 
         <div className='wd-world-detail'>
           <ActiveDuelNotice
+            confirm={confirm}
             active={book.active}
             busy={busy}
             onGiveUp={giveUp}
@@ -1217,10 +1263,11 @@ const WorldPage = () => {
           <p className='df-muted'>
             {t(
               '悬赏榜每天换一批，每张最多挑战 {{n}} 次；打赢给宗门资源，敌人随地域与难度变强。',
-              { n: info?.contract_tries ?? 2 },
+              { n: maxTries ?? '—' },
             )}
           </p>
           <ActiveDuelNotice
+            confirm={confirm}
             active={book.active}
             busy={busy}
             onGiveUp={giveUp}
@@ -1232,11 +1279,21 @@ const WorldPage = () => {
           ) : (
             <ContractList
               contracts={todays}
+              kind='bounty'
+              day={book.day}
+              daily={daily}
+              partial={book.bountiesPartial}
               open={book.open ?? undefined}
               active={book.active}
-              blocked={Boolean(travelActive || meditationActive)}
+              blocked={Boolean(
+                travelActive ||
+                hero.travel ||
+                meditationActive ||
+                hero.meditation ||
+                hero.battle,
+              )}
               busy={busy}
-              maxTries={info?.contract_tries ?? 2}
+              maxTries={maxTries}
               onStart={(c) => {
                 setActiveView(null);
                 setDuel({

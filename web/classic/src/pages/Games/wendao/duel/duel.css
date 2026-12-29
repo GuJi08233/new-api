@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 /* 斗法契约与世界地图：移动端优先单列布局与容器查询，颜色全部取自 wendao.css 的 --wd-* 变量。 */
 .dl-sheet-panel {
   display: flex;
@@ -28,56 +47,53 @@
   background: var(--wd-paper-2);
 }
 .dl-row.is-done {
-  opacity: 0.58;
+  background: var(--wd-paper);
 }
 .dl-row-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 .dl-row-bottom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
 }
 .dl-tier {
-  flex: none;
-  min-width: 42px;
-  padding: 1px 8px;
-  border: 1px solid var(--wd-red);
-  border-radius: 999px;
-  background: var(--wd-red-soft);
-  color: var(--wd-red);
-  font-family: var(--wd-serif);
-  font-size: 11px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 6px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 12px;
   font-weight: 700;
-  text-align: center;
+  overflow-wrap: anywhere;
 }
 .dl-tier.is-t2 {
-  border-color: var(--wd-gold, var(--wd-red));
-  background: var(--wd-gold-soft, var(--wd-red-soft));
-  color: var(--wd-gold, var(--wd-red));
+  border-color: var(--wd-gold);
 }
-.dl-tier.is-t3 {
-  border-color: var(--wd-red);
-  background: var(--wd-red-btn, var(--wd-red));
-  color: var(--wd-on-red, var(--wd-paper));
+.dl-tier.is-t3,
+.dl-row .dl-accept {
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
 }
 .dl-region-name {
-  flex: 1 1 auto;
+  flex: 1 1 5em;
   min-width: 0;
-  overflow: hidden;
   color: var(--wd-ink);
   font-family: var(--wd-serif);
   font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .dl-rewards {
-  flex: 1 1 auto;
+  flex: 1 1 8em;
   min-width: 0;
   color: var(--wd-ink-2);
   font-size: 12px;
@@ -85,10 +101,38 @@
   overflow-wrap: anywhere;
 }
 .dl-tries {
-  flex: none;
-  color: var(--wd-ink-3);
-  font-size: 11px;
-  white-space: nowrap;
+  min-width: 0;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.dl-accept,
+.dl-give-up {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--wd-line-2);
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  cursor: pointer;
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dl-accept:focus-visible,
+.dl-give-up:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: 2px;
+}
+.dl-row .dl-accept:disabled,
+.dl-give-up:disabled {
+  color: var(--wd-ink-2);
+  background: var(--wd-paper);
+  opacity: 1;
+  cursor: default;
 }
 
 /* 进行中提示 / 互斥提示 / 游历收获横幅 */
@@ -372,7 +416,8 @@
   padding: 8px;
   border: 1px solid var(--wd-line-2, var(--semi-color-border));
   border-radius: 12px;
-  background: radial-gradient(
+  background:
+    radial-gradient(
       circle at 18% 20%,
       rgba(110, 143, 120, 0.08),
       transparent 48%

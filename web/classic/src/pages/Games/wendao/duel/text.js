@@ -66,3 +66,13 @@ export const getDuelKindNames = (t) => ({
   trial: t('入门试炼'),
   spar: t('道友切磋'),
 });
+
+// 契约列表与顾问展示同一份胜利报酬。
+export function contractRewardLine({ reward, merit }, resources, t) {
+  if (!reward) return '—';
+  const parts = ['stone', 'herb', 'ore', 'rep']
+    .filter((key) => reward[key] > 0)
+    .map((key) => `${resources[key]} ${reward[key]}`);
+  if (merit > 0) parts.unshift(t('贡献 +{{n}}', { n: merit }));
+  return parts.join(' · ');
+}

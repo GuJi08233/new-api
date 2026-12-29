@@ -467,6 +467,27 @@ test.each([
     '.sc-lineage-advisor',
     'button',
   ],
+  [
+    'sect',
+    'SectDailyGapAdvisorPanel',
+    'sect_daily_gap_advisor',
+    '.sc-daily-gap-advisor',
+    'button',
+  ],
+  [
+    'duel',
+    'ContractsAdvisorPanel',
+    'contracts_advisor',
+    '.wd-contracts-advisor',
+    'button',
+  ],
+  [
+    '.',
+    'CodexOverviewAdvisorPanel',
+    'codex_overview_advisor',
+    '.wd-codex-overview-advisor',
+    'button',
+  ],
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
   ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
   [
@@ -570,6 +591,9 @@ test.each([
       } else {
         if (
           name === 'divination_advisor' ||
+          name === 'sect_daily_gap_advisor' ||
+          name === 'contracts_advisor' ||
+          name === 'codex_overview_advisor' ||
           name === 'sect_theme_advisor' ||
           name === 'alliance_vault_advisor' ||
           name === 'weekly_digest_advisor' ||
@@ -638,6 +662,10 @@ test.each([
     if (['rift_codex', 'abyss_advisor', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
+    if (name === 'codex_overview_advisor') {
+      expect(stylesheet).toStartWith(header);
+      expect(unguardedAnimations(css)).toEqual([]);
+    }
     if (name === 'beast_synergy_advisor') {
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
@@ -782,6 +810,8 @@ test.each([
       name === 'defeat_review_advisor' ||
       name === 'alliance_vault_advisor' ||
       name === 'lineage_advisor' ||
+      name === 'sect_daily_gap_advisor' ||
+      name === 'contracts_advisor' ||
       name === 'tribulation_advisor' ||
       name === 'divination_advisor'
     ) {
@@ -1784,6 +1814,13 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'sect/SectDailyGapAdvisorPanel.jsx',
+    'sect/sect_daily_gap_advisor.js',
+    'wendao/duel/Contracts.jsx',
+    'wendao/duel/ContractsAdvisorPanel.jsx',
+    'wendao/duel/contracts_advisor.js',
+    'wendao/CodexOverviewAdvisorPanel.jsx',
+    'wendao/codex_overview_advisor.js',
     'sect/SectThemeAdvisorPanel.jsx',
     'sect/sect_theme_advisor.js',
     'sect/sect_theme_advisor.test.jsx',
@@ -1884,6 +1921,16 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/banquet_advisor.js',
     'sect/BountyAdvisorPanel.jsx',
     'sect/bounty_advisor.js',
+    'sect/SectDailyGapAdvisorPanel.jsx',
+    'sect/sect_daily_gap_advisor.js',
+    'sect/sect_daily_gap_advisor.test.jsx',
+    'wendao/duel/Contracts.jsx',
+    'wendao/duel/ContractsAdvisorPanel.jsx',
+    'wendao/duel/contracts_advisor.js',
+    'wendao/duel/contracts_advisor.test.jsx',
+    'wendao/CodexOverviewAdvisorPanel.jsx',
+    'wendao/codex_overview_advisor.js',
+    'wendao/codex_overview_advisor.test.jsx',
     'sect/SectThemeAdvisorPanel.jsx',
     'sect/sect_theme_advisor.js',
     'sect/sect_theme_advisor.test.jsx',

@@ -1309,6 +1309,78 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(shell.patchState).toHaveBeenCalledWith(response);
   });
 
+  test('直达悬赏补齐换榜时间，按地域显示且主角游历和换日都会阻止接取', async () => {
+    const tr = i18next.createInstance();
+    await tr.init({ lng: 'zh-CN', resources: { 'zh-CN': zhCN } });
+    const day = '2026-12-29';
+    const reset = Date.parse(day + 'T16:00:00Z') / 1000;
+    const flag = mock(() => true);
+    const quote = mock(() => 80);
+    const daily = { day, reset_at: reset };
+    const bounties = [
+      { ...SAMPLE_BOOK.bounties[0], id: 'b1' },
+      {
+        ...SAMPLE_BOOK.bounties[1],
+        id: 'b2',
+        reward: Object.defineProperty({}, 'stone', { get: quote }),
+      },
+    ];
+    const duelBook = Object.freeze({
+      day,
+      bounties,
+      open: Object.defineProperty([true, true], 1, { get: flag }),
+    });
+    const syncSectState = mock();
+    const shell = makeShellValue({
+      focus: { part: 'world', view: 'bounties', region: 1, seq: 9 },
+      syncSectState,
+      worldState: { loaded: true, duelBook },
+    });
+    const page = (now, sect, travel) => (
+      <I18nextProvider i18n={tr}>
+        <WendaoContext.Provider
+          value={{
+            ...shell,
+            now,
+            sectState: { sect },
+            heroState: { loaded: true, hero: { realm: 1, travel } },
+          }}
+        >
+          <World />
+        </WendaoContext.Provider>
+      </I18nextProvider>
+    );
+    await act(async () => {
+      rendered = create(page(reset - 3601));
+    });
+    expect(syncSectState).toHaveBeenCalledTimes(1);
+    const toggle = rendered.root.findByProps({
+      'data-testid': 'contracts-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const report = rendered.root.findByProps({
+      'data-testid': 'contracts-advisor-report',
+    });
+    const accept = rendered.root.findByProps({ className: 'dl-accept' });
+    const sect = { daily };
+    act(() => rendered.update(page(reset - 3601, sect, { region: 1 })));
+    expect(accept.props.disabled).toBe(true);
+    expect(nodeText(report)).not.toContain('接取优先级');
+    act(() => rendered.update(page(reset - 3600, sect)));
+    expect(nodeText(report)).toContain('距换榜最多一小时');
+    expect(nodeText(report)).toContain('每波约 26.67 灵石');
+    expect(
+      report.findAllByProps({ className: 'wd-contract-card' }),
+    ).toHaveLength(1);
+    expect(accept.props.disabled).toBe(false);
+    expect(syncSectState).toHaveBeenCalledTimes(1);
+    act(() => rendered.update(page(reset, sect)));
+    expect(accept.props.disabled).toBe(true);
+    expect(nodeText(report)).toContain('榜单已过期');
+    expect(quote).toHaveBeenCalledTimes(1);
+    expect(flag).toHaveBeenCalledTimes(1);
+  });
+
   test('世界悬赏榜三招共用历练收据与主角视图', async () => {
     const shell = makeShellValue({
       now: 1704067200,

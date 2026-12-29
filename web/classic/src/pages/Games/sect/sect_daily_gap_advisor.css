@@ -1,0 +1,142 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-daily-gap-advisor {
+  --gap-accent: #285b48;
+  --gap-risk: #903c24;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 10px;
+  border: 1px solid var(--wd-line-2);
+  border-inline-start: 3px double var(--gap-accent);
+  border-radius: 9px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+html.dark .sc-daily-gap-advisor,
+body[theme-mode='dark'] .sc-daily-gap-advisor {
+  --gap-accent: #91d5af;
+  --gap-risk: #ffb69e;
+}
+
+.sc-daily-gap-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--gap-accent);
+  cursor: pointer;
+  font: 700 16px/1.4 var(--wd-serif, serif);
+  text-align: start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sc-daily-gap-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-daily-gap-advisor button:hover,
+.sc-gap-summary {
+  background: var(--wd-paper-2);
+}
+
+.sc-daily-gap-advisor button:focus-visible {
+  outline: 2px solid var(--gap-accent);
+  outline-offset: -3px;
+}
+
+.sc-daily-gap-advisor button svg {
+  flex: none;
+  transition: transform 150ms ease;
+}
+
+.sc-daily-gap-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-daily-gap-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-gap-report,
+.sc-gap-report ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.sc-gap-report p,
+.sc-gap-report ul {
+  margin: 0;
+}
+
+.sc-gap-report ul {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  padding: 4px 0;
+  list-style: none;
+}
+
+.sc-gap-summary {
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.sc-gap-report li {
+  border-inline-start: 2px solid var(--wd-line-2);
+  padding-inline-start: 8px;
+}
+
+.sc-gap-report span {
+  display: block;
+}
+
+.sc-gap-report strong {
+  color: var(--gap-accent);
+}
+
+.sc-gap-risk {
+  color: var(--gap-risk);
+  font-weight: 600;
+}
+
+.sc-gap-note {
+  padding-top: 6px;
+  border-top: 1px dashed var(--wd-line-2);
+  color: var(--wd-ink-2);
+}

@@ -1,0 +1,138 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-contracts-advisor {
+  --contracts-accent: #24583e;
+  --contracts-risk: #903c24;
+  contain: layout style;
+  box-sizing: border-box;
+  margin-top: 10px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+html.dark .wd-contracts-advisor,
+body[theme-mode='dark'] .wd-contracts-advisor {
+  --contracts-accent: #91d5af;
+  --contracts-risk: #ffb69e;
+}
+
+.wd-contracts-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper);
+  color: var(--contracts-accent);
+  font: 700 16px/1.4 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-contracts-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-contracts-advisor button:focus-visible {
+  outline: 2px solid var(--contracts-accent);
+  outline-offset: -4px;
+}
+
+.wd-contracts-advisor button:disabled {
+  opacity: 1;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+  cursor: default;
+}
+
+.wd-contracts-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-contracts-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-contract-report,
+.wd-contract-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 12px 12px;
+}
+
+.wd-contract-card {
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+}
+
+.wd-contract-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.wd-contract-heading strong {
+  min-width: 0;
+}
+
+.wd-contract-report p {
+  margin: 0;
+}
+
+.wd-contract-report .wd-contract-rank {
+  color: var(--contracts-accent);
+}
+
+.wd-contract-report .wd-contract-risk {
+  color: var(--contracts-risk);
+}
+
+.wd-contract-report .wd-contract-note {
+  border-top: 1px solid var(--wd-line);
+  padding-top: 6px;
+  color: var(--wd-ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-contracts-advisor button svg {
+    transition: none;
+  }
+}

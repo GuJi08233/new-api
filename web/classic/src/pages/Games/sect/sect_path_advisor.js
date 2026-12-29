@@ -20,11 +20,11 @@ For commercial licensing, please contact support@quantumnous.com
 // pkg/wendao/duel.go: RollDuels, StartDuel, DuelView and FinishDuel.
 // Bound every scan by the actual number of slots, including sparse arrays.
 import { REGION_IDS } from '../wendao/duel/text';
+import { contractTriesLimit } from '../wendao/duel/contracts_advisor';
 import { dailyClaimStatus } from './daily';
 
 const TASK_IDS = ['t1', 't2', 't3'];
 const BOUNTY_IDS = ['b1', 'b2', 'b3'];
-const CONTRACT_TRIES = 2;
 const TRIAL_TRIES = 5;
 const SPAR_REWARD_WINS = 3;
 const MAX_TIER = 3;
@@ -64,7 +64,6 @@ export function sectPathAdvisorView(input) {
   const { standing, sect, world, hero, rules, book, snapshotAt } = input ?? {};
   const path = standing?.path;
   const loose = standing?.identity === 'loose';
-  const contractTries = world?.contract_tries ?? CONTRACT_TRIES;
   const trialTries = world?.trial_tries ?? TRIAL_TRIES;
   return {
     identity: sect?.founded ? 'master' : standing?.identity,
@@ -91,11 +90,14 @@ export function sectPathAdvisorView(input) {
     foundCost: rules?.found_cost,
     sects: loose ? rules?.sects : null,
     book,
-    contractTries: positive(contractTries) ? contractTries : null,
+    contractTries: contractTriesLimit(world),
     trialTries: positive(trialTries) ? trialTries : null,
     sparLimit:
       book?.spar_limit ?? world?.spar_daily_rewards ?? SPAR_REWARD_WINS,
-    traveling: !!(input?.travel || hero?.travel),
+    traveling:
+      input && Object.hasOwn(input, 'traveling')
+        ? input.traveling === true
+        : !!(input?.travel || hero?.travel),
     meditating: !!(input?.meditation || hero?.meditation),
     battle: !!hero?.battle,
     sparBounty: hero?.spar_bounty,
@@ -128,7 +130,10 @@ export function pathContracts(book, kind) {
   const list = task ? book?.tasks : book?.bounties;
   const seen = new Set();
   const rows = [];
-  let partial = !Array.isArray(list) || list.length > ids.length;
+  let partial =
+    !Array.isArray(list) ||
+    list.length > ids.length ||
+    (task ? book?.tasksPartial : book?.bountiesPartial) === true;
   const length = Array.isArray(list) ? Math.min(ids.length, list.length) : 0;
   for (let i = 0; i < length; i++) {
     const c = list[i];

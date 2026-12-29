@@ -555,6 +555,55 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     act(() => renderer.unmount());
   });
 
+  test('图鉴过滤异常奖励，切换分类和展开顾问不会再读快照 getter', () => {
+    const ctx = makeContext();
+    const { achieves } = ctx.heroState.hero;
+    const active = mock(() => {
+      throw new Error('bad title');
+    });
+    Object.defineProperty(ctx.heroState.hero, 'title', { get: active });
+    const bad = mock(() => {
+      throw new Error('bad reward');
+    });
+    const stone = mock(() => 120);
+    const reward = Object.create({ herb: 999999 });
+    Object.defineProperties(reward, {
+      stone: { get: stone },
+      ore: { get: bad },
+      rep: { value: Symbol() },
+    });
+    const row = achieves.items[0];
+    const pills = mock(() => ({ marrow: 2, constructor: 9 }));
+    Object.defineProperties(row, {
+      reward: { value: reward },
+      pills: { get: pills },
+      rare: { value: new Proxy({}, { ownKeys: bad }) },
+      essence: { value: Infinity },
+    });
+    const tree = create(wrap(ctx, <CodexPanel />));
+    try {
+      const find = (id) => tree.root.findByProps({ 'data-testid': id });
+      for (const id of [
+        'codex-overview-advisor-toggle',
+        'codex-tab-cave',
+        'codex-tab-all',
+      ]) {
+        act(() => find(id).props.onClick());
+      }
+      const chips = find('codex-item-j_first_win').findAllByProps({
+        className: 'wd-codex-reward-chip na-tabular-nums',
+      });
+      expect(chips.map((chip) => chip.children.join(''))).toEqual([
+        expect.stringContaining('+120'),
+        expect.stringContaining('×2'),
+      ]);
+      for (const get of [bad, stone, pills, active])
+        expect(get).toHaveBeenCalledTimes(1);
+    } finally {
+      act(() => tree.unmount());
+    }
+  });
+
   test('CodexPanel 支持分类筛选、一键领取奖励并切换佩戴称号', async () => {
     const ctx = makeContext();
     postOnceSpy = mock(async (_url, body) => ({

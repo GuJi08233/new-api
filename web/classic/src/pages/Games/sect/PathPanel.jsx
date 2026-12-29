@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button, InputNumber } from '@douyinfe/semi-ui';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +33,10 @@ import { useWendaoConfirm } from '../wendao/confirm';
 import { useWendaoPart } from '../wendao/shell';
 import { useWendao } from '../wendao/store';
 import { ActiveDuelNotice, ContractList } from '../wendao/duel/Contracts';
+import {
+  readContractBook,
+  readContractDaily,
+} from '../wendao/duel/contracts_advisor';
 import DuelRun from '../wendao/duel/DuelRun';
 import TravelNotice from '../wendao/world/TravelNotice';
 import DailyPanel, { sectAdvisorSnapshotAt } from './DailyPanel';
@@ -34,7 +44,6 @@ import SectPathAdvisorPanel from './SectPathAdvisorPanel';
 import {
   isPathCount,
   nextPathRank,
-  pathContracts,
   pathRejoinAt,
   pathReward,
   pathSects,
@@ -126,7 +135,12 @@ const LoosePath = ({
           { n: trialTries ?? '—' },
         )}
       </p>
-      <ActiveDuelNotice active={book?.active} busy={busy} onGiveUp={onGiveUp} />
+      <ActiveDuelNotice
+        confirm={confirm}
+        active={book?.active}
+        busy={busy}
+        onGiveUp={onGiveUp}
+      />
       {until > 0 && (
         <p className='sc-hint'>
           {t('退出宗门不满七天，{{left}}后才能再拜入', {
@@ -427,15 +441,18 @@ const DisciplePath = ({
           { n: taskTries ?? '—' },
         )}
       </p>
-      <ActiveDuelNotice active={book?.active} busy={busy} onGiveUp={onGiveUp} />
+      <ActiveDuelNotice
+        confirm={confirm}
+        active={book?.active}
+        busy={busy}
+        onGiveUp={onGiveUp}
+      />
       <ContractList
-        contracts={pathContracts(book, 'task').rows.filter(
-          (c) =>
-            taskTries !== null &&
-            isPathCount(c.tries, taskTries) &&
-            (c.merit === undefined || isPathCount(c.merit)) &&
-            (c.reward === undefined || pathReward(c.reward)),
-        )}
+        contracts={book?.tasks}
+        kind='task'
+        day={book?.day}
+        daily={sect.daily}
+        partial={book?.tasksPartial}
         open={book?.open}
         active={book?.active}
         blocked={blocked}
@@ -535,7 +552,7 @@ const DisciplePath = ({
 // standing 是服务端给的身份({ identity, path, realm, stipend_ready })。
 const PathPanel = ({
   rules,
-  sect,
+  sect: source,
   standing,
   now,
   busy,
@@ -554,12 +571,24 @@ const PathPanel = ({
   const [duel, setDuel] = useState(null);
   const [duelBusy, setDuelBusy] = useState(false);
   const identity = standing?.identity;
+  const sect = useMemo(
+    () =>
+      source && {
+        founded: source.founded,
+        now: source.now,
+        res: source.res,
+        arena: source.arena,
+        pills: source.pills,
+        daily: readContractDaily(source, true),
+      },
+    [source],
+  );
   const dailyDay = sect?.daily?.day;
 
   const applyDuelPayload = useCallback(
     (payload) => {
       if (!payload) return;
-      setBook(payload.book ?? null);
+      setBook(readContractBook(payload.book));
       setTravel(payload.travel?.active || null);
       setMeditation(payload.meditation?.active || null);
       const partial = {};
@@ -588,6 +617,7 @@ const PathPanel = ({
   }, [identity, loadBook, dailyDay]);
 
   const giveUp = async () => {
+    if (!book?.active?.token) return;
     bookSeq.current += 1;
     setDuelBusy(true);
     const res = await gamePostOnce(

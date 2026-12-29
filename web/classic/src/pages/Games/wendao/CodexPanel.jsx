@@ -42,6 +42,8 @@ import {
   getCodexTitleDescriptions,
   getTitleNames,
 } from './journey/text';
+import CodexOverviewAdvisorPanel from './CodexOverviewAdvisorPanel';
+import { readCodexItems, readCodexOverview } from './codex_overview_advisor';
 import DaoTitlePanel, { isDaoTitle } from './DaoTitlePanel';
 import { readDaoTitleSlot } from './dao_title_advisor';
 import { useWendao } from './store';
@@ -98,29 +100,42 @@ const CodexPanel = () => {
     () => readDaoTitleSlot(heroState),
     [heroState],
   );
-  const achieves = hero?.achieves || null;
   const activeTitle = worn ?? codexTitle ?? '';
 
   const categoryNames = useMemo(() => getCodexCategoryNames(t), [t]);
   const codexText = useMemo(() => getCodexText(t), [t]);
-  const titleNames = useMemo(() => getTitleNames(t), [t]);
-  const titleDescriptions = useMemo(() => getCodexTitleDescriptions(t), [t]);
+  const titleNames = useMemo(
+    () => Object.assign(Object.create(null), getTitleNames(t)),
+    [t],
+  );
+  const titleDescriptions = useMemo(
+    () => Object.assign(Object.create(null), getCodexTitleDescriptions(t)),
+    [t],
+  );
   const resNames = useMemo(() => getResourceNames(t), [t]);
   const pillText = useMemo(() => getPillText(t), [t]);
   const rareNames = useMemo(() => getRareText(t), [t]);
 
-  const items = achieves?.items || EMPTY_ITEMS;
-  const unlockedTitles = achieves?.titles || [];
+  const {
+    source,
+    total: reportedTotal,
+    doneCount,
+    claimedCount,
+    unclaimedCount,
+    unlockedTitles,
+  } = useMemo(() => readCodexOverview(hero, false), [hero]);
+  const snapshot = useMemo(() => readCodexItems(source), [source]);
+  const items = snapshot?.items ?? EMPTY_ITEMS;
   const total =
-    achieves?.total ?? (items.length || Object.keys(codexText).length);
-  const doneCount = achieves?.done || 0;
-  const claimedCount = achieves?.claimed || 0;
-  const unclaimedCount = achieves?.unclaimed || 0;
+    Number.isSafeInteger(reportedTotal) && reportedTotal >= 0
+      ? reportedTotal
+      : items.length || Object.keys(codexText).length;
   const pct =
     total > 0 ? Math.min(100, Math.round((doneCount / total) * 100)) : 0;
 
   const unclaimedByCat = useMemo(() => {
-    const map = { all: 0 };
+    const map = Object.create(null);
+    map.all = 0;
     for (const item of items) {
       if (item.done && !item.claimed) {
         map.all += 1;
@@ -291,6 +306,8 @@ const CodexPanel = () => {
           <ChevronRight size={16} aria-hidden />
         </button>
       </div>
+
+      <CodexOverviewAdvisorPanel snapshot={snapshot} total={reportedTotal} />
 
       {memoirOpen && (
         <React.Suspense fallback={<span role='status'>{t('加载中')}</span>}>
