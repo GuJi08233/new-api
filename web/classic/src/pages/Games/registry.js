@@ -70,6 +70,7 @@ export const GAME_PAGES = {
   yajikazu: lazy(() => import('./yajikazu')),
   chocona: lazy(() => import('./chocona')),
   aqre: lazy(() => import('./aqre')),
+  nurimaze: lazy(() => import('./nurimaze')),
   mochikoro: lazy(() => import('./mochikoro')),
   chocobanana: lazy(() => import('./chocobanana')),
   masyu: lazy(() => import('./masyu')),

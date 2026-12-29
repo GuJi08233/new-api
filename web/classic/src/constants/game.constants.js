@@ -188,6 +188,11 @@ export const getGameLevelNames = (t) => ({
     t('games.aqre.medium'),
     t('games.aqre.hard'),
   ],
+  nurimaze: [
+    t('games.nurimaze.easy'),
+    t('games.nurimaze.medium'),
+    t('games.nurimaze.hard'),
+  ],
   mochikoro: [
     t('games.mochikoro.easy'),
     t('games.mochikoro.medium'),
@@ -501,6 +506,7 @@ export const GAME_ORDER = [
   'yajikazu',
   'chocona',
   'aqre',
+  'nurimaze',
   'mochikoro',
   'chocobanana',
   'galaxies',
@@ -651,6 +657,7 @@ export const GAME_SECTIONS = [
       'yajikazu',
       'chocona',
       'aqre',
+      'nurimaze',
       'mochikoro',
       'chocobanana',
       'galaxies',
@@ -1149,6 +1156,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.aqre.description'),
     score: 'level',
     scoreName: t('games.aqre.score'),
+    isNew: true,
+  },
+  nurimaze: {
+    kind: 'skill',
+    name: t('games.nurimaze.name'),
+    description: t('games.nurimaze.description'),
+    score: 'level',
+    scoreName: t('games.nurimaze.score'),
     isNew: true,
   },
   mochikoro: {

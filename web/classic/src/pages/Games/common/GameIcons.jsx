@@ -5514,6 +5514,16 @@ export const AqreIcon = createGameIcon('AqreIcon', () => (
   </>
 ));
 
+export const NurimazeIcon = createGameIcon('NurimazeIcon', () => (
+  <>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#153d3b' />
+    <path d='M9 6h16v19H7V12h12v7h-6' fill='none' stroke='#b5e8be' strokeWidth='3.5' strokeLinejoin='round' strokeLinecap='round' />
+    <circle cx='7' cy='6' r='3' fill='#ffc768' stroke='#153d3b' />
+    <circle cx='25' cy='16' r='3' fill='#f3fff0' stroke='#25594f' strokeWidth='1.5' />
+    <path d='M13 16l3 6h-6z' fill='#ffc768' stroke='#153d3b' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5562,6 +5572,7 @@ export const BESPOKE_GAME_ICONS = {
   yajikazu: YajikazuIcon,
   chocona: ChoconaIcon,
   aqre: AqreIcon,
+  nurimaze: NurimazeIcon,
   mochikoro: MochikoroIcon,
   chocobanana: ChocobananaIcon,
   galaxies: GalaxiesIcon,
