@@ -1,0 +1,202 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-palace {
+  --palace-paper: #fffdf6;
+  --palace-ink: #242f39;
+  --palace-jade: #125c50;
+  --palace-red: #922f21;
+  --palace-muted: #545664;
+  --palace-wash: #e2f2e9;
+  --palace-line: #778781;
+  container: palace / inline-size;
+  contain: layout style;
+  min-width: 0;
+  margin: 12px 0;
+  border: 1px solid var(--palace-line);
+  border-radius: 12px;
+  color: var(--palace-ink);
+  background: var(--palace-paper);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:is(html.dark, body.dark, body[theme-mode='dark']) .jn-palace {
+  --palace-paper: #18242b;
+  --palace-ink: #fff7de;
+  --palace-jade: #91ead2;
+  --palace-red: #ffb7a6;
+  --palace-muted: #c3cfd5;
+  --palace-wash: #203934;
+  --palace-line: #91a69d;
+}
+.jn-palace button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  border: 1px solid var(--palace-line);
+  border-radius: 8px;
+  background: var(--palace-paper);
+  color: var(--palace-ink);
+  font: inherit;
+  cursor: pointer;
+  /* 提交按钮启用时文字与底色反转，必须同时切换。 */
+  transition: box-shadow 120ms ease;
+}
+.jn-palace button:enabled:hover {
+  border-color: var(--palace-jade);
+  text-decoration: underline;
+}
+.jn-palace button:focus-visible {
+  outline: 3px solid var(--palace-ink);
+  outline-offset: 2px;
+}
+.jn-palace button[aria-pressed='true'] {
+  background: var(--palace-wash);
+  border-color: var(--palace-jade);
+  box-shadow: inset 0 0 0 1px var(--palace-jade);
+}
+.jn-palace button:disabled {
+  color: var(--palace-muted);
+  cursor: not-allowed;
+  opacity: 1;
+  border-style: dashed;
+}
+.jn-palace .jn-palace-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+}
+.jn-palace-toggle > svg,
+.jn-palace-toggle > span:last-child {
+  grid-row: 1 / 3;
+  color: var(--palace-jade);
+}
+.jn-palace-toggle > span:last-child {
+  grid-column: 3;
+  font-size: 1.25rem;
+}
+.jn-palace-toggle strong + span,
+.jn-palace-session > p:last-child {
+  color: var(--palace-muted);
+  font-size: 0.875rem;
+}
+.jn-palace-session {
+  padding: 12px;
+  border-top: 1px solid var(--palace-line);
+}
+.jn-palace-session p {
+  margin: 0;
+}
+.jn-palace-board,
+.jn-palace-session,
+.jn-palace-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.jn-palace-help,
+.jn-palace-status {
+  color: var(--palace-muted);
+  font-size: 0.875rem;
+}
+.jn-palace-grid,
+.jn-palace-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: min(100%, 19rem);
+  justify-self: center;
+}
+.jn-palace-grid {
+  background:
+    linear-gradient(var(--palace-line), var(--palace-line)) center / 2px 100%
+      no-repeat,
+    linear-gradient(var(--palace-line), var(--palace-line)) center / 100% 2px
+      no-repeat;
+}
+.jn-palace-grid button,
+.jn-palace-choices button {
+  padding: 2px;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--palace-jade);
+}
+.jn-palace-grid button {
+  aspect-ratio: 1;
+  width: 100%;
+  font-size: 1.25rem;
+}
+.jn-palace-grid button[data-given='true'] {
+  color: var(--palace-ink);
+  font-weight: 800;
+  background: var(--palace-wash);
+  border-radius: 3px;
+}
+.jn-palace-grid button[aria-invalid='true'] {
+  color: var(--palace-red);
+  border-color: var(--palace-red);
+  text-decoration: underline double;
+}
+.jn-palace-grid button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--palace-jade);
+}
+.jn-palace-choices .jn-palace-clear {
+  grid-column: 1 / -1;
+  font-size: 0.9375rem;
+}
+.jn-palace-status {
+  text-align: center;
+  gap: 4px;
+}
+.jn-palace-hit {
+  color: var(--palace-jade);
+}
+.jn-palace-conflicts,
+.jn-palace-session [role='alert'] {
+  color: var(--palace-red);
+}
+.jn-palace .jn-palace-submit:enabled {
+  color: var(--palace-paper);
+  background: var(--palace-jade);
+  font-weight: 700;
+}
+@container palace (max-width: 236px) {
+  .jn-palace-session {
+    padding-inline: 4px;
+  }
+  .jn-palace-grid,
+  .jn-palace-choices {
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jn-palace button {
+    transition: none;
+  }
+}

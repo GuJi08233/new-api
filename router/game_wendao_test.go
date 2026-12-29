@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWendaoArrayAlignBellChimeSwordStanceRoutesRequireLogin(t *testing.T) {
+func TestWendaoArrayAlignBellChimeSwordStanceFourPalaceRoutesRequireLogin(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	engine := gin.New()
 	engine.Use(sessions.Sessions("session", cookie.NewStore([]byte("array-align-test-cookie"))))
@@ -31,6 +31,9 @@ func TestWendaoArrayAlignBellChimeSwordStanceRoutesRequireLogin(t *testing.T) {
 		{http.MethodGet, "/api/game/wendao/sword-stance"},
 		{http.MethodPost, "/api/game/wendao/sword-stance"},
 		{http.MethodPost, "/api/game/wendao/sword-stance/solve"},
+		{http.MethodGet, "/api/game/wendao/four-palace"},
+		{http.MethodPost, "/api/game/wendao/four-palace"},
+		{http.MethodPost, "/api/game/wendao/four-palace/solve"},
 	} {
 		req := httptest.NewRequest(route.method, route.path, nil)
 		rec := httptest.NewRecorder()

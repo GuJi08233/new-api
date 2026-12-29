@@ -23065,6 +23065,27 @@
     "games.wendao.sectStewardAdvisor.ripens": "Parcelles à récolter · {{n}} · {{time}}",
     "games.wendao.sectStewardAdvisor.note": "Les échéances les plus proches passent en premier. À échéance égale, récupérez les récompenses en priorité. Aucune action automatique.",
     "games.wendao.sectStewardAdvisor.empty": "Rien à faire dans l’immédiat.",
-    "games.wendao.sectStewardAdvisor.missing": "Les données de la secte ou de l’horloge sont incomplètes. Actualisez le rapport."
+    "games.wendao.sectStewardAdvisor.missing": "Les données de la secte ou de l’horloge sont incomplètes. Actualisez le rapport.",
+    "games.wendao.fourPalace.title": "Les quatre palais",
+    "games.wendao.fourPalace.daily": "Un défi par jour · 10 points de cultivation",
+    "games.wendao.fourPalace.rules": "Placez les chiffres de 1 à 4 une seule fois par ligne, colonne et bloc de 2×2. Les chiffres en gras sont fixes.",
+    "games.wendao.fourPalace.keys": "Sélectionnez une case puis un chiffre. Utilisez les flèches pour vous déplacer, 1 à 4 pour saisir et Retour arrière pour effacer.",
+    "games.wendao.fourPalace.cell": "Ligne {{row}}, colonne {{col}}, {{value}}",
+    "games.wendao.fourPalace.empty": "vide",
+    "games.wendao.fourPalace.fixed": "{{cell}}, case fixe",
+    "games.wendao.fourPalace.clear": "Effacer la case",
+    "games.wendao.fourPalace.count": "{{n}} cases sur 16 remplies",
+    "games.wendao.fourPalace.rows": "Doublons aux lignes {{n}}",
+    "games.wendao.fourPalace.columns": "Doublons aux colonnes {{n}}",
+    "games.wendao.fourPalace.boxes": "Doublons dans les blocs {{n}}",
+    "games.wendao.fourPalace.again": "La formation est incomplète. Corrigez les doublons et réessayez.",
+    "games.wendao.fourPalace.submit": "Valider la formation",
+    "games.wendao.fourPalace.won": "Défi du {{day}} UTC réussi ! +{{exp}} en cultivation",
+    "games.wendao.fourPalace.history": "Défi d’hier · +{{exp}} en cultivation",
+    "games.wendao.fourPalace.total": "Formations résolues · {{n}}",
+    "games.wendao.fourPalace.loading": "Vérification de la formation…",
+    "games.wendao.fourPalace.full": "Il faut de la place pour 10 points de cultivation. Franchissez un palier puis actualisez.",
+    "games.wendao.fourPalace.refresh": "Actualiser la formation",
+    "games.wendao.fourPalace.retry": "Impossible de confirmer la formation. Actualisez et réessayez."
   }
 }

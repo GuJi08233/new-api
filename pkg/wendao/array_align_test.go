@@ -253,7 +253,7 @@ func TestArrayAlignInvalidProgressCannotSettle(t *testing.T) {
 	assert.Nil(t, s.ArrayAlignViewForDay(42, relicNow, relicDay))
 }
 
-func TestDailyReceiptArchivesRetainAllTwentyThroughNextUTCDate(t *testing.T) {
+func TestDailyReceiptArchivesRetainAllTwentyOneThroughNextUTCDate(t *testing.T) {
 	s := &Save{}
 	reports := []Receipt{
 		{ArenaDrill: &ArenaDrillState{}}, {RelicDig: &RelicDigState{}}, {TalismanSeal: &TalismanSealState{}}, {PillRefine: &PillRefineResult{}},
@@ -261,13 +261,14 @@ func TestDailyReceiptArchivesRetainAllTwentyThroughNextUTCDate(t *testing.T) {
 		{ForgeTemper: &ForgeTemperResult{}}, {StarObservatory: &StarObservatoryState{}}, {MarketAppraise: &MarketAppraiseResult{}}, {MeridianFlow: &MeridianFlowState{}},
 		{SpiritGraft: &SpiritGraftReport{}}, {HeartLamp: &HeartLampReport{}}, {BeastLure: &BeastLureReport{}}, {TribulationWard: &TribulationWardReport{}},
 		{TowerSeal: &TowerSealReport{}}, {ArrayAlign: &ArrayAlignReport{}}, {BellChime: &BellChimeReport{}}, {SwordStance: &SwordStanceReport{}},
+		{FourPalace: &FourPalaceReport{}},
 	}
 	for i := range reports {
 		reports[i].Id, reports[i].At, reports[i].Sum = strconv.Itoa(i), relicNow, "original"
 	}
 	s.Receipts = reports
 	require.NoError(t, s.Admit("tomorrow", "new", relicNow+86400))
-	require.Len(t, s.dailyReceiptArchives(), 20)
+	require.Len(t, s.dailyReceiptArchives(), 21)
 	for _, archive := range s.dailyReceiptArchives() {
 		require.Len(t, *archive, 1)
 	}

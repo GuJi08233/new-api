@@ -804,6 +804,36 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     }
   });
 
+  test('四宫道阵仅展开时读盘，切离历练取消请求，返回时保持折叠', async () => {
+    const { dailyPuzzleApi } = await import('../dailyPuzzleApi');
+    const pending = Promise.withResolvers();
+    const get = spyOn(dailyPuzzleApi, 'get').mockReturnValue(pending.promise);
+    const store = makeStore();
+    const toggle = () =>
+      rendered.root.findByProps({ className: 'jn-palace-toggle' });
+    try {
+      await act(async () => {
+        rendered = create(wrap(store, <Journey />));
+      });
+      expect(toggle().props['aria-expanded']).toBe(false);
+      expect(get).not.toHaveBeenCalled();
+      await act(async () => toggle().props.onClick());
+      expect(get).toHaveBeenCalledTimes(1);
+      const [url, , { signal }] = get.mock.calls[0];
+      expect(url).toBe('/api/game/wendao/four-palace');
+      expect(signal.aborted).toBe(false);
+      await act(async () => rendered.update(wrap(store, <Journey />, false)));
+      expect(signal.aborted).toBe(true);
+      await act(async () => rendered.update(wrap(store, <Journey />)));
+      await act(async () => pending.resolve({ auth: true }));
+      expect(toggle().props['aria-expanded']).toBe(false);
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(store.syncTravelHero).not.toHaveBeenCalled();
+    } finally {
+      get.mockRestore();
+    }
+  });
+
   test('探幽罗盘通过历练动作勘探，失败刷新后原格重试沿用收据编号', async () => {
     const { API } = await import('../../../../helpers');
     const view = {

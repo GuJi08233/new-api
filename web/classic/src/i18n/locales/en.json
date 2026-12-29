@@ -23179,6 +23179,27 @@
     "games.wendao.sectStewardAdvisor.ripens": "Plots ready to harvest · {{n}} · {{time}}",
     "games.wendao.sectStewardAdvisor.note": "The earliest reset comes first. For a tie, collect rewards first. No actions run automatically.",
     "games.wendao.sectStewardAdvisor.empty": "There’s nothing to do right now.",
-    "games.wendao.sectStewardAdvisor.missing": "Sect or time data is missing. Refresh the brief."
+    "games.wendao.sectStewardAdvisor.missing": "Sect or time data is missing. Refresh the brief.",
+    "games.wendao.fourPalace.title": "Four Palaces",
+    "games.wendao.fourPalace.daily": "Daily puzzle · Earn 10 cultivation",
+    "games.wendao.fourPalace.rules": "Use 1 to 4 once each in every row, column and 2×2 box. Bold numbers are fixed.",
+    "games.wendao.fourPalace.keys": "Select a cell and tap a number. Use arrow keys to move, 1–4 to fill and Backspace to clear.",
+    "games.wendao.fourPalace.cell": "Row {{row}}, column {{col}}, {{value}}",
+    "games.wendao.fourPalace.empty": "empty",
+    "games.wendao.fourPalace.fixed": "{{cell}}, fixed",
+    "games.wendao.fourPalace.clear": "Clear cell",
+    "games.wendao.fourPalace.count": "{{n}} / 16 cells filled",
+    "games.wendao.fourPalace.rows": "Repeated in rows {{n}}",
+    "games.wendao.fourPalace.columns": "Repeated in columns {{n}}",
+    "games.wendao.fourPalace.boxes": "Repeated in boxes {{n}}",
+    "games.wendao.fourPalace.again": "The formation is incomplete. Fix the duplicates and try again.",
+    "games.wendao.fourPalace.submit": "Submit formation",
+    "games.wendao.fourPalace.won": "Solved on {{day}} UTC · +{{exp}} cultivation",
+    "games.wendao.fourPalace.history": "Yesterday’s formation · +{{exp}} cultivation",
+    "games.wendao.fourPalace.total": "Formations solved · {{n}}",
+    "games.wendao.fourPalace.loading": "Checking formation…",
+    "games.wendao.fourPalace.full": "You need room for 10 cultivation. Break through, then refresh.",
+    "games.wendao.fourPalace.refresh": "Refresh formation",
+    "games.wendao.fourPalace.retry": "Couldn’t confirm the formation. Refresh and try again."
   }
 }

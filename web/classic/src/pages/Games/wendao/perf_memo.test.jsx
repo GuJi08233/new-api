@@ -102,6 +102,8 @@ import TalismanCodexAdvisorPanel from './world/TalismanCodexAdvisorPanel';
 import * as talismanAdvisor from './world/talisman_codex_advisor';
 import SwordStanceCard from './doufa/SwordStanceCard';
 import { swordStancePuzzle } from './doufa/sword_stance';
+import FourPalaceCard from './journey/FourPalaceCard';
+import { fourPalacePuzzle } from './journey/four_palace';
 import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
 import * as divinationAdvisor from './world/divination_advisor';
 import TreasurePavilion from './world/TreasurePavilion';
@@ -5955,17 +5957,39 @@ test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换
 });
 
 
-test('剑意辨势折叠零读盘与校验，展开后每秒心跳零重绘', async () => {
+test.each([
+  [
+    '剑意辨势',
+    SwordStanceCard,
+    swordStancePuzzle,
+    'df-sword',
+    { enemy_stances: [0, 2, 1, 4, 3] },
+  ],
+  [
+    '四宫道阵',
+    FourPalaceCard,
+    fourPalacePuzzle,
+    'jn-palace',
+    {
+      clues: [
+        [1, 2, 0, 0],
+        [0, 4, 0, 0],
+        [2, 0, 0, 0],
+        [0, 0, 2, 3],
+      ],
+    },
+  ],
+])('%s折叠零读盘，心跳零重绘', async (_, Card, puzzle, prefix, challenge) => {
   const clock = testClock();
-  const render = spyOn(SwordStanceCard, 'type');
-  const validate = spyOn(swordStancePuzzle, 'validate');
+  const render = spyOn(Card, 'type');
+  const validate = spyOn(puzzle, 'validate');
   let reads = 0;
   const get = async () => {
     reads++;
     return {
       data: {
         day: '2026-12-25',
-        enemy_stances: [0, 2, 1, 4, 3],
+        ...challenge,
         done: false,
         solves: 0,
       },
@@ -5976,7 +6000,7 @@ test('剑意辨势折叠零读盘与校验，展开后每秒心跳零重绘', as
     return (
       <>
         <time>{now}</time>
-        <SwordStanceCard get={get} busy={false} />
+        <Card get={get} busy={false} />
       </>
     );
   }
@@ -5999,13 +6023,13 @@ test('剑意辨势折叠零读盘与校验，展开后每秒心跳零重绘', as
     expect(validate).not.toHaveBeenCalled();
     expect(reads).toBe(0);
     expect(
-      tree.root.findAllByProps({ className: 'df-sword-board' }),
+      tree.root.findAllByProps({ className: prefix + '-board' }),
     ).toHaveLength(0);
-    const toggle = tree.root.findByProps({ className: 'df-sword-toggle' });
+    const toggle = tree.root.findByProps({ className: prefix + '-toggle' });
     await act(async () => toggle.props.onClick());
     expect(reads).toBe(1);
     expect(validate).toHaveBeenCalledTimes(1);
-    const board = tree.root.findByProps({ className: 'df-sword-choices' });
+    const board = tree.root.findByProps({ className: prefix + '-choices' });
     const before = board.props;
     validate.mockClear();
     for (let i = 0; i < 3; i++) {
@@ -6025,7 +6049,6 @@ test('剑意辨势折叠零读盘与校验，展开后每秒心跳零重绘', as
   }
   expect(clock.listeners.size).toBe(0);
 });
-
 
 test('R32-EU 灵符顾问折叠零派生，展开后仅响应收集与祭炼快照', () => {
   const clock = testClock();

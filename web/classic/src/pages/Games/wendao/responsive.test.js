@@ -990,3 +990,63 @@ function expectPaperContrast(highlights, themedPaper = () => []) {
     }
   }
 }
+
+test('四宫道阵在窄屏保持四列和触控尺寸，明暗主题含冲突反馈对比度达标', () => {
+  const css = breakpointStyles('./journey/four_palace.css');
+  expect(css['.jn-palace']).toMatchObject({
+    'overflow-wrap': 'anywhere',
+    'min-width': '0',
+    container: 'palace / inline-size',
+  });
+  expect(css['.jn-palace button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.jn-palace button:focus-visible'].outline).toContain('solid');
+  expect(css['.jn-palace button:disabled'].opacity).toBe('1');
+  // 提交按钮反色时，单独渐变背景会使第一帧文字与背景同色。
+  expect(css['.jn-palace button'].transition ?? '').not.toMatch(
+    /\b(?:all|background(?:-color)?|color)\b/,
+  );
+  for (const part of ['grid', 'choices']) {
+    expect(css['.jn-palace-' + part]['grid-template-columns']).toBe(
+      'repeat(4, minmax(0, 1fr))',
+    );
+  }
+  expect(css[".jn-palace-grid button[aria-invalid='true']"].color).toBe(
+    'var(--palace-red)',
+  );
+  expectPuzzleContrast(css, 'palace');
+});
+
+function expectPuzzleContrast(css, name) {
+  const prefix = '--' + name + '-';
+  const palettes = Object.values(css).filter((style) => style[prefix + 'paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    const luminance = (name) => {
+      const hex = palette[prefix + name];
+      expect(hex).toMatch(/^#[\da-f]{6}$/i);
+      const [r, g, b] = hex
+        .slice(1)
+        .match(/../g)
+        .map((pair) => {
+          const c = parseInt(pair, 16) / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const background of ['paper', 'wash']) {
+      for (const color of ['ink', 'jade', 'red', 'muted']) {
+        const a = luminance(color);
+        const b = luminance(background);
+        expect(
+          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+          color,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+}

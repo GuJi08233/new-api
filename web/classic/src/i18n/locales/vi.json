@@ -23553,6 +23553,27 @@
     "games.wendao.sectStewardAdvisor.ripens": "Ô linh điền đến kỳ thu hoạch · {{n}} · {{time}}",
     "games.wendao.sectStewardAdvisor.note": "Ưu tiên việc sắp làm mới. Nếu cùng hạn, hãy nhận thưởng trước. Không có thao tác tự động.",
     "games.wendao.sectStewardAdvisor.empty": "Hiện không có việc nào có thể làm ngay.",
-    "games.wendao.sectStewardAdvisor.missing": "Thiếu thông tin về tông môn hoặc thời gian. Hãy làm mới báo cáo."
+    "games.wendao.sectStewardAdvisor.missing": "Thiếu thông tin về tông môn hoặc thời gian. Hãy làm mới báo cáo.",
+    "games.wendao.fourPalace.title": "Đạo trận tứ cung",
+    "games.wendao.fourPalace.daily": "Mỗi ngày một trận · Nhận 10 điểm tu vi",
+    "games.wendao.fourPalace.rules": "Điền các số từ 1 đến 4 đúng một lần trong mỗi hàng, cột và cung 2×2. Các số in đậm đã cố định.",
+    "games.wendao.fourPalace.keys": "Chọn ô rồi chạm vào số. Dùng phím mũi tên để di chuyển, phím 1–4 để điền và Backspace để xóa.",
+    "games.wendao.fourPalace.cell": "Hàng {{row}}, cột {{col}}, {{value}}",
+    "games.wendao.fourPalace.empty": "ô trống",
+    "games.wendao.fourPalace.fixed": "{{cell}}, cố định",
+    "games.wendao.fourPalace.clear": "Xóa ô này",
+    "games.wendao.fourPalace.count": "Đã điền {{n}} / 16 ô",
+    "games.wendao.fourPalace.rows": "Trùng ở hàng {{n}}",
+    "games.wendao.fourPalace.columns": "Trùng ở cột {{n}}",
+    "games.wendao.fourPalace.boxes": "Trùng ở cung {{n}}",
+    "games.wendao.fourPalace.again": "Trận chưa thành. Hãy sửa các số trùng rồi thử lại.",
+    "games.wendao.fourPalace.submit": "Nộp đạo trận",
+    "games.wendao.fourPalace.won": "Đã giải trận ngày {{day}} UTC! Tu vi +{{exp}}",
+    "games.wendao.fourPalace.history": "Đạo trận hôm qua · Tu vi +{{exp}}",
+    "games.wendao.fourPalace.total": "Số trận đã giải · {{n}}",
+    "games.wendao.fourPalace.loading": "Đang kiểm tra đạo trận…",
+    "games.wendao.fourPalace.full": "Cần chỗ cho 10 điểm tu vi. Hãy đột phá rồi tải lại.",
+    "games.wendao.fourPalace.refresh": "Tải lại đạo trận",
+    "games.wendao.fourPalace.retry": "Chưa xác nhận được đạo trận. Hãy tải lại rồi thử lại."
   }
 }

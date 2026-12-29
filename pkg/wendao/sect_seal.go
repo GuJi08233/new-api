@@ -14,7 +14,7 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// 八卦轮转、晨钟和剑意辨势共用道印、实收和两日收据链。字段顺序也是已有签名的一部分。
+// 八卦轮转、晨钟、剑意辨势和四宫道阵共用道印、实收和两日收据链。字段顺序也是已有签名的一部分。
 const (
 	sectSealTopStone = 36
 	sectSealTopRep   = 12
@@ -55,7 +55,7 @@ func (r *Receipt) sectSealDigest() (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-type sectSealLedger[A any, B [3]int | [5]int] struct {
+type sectSealLedger[A any, B [3]int | [5]int | FourPalaceGrid] struct {
 	save         *Save
 	name         string
 	state        *sectSealState
@@ -151,11 +151,14 @@ func (ledger sectSealLedger[A, B]) validReceipts(raw gjson.Result, list []Receip
 	if len(items) != len(list) {
 		return false
 	}
-	// 八卦轮转旧档按解码后的修为数值验签。晨钟和剑意辨势另要求原文为整数，避免小数舍入后与实收相同。
+	// 八卦轮转旧档按解码后的修为数值验签。后续玩法另要求原文为整数，避免小数舍入后与实收相同。
 	strictExp := ledger.name != "array_align"
 	choices := "moves"
-	if ledger.name == "sword_stance" {
+	switch ledger.name {
+	case "sword_stance":
 		choices = "picks"
+	case "four_palace":
+		choices = "grid"
 	}
 	for i, item := range items {
 		r := &list[i]
@@ -175,9 +178,12 @@ func (ledger sectSealLedger[A, B]) validReceipts(raw gjson.Result, list []Receip
 		if !initial.IsArray() || len(phases) != len(report.Initial) {
 			return false
 		}
-		for _, phase := range phases {
-			if phase.Type != gjson.Number || phase.Raw == "-0" {
-				return false
+		// FourPalaceGrid 在解码时已逐行逐格校验。
+		if ledger.name != "four_palace" {
+			for _, phase := range phases {
+				if phase.Type != gjson.Number || phase.Raw == "-0" {
+					return false
+				}
 			}
 		}
 		if ledger.state == nil || !item.Get("at").Exists() || !validRelicFields(item, "id", "sum", "at", ledger.name) ||

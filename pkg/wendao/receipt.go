@@ -80,6 +80,7 @@ type Receipt struct {
 	TowerSeal       *TowerSealReport       `json:"tower_seal,omitempty"`
 	ArrayAlign      *ArrayAlignReport      `json:"array_align,omitempty"`
 	BellChime       *BellChimeReport       `json:"bell_chime,omitempty"`
+	FourPalace      *FourPalaceReport      `json:"four_palace,omitempty"`
 	SwordStance     *SwordStanceReport     `json:"sword_stance,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
@@ -173,6 +174,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.ArrayAlignArchive = append(s.ArrayAlignArchive, *r)
 	case r.BellChime != nil:
 		s.BellChimeArchive = append(s.BellChimeArchive, *r)
+	case r.FourPalace != nil:
+		s.FourPalaceArchive = append(s.FourPalaceArchive, *r)
 	case r.SwordStance != nil:
 		s.SwordStanceArchive = append(s.SwordStanceArchive, *r)
 	case r.TalismanSeal != nil:
@@ -198,6 +201,7 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive,
 		&s.SpiritGraftArchive, &s.HeartLampArchive, &s.BeastLureArchive, &s.TribulationWardArchive,
 		&s.TowerSealArchive, &s.ArrayAlignArchive, &s.BellChimeArchive, &s.SwordStanceArchive,
+		&s.FourPalaceArchive,
 	}
 }
 

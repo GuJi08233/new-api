@@ -23061,6 +23061,27 @@
     "games.wendao.sectStewardAdvisor.ripens": "靈田成熟 {{n}} 塊 · {{time}}",
     "games.wendao.sectStewardAdvisor.note": "先辦即將更新的事項。同一時間更新時，優先領取獎勵。僅供參考，不會自動執行。",
     "games.wendao.sectStewardAdvisor.empty": "目前沒有可立即處理的事項。",
-    "games.wendao.sectStewardAdvisor.missing": "宗門或時間資訊不完整，請重新整理簡報。"
+    "games.wendao.sectStewardAdvisor.missing": "宗門或時間資訊不完整，請重新整理簡報。",
+    "games.wendao.fourPalace.title": "四宮道陣",
+    "games.wendao.fourPalace.daily": "每日一陣 · 解陣得 10 點修為",
+    "games.wendao.fourPalace.rules": "每一橫列、每一直行、每個 2×2 宮都要填入 1 至 4，各一次。粗體符印已固定。",
+    "games.wendao.fourPalace.keys": "點選空格後填數字。鍵盤可用方向鍵移動，按 1 至 4 填數字，按退格鍵清除。",
+    "games.wendao.fourPalace.cell": "第 {{row}} 橫列第 {{col}} 直行，{{value}}",
+    "games.wendao.fourPalace.empty": "空格",
+    "games.wendao.fourPalace.fixed": "{{cell}}，固定符印",
+    "games.wendao.fourPalace.clear": "清除此格",
+    "games.wendao.fourPalace.count": "已填 {{n}} / 16 格",
+    "games.wendao.fourPalace.rows": "重複的橫列 {{n}}",
+    "games.wendao.fourPalace.columns": "重複的直行 {{n}}",
+    "games.wendao.fourPalace.boxes": "重複的宮 {{n}}",
+    "games.wendao.fourPalace.again": "道陣未合，改正重複的符印後可再試。",
+    "games.wendao.fourPalace.submit": "提交道陣",
+    "games.wendao.fourPalace.won": "{{day}}（UTC）解陣成功，修為 +{{exp}}",
+    "games.wendao.fourPalace.history": "昨日解陣，修為 +{{exp}}",
+    "games.wendao.fourPalace.total": "累計解陣 {{n}} 次",
+    "games.wendao.fourPalace.loading": "正在查驗道陣…",
+    "games.wendao.fourPalace.full": "修為餘量不足 10 點，請突破後重新整理。",
+    "games.wendao.fourPalace.refresh": "重新整理道陣",
+    "games.wendao.fourPalace.retry": "未能確認道陣，請重新整理後再試。"
   }
 }

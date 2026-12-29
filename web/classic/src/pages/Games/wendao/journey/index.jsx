@@ -70,6 +70,7 @@ import Collection from './Collection';
 import CreateHero from './CreateHero';
 import Gear from './Gear';
 import MapPanel from './MapPanel';
+import FourPalaceCard from './FourPalaceCard';
 import RealmCompassCard from './RealmCompassCard';
 import RelicDigCard, { validRelicView } from './RelicDigCard';
 import StepsPanel from './StepsPanel';
@@ -1256,6 +1257,14 @@ const JourneyPage = () => {
                 expired={relicExpired}
                 busy={!isActive || busy || combatLock}
                 onRefresh={isActive ? syncTravelHero : undefined}
+              />
+            )}
+            {isActive && !hasImmersive && (
+              <FourPalaceCard
+                get={dailyPuzzleApi.get}
+                post={dailyPuzzleApi.post}
+                busy={busy || combatLock}
+                onRefresh={syncTravelHero}
               />
             )}
             {!hasImmersive && (

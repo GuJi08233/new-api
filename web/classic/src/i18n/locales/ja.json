@@ -23025,6 +23025,27 @@
     "games.wendao.sectStewardAdvisor.ripens": "収穫できる霊田は{{n}}区画 · {{time}}",
     "games.wendao.sectStewardAdvisor.note": "更新が近い順に並べ、同時なら報酬の受け取りを優先します。自動では実行しません。",
     "games.wendao.sectStewardAdvisor.empty": "今すぐ対応できる用事はありません。",
-    "games.wendao.sectStewardAdvisor.missing": "宗門または時刻の情報が不足しています。報告を更新してください。"
+    "games.wendao.sectStewardAdvisor.missing": "宗門または時刻の情報が不足しています。報告を更新してください。",
+    "games.wendao.fourPalace.title": "四宮の陣",
+    "games.wendao.fourPalace.daily": "一日一問 · 解くと修為を10獲得",
+    "games.wendao.fourPalace.rules": "各行、各列、各2×2の区画に1から4を一度ずつ入れます。太字の数字は固定です。",
+    "games.wendao.fourPalace.keys": "マスを選んで数字を押します。矢印キーで移動し、1〜4で入力、バックスペースで消去できます。",
+    "games.wendao.fourPalace.cell": "{{row}}行{{col}}列のマス、{{value}}",
+    "games.wendao.fourPalace.empty": "空きマス",
+    "games.wendao.fourPalace.fixed": "{{cell}}、固定の印",
+    "games.wendao.fourPalace.clear": "選んだマスを消す",
+    "games.wendao.fourPalace.count": "全16マス中{{n}}マス入力済み",
+    "games.wendao.fourPalace.rows": "重複のある行 {{n}}",
+    "games.wendao.fourPalace.columns": "重複のある列 {{n}}",
+    "games.wendao.fourPalace.boxes": "重複のある区画 {{n}}",
+    "games.wendao.fourPalace.again": "陣は未完成です。重複を直して再挑戦しましょう。",
+    "games.wendao.fourPalace.submit": "陣を提出する",
+    "games.wendao.fourPalace.won": "{{day}}（UTC）の陣を解きました！修為 +{{exp}}",
+    "games.wendao.fourPalace.history": "昨日の陣の報酬 · 修為 +{{exp}}",
+    "games.wendao.fourPalace.total": "これまでに解いた陣 {{n}}回",
+    "games.wendao.fourPalace.loading": "陣を確認中…",
+    "games.wendao.fourPalace.full": "修為の空きが10未満です。突破してから更新してください。",
+    "games.wendao.fourPalace.refresh": "陣を更新する",
+    "games.wendao.fourPalace.retry": "陣を確認できません。更新して再挑戦してください。"
   }
 }

@@ -23085,6 +23085,27 @@
     "games.wendao.sectStewardAdvisor.ripens": "Созревание участков · {{n}} · {{time}}",
     "games.wendao.sectStewardAdvisor.note": "Сначала займитесь делами с ближайшим сроком. При равных сроках сперва заберите награды. Действия не выполняются автоматически.",
     "games.wendao.sectStewardAdvisor.empty": "Сейчас нет доступных дел.",
-    "games.wendao.sectStewardAdvisor.missing": "Не хватает данных о секте или времени. Обновите сводку."
+    "games.wendao.sectStewardAdvisor.missing": "Не хватает данных о секте или времени. Обновите сводку.",
+    "games.wendao.fourPalace.title": "Четыре дворца",
+    "games.wendao.fourPalace.daily": "Задача дня · 10 очков совершенствования",
+    "games.wendao.fourPalace.rules": "В каждой строке, каждом столбце и блоке 2×2 должны быть все числа от 1 до 4 без повторов. Числа, выделенные жирным, менять нельзя.",
+    "games.wendao.fourPalace.keys": "Выберите клетку и число. Стрелки перемещают курсор, клавиши 1–4 вводят число, Backspace очищает клетку.",
+    "games.wendao.fourPalace.cell": "Строка {{row}}, столбец {{col}}, {{value}}",
+    "games.wendao.fourPalace.empty": "пусто",
+    "games.wendao.fourPalace.fixed": "{{cell}}, заданное число",
+    "games.wendao.fourPalace.clear": "Очистить клетку",
+    "games.wendao.fourPalace.count": "Заполнено {{n}} из 16 клеток",
+    "games.wendao.fourPalace.rows": "Повторы в строках {{n}}",
+    "games.wendao.fourPalace.columns": "Повторы в столбцах {{n}}",
+    "games.wendao.fourPalace.boxes": "Повторы в блоках {{n}}",
+    "games.wendao.fourPalace.again": "Печать не сложилась. Уберите повторы и попробуйте снова.",
+    "games.wendao.fourPalace.submit": "Проверить печать",
+    "games.wendao.fourPalace.won": "Задача за {{day}} UTC решена! Совершенствование +{{exp}}",
+    "games.wendao.fourPalace.history": "Вчерашняя печать · Совершенствование +{{exp}}",
+    "games.wendao.fourPalace.total": "Собрано печатей · {{n}}",
+    "games.wendao.fourPalace.loading": "Проверяем печать…",
+    "games.wendao.fourPalace.full": "Нет места для 10 очков совершенствования. Совершите прорыв и обновите задачу.",
+    "games.wendao.fourPalace.refresh": "Обновить задачу",
+    "games.wendao.fourPalace.retry": "Не удалось проверить печать. Обновите задачу и попробуйте снова."
   }
 }

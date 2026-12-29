@@ -24,7 +24,7 @@ import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
 
 const dayMs = 86400000;
 
-// 四象、九宫、八卦、晨钟与剑意辨势共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
+// 四象、九宫、八卦、晨钟、剑意辨势与四宫道阵共用请求锁、账号隔离、次日读回及跨标签页同步。只在展开时挂载。
 export function useDailySeal(
   { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch },
   puzzle,
@@ -75,7 +75,7 @@ export function useDailySeal(
     // storage 通知可能晚于点击或回包，读写及刷新主角前均核对账号和 UTC 日。
     const active = (response) => {
       if (signal.aborted) return false;
-      if (response?.auth || readGameStorage('user').value?.id !== userId) {
+      if (readGameStorage('user').value?.id !== userId) {
         expire();
         return false;
       }
@@ -84,6 +84,11 @@ export function useDailySeal(
         abort.abort();
         setView((prev) => (prev?.done ? prev : (prev?.history ?? null)));
         setEpoch(Math.floor(now / dayMs));
+        return false;
+      }
+      // 休眠时旧请求的 401 可能先于换日定时器到达，只让当日请求判定登录失效。
+      if (response?.auth) {
+        expire();
         return false;
       }
       return true;
@@ -178,8 +183,19 @@ export function useDailySeal(
     };
     const refresh = () => void run();
     const onStorage = (event) => {
-      if (event.key === channel) refresh();
-      if (event.key === 'user' || event.key === null) active();
+      if (signal.aborted) return;
+      if (event.storageArea && event.storageArea !== globalThis.localStorage)
+        return;
+      if (event.key === channel) return refresh();
+      if (event.key === null) return expire();
+      if (event.key !== 'user') return;
+      // 跨标签页 A→B→A 时，通知送达前存储可能已恢复为 A。中途切号也要作废旧请求。
+      try {
+        if (JSON.parse(event.newValue)?.id !== userId) return expire();
+      } catch {
+        return expire();
+      }
+      active();
     };
     let timer;
     const rollover = () => {

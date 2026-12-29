@@ -1294,6 +1294,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/array_align.js',
     'sect/array_align.test.jsx',
     'wendao/doufa/SwordStanceCard.jsx',
+    'wendao/journey/FourPalaceCard.jsx',
+    'wendao/journey/four_palace.js',
+    'wendao/journey/four_palace.test.jsx',
     'wendao/doufa/sword_stance.js',
     'wendao/doufa/sword_stance.test.jsx',
     'sect/BellChimeCard.jsx',
@@ -1395,6 +1398,7 @@ test.each([
   ['sect', 'ArrayAlignCard', 'array_align', '.sc-array-align'],
   ['sect', 'BellChimeCard', 'bell_chime', '.sc-bell-chime'],
   ['wendao/doufa', 'SwordStanceCard', 'sword_stance', '.df-sword'],
+  ['wendao/journey', 'FourPalaceCard', 'four_palace', '.jn-palace'],
 ])(
   '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
   (dir, component, name, selector) => {
@@ -1412,9 +1416,10 @@ test.each([
       'array_align',
       'bell_chime',
       'sword_stance',
+      'four_palace',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (['array_align', 'bell_chime', 'sword_stance'].includes(name))
+    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace'].includes(name))
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -1583,6 +1588,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/array_align.js',
     'sect/array_align.test.jsx',
     'wendao/doufa/SwordStanceCard.jsx',
+    'wendao/journey/FourPalaceCard.jsx',
+    'wendao/journey/four_palace.js',
+    'wendao/journey/four_palace.test.jsx',
     'wendao/doufa/sword_stance.js',
     'wendao/doufa/sword_stance.test.jsx',
     'sect/BellChimeCard.jsx',
@@ -1800,6 +1808,7 @@ test.each([
   ],
   ['wendao/doufa/spar_bounty', '.df-spar'],
   ['wendao/doufa/sword_stance', '.df-sword', ['.df-sword button']],
+  ['wendao/journey/four_palace', '.jn-palace', ['.jn-palace button']],
   ['wendao/doufa/build_guide', '.wd-build-guide'],
   ['wendao/doufa/beast_synergy', '.df-synergy'],
   ['wendao/cave/alchemy_codex', '.ac-panel'],
