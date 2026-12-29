@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"testing"
 
@@ -175,4 +176,87 @@ func TestSectArenaSeasonRanksAndClaimIdempotency(t *testing.T) {
 	claimed4 := player.ok(http.MethodPost, path+"/season/claim", map[string]any{"goal": 4, "request_id": "season-g4"})
 	assert.Equal(t, float64(1), claimed4["sect"].(map[string]any)["rare"].(map[string]any)[wendao.RareFruit])
 	assert.Equal(t, 0.0, player.balance(), "arena season milestones never pay game coins")
+}
+
+func TestSectArenaRecordRollback(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	const path = "/api/game/wendao/sect/arena"
+	for _, tc := range []struct {
+		name              string
+		staleAfterPreview bool
+		before, after     int
+	}{
+		{"clock behind save", false, 0, 1},
+		{"save advances after preview", true, 0, 1},
+		{"saturated battle count", true, math.MaxInt, math.MaxInt},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env := newGameTestEnv(t, sectSettings())
+			defender, attacker := env.player(0, gameTestIpA), env.player(0, gameTestIpB)
+			foundTestSect(t, defender)
+			foundTestSect(t, attacker)
+			guard := saveOf(t, defender).Sect.Disciples[0].Id
+			defender.ok(http.MethodPost, path+"/defense", map[string]any{"team": []int{guard}})
+			first := saveOf(t, attacker).Sect.Disciples[0].Id
+			round := attacker.ok(http.MethodPost, path+"/start", map[string]any{"opponent": defender.user.Id, "team": []int{first}})
+			request := puzzleAction(round, map[string]any{"action": "abandon"})
+			if tc.before != 0 {
+				editSect(t, attacker, func(s *wendao.Sect) { s.Arena.Battles = tc.before })
+			}
+			original := wendaoSaveRow(t, attacker)
+			editSect(t, attacker, func(s *wendao.Sect) { s.Last += 3600 })
+			before := wendaoSaveRow(t, attacker)
+			defense, err := model.GetSectArena(defender.user.Id)
+			require.NoError(t, err)
+			attack, err := model.GetSectArena(attacker.user.Id)
+			require.NoError(t, err)
+
+			const callback = "arena-old-preview"
+			if tc.staleAfterPreview {
+				// 模拟预览读取旧版本，事务加锁后才看到领先于结算时钟的存档。
+				require.NoError(t, env.db.Callback().Query().After("gorm:query").Register(callback, func(tx *gorm.DB) {
+					_, locked := tx.Statement.ConnPool.(gorm.TxCommitter)
+					if row, ok := tx.Statement.Dest.(*model.GameSave); ok && !locked {
+						row.Data = original.Data
+					}
+				}))
+			}
+			response := attacker.send(http.MethodPost, path+"/action", request)
+			if tc.staleAfterPreview {
+				require.NoError(t, env.db.Callback().Query().Remove(callback))
+			}
+			assert.Equal(t, http.StatusServiceUnavailable, response.Code)
+			playing, err := model.GetPlayingGameSession(attacker.user.Id, sectArenaGame)
+			require.NoError(t, err)
+			require.NotNil(t, playing)
+			assert.EqualValues(t, round["version"], playing.Version)
+			assert.Equal(t, before, wendaoSaveRow(t, attacker))
+			battles, err := model.ListSectArenaBattles(attacker.user.Id, 10)
+			require.NoError(t, err)
+			assert.Empty(t, battles)
+			for _, expected := range []*model.SectArena{defense, attack} {
+				got, err := model.GetSectArena(expected.UserId)
+				require.NoError(t, err)
+				assert.Equal(t, expected, got)
+			}
+
+			// 时钟恢复后，零胜认输虽然没有资源，也应正常记战绩、退丹并结算双方评分。
+			editSect(t, attacker, func(s *wendao.Sect) { s.Last -= 3600 })
+			done := attacker.ok(http.MethodPost, path+"/action", request)
+			assert.Equal(t, model.GameSessionStatusFinished, done["status"])
+			detail := done["result"].(map[string]any)["detail"].(map[string]any)
+			assert.Zero(t, detail["stone"])
+			assert.Zero(t, detail["rep"])
+			s := saveOf(t, attacker).Sect
+			assert.Equal(t, tc.after, s.Arena.Battles)
+			assert.Equal(t, 1, s.Arena.SeasonBattles)
+			assert.Equal(t, 1, s.Arena.DayRuns)
+			assert.Equal(t, 2, s.Pills[wendao.PillHeal])
+			battles, err = model.ListSectArenaBattles(attacker.user.Id, 10)
+			require.NoError(t, err)
+			require.Len(t, battles, 1)
+			assert.Equal(t, -16, battles[0].AttackerDelta)
+			assert.Equal(t, 16, battles[0].DefenderDelta)
+		})
+	}
 }

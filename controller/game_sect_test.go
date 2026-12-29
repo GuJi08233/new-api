@@ -3,6 +3,7 @@ package controller
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -622,13 +623,23 @@ func TestSectManualActionsAndIdempotency(t *testing.T) {
 	assert.Equal(t, 0.0, player.balance(), "custom manuals never pay or consume game coins")
 }
 
+// 固定操作时钟，让本次动作与初始存档处于同一秒，排除自然产出。
+func freezeSectClock(t *testing.T) int64 {
+	t.Helper()
+	previous := wendaoNow
+	at := previous()
+	wendaoNow = func() time.Time { return at }
+	t.Cleanup(func() { wendaoNow = previous })
+	return at.Unix()
+}
+
 func TestSectManualUpgradeExpectedLevel(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	env := newGameTestEnv(t, sectSettings())
 	player := env.player(0, gameTestIpA)
 	const path = "/api/game/wendao/sect/action"
 	editSect(t, player, func(s *wendao.Sect) {
-		s.Last = common.GetTimestamp() + 60 // 排除测试期间的自然产出
+		s.Last = freezeSectClock(t)
 		s.Buildings[wendao.BuildingHall] = wendao.ManualMinHall
 		s.Manuals = []*wendao.SectManual{{Id: 7, Name: "青莲剑诀", School: wendao.ManualSchoolSword, Level: 2}}
 		// 足够连升两重，确保第二次被拒只因页面上的重数过期。
@@ -667,4 +678,28 @@ func TestSectManualUpgradeExpectedLevel(t *testing.T) {
 	assert.Equal(t, 3, s.Manuals[0].Level)
 	assert.Equal(t, wendao.Cost{Stone: 7600, Ore: 3200, Rep: 760}, s.Res)
 	assert.Equal(t, 2, s.Rare[wendao.RareFruit])
+}
+
+// 跨日切换货架、闭关结算和收据都发生在商店检查余额之前，失败必须丢弃整个副本。
+func TestSectTreasureShopInsufficientStoneRollsBackHeroTick(t *testing.T) {
+	player, before := newTreasurePlayer(t)
+	editWendao(t, player, func(save *wendao.Save) { save.Sect.Res.Stone = 0 })
+	row := wendaoSaveRow(t, player)
+	at := before.Add(time.Hour)
+	wendaoNow = func() time.Time { return at }
+	const path = treasureHeroPath + "/action"
+	req := map[string]any{"action": "treasure_buy", "index": 0, "expected_day": model.GameCenterDay(at),
+		"expected_version": 1, "request_id": "buy"}
+	for _, kind := range []string{"treasure_refresh", "treasure_buy"} {
+		req["action"] = kind
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgGameSectResources), player.fails(http.MethodPost, path, req))
+		assert.Equal(t, row, wendaoSaveRow(t, player))
+	}
+	editWendao(t, player, func(save *wendao.Save) { save.Sect.Res.Stone = 2000 })
+	player.ok(http.MethodPost, path, req)
+	save := saveOf(t, player)
+	assert.Equal(t, at.Unix(), save.Hero.Last)
+	require.NotNil(t, save.Hero.TreasureShop)
+	assert.True(t, save.Hero.TreasureShop.Offers[0].Bought)
+	assert.Equal(t, 2000-save.Hero.TreasureShop.Offers[0].PriceStone, save.Sect.Res.Stone)
 }

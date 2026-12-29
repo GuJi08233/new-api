@@ -2,10 +2,15 @@ package controller
 
 import (
 	"errors"
+	"math"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/wendao"
@@ -743,4 +748,103 @@ func TestVaultUsesISOWeekAfterSaveLock(t *testing.T) {
 	assert.Equal(t, 2, save.Sect.Pills[wendao.PillQi])
 	require.NotNil(t, save.Receipt("new-week"))
 	assert.Equal(t, before.Unix()+1, save.Receipt("new-week").At)
+}
+
+func TestSectAllianceClaimRequiresFullCredit(t *testing.T) {
+	const path = "/api/game/wendao/sect/alliance"
+	for _, tc := range []struct {
+		name           string
+		stock, pending [3]int
+		message        string
+	}{
+		{"full", [3]int{math.MaxInt, math.MaxInt, math.MaxInt}, [3]int{7, 2, 1}, i18n.MsgGameShopItemLimit},
+		{"partial stone", [3]int{math.MaxInt - 2, 0, 0}, [3]int{7, 2, 1}, i18n.MsgGameShopItemLimit},
+		{"partial pills", [3]int{0, 0, math.MaxInt - 1}, [3]int{7, 2, 2}, i18n.MsgGameShopItemLimit},
+		{"negative pending", [3]int{}, [3]int{7, -1, 1}, i18n.MsgGameWendaoStaleState},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			env, player, _ := newSectAlliancePair(t)
+			player.ok(http.MethodPost, path+"/create", map[string]any{"name": "青云盟"})
+			editSect(t, player, func(s *wendao.Sect) {
+				s.Res.Stone, s.Res.Rep, s.Pills[wendao.PillBreak] = tc.stock[0], tc.stock[1], tc.stock[2]
+			})
+			require.NoError(t, env.db.Model(&model.SectAllianceMember{}).Where("user_id = ?", player.user.Id).
+				Updates(map[string]any{"pending_stone": tc.pending[0], "pending_rep": tc.pending[1], "pending_pills": tc.pending[2]}).Error)
+			var beforeMember model.SectAllianceMember
+			require.NoError(t, env.db.First(&beforeMember, player.user.Id).Error)
+			before := wendaoSaveRow(t, player)
+			req := map[string]any{"request_id": "claim-once"}
+			msg := player.fails(http.MethodPost, path+"/claim", req)
+			assert.Equal(t, i18n.Translate(i18n.LangEn, tc.message), msg)
+			assert.Equal(t, before, wendaoSaveRow(t, player))
+			var afterMember model.SectAllianceMember
+			require.NoError(t, env.db.First(&afterMember, player.user.Id).Error)
+			assert.Equal(t, beforeMember, afterMember)
+
+			// 腾出容量或修复异常余额后，同一请求号仍能整笔入账一次。
+			editSect(t, player, func(s *wendao.Sect) {
+				s.Last = freezeSectClock(t)
+				s.Res.Stone, s.Res.Rep, s.Pills[wendao.PillBreak] = 0, 0, 0
+			})
+			require.NoError(t, env.db.Model(&beforeMember).Update("pending_rep", 2).Error)
+			claimed := player.ok(http.MethodPost, path+"/claim", req)
+			assert.Len(t, claimed["events"], 3)
+			s := saveOf(t, player).Sect
+			assert.Equal(t, [3]int{7, 2, tc.pending[2]}, [3]int{s.Res.Stone, s.Res.Rep, s.Pills[wendao.PillBreak]})
+			_, member, err := model.GetSectAllianceOf(player.user.Id)
+			require.NoError(t, err)
+			assert.Zero(t, [3]int{member.PendingStone, member.PendingRep, member.PendingPills})
+			after := wendaoSaveRow(t, player)
+			assert.Equal(t, true, player.ok(http.MethodPost, path+"/claim", req)["replayed"])
+			assert.Equal(t, after, wendaoSaveRow(t, player))
+		})
+	}
+}
+
+func TestSectAllianceClaimChunkedReceipt(t *testing.T) {
+	const path = "/api/game/wendao/sect/alliance"
+	env, player, _ := newSectAlliancePair(t)
+	player.ok(http.MethodPost, path+"/create", map[string]any{"name": "青云盟"})
+	freezeSectClock(t)
+	chunked := func(body string) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, path+"/claim", strings.NewReader(body))
+		req.ContentLength = -1
+		req.TransferEncoding = []string{"chunked"}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("New-Api-User", strconv.Itoa(player.user.Id))
+		req.Header.Set("X-Forwarded-For", player.ip)
+		for _, cookie := range player.cookies {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		env.router.ServeHTTP(rec, req)
+		var response map[string]any
+		require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &response))
+		return response
+	}
+
+	member := &model.SectAllianceMember{UserId: player.user.Id}
+	require.NoError(t, env.db.Model(member).Update("pending_rep", 2).Error)
+	const body = `{"request_id":"claim-once"}`
+	before := saveOf(t, player).Sect.Res.Rep
+	require.Equal(t, true, chunked(body)["success"])
+	assert.Equal(t, before+2, saveOf(t, player).Sect.Res.Rep)
+	after := wendaoSaveRow(t, player)
+
+	// 第一次响应丢失后又有一笔奖励。重发原请求或提交损坏的请求都不能领走新余额。
+	require.NoError(t, env.db.Model(member).Update("pending_rep", 3).Error)
+	retry := player.ok(http.MethodPost, path+"/claim", map[string]any{"request_id": "claim-once"})
+	assert.Equal(t, true, retry["replayed"])
+	assert.Empty(t, retry["events"])
+	for _, invalid := range []string{`{"request_id":`, `{}{}`} {
+		response := chunked(invalid)
+		assert.Equal(t, false, response["success"])
+		assert.Equal(t, i18n.Translate(i18n.LangEn, i18n.MsgInvalidParams), response["message"])
+	}
+	assert.Equal(t, after, wendaoSaveRow(t, player))
+	require.NoError(t, env.db.First(member).Error)
+	assert.Equal(t, 3, member.PendingRep)
+	require.Equal(t, true, chunked("")["success"], "legacy empty body")
+	assert.Equal(t, before+5, saveOf(t, player).Sect.Res.Rep)
 }

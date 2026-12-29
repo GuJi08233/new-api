@@ -186,7 +186,7 @@ func TestSectCraftSurvivesSessionQueryFailure(t *testing.T) {
 	editSect(t, player, func(s *wendao.Sect) {
 		s.Buildings[wendao.BuildingAlchemy] = 1
 		s.Pills[wendao.PillHeal] = 0
-		s.Last = common.GetTimestamp() + 60 // 排除自然产出
+		s.Last = freezeSectClock(t)
 	})
 	before := wendaoSaveRow(t, player)
 	const callback = "sect-session-preview-failure"

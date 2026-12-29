@@ -49,7 +49,10 @@ func TestGardenVisitThroughTheApi(t *testing.T) {
 	assert.Equal(t, "water", log[0].(map[string]any)["kind"])
 
 	editSect(t, owner, func(s *wendao.Sect) {
-		s.Garden.Plots[0].Ripe = common.GetTimestamp() - wendao.PickGrace - 1
+		p := s.Garden.Plots[0]
+		growth := p.Ripe - p.Planted
+		p.Ripe = common.GetTimestamp() - wendao.PickGrace - 1
+		p.Planted = p.Ripe - growth
 	})
 	herb := sectView(t, visitor, map[string]any{"action": "sync"})["res"].(map[string]any)["herb"].(float64)
 	picked := visitor.ok(http.MethodPost, "/api/game/wendao/sect/garden/visit", map[string]any{"user_id": owner.user.Id, "index": 0, "kind": "pick"})
@@ -73,12 +76,17 @@ func TestGardenPickAcrossMidnightOnSaveLock(t *testing.T) {
 	visitor := env.player(0, gameTestIpB)
 	before := time.Date(2024, 1, 3, 23, 59, 59, 0, time.Local)
 	midnight := before.Add(time.Second).Unix()
+	crop, ok := wendao.CropOf("qingcao")
+	require.True(t, ok)
 	editSect(t, owner, func(s *wendao.Sect) {
+		s.Created, s.Last = before.Add(-2*time.Hour).Unix(), before.Unix()
 		s.Daily.Day = "2024-01-03" // 田主上次上线时有甘霖加成。
-		s.Garden.Plots[0] = &wendao.Plot{Crop: "qingcao", Ripe: midnight - wendao.PickGrace}
-		s.Garden.Plots[1] = &wendao.Plot{Crop: "qingcao", Ripe: before.Unix() - wendao.PickGrace}
+		for i, ripe := range []int64{midnight - wendao.PickGrace, before.Unix() - wendao.PickGrace} {
+			s.Garden.Plots[i] = &wendao.Plot{Crop: crop.Key, Planted: ripe - crop.Seconds, Ripe: ripe}
+		}
 	})
 	editSect(t, visitor, func(s *wendao.Sect) {
+		s.Created, s.Last = before.Unix(), before.Unix()
 		s.Res.Herb = 0
 		s.Garden.Pick = wendao.LootDay{Day: "2024-01-03", Runs: wendao.GardenPickDaily}
 	})

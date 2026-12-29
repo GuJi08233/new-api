@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -941,17 +942,26 @@ func actSectDuel(c *gin.Context, game string) {
 		return
 	}
 
-	// 斗法结束(输了一场、全胜或认输)：奖励先按结算前读到的存档算好写进明细，事务里再按锁住的存档记一遍：同一玩家同一种斗法
-	// 同时只有一场，两次结果相同。
+	// 斗法结束时先预览奖励生成明细，事务里再按锁住的存档记一遍。
 	arena := game == sectArenaGame
-	record := func(s *wendao.Sect, day string, now int64) wendao.Cost {
-		if arena {
-			return s.RecordArena(tournament, day, now)
+	at := wendaoNow()
+	now, day := at.Unix(), model.GameCenterDay(at)
+	record := func(s *wendao.Sect) (wendao.Cost, error) {
+		if !arena {
+			return s.RecordTournament(tournament, day, now), nil
 		}
-		return s.RecordTournament(tournament, day, now)
+		// 零胜、满仓或超过每日奖励次数都可合法零收益，靠场次变化判断规则层是否接受结算。
+		// 总场次已饱和时只在副本里预留一次增量，成功即恢复上限，拒绝则丢弃副本。
+		if s.Arena.Battles == math.MaxInt {
+			s.Arena.Battles--
+		}
+		battles := s.Arena.Battles
+		reward := s.RecordArena(tournament, day, now)
+		if s.Arena.Battles <= battles {
+			return wendao.Cost{}, wendao.ErrStaleState
+		}
+		return reward, nil
 	}
-	now := common.GetTimestamp()
-	day := gameCenterDay()
 	saved, err := model.GetGameSave(session.UserId, wendao.SaveKey)
 	if err != nil {
 		respondGameFinishRetry(c)
@@ -962,15 +972,25 @@ func actSectDuel(c *gin.Context, game string) {
 		respondGameFinishRetry(c)
 		return
 	}
-	gained := record(preview, day, now)
+	gained, err := record(preview)
+	if err != nil {
+		respondGameFinishRetry(c)
+		return
+	}
 	save := &model.GameSaveUpdate{Game: wendao.SaveKey}
 	if arena {
 		save.Arena = &model.SectArenaSettlement{Defender: state.Defender, Win: tournament.Champion(), Wins: tournament.Wins}
 	}
 	save.Update = func(data string) (string, error) {
 		return updateSectSave(data, func(s *wendao.Sect) error {
-			record(s, day, now)
+			actual, err := record(s)
+			if err != nil {
+				return err
+			}
 			if arena {
+				if actual != gained {
+					return wendao.ErrStaleState
+				}
 				s.RollArenaSeason(wendao.ArenaSeasonOfDay(day), save.Arena.Rating)
 			}
 			return nil
@@ -987,6 +1007,7 @@ func actSectDuel(c *gin.Context, game string) {
 	name := "问道宗门大比"
 	if arena {
 		name = "问道宗门论剑"
+		outcome.day = day
 	}
 	result := settleSkillSession(c, name, rule, session, outcome)
 	if result == nil {
