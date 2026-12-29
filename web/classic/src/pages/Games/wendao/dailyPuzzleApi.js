@@ -18,27 +18,39 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { API as gameClient } from '../../../helpers';
+import { isSealUnauthorized, sealField } from './journey/seal_view';
+
+function dailyReply(response) {
+  const data = sealField(response, 'data');
+  if (sealField(data, 'success') === true)
+    return { __proto__: null, data: sealField(data, 'data') };
+  return { __proto__: null, error: sealField(data, 'message') };
+}
 
 // 每日解谜读写都转发取消信号，换日、换号或卸载即可中止。
 export const dailyPuzzleApi = {
   async get(url, t, config) {
     // gameGet 会在调用方检查账号前处理 401，旧请求可能登出刚切换的账号。
     try {
-      const { data } = await gameClient.get(url, {
+      const response = await gameClient.get(url, {
         ...config,
         skipErrorHandler: true,
       });
-      return data.success ? { data: data.data } : { error: data.message };
+      return dailyReply(response);
     } catch (error) {
-      if (error?.response?.status === 401) return { auth: true };
-      return { network: true, error: t('加载失败，请刷新重试') };
+      if (isSealUnauthorized(error)) return { __proto__: null, auth: true };
+      return {
+        __proto__: null,
+        network: true,
+        error: t('加载失败，请刷新重试'),
+      };
     }
   },
   async post(url, body, config) {
-    const { data } = await gameClient.post(url, body, {
+    const response = await gameClient.post(url, body, {
       ...config,
       skipErrorHandler: true,
     });
-    return data.success ? { data: data.data } : { error: data.message };
+    return dailyReply(response);
   },
 };

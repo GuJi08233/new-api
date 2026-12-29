@@ -26,31 +26,20 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
-import { sealSnapshot, sealRecord } from './seal_view';
+import {
+  sealSnapshot,
+  sealRecord,
+  sealField,
+  isSealUnauthorized,
+} from './seal_view';
 import { USER_DATA_EVENT } from '../../../../helpers/data';
 import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
 
 const dayMs = 86400000;
 
-const unreadable = Symbol('unreadable');
-
-function field(source, key) {
-  if (!source || typeof source !== 'object') return undefined;
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(source, key);
-    if (!descriptor) return undefined;
-    return Object.hasOwn(descriptor, 'value') ? descriptor.value : unreadable;
-  } catch {
-    return unreadable;
-  }
-}
-
-const unauthorized = (error) =>
-  field(field(error, 'response'), 'status') === 401;
-
 function ownerId(user) {
   if (user == null) return undefined;
-  const id = field(user, 'id');
+  const id = sealField(user, 'id');
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   try {
     return Array.isArray(user) ? null : id;
@@ -61,9 +50,9 @@ function ownerId(user) {
 
 // 没有账号上下文时允许独立挂载。已提供但不可读的账号不显示入口。
 export function useSealUserId() {
-  const account = field(useContext(UserContext), '0');
-  if (account == null) return undefined;
-  return ownerId(field(account, 'user')) ?? null;
+  const account = sealField(useContext(UserContext), '0', null);
+  if (account === undefined) return undefined;
+  return ownerId(sealField(account, 'user')) ?? null;
 }
 
 // 折叠只释放网络会话。账号切换由面板的 key 一并重建读盘基准和待同步日期。
@@ -187,7 +176,7 @@ export function useDailySeal(
         return false;
       }
       // 休眠时旧请求的 401 可能先于换日定时器到达，只让当日请求判定登录失效。
-      if (field(response, 'auth') === true) {
+      if (sealField(response, 'auth') === true) {
         expire();
         return false;
       }
@@ -195,22 +184,22 @@ export function useDailySeal(
     };
 
     const readView = (response, submitting, probing) => {
-      const auth = field(response, 'auth');
+      const auth = sealField(response, 'auth', null);
       if (auth === true) {
         expire();
         return null;
       }
       if (auth !== undefined && auth !== false) return null;
-      const data = field(response, 'data');
+      const data = sealField(response, 'data');
       if (!submitting) return sealSnapshot(data);
-      const replayed = field(data, 'replayed');
+      const replayed = sealField(data, 'replayed', null);
       // 探测重放只包含当步记录，需重读后续进度。异常标记同样按未知结果校准。
       if (
         replayed !== undefined &&
         (typeof replayed !== 'boolean' || (probing && replayed))
       )
         return null;
-      return sealSnapshot(field(data, puzzle.result));
+      return sealSnapshot(sealField(data, puzzle.result));
     };
 
     const run = async (moves) => {
@@ -269,7 +258,7 @@ export function useDailySeal(
             }
           } catch (error) {
             if (!active()) return;
-            if (unauthorized(error)) return expire();
+            if (isSealUnauthorized(error)) return expire();
             // 读回服务端已签收的战报。
           }
         }
@@ -331,7 +320,7 @@ export function useDailySeal(
         }
       } catch (error) {
         if (!active()) return;
-        if (unauthorized(error)) return expire();
+        if (isSealUnauthorized(error)) return expire();
         setError('retry');
       } finally {
         if (!signal.aborted) {

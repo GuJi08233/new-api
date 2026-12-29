@@ -17,6 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+// 可选标记区分缺失与不可读。遇到访问器或失效代理时，调用方可要求重新读盘。
+export function sealField(source, key, unreadable) {
+  if (!source || typeof source !== 'object') return undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (!descriptor) return undefined;
+    return Object.hasOwn(descriptor, 'value') ? descriptor.value : unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+
+export const isSealUnauthorized = (error) =>
+  sealField(sealField(error, 'response'), 'status') === 401;
+
 // 同一次校验中的别名共用一份拷贝。只复用我们自己冻结的对象，
 // 不缓存外部引用，下一次读盘仍须重新核对网络数据。
 const frozen = new WeakSet();
