@@ -109,6 +109,7 @@ export const GAME_PAGES = {
   lookair: lazy(() => import('./lookair')),
   kuroshiro: lazy(() => import('./kuroshiro')),
   reflectlink: lazy(() => import('./reflectlink')),
+  kuroshuto: lazy(() => import('./kuroshuto')),
   dosunfuwari: lazy(() => import('./dosunfuwari')),
   hotaru: lazy(() => import('./hotaru')),
   moonsun: lazy(() => import('./moonsun')),

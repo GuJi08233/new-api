@@ -5775,6 +5775,25 @@ export const ReflectlinkIcon = createGameIcon('ReflectlinkIcon', (id) => (
   </>
 ));
 
+export const KuroshutoIcon = createGameIcon('KuroshutoIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sky'} x2='1' y2='1'>
+        <stop stopColor='#535493' />
+        <stop offset='1' stopColor='#131b38' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}sky)`} />
+    <rect x='4' y='12' width='24' height='10' rx='2' fill='#fff9e8' />
+    <path d='M12 12V22M20 12V22' stroke='#aea8cf' strokeWidth='.65' />
+    <path d='M6.25 15.6C6.4 13 10.8 13.4 9.6 16.1L6.3 20H10' fill='none' stroke='#292b52' strokeWidth='1.4' strokeLinejoin='round' />
+    <circle cx='16' cy='17' r='1' fill='#686592' />
+    <rect x='21' y='13.6' width='6.2' height='6.8' rx='1.2' fill='#090e1c' />
+    <path d='M8 10Q16 1 24 10L20 9.5M24 10L23.3 6' fill='none' stroke='#ffcc74' strokeWidth='1.6' strokeLinecap='round' strokeLinejoin='round' />
+    <path d='M11 25H21' stroke='#acb4ff' strokeWidth='1.5' strokeLinecap='round' strokeDasharray='1 3.5' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5864,6 +5883,7 @@ export const BESPOKE_GAME_ICONS = {
   lookair: LookairIcon,
   kuroshiro: KuroshiroIcon,
   reflectlink: ReflectlinkIcon,
+  kuroshuto: KuroshutoIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,

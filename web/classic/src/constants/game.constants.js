@@ -388,6 +388,11 @@ export const getGameLevelNames = (t) => ({
     t('games.reflectlink.medium'),
     t('games.reflectlink.hard'),
   ],
+  kuroshuto: [
+    t('games.kuroshuto.easy'),
+    t('games.kuroshuto.medium'),
+    t('games.kuroshuto.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -611,6 +616,7 @@ export const GAME_ORDER = [
   'lookair',
   'kuroshiro',
   'reflectlink',
+  'kuroshuto',
   'moonsun',
   'nurimisaki',
   'corral',
@@ -775,6 +781,7 @@ export const GAME_SECTIONS = [
       'lookair',
       'kuroshiro',
       'reflectlink',
+      'kuroshuto',
       'moonsun',
       'nurimisaki',
       'corral',
@@ -1567,6 +1574,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.reflectlink.description'),
     score: 'level',
     scoreName: t('games.reflectlink.score'),
+    isNew: true,
+  },
+  kuroshuto: {
+    kind: 'skill',
+    name: t('games.kuroshuto.name'),
+    description: t('games.kuroshuto.description'),
+    score: 'level',
+    scoreName: t('games.kuroshuto.score'),
     isNew: true,
   },
   moonsun: {

@@ -1,0 +1,627 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.kuroshuto-page {
+  --gold: #7b4412;
+  --jade: #303d92;
+  --ink: #102f3a;
+  --haze: #364f60;
+  --border: #24576330;
+  --rose: #9a1837;
+  --panel: #fcfffe;
+  --accent: #43759116;
+  --paper: #eff1f9;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #8185d71e, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #569ad624, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .kuroshuto-page {
+  --gold: #ffda90;
+  --jade: #bebfff;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #a7b8ff38;
+  --rose: #ff9586;
+  --panel: #102b3b;
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .kuroshuto-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kuroshuto-page *,
+.kuroshuto-page *::before,
+.kuroshuto-page *::after {
+  box-sizing: border-box;
+}
+.kuroshuto-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.kuroshuto-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.kuroshuto-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  touch-action: manipulation;
+  color: inherit;
+}
+.kuroshuto-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.kuroshuto-page button:disabled {
+  color: var(--haze);
+  border-style: dashed;
+  cursor: default;
+}
+.kuroshuto-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.kuroshuto-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.kuroshuto-page button.kuroshuto-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffba69, #ffda90 54%, #ffc36d);
+  color: #092d31;
+  border-color: #edaa50;
+  box-shadow: 0 5px 20px #c5913c32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.kuroshuto-page svg {
+  flex-shrink: 0;
+}
+.kuroshuto-page [role='alert'] {
+  color: var(--rose);
+}
+.kuroshuto-page > p,
+.kuroshuto-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.kuroshuto-bar,
+.kuroshuto-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.kuroshuto-bar,
+.kuroshuto-brand,
+.kuroshuto-bar span,
+.kuroshuto-page h2,
+.kuroshuto-tools,
+.kuroshuto-actions,
+.kuroshuto-round,
+.kuroshuto-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.kuroshuto-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.kuroshuto-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.kuroshuto-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.kuroshuto-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.kuroshuto-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.kuroshuto-side {
+  display: grid;
+  gap: 14px;
+}
+.kuroshuto-content :is(main, aside) {
+  min-width: 0;
+}
+.kuroshuto-stage,
+.kuroshuto-side section,
+.kuroshuto-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.kuroshuto-side section,
+.kuroshuto-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 21px;
+}
+.kuroshuto-side h2,
+.kuroshuto-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.kuroshuto-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.kuroshuto-best b {
+  color: var(--jade);
+}
+.kuroshuto-side h3 {
+  font-size: 15px;
+}
+.kuroshuto-rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.kuroshuto-rule svg {
+  width: 76px;
+  color: var(--jade);
+  stroke: currentColor;
+  fill: none;
+  stroke-linejoin: round;
+}
+.kuroshuto-rule text {
+  fill: currentColor;
+  font:
+    bold 16px system-ui,
+    sans-serif;
+  stroke: none;
+}
+
+.kuroshuto-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.kuroshuto-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.kuroshuto-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #808cd91c, transparent 67%), var(--panel);
+}
+.kuroshuto-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #978ee632, transparent 43%),
+    radial-gradient(circle, #48509528 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.kuroshuto-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 176px);
+  aspect-ratio: 1;
+  border: 1px solid #6a5bb373;
+  border-radius: 24%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #7e85c53d,
+    0 0 60px #7871e138;
+  margin: 10px auto;
+}
+.kuroshuto-intro-art::before,
+.kuroshuto-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.kuroshuto-intro-art::before {
+  top: 0;
+}
+.kuroshuto-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.kuroshuto-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.kuroshuto-intro > p {
+  max-width: min(100%, 27em);
+  font-size: 15px;
+}
+.kuroshuto-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.kuroshuto-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.kuroshuto-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.kuroshuto-actions,
+.kuroshuto-tools,
+.kuroshuto-win h2 {
+  justify-content: center;
+}
+.kuroshuto-actions p {
+  width: 100%;
+}
+.kuroshuto-round,
+.kuroshuto-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.kuroshuto-round strong {
+  color: var(--gold);
+}
+.kuroshuto-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.kuroshuto-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+/* Reserve the tallest localized hint so a warning never moves the board
+   underneath a finger. Only the current hint is visible and announced. */
+.kuroshuto-hints {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.kuroshuto-hints span {
+  grid-area: 1 / 1;
+}
+.kuroshuto-hints span[aria-hidden='true'] {
+  visibility: hidden;
+}
+.kuroshuto-hints span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.kuroshuto-status[data-state='good'],
+.kuroshuto-win {
+  color: var(--jade);
+}
+.kuroshuto-status[data-state='bad'] {
+  color: var(--rose);
+}
+.kuroshuto-win {
+  margin-bottom: 18px;
+}
+.kuroshuto-win h2 {
+  font-size: 21px;
+}
+.kuroshuto-brush {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px auto 16px;
+  max-width: 488px;
+}
+.kuroshuto-brush button {
+  flex-wrap: wrap;
+  padding-inline: 6px;
+  line-height: 1.35;
+}
+.kuroshuto-brush span {
+  font-size: 21px;
+  line-height: 1;
+}
+.kuroshuto-board {
+  contain: layout style;
+  margin: 0 auto 16px;
+  width: min(100%, 488px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  --sheet: #fffdf6;
+  --line: #8da8a3;
+  --check: #006053;
+  --error: #991336;
+  --warn: #ffe6e6;
+  --focus: #00518b;
+  background: var(--sheet);
+  outline: 3px solid #193349;
+  box-shadow:
+    0 0 0 5px #9ebeca,
+    0 7px 18px #001d3240;
+  border-radius: 3px;
+  color: #132e45;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  container-type: inline-size;
+}
+:is(.dark, [theme-mode='dark']) .kuroshuto-board {
+  --sheet: #c5d7d5;
+  --line: #70898a;
+  --check: #004538;
+  --error: #850725;
+  --warn: #f6cdd0;
+  --focus: #003f73;
+}
+.kuroshuto-board [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.kuroshuto-cell {
+  display: grid;
+  place-items: center;
+  position: relative;
+  scroll-margin-block: 6px;
+  min-width: 0;
+  min-height: 0;
+  border: solid var(--line);
+  border-width: 1px 0 0 1px;
+  background: var(--sheet);
+  cursor: pointer;
+  font:
+    750 clamp(14px, calc(45cqw / var(--n)), 36px) / 1 system-ui,
+    sans-serif;
+  color: var(--check);
+}
+.kuroshuto-cell[data-mark='1'] {
+  background: #101e2b;
+  border-color: #4a5c6b;
+}
+.kuroshuto-cell[data-mark='2']::before {
+  content: '';
+  width: 19%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+}
+.kuroshuto-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.kuroshuto-cell[aria-invalid='true'] {
+  color: var(--error);
+  background: var(--warn);
+  box-shadow: inset 0 0 0 2px var(--error);
+}
+.kuroshuto-cell[data-mark='1'][aria-invalid='true'] {
+  background: #330b1a;
+  box-shadow: inset 0 0 0 3px #ff7b87;
+}
+.kuroshuto-cell[data-target]:not([data-mark='1']) {
+  background: #ffe5a4;
+}
+.kuroshuto-cell[data-target]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--focus);
+  border-radius: 16%;
+  pointer-events: none;
+}
+.kuroshuto-cell[data-target][data-mark='1']::after {
+  border-color: #ffda90;
+}
+.kuroshuto-cell[aria-selected='true'],
+.kuroshuto-cell:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.kuroshuto-cell[data-mark='1']:focus-visible {
+  outline-color: white;
+  outline-offset: -4px;
+}
+.kuroshuto-cell b {
+  position: absolute;
+  right: 8%;
+  top: 7%;
+  font:
+    800 clamp(10px, calc(24cqw / var(--n)), 17px) / 1 Arial,
+    sans-serif;
+}
+.kuroshuto-tools {
+  margin: 9px auto 10px;
+}
+.kuroshuto-stage > .kuroshuto-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .kuroshuto-page button:enabled:hover,
+  .kuroshuto-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .kuroshuto-page button.kuroshuto-primary:enabled:hover {
+    box-shadow: 0 0 22px #f3b3575e;
+    color: #181626;
+    border-color: #edaa50;
+  }
+  .kuroshuto-cell[aria-disabled='false'][aria-invalid='false']:hover {
+    box-shadow: inset 0 0 0 2px #147f9e;
+  }
+  .kuroshuto-cell[data-mark='1'][aria-disabled='false'][aria-invalid='false']:hover {
+    box-shadow: inset 0 0 0 2px #bebfff;
+  }
+}
+@media (max-width: 980px) {
+  .kuroshuto-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .kuroshuto-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kuroshuto-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .kuroshuto-brush button {
+    gap: 2px;
+    padding-inline: 3px;
+    flex-direction: column;
+  }
+  .kuroshuto-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kuroshuto-brand {
+    display: none;
+  }
+  .kuroshuto-content,
+  .kuroshuto-bar {
+    padding-inline: 10px;
+  }
+  .kuroshuto-bar {
+    min-height: 56px;
+  }
+  .kuroshuto-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .kuroshuto-stage {
+    padding: 10px 12px 16px;
+  }
+  .kuroshuto-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .kuroshuto-tools,
+  .kuroshuto-levels {
+    gap: 6px;
+  }
+  .kuroshuto-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .kuroshuto-levels strong {
+    font-size: 19px;
+  }
+  .kuroshuto-status {
+    font-size: 13px;
+  }
+}
+/* Fit the 300px verification widget within the narrowest intro panel. */
+@media (max-width: 346px) {
+  .kuroshuto-intro .game-turnstile {
+    zoom: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kuroshuto-page button {
+    transition: none;
+  }
+}
