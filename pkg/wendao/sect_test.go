@@ -673,3 +673,122 @@ func TestMissionInvalidDepartureBonuses(t *testing.T) {
 	assert.Error(t, err)
 	assert.Equal(t, before, auditSnapshot(t, s))
 }
+
+func TestSectStaleSyncAndEarlyActions(t *testing.T) {
+	s := NewSect(42, 0)
+	s.Last = 86400
+	s.Stats.Missions = 1 // 正常同步会触发山门纪事
+	before := auditSnapshot(t, s)
+	evs, err := s.Apply(Action{Type: "sync"}, hour)
+	require.NoError(t, err)
+	assert.Empty(t, evs)
+	assert.Equal(t, before, auditSnapshot(t, s))
+	_, err = s.Apply(Action{Type: "dao_riddle", ExpectedDay: "1970-01-01"}, hour)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Equal(t, before, auditSnapshot(t, s))
+}
+
+func TestSectMissionRosterConflict(t *testing.T) {
+	for _, action := range []Action{
+		{Type: "dispatch", Mission: "herbs", Team: []int{1}},
+		{Type: "assign", Disciple: 1, Job: JobField},
+		{Type: "dismiss", Disciple: 1},
+		{Type: "disciple_study", Team: []int{1, 2}, ExpectedDay: "1970-01-01"},
+	} {
+		t.Run(action.Type, func(t *testing.T) {
+			s := NewSect(1, 0)
+			s.Buildings[BuildingHall] = 3
+			require.NoError(t, s.dispatch("patrol", []int{1}, 0))
+			s.Disciples[0].Mission = 0
+			before := auditSnapshot(t, s)
+			_, err := s.Apply(action, hour)
+			require.ErrorIs(t, err, ErrUnavailable)
+			assert.Equal(t, before, auditSnapshot(t, s))
+		})
+	}
+	s := NewSect(1, 0)
+	require.NoError(t, s.dispatch("patrol", []int{1}, 0))
+	s.Disciples[0].Mission = 0
+	before := auditSnapshot(t, s)
+	_, err := s.AllianceAttack([]int{1}, 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	_, err = NewArenaBattle(3, s, []int{1}, NewSect(4, 0).ArenaDefenders([]int{1}), 0)
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, auditSnapshot(t, s))
+	require.NoError(t, s.recall(s.Missions[0].Id))
+	require.NoError(t, s.dispatch("patrol", []int{1}, 0))
+}
+
+func TestSectMissionCannotClaimOverlappingRoster(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Buildings[BuildingHall] = 3
+	require.NoError(t, s.dispatch("patrol", []int{1}, 0))
+	require.NoError(t, s.dispatch("herbs", []int{2}, 0))
+	s.Missions[1].Team[0] = 1
+	before := auditSnapshot(t, s)
+	_, err := s.Apply(Action{Type: "claim", Id: s.Missions[0].Id}, hour)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, auditSnapshot(t, s))
+}
+
+func TestSectHeroCompanionCannotReceiveTeaching(t *testing.T) {
+	sv := newHeroSave(t, "mage")
+	sv.Hero.Battle = &HeroBattle{Team: []int{1}}
+	before := auditSnapshot(t, sv)
+	_, err := sv.ApplySectAction(Action{Type: "mentor_teach", Disciple: 1, Style: "dao"}, hour)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, before, auditSnapshot(t, sv))
+}
+
+func TestSectActionRejectsOverflowingChest(t *testing.T) {
+	for _, target := range []string{"qi", "marrow", "rare", "streak"} {
+		t.Run(target, func(t *testing.T) {
+			s := NewSect(1, 0)
+			s.Daily = Daily{Streak: DailyStreakBonus - 1, Tasks: []DailyTask{{Key: TaskClaim, Need: 1, Have: 1, Claimed: true}}}
+			switch target {
+			case "qi":
+				s.Pills[PillQi] = math.MaxInt
+			case "marrow":
+				s.Pills[PillMarrow] = math.MaxInt
+			case "rare":
+				for _, key := range RareKeys {
+					s.Rare[key] = math.MaxInt
+				}
+			case "streak":
+				s.Daily.Streak = math.MaxInt
+			}
+			before := auditSnapshot(t, s)
+			evs, err := s.Apply(Action{Type: "daily_chest"}, hour)
+			require.ErrorIs(t, err, ErrItemLimit)
+			assert.Empty(t, evs)
+			assert.Equal(t, before, auditSnapshot(t, s))
+		})
+	}
+}
+
+func TestSectEventLossAndPillBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		key    string
+		choice int
+	}{
+		{"pest", 1}, {"raid", 0}, {"treasure", 0},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			s := NewSect(11, 0)
+			s.Event = &Event{Key: tc.key}
+			s.Res.Stone, s.Res.Herb = math.MaxInt/2, math.MaxInt/2
+			if tc.key == "raid" {
+				s.Buildings[BuildingHall] = MaxBuildingLevel
+			}
+			if tc.key == "treasure" {
+				s.Disciples[0].Realm = MaxRealm
+				s.Pills[PillBreak] = math.MaxInt
+			}
+			before := auditSnapshot(t, s)
+			evs, err := s.Apply(Action{Type: "event", Choice: tc.choice}, 0)
+			require.ErrorIs(t, err, ErrItemLimit)
+			assert.Empty(t, evs)
+			assert.Equal(t, before, auditSnapshot(t, s))
+		})
+	}
+}

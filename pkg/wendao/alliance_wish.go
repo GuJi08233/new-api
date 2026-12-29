@@ -188,7 +188,7 @@ func (s *Save) AdmitAllianceWish(id, sum string, now int64, day string) error {
 	}
 	sect := s.Sect
 	last := max(savedGameDay(sect.AllianceWishDay), savedGameDay(sect.AllianceBoostDay))
-	if last > day || s.ActivityClockAhead(now) {
+	if last > day || s.ActivityClockAhead(now) || s.Sect.clockAhead(now) {
 		return ErrStaleState
 	}
 	if prior, ok := sect.AllianceWishRequests[id]; ok && last == day {
@@ -197,7 +197,16 @@ func (s *Save) AdmitAllianceWish(id, sum string, now int64, day string) error {
 		}
 		return ErrReplayed
 	}
-	// 个人资格核对完成后再占用通用收据，避免重复请求挤掉其他成功记录。
+	// Admit 会清理其他过期记录，先只读检查通用收据，重放时保留整份存档。
+	if prior := s.retainedReceipt(id, now); prior != nil {
+		if prior.Sum != sum {
+			return ErrRequestReused
+		}
+		return ErrReplayed
+	}
+	if time.Unix(now, 0).UTC().Format(time.DateOnly) != day {
+		return ErrStaleState
+	}
 	if err := s.Admit(id, sum, now); err != nil {
 		return err
 	}

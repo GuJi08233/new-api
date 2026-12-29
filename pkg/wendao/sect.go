@@ -507,14 +507,26 @@ func (s *Sect) disciple(id int) *Disciple {
 // home 表示弟子在宗门里且没有受伤，可以派去历练、比斗或突破。
 func (d *Disciple) home(now int64) bool { return d.Mission == 0 && d.Outpost == 0 && d.Injured <= now }
 
-// 论剑和仙盟讨伐均须核对远征名单，旧档中单个弟子的任务标记可能缺失。
+// 旧档中的个人标记可能缺失。结算时只排除本次历练，其他动作须核对所有在外名单。
+func (s *Sect) assignedElsewhere(id int, current *Mission) bool {
+	if s.inExpedition(id) {
+		return true
+	}
+	for _, mission := range s.Missions {
+		if mission != nil && mission != current && slices.Contains(mission.Team, id) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Sect) challengeFighters(team []int, now int64) ([]*Fighter, error) {
 	fighters, err := s.teamFighters(team, now)
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range fighters {
-		if f.Power <= 0 || s.inExpedition(f.Id) {
+		if f.Power <= 0 || s.assignedElsewhere(f.Id, nil) {
 			return nil, ErrUnavailable
 		}
 	}
@@ -628,7 +640,7 @@ func (s *Sect) Rates(at int64) Rates {
 func (s *Sect) rates(at int64, arrBonus GrandArrayBonuses, manual ManualBonuses) Rates {
 	var array, field, mine float64
 	for _, d := range s.Disciples {
-		if d.Job == JobCultivate || !d.home(at) {
+		if d.Job == JobCultivate || !d.home(at) || s.assignedElsewhere(d.Id, nil) {
 			continue
 		}
 		b := workerBonus + workerRealmBonus*float64(d.Realm)
@@ -728,7 +740,7 @@ func (s *Sect) Tick(now int64) []Ev {
 	var evs []Ev
 	teachOfficer, teachOfficerPct := s.teachingOfficerBase()
 	for _, d := range s.Disciples {
-		if d.Mission != 0 {
+		if d.Mission != 0 || s.assignedElsewhere(d.Id, nil) {
 			continue
 		}
 		rate := s.naturalCultivationRate(d, manual.CultivatePct, array.CultivatePct)
@@ -963,13 +975,17 @@ func (sv *Save) ApplySectAction(a Action, now int64) (events []Ev, err error) {
 	if sv == nil || sv.Sect == nil {
 		return nil, ErrUnavailable
 	}
+	// 迟到的心跳只读现状，不能以未来的结算时间补触发山门纪事。
+	if a.Type == "sync" && sv.ActivityClockAhead(now) {
+		return nil, nil
+	}
 	if now > sv.Sect.Last && a.Type != "sync" {
 		defer sv.Sect.guardSettlement(&err)()
 	}
 	if sv.Hero != nil && sv.Hero.Battle != nil {
 		team := sv.Hero.Battle.Team
 		switch a.Type {
-		case "dismiss", "assign", "breakthrough", "use_pill":
+		case "dismiss", "assign", "breakthrough", "use_pill", "mentor_teach":
 			if slices.Contains(team, a.Disciple) {
 				return nil, ErrUnavailable
 			}
@@ -989,14 +1005,34 @@ func (sv *Save) ApplySectAction(a Action, now int64) (events []Ev, err error) {
 }
 
 func (s *Sect) applyAction(a Action, now int64, hero *Hero) ([]Ev, error) {
+	if now < 0 || now > lastGameSecond {
+		return nil, ErrStaleState
+	}
+	if a.Type == "disciple_study" {
+		return s.discipleStudy(a, now, hero)
+	}
+	if s.clockAhead(now) {
+		// 既有奇遇和功课已有独立的完成标记，允许结清，但后续时间不能倒退。
+		switch a.Type {
+		case "event", "daily_claim", "daily_claim_all", "daily_chest":
+			now = max(s.Last, now)
+			if s.clockAhead(now) {
+				return nil, ErrStaleState
+			}
+		case "mentor_teach", "tome_study":
+			return nil, ErrUnavailable
+		default:
+			return nil, ErrStaleState
+		}
+	}
 	if a.Type == "tome_study" || a.Type == "tome_milestone_claim" {
 		return s.applyTomeStudy(a, now, hero)
 	}
 	if a.Type == "mentor_teach" {
+		if s.assignedElsewhere(a.Disciple, nil) {
+			return nil, ErrUnavailable
+		}
 		return s.mentorTeach(a, now)
-	}
-	if a.Type == "disciple_study" {
-		return s.discipleStudy(a, now, hero)
 	}
 	if a.Type == "garden_ward" {
 		return s.gardenWard(a, now)
@@ -1020,18 +1056,6 @@ func (s *Sect) applyAction(a Action, now int64, hero *Hero) ([]Ev, error) {
 	}
 	if a.Type == "patrol_bounty" {
 		return s.claimPatrolBounty(a, now, hero)
-	}
-	if s.clockAhead(now) {
-		// 既有奇遇和功课已有独立的完成标记，允许结清，但后续时间不能倒退。
-		switch a.Type {
-		case "sync", "event", "daily_claim", "daily_claim_all", "daily_chest", "daily_reroll":
-			now = max(s.Last, now)
-			if s.clockAhead(now) {
-				return nil, ErrStaleState
-			}
-		default:
-			return nil, ErrStaleState
-		}
 	}
 	// 灵泉请求的日期先于 Tick 校验。过期页面不能因为一次拒绝而推进宗门产出、修炼或招募状态。
 	if a.Type == "spring_draw" {
@@ -1084,6 +1108,18 @@ func (s *Sect) applyAction(a Action, now int64, hero *Hero) ([]Ev, error) {
 	case "dismiss":
 		more, err = s.dismiss(a.Disciple)
 	case "event":
+		// 这两种损失在奇遇内部先乘百分数再整除，须在掷骰和扣款前排除乘积越界。
+		if e := s.Event; e != nil {
+			switch {
+			case e.Key == "raid" && a.Choice == 0 && s.Res.Stone > math.MaxInt/15,
+				e.Key == "pest" && a.Choice == 1 && s.Res.Herb > math.MaxInt/40:
+				return nil, ErrItemLimit
+			case e.Key == "treasure" && a.Choice == 0:
+				if !canReceiveOne(s.Pills[PillBreak]) || (s.Buildings[BuildingHall] >= 5 && !canReceiveOne(s.Pills[PillMarrow])) {
+					return nil, ErrItemLimit
+				}
+			}
+		}
 		more, err = s.resolveEvent(a.Choice, now)
 	case "item":
 		more, err = s.useItem(a.Item, now)
@@ -1104,6 +1140,13 @@ func (s *Sect) applyAction(a Action, now int64, hero *Hero) ([]Ev, error) {
 	case "daily_claim_all":
 		more, err = s.claimAllDaily()
 	case "daily_chest":
+		// 预演本次灵药抽取，仅检查实际会增加的库存，不因其他灵药满仓拒绝开箱。
+		rng := s.Rng
+		rare := RareKeys[pickWeighted(&rng, chestRares)]
+		if !canReceiveOne(s.Daily.Streak) || !canReceiveOne(s.Pills[PillQi]) || !canReceiveOne(s.Rare[rare]) ||
+			((s.Daily.Streak+1)%DailyStreakBonus == 0 && !canReceiveOne(s.Pills[PillMarrow])) {
+			return nil, ErrItemLimit
+		}
 		more, err = s.openDailyChest()
 	case "daily_reroll":
 		err = s.rerollDaily(a.Index)
@@ -1124,6 +1167,11 @@ func (s *Sect) applyAction(a Action, now int64, hero *Hero) ([]Ev, error) {
 		}
 		more, err = s.bestowCharm(discipleId, a.Item, now)
 	case "start_expedition":
+		for _, id := range a.Team {
+			if s.assignedElsewhere(id, nil) {
+				return nil, ErrUnavailable
+			}
+		}
 		more, err = s.startExpedition(a.Key, a.Team, now)
 	case "expedition_step":
 		more, err = s.expeditionStep(a.Option, now)
@@ -1181,7 +1229,7 @@ func (s *Sect) assign(id int, job string, now int64) error {
 	if d == nil || !slices.Contains(Jobs, job) {
 		return ErrAction
 	}
-	if !d.home(now) || s.inExpedition(id) {
+	if !d.home(now) || s.assignedElsewhere(id, nil) {
 		return ErrUnavailable
 	}
 	if job == d.Job {
@@ -1203,6 +1251,10 @@ func (s *Sect) assign(id int, job string, now int64) error {
 	}
 	d.Job = job
 	return nil
+}
+
+func canReceiveOne(stock int) bool {
+	return stock >= 0 && stock < math.MaxInt
 }
 
 // craft 按丹方 id 炼 count 颗：花资源，要灵药的丹方再扣灵药；丹房每级有几率每颗多出一颗。
@@ -1251,7 +1303,7 @@ func (s *Sect) usePill(key string, id int, now int64) ([]Ev, error) {
 	if d == nil {
 		return nil, ErrAction
 	}
-	if d.Outpost != 0 || d.Mission != 0 || s.inExpedition(id) || (key != PillHeal && d.Injured > now) {
+	if d.Outpost != 0 || d.Mission != 0 || s.assignedElsewhere(id, nil) || (key != PillHeal && d.Injured > now) {
 		return nil, ErrUnavailable
 	}
 	if s.Pills[key] <= 0 {
@@ -1289,7 +1341,7 @@ func (s *Sect) breakthrough(id int, pill bool, now int64) ([]Ev, error) {
 	if d == nil {
 		return nil, ErrAction
 	}
-	if !d.Bottleneck() || d.Realm < 0 || d.Realm >= MaxRealm || !d.home(now) || s.inExpedition(id) {
+	if !d.Bottleneck() || d.Realm < 0 || d.Realm >= MaxRealm || !d.home(now) || s.assignedElsewhere(id, nil) {
 		return nil, ErrUnavailable
 	}
 	if pill && s.Pills[PillBreak] <= 0 {
@@ -1332,7 +1384,7 @@ func (s *Sect) dispatch(key string, team []int, now int64) error {
 		if d == nil || slices.Contains(team[:i], id) {
 			return ErrAction
 		}
-		if !d.home(now) || s.inExpedition(id) {
+		if !d.home(now) || s.assignedElsewhere(id, nil) {
 			return ErrUnavailable
 		}
 		members = append(members, d)
@@ -1402,7 +1454,7 @@ func (s *Sect) missionForClaim(id int, now int64) (*Mission, error) {
 	}
 	for i, member := range mission.Team {
 		d := s.disciple(member)
-		if d == nil || d.Mission != id || d.Outpost != 0 || d.Injured > now || s.inExpedition(member) || slices.Contains(mission.Team[:i], member) {
+		if d == nil || d.Mission != id || d.Outpost != 0 || d.Injured > now || s.assignedElsewhere(member, mission) || slices.Contains(mission.Team[:i], member) {
 			return nil, ErrUnavailable
 		}
 	}
@@ -1463,7 +1515,7 @@ func (s *Sect) settleMission(mission *Mission, now int64) []Ev {
 			if outcome == 2 {
 				pct = pct * 3 / 2
 			}
-			if s.Rng.Chance(pct) && s.Pills[drop.Pill] >= 0 && s.Pills[drop.Pill] < math.MaxInt {
+			if s.Rng.Chance(pct) && canReceiveOne(s.Pills[drop.Pill]) {
 				if s.Pills == nil {
 					s.Pills = map[string]int{}
 				}
@@ -1539,7 +1591,7 @@ func (s *Sect) dismiss(id int) ([]Ev, error) {
 	if d == nil {
 		return nil, ErrAction
 	}
-	if d.Mission != 0 || d.Outpost != 0 || s.inExpedition(id) || len(s.Disciples) <= 1 {
+	if d.Mission != 0 || d.Outpost != 0 || s.assignedElsewhere(id, nil) || len(s.Disciples) <= 1 {
 		return nil, ErrUnavailable
 	}
 	if s.PendingStory != nil && s.PendingStory.DiscipleId == id {
@@ -1557,7 +1609,7 @@ func (s *Sect) dismiss(id int) ([]Ev, error) {
 func (s *Sect) bestHome(now int64) *Disciple {
 	var best *Disciple
 	for _, d := range s.Disciples {
-		if d.home(now) && (best == nil || s.Power(d) > s.Power(best)) {
+		if d.home(now) && !s.assignedElsewhere(d.Id, nil) && (best == nil || s.Power(d) > s.Power(best)) {
 			best = d
 		}
 	}

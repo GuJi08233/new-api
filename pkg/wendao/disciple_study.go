@@ -154,8 +154,11 @@ func (s *Sect) discipleStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 	if hero != nil && hero.Battle != nil && (slices.Contains(hero.Battle.Team, first.Id) || slices.Contains(hero.Battle.Team, second.Id)) {
 		return nil, ErrUnavailable
 	}
-	if !first.home(now) || !second.home(now) || s.inExpedition(first.Id) || s.inExpedition(second.Id) {
+	if !first.home(now) || !second.home(now) || s.assignedElsewhere(first.Id, nil) || s.assignedElsewhere(second.Id, nil) {
 		return nil, ErrUnavailable
+	}
+	if !s.Res.nonNegative() {
+		return nil, ErrItemLimit
 	}
 
 	// 校验通过后先结算离线产出，再按剩余容量入账，手札和事件都只记录实际所得。

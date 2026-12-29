@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func springDay(now int64) string { return time.Unix(now, 0).Format(time.DateOnly) }
+func springDay(now int64) string { return time.Unix(now, 0).UTC().Format(time.DateOnly) }
 
 func drawSpring(t *testing.T, s *Sect, now int64) Cost {
 	t.Helper()

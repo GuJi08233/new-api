@@ -233,7 +233,7 @@ func (sv *Save) OutpostApply(a OutpostAction, now int64) (events []Ev, err error
 			return nil, ErrAction
 		}
 		outpost := s.outpost(a.Region)
-		if outpost == nil || d.Realm < OutpostMinRealm || !d.home(now) || s.inExpedition(d.Id) ||
+		if outpost == nil || d.Realm < OutpostMinRealm || !d.home(now) || s.assignedElsewhere(d.Id, nil) ||
 			(h.Battle != nil && slices.Contains(h.Battle.Team, d.Id)) {
 			return nil, ErrUnavailable
 		}

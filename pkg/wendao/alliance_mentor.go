@@ -140,7 +140,9 @@ func (state AllianceMentorState) View(userID int, sv *Save, now int64) AllianceM
 		return v
 	}
 	if r := sv.Sect.AllianceMentor; r != nil {
-		if r.Day > day || r.At > now {
+		// 无效旧日键不永久锁墙，但当天已有写入时不能清掉资格重新参悟。
+		if savedGameDay(r.Day) > day || r.At > now ||
+			(r.Day != day && r.At > 0 && time.Unix(r.At, 0).UTC().Format(time.DateOnly) == day) {
 			return v
 		}
 		v.TotalTaught = r.TotalTaught
@@ -163,7 +165,7 @@ func (state AllianceMentorState) View(userID int, sv *Save, now int64) AllianceM
 	v.BonusReward = sv.allianceMentorReward(AllianceMentorBonusPct)
 	v.StockFull = !sv.Sect.Res.nonNegative() || (sv.Hero != nil && sv.Hero.Essence < 0) ||
 		(sv.Hero == nil && sv.Sect.AllianceMentor != nil && sv.Sect.AllianceMentor.PendingEssence < 0) ||
-		(v.Reward.Cost == (Cost{}) && v.Reward.Essence == 0)
+		(v.Reward.Cost == (Cost{}) && (sv.Hero == nil || v.Reward.Essence == 0))
 	for _, p := range state.Posts {
 		if p.UserID == userID {
 			v.Posted = true

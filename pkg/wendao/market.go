@@ -78,7 +78,12 @@ func ValidListing(goods string, count int, price int64, targeted bool) bool {
 }
 
 // MarketTax 是一单成交时抽走的灵石。
-func MarketTax(price int64) int64 { return price * MarketTaxPct / 100 }
+func MarketTax(price int64) int64 {
+	if price <= 0 {
+		return 0
+	}
+	return price/100*MarketTaxPct + price%100*MarketTaxPct/100
+}
 
 // stock 返回宗门里这种货物现在有多少，以及把它改成另一个数的方法；不能卖的货物 ok 为 false。
 func (s *Sect) stock(goods string) (have int, set func(int), ok bool) {
@@ -191,7 +196,8 @@ func SettleMarketTrade(seller *Save, buyer *Save, goods string, count int, price
 	if seller.Sect == buyer.Sect || !seller.Sect.IsFounded() || !buyer.Sect.IsFounded() || seller.Sect.clockAhead(now) || buyer.Sect.clockAhead(now) {
 		return 0, ErrUnavailable
 	}
-	if goods == MarketGoodEssence && (seller.Hero == nil || seller.Hero == buyer.Hero) {
+	if goods == MarketGoodEssence && (seller.Hero == nil || seller.Hero == buyer.Hero ||
+		seller.ActivityClockAhead(now) || buyer.ActivityClockAhead(now)) {
 		return 0, ErrUnavailable
 	}
 	if price < 0 || price > MarketMaxPrice || int64(buyer.Sect.Res.Stone) < price {

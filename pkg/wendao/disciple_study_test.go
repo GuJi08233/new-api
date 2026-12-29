@@ -237,3 +237,12 @@ func TestSectCorruptDailyKeysDoNotPermanentlyLockActions(t *testing.T) {
 	_, err = s.Apply(Action{Type: "garden_ward", ExpectedDay: "1970-01-01", Bed: new(0), Ward: new(0)}, 0)
 	require.NoError(t, err)
 }
+
+func TestDiscipleStudyDamagedStockCannotCreateReport(t *testing.T) {
+	s := NewSect(23, 0)
+	s.Res.Ore = -1
+	before := auditSnapshot(t, s)
+	_, err := s.Apply(Action{Type: "disciple_study", Team: []int{1, 2}, Route: 1, ExpectedDay: "1970-01-01"}, hour)
+	require.ErrorIs(t, err, ErrItemLimit)
+	assert.Equal(t, before, auditSnapshot(t, s))
+}

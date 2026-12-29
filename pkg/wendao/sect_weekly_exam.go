@@ -77,7 +77,7 @@ func (sv *Save) weeklyExamContext() weeklyExamContext {
 func (s *Sect) weeklyExamClockStale(now int64, ctx weeklyExamContext) bool {
 	// 功课和契约按游戏中心本地日切换，仅用于检测回拨。考核计分与重置始终按 UTC。
 	return s.clockAhead(now) || now < ctx.last ||
-		max(s.Daily.Day, ctx.duelDay) > time.Unix(now, 0).Format(time.DateOnly)
+		max(savedGameDay(s.Daily.Day), savedGameDay(ctx.duelDay)) > time.Unix(now, 0).Format(time.DateOnly)
 }
 
 // recordWeeklyExam 只在经营成功后调用。批量操作按实际结算的地块、功课计数，

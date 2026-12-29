@@ -167,3 +167,25 @@ func TestMarketSettlementRejectsInvalidOrOverflowingTrade(t *testing.T) {
 	require.NotPanics(t, func() { require.NoError(t, buyer.PutGoods("rare_lotus", 1)) })
 	assert.Equal(t, 1, buyer.Rare[RareLotus])
 }
+
+func TestMarketTaxInt64Bounds(t *testing.T) {
+	assert.Equal(t, int64(math.MaxInt64/20), MarketTax(math.MaxInt64))
+	assert.Zero(t, MarketTax(-100))
+}
+
+func TestMarketEssenceSettlementRespectsBothHeroClocks(t *testing.T) {
+	for _, side := range []string{"buyer", "seller"} {
+		t.Run(side, func(t *testing.T) {
+			seller, buyer := newHeroSave(t, "mage"), newHeroSave(t, "mage")
+			if side == "seller" {
+				seller.Hero.Last = hour
+			} else {
+				buyer.Hero.Last = hour
+			}
+			before := auditSnapshot(t, []*Save{seller, buyer})
+			_, err := SettleMarketTrade(seller, buyer, MarketGoodEssence, 1, 15, 1)
+			require.ErrorIs(t, err, ErrUnavailable)
+			assert.Equal(t, before, auditSnapshot(t, []*Save{seller, buyer}))
+		})
+	}
+}

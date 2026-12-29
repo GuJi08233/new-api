@@ -92,7 +92,7 @@ func (sv *Save) LineageApply(a LineageAction, now int64) (events []Ev, err error
 	if teacher == nil {
 		return nil, ErrAction
 	}
-	if teacher.Realm < LineageMinRealm || teacher.Generation == math.MaxInt || !teacher.home(now) || s.inExpedition(teacher.Id) || len(s.Disciples) >= s.Cap() ||
+	if teacher.Realm < LineageMinRealm || teacher.Generation == math.MaxInt || !teacher.home(now) || s.assignedElsewhere(teacher.Id, nil) || len(s.Disciples) >= s.Cap() ||
 		(h.Battle != nil && slices.Contains(h.Battle.Team, teacher.Id)) {
 		return nil, ErrUnavailable
 	}

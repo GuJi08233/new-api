@@ -118,3 +118,14 @@ func TestAllianceWishFutureWallAndFullBoost(t *testing.T) {
 	assert.Error(t, s.BoostAllianceWish("2027-01-05", 2))
 	assert.Zero(t, s.AllianceBoostCount)
 }
+
+func TestAllianceWishReplayPreservesOtherReceipts(t *testing.T) {
+	const now = 1799020800
+	sv := &Save{Sect: NewSect(1, 0)}
+	require.NoError(t, sv.Admit("same", "sum", now))
+	sv.Receipts = append(sv.Receipts, Receipt{Id: "older", Sum: "other", At: now - 3*86400})
+	before := auditSnapshot(t, sv)
+	err := sv.AdmitAllianceWish("same", "sum", now, "2027-01-04")
+	require.ErrorIs(t, err, ErrReplayed)
+	assert.Equal(t, before, auditSnapshot(t, sv))
+}
