@@ -1,0 +1,211 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+const goal = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+const adjacent = [
+  [1, 3],
+  [0, 2, 4],
+  [1, 5],
+  [0, 4, 6],
+  [1, 3, 5, 7],
+  [2, 4, 8],
+  [3, 7],
+  [4, 6, 8],
+  [5, 7],
+];
+
+function validBoard(board) {
+  return (
+    Array.isArray(board) &&
+    board.length === goal.length &&
+    board.every(
+      (value) => Number.isInteger(value) && value >= 0 && value <= 8,
+    ) &&
+    new Set(board).size === goal.length
+  );
+}
+
+export function replayQiSlide(initial, moves) {
+  if (!validBoard(initial) || !Array.isArray(moves) || moves.length > 8)
+    return null;
+  const board = initial.slice();
+  let blank = board.indexOf(0);
+  for (const move of moves) {
+    if (
+      !Number.isInteger(move) ||
+      Object.is(move, -0) ||
+      move < 0 ||
+      move > 8 ||
+      !adjacent[blank].includes(move)
+    )
+      return null;
+    [board[blank], board[move]] = [board[move], board[blank]];
+    blank = move;
+  }
+  return board;
+}
+
+export function qiSlideDistance(initial) {
+  if (!validBoard(initial)) return -1;
+  const queue = [{ board: initial.slice(), depth: 0 }];
+  const seen = new Set([initial.join(',')]);
+  for (let head = 0; head < queue.length; head++) {
+    const { board, depth } = queue[head];
+    if (board.join(',') === goal.join(',')) return depth;
+    const blank = board.indexOf(0);
+    for (const move of adjacent[blank]) {
+      const next = board.slice();
+      [next[blank], next[move]] = [next[move], next[blank]];
+      const key = next.join(',');
+      if (!seen.has(key)) {
+        seen.add(key);
+        queue.push({ board: next, depth: depth + 1 });
+      }
+    }
+  }
+  return -1;
+}
+
+const fields = new Set([
+  'day',
+  'initial',
+  'par',
+  'solves',
+  'done',
+  'full',
+  'steps',
+  'final',
+  'reward',
+  'history',
+]);
+
+export function validQiSlideView(view, previous, moves) {
+  if (
+    typeof view?.day !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
+    Object.keys(view).some((key) => !fields.has(key))
+  )
+    return false;
+  const {
+    day,
+    initial,
+    par,
+    solves,
+    done,
+    full,
+    steps,
+    final,
+    reward,
+    history,
+  } = view;
+  const date = Date.parse(day);
+  if (
+    !Number.isFinite(date) ||
+    new Date(date).toISOString().slice(0, 10) !== day ||
+    !validBoard(initial) ||
+    !Number.isSafeInteger(par) ||
+    par < 4 ||
+    par > 8 ||
+    qiSlideDistance(initial) !== par ||
+    !Number.isSafeInteger(solves) ||
+    solves < 0 ||
+    Object.is(solves, -0) ||
+    typeof done !== 'boolean' ||
+    (full !== undefined && typeof full !== 'boolean')
+  )
+    return false;
+
+  const elapsed = previous
+    ? (date - Date.parse(previous.day)) / 86400000
+    : null;
+  if (elapsed === 0) {
+    if (
+      initial.join() !== previous.initial.join() ||
+      (previous.done && (!done || steps !== previous.steps)) ||
+      (!done && !!history !== !!previous.history) ||
+      solves !== previous.solves + Number(done && !previous.done)
+    )
+      return false;
+  } else if (previous) {
+    const gained = solves - previous.solves;
+    if (
+      elapsed < 0 ||
+      gained < Number(done) ||
+      gained > elapsed - Number(previous.done) + Number(done)
+    )
+      return false;
+  }
+  if (moves !== undefined) {
+    const board = replayQiSlide(initial, moves);
+    if (
+      elapsed !== 0 ||
+      previous.done ||
+      previous.full ||
+      !done ||
+      !Array.isArray(moves) ||
+      moves.length !== par ||
+      steps !== moves.length ||
+      board?.join(',') !== goal.join(',')
+    )
+      return false;
+  }
+  if (done) {
+    return (
+      !full &&
+      solves > 0 &&
+      history === undefined &&
+      steps === par &&
+      final?.join(',') === goal.join(',') &&
+      reward?.exp === 10 &&
+      Object.keys(reward).length === 1
+    );
+  }
+  if (steps !== undefined || final !== undefined || reward !== undefined)
+    return false;
+  if (history === undefined) {
+    return (
+      !previous ||
+      elapsed === 0 ||
+      solves - previous.solves <= elapsed - 1 - Number(previous.done)
+    );
+  }
+  return (
+    history?.done === true &&
+    history.solves === solves &&
+    validQiSlideView(history, elapsed === 0 ? previous.history : previous) &&
+    date - Date.parse(history.day) === 86400000
+  );
+}
+
+export function qiSlideRequest(day, moves) {
+  return {
+    request_id: `qi-slide:${day}:${moves.join('')}`,
+    expected_day: day,
+    moves,
+  };
+}
+
+export const qiSlidePuzzle = {
+  slug: 'qi-slide',
+  submitPath: '/solve',
+  result: 'qi_slide_result',
+  request: qiSlideRequest,
+  validate: validQiSlideView,
+  validateSubmission: validQiSlideView,
+};

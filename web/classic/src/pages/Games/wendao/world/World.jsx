@@ -86,6 +86,7 @@ import SteleCipherCard from './SteleCipherCard';
 import MeditationPanel from './MeditationPanel';
 import HeartLampCard from './HeartLampCard';
 import VeinBreathCard from './VeinBreathCard';
+import QiSlideCard from './QiSlideCard';
 import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
 import TravelPanel, { TravelLootNotice, travelElapsed } from './TravelPanel';
@@ -827,6 +828,12 @@ const WorldPage = () => {
         busy={busy || Boolean(hero.battle)}
         error={curioError}
         onAction={openCurioBox}
+      />
+      <QiSlideCard
+        busy={busy || Boolean(hero.battle)}
+        get={gameGet}
+        post={postMeditationPuzzle}
+        onRefresh={syncTravelHero}
       />
 
       <div className='wd-world-layout' data-testid='wendao-world-stage'>
