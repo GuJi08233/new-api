@@ -151,6 +151,12 @@ export const pillBalancePuzzle = {
   isProbe: (move) => move.pick === undefined,
   request: pillBalanceRequest,
   validate: validPillBalanceView,
+  // 读回时另一标签页可能已经称过第二次。只在新增的公开记录中核对原操作。
+  hasProbe(next, start, move) {
+    return next.probes
+      .slice(start.probes.length)
+      .some((probe) => samePlacement(probe, move));
+  },
   validateSubmission(next, start, move) {
     if (!validPillBalanceView(next, start) || next.day !== start.day)
       return false;

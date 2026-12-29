@@ -135,10 +135,10 @@ afterEach(() => {
   clock = null;
 });
 
-function render(props, createNodeMock) {
+function render(props, createNodeMock, id) {
   const page = (
     <I18nextProvider i18n={i18n}>
-      <UserContext.Provider value={[]}>
+      <UserContext.Provider value={id === undefined ? [] : [{ user: { id } }]}>
         <PillBalanceCard {...props} />
       </UserContext.Provider>
     </I18nextProvider>
@@ -303,6 +303,7 @@ test('503 和断网读回原盘，两个入口重试均沿用请求编号，重�
   expect(post.mock.calls[0][1]).toEqual(post.mock.calls[1][1]);
   expect(post.mock.calls[0][1].request_id).toBeTruthy();
   expect(find('notes').findAllByType('li')).toHaveLength(2);
+  expect(tree.root.findAllByProps({ role: 'alert' })).toHaveLength(0);
   select(7);
   await submit();
   expect(onRefresh).not.toHaveBeenCalled();
@@ -312,6 +313,62 @@ test('503 和断网读回原盘，两个入口重试均沿用请求编号，重�
     post.mock.calls[0][1].request_id,
   );
   expect(onRefresh).toHaveBeenCalledTimes(1);
+});
+
+test('两次称量分别通知同账号标签页，通知只触发读盘，切号后中止旧请求', async () => {
+  const win = globalThis.window;
+  const storage = globalThis.localStorage;
+  const events = new EventTarget();
+  const setItem = mock();
+  const account = JSON.stringify({ id: 42 });
+  const channel = 'wendao:pill-balance:42';
+  const notify = (key, newValue) =>
+    events.dispatchEvent(
+      Object.assign(new Event('storage'), { key, newValue }),
+    );
+  globalThis.window = events;
+  globalThis.localStorage = { getItem: () => account, setItem };
+  try {
+    const get = mock(async () => ({ data: initial }));
+    const post = mock()
+      .mockResolvedValueOnce(reply(one))
+      .mockResolvedValueOnce(reply(two));
+    const onRefresh = mock();
+    render({ get, post, onRefresh }, undefined, 42);
+    await toggle();
+    loadPans(first);
+    await submit();
+    loadPans(second);
+    await submit();
+    expect(setItem.mock.calls).toEqual([
+      [channel, JSON.stringify(day + ':1')],
+      [channel, JSON.stringify(day + ':2')],
+    ]);
+    expect(onRefresh).not.toHaveBeenCalled();
+    act(() => notify('wendao:pill-balance:43', 'ignored'));
+    expect(get).toHaveBeenCalledTimes(1);
+    get.mockResolvedValueOnce({ data: done });
+    await act(async () => {
+      notify(channel, 'untrusted');
+    });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(text(find('report'))).toContain('Pill 8 was heavier');
+    expect(setItem).toHaveBeenCalledTimes(2);
+    act(() => notify('user', JSON.stringify({ id: 43 })));
+    expect(get.mock.calls[1][2].signal.aborted).toBe(true);
+    expect(
+      tree.root.findAllByProps({ className: 'cv-balance-report' }),
+    ).toHaveLength(0);
+  } finally {
+    act(() => tree.unmount());
+    tree = null;
+    if (win === undefined) delete globalThis.window;
+    else globalThis.window = win;
+    if (storage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = storage;
+  }
 });
 
 test('称量回包丢失后 GET 确认成功，允许直接选第 1 枚并显示鼓励奖', async () => {

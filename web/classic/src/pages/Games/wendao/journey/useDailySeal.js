@@ -155,14 +155,24 @@ export function useDailySeal(
             next.day === start.day &&
             !next.done &&
             !next.full &&
-            !(probing && puzzle.validateSubmission(next, start, moves))
+            !(probing && puzzle.hasProbe(next, start, moves))
           ) {
             setError('retry');
           }
         }
         confirmed.current = next;
         setView(next);
-        if (moves && next.done && userId) writeGameStorage(channel, next.day);
+        if (moves && userId) {
+          if (next.done) writeGameStorage(channel, next.day);
+          else if (
+            probing &&
+            next.day === start.day &&
+            next.probes.length > start.probes.length
+          ) {
+            // 同日每次称量都要触发 storage，其他标签页只从服务端读回盘面。
+            writeGameStorage(channel, next.day + ':' + next.probes.length);
+          }
+        }
         // 另一标签页可能在本页休眠跨日时结算，按道印增量判断是否需要同步主角。
         if (start && next.solves > start.solves) pending.current = start.day;
         if (pending.current && (next.done || next.day > pending.current)) {
