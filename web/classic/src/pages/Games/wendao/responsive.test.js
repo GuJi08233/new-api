@@ -906,6 +906,33 @@ test('R34-GK 图鉴顾问窄屏单列，保留触控尺寸、键盘焦点、减�
   expectPaperContrast(() => []);
 });
 
+test('R34-GN 灵植图鉴顾问窄屏单列换行，触控、焦点和双主题对比度达标', () => {
+  const styles = breakpointStyles('../sect/garden_almanac_advisor.css');
+  const root = '.sc-garden-almanac-advisor';
+  const report = '.sc-garden-almanac-report';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'container-type': 'inline-size',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles[report + ' dl']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles[report + ' li']['flex-wrap']).toBe('wrap');
+  expect(styles[report + ' strong'].color).toBe('var(--garden-accent)');
+  expectPaperContrast((prefix) => [styles[prefix + root]['--garden-accent']]);
+});
+
 test('R33-FL 榜单顾问的标题和差距可换行，触控、焦点及双主题文字均可读', () => {
   const styles = breakpointStyles('./rankings_advisor.css');
   const root = '.wd-rankings-advisor';
