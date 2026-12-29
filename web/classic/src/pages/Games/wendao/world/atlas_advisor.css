@@ -1,0 +1,149 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-atlas-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0 12px 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: 13px/1.55 sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-atlas-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.wd-atlas-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.wd-atlas-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.wd-atlas-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-atlas-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+[data-motion='lite'] .wd-atlas-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-atlas-advisor button svg {
+    transition: none;
+  }
+}
+
+.wd-aa-report,
+.wd-aa-report dl,
+.wd-aa-regions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.wd-aa-report {
+  padding: 0 10px 10px;
+}
+
+.wd-aa-report :is(p, dl, dd) {
+  margin: 0;
+}
+
+.wd-aa-report :is(p, dt, span) {
+  color: var(--wd-ink-2);
+}
+
+.wd-aa-report dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 98px), 1fr));
+}
+
+.wd-aa-report dl > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}
+
+.wd-aa-report dd {
+  font: 700 19px/1.4 var(--wd-serif);
+}
+
+.wd-aa-ready,
+.wd-aa-goal {
+  padding: 6px 10px;
+  border-inline-start: 3px solid var(--wd-jade);
+}
+
+.wd-aa-ready {
+  border-color: var(--wd-red);
+}
+
+.wd-aa-regions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.wd-aa-regions > div {
+  border-top: 1px dashed var(--wd-line-2);
+  padding-top: 8px;
+}
+
+.wd-aa-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.wd-aa-line span {
+  margin-inline-start: auto;
+  font-size: 12px;
+}

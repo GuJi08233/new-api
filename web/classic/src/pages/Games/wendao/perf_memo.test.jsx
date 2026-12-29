@@ -194,6 +194,8 @@ import * as travelAdvisor from './world/travel_advisor';
 import MasteryAdvisorPanel from './doufa/MasteryAdvisorPanel';
 import MasteryTrialsPanel from './doufa/MasteryTrialsPanel';
 import * as masteryAdvisor from './doufa/mastery_advisor';
+import TravelAtlasAdvisorPanel from './world/TravelAtlasAdvisorPanel';
+import * as atlasAdvisor from './world/atlas_advisor';
 
 const i18n = i18next.createInstance();
 
@@ -5571,6 +5573,93 @@ test('演武试炼顾问折叠零派生，展开后每秒心跳零重绘', () =>
     expect(render).not.toHaveBeenCalled();
     expect(derive).toHaveBeenCalledTimes(1);
     expect(report.props).toBe(before);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('图鉴顾问折叠零派生，展开后共享时钟逐秒更新不重绘，归来和奇遇进度刷新', () => {
+  const clock = testClock();
+  const render = spyOn(TravelAtlasAdvisorPanel, 'type');
+  const derive = spyOn(atlasAdvisor, 'deriveAtlasAdvisor');
+  const available = [true, true, false, false, false, false];
+  const before = { regions: [{ region: 0, found: 2 }] };
+  const after = { regions: [{ region: 0, found: 3, claimable: true }] };
+  const nodes = {};
+  function Parent({ value, activeRegion, records }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <TravelAtlasPanel
+          atlas={value}
+          available={available}
+          activeRegion={activeRegion}
+          nodes={records}
+          region={0}
+          onAction={() => {}}
+        />
+      </>
+    );
+  }
+  const page = (value, activeRegion, records = nodes) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent value={value} activeRegion={activeRegion} records={records} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(before, 0));
+    });
+    const byId = (id) =>
+      tree.root.findByProps({ 'data-testid': 'atlas-advisor-' + id });
+    act(() => tree.root.findByType('button').props.onClick());
+    const closed = byId('panel').props;
+    render.mockClear();
+    clock.tick();
+    expect(byId('panel').props).toBe(closed);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => byId('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.travelAdvisor.finishing'),
+    );
+    const open = byId('report').props;
+    render.mockClear();
+    for (let second = 2; second <= 4; second++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000000 + second),
+      ]);
+      expect(clock.listeners.size).toBe(1);
+      expect(render).not.toHaveBeenCalled();
+      expect(derive).toHaveBeenCalledTimes(1);
+      expect(byId('report').props).toBe(open);
+    }
+    act(() => tree.update(page(after, null)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.atlasAdvisor.ready'),
+    );
+    act(() => tree.update(page(after, null, { ql_well: { clears: 1 } })));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.atlasAdvisor.story', {
+        title: i18n.t('井底回灯'),
+        done: 1,
+        total: 4,
+      }),
+    );
+    act(() => byId('toggle').props.onClick());
+    act(() => tree.update(page(before, null)));
+    expect(derive).toHaveBeenCalledTimes(3);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

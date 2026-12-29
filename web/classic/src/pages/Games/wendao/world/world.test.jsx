@@ -706,6 +706,20 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     const [priority] = report.findAllByProps({ className: 'wd-ta-pick' });
     expect(nodeText(priority.findByType('strong'))).toBe('赤霞原');
     expect(nodeText(report)).not.toMatch(/NaN|Infinity|undefined/);
+    const summary = rendered.root.findByProps({
+      className: 'wd-atlas-summary',
+    });
+    act(() => summary.props.onClick());
+    const guide = rendered.root.findByProps({
+      'data-testid': 'atlas-advisor-toggle',
+    });
+    act(() => guide.props.onClick());
+    const goals = rendered.root.findAllByProps({ className: 'wd-aa-goal' });
+    expect(goals).toHaveLength(1);
+    expect(nodeText(goals[0].findByType('p'))).toBe('赤霞原');
+    const pages = rendered.root.findByProps({ className: 'wd-atlas-pages' });
+    expect(pages.findAllByType('article')).toHaveLength(2);
+    expect(pages.findAllByType('li')).toHaveLength(0);
   });
 
   test('打坐抽屉兼容精简旧档，心跳保留手顺，关闭抽屉取消结算', async () => {
@@ -1660,6 +1674,13 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
       },
     };
     const shell = makeShellValue({ now: 2800 });
+    let atlasReads = 0;
+    const atlas = {
+      get regions() {
+        atlasReads++;
+        return [{ region: 0, found: 1 }];
+      },
+    };
 
     await act(async () => {
       rendered = create(
@@ -1668,6 +1689,7 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
             <SectTextProvider>
               <TravelPanel
                 travel={activeTravel}
+                atlas={atlas}
                 region={0}
                 now={2800}
                 compact
@@ -1692,6 +1714,7 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
             <SectTextProvider>
               <TravelPanel
                 travel={activeTravel}
+                atlas={atlas}
                 region={0}
                 now={99999}
                 compact
@@ -1706,6 +1729,7 @@ describe('M3 World, Idle Activities & Portrait Real-Time Combat', () => {
     expect(
       rendered.root.findByProps({ role: 'progressbar' }).props['aria-valuenow'],
     ).toBe(3600);
+    expect(atlasReads).toBe(1);
     expect(nodeText(rendered.root)).not.toContain('收益已达 12 小时上限');
   });
 

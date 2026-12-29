@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .wd-atlas {
   contain: layout style;
   margin-top: 10px;
@@ -32,10 +51,12 @@
 }
 
 .wd-atlas-summary {
+  box-sizing: border-box;
+  min-height: 44px;
   width: 100%;
   padding: 8px 12px;
   background: transparent;
-  color: var(--wd-red);
+  color: color-mix(in srgb, var(--wd-red) 80%, var(--wd-ink));
   text-align: start;
 }
 
@@ -86,7 +107,7 @@
 }
 
 .wd-atlas [role='alert'] {
-  color: var(--wd-red);
+  color: color-mix(in srgb, var(--wd-red) 80%, var(--wd-ink));
 }
 
 .wd-atlas-pages {
@@ -121,9 +142,12 @@
 .wd-atlas article::after {
   content: '';
   position: absolute;
-  inset-inline: -4px;
+  inset-inline: 0;
   height: 5px;
-  border-inline: 5px solid var(--wd-gold);
+  border-inline: 1px solid var(--wd-gold);
+  box-shadow:
+    -4px 0 var(--wd-gold),
+    4px 0 var(--wd-gold);
   border-radius: 2px;
   background: linear-gradient(
     var(--wd-ink-2),
@@ -151,7 +175,7 @@
 
 .wd-atlas .is-sealed .wd-atlas-seal,
 .wd-atlas .is-sealed footer {
-  color: var(--wd-red);
+  color: color-mix(in srgb, var(--wd-red) 80%, var(--wd-ink));
 }
 
 .wd-atlas ul {
@@ -172,7 +196,7 @@
 }
 
 .wd-atlas .is-found b {
-  color: var(--wd-jade);
+  color: color-mix(in srgb, var(--wd-jade) 75%, var(--wd-ink));
 }
 
 .wd-atlas small {
@@ -195,7 +219,7 @@
 }
 
 .wd-atlas footer button {
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: 6px;
   background: var(--wd-red-btn);
@@ -204,11 +228,12 @@
 }
 
 .wd-atlas footer button:hover:enabled {
-  background: var(--wd-red-btn-hover);
+  background: color-mix(in srgb, var(--wd-red-btn) 88%, black);
 }
 
 .wd-atlas footer button:disabled {
-  opacity: 0.6;
+  background: var(--wd-ink-2);
+  color: var(--wd-paper);
   cursor: default;
 }
 

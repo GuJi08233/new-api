@@ -22353,6 +22353,23 @@
     "games.wendao.masteryAdvisor.stone": "Linh thạch +{{n}}",
     "games.wendao.masteryAdvisor.essence": "Khí hồn +{{n}}",
     "games.wendao.masteryAdvisor.herb": "Linh thảo +{{n}}",
-    "games.wendao.masteryAdvisor.permanent": "Tiến độ nhận thưởng được giữ lại qua ngày mới."
+    "games.wendao.masteryAdvisor.permanent": "Tiến độ nhận thưởng được giữ lại qua ngày mới.",
+    "games.wendao.atlasAdvisor.title": "Cẩm nang khám phá đồ giám và các cột mốc",
+    "games.wendao.atlasAdvisor.curios": "Phong vật đã tìm",
+    "games.wendao.atlasAdvisor.regions": "Vùng đã mở",
+    "games.wendao.atlasAdvisor.encounters": "Kỳ ngộ đã hoàn thành",
+    "games.wendao.atlasAdvisor.seals": "Ấn đã nhận",
+    "games.wendao.atlasAdvisor.partial": "Một số ghi chép chưa đầy đủ. Chỉ hiển thị tiến độ và lộ trình đã xác nhận.",
+    "games.wendao.atlasAdvisor.ready": "Nhận ấn phong vật ở các trang tương ứng bên dưới",
+    "games.wendao.atlasAdvisor.limits": "Phần thưởng chỉ là dự kiến. Khi nhận sẽ áp dụng giới hạn tu vi và sức chứa kho.",
+    "games.wendao.atlasAdvisor.return": "Chuyến này trở về từ {{region}} sẽ có thêm một phong vật",
+    "games.wendao.atlasAdvisor.priority": "Số lần khởi hành ít nhất để hoàn thành một trang · {{n}}",
+    "games.wendao.atlasAdvisor.unlock": "Vùng tiếp theo cần mở · {{region}}",
+    "games.wendao.atlasAdvisor.claimed": "Đã nhận ấn",
+    "games.wendao.atlasAdvisor.unknown": "Chưa rõ trạng thái",
+    "games.wendao.atlasAdvisor.open": "Có thể du hành",
+    "games.wendao.atlasAdvisor.locked": "Chưa mở",
+    "games.wendao.atlasAdvisor.clues": "Manh mối về phong vật còn thiếu · {{sources}}",
+    "games.wendao.atlasAdvisor.story": "Kỳ ngộ · {{title}} {{done}}/{{total}}"
   }
 }

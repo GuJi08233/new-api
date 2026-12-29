@@ -21825,6 +21825,23 @@
     "games.wendao.masteryAdvisor.stone": "霊石を{{n}}個",
     "games.wendao.masteryAdvisor.essence": "器魂を{{n}}個",
     "games.wendao.masteryAdvisor.herb": "霊草を{{n}}個",
-    "games.wendao.masteryAdvisor.permanent": "日付が変わっても受取記録は残ります。"
+    "games.wendao.masteryAdvisor.permanent": "日付が変わっても受取記録は残ります。",
+    "games.wendao.atlasAdvisor.title": "図鑑の探索と節目の手引き",
+    "games.wendao.atlasAdvisor.curios": "集めた風物",
+    "games.wendao.atlasAdvisor.regions": "旅できる地域",
+    "games.wendao.atlasAdvisor.encounters": "終えた奇遇",
+    "games.wendao.atlasAdvisor.seals": "受け取った風物印",
+    "games.wendao.atlasAdvisor.partial": "記録が一部欠けているため、確認できる進み具合と旅先だけを示します。",
+    "games.wendao.atlasAdvisor.ready": "風物印を下の各地域のページで受け取れます",
+    "games.wendao.atlasAdvisor.limits": "報酬は現時点での目安です。受け取る際に修為と所持数の上限が適用されます。",
+    "games.wendao.atlasAdvisor.return": "今回の旅で{{region}}から戻ると風物が一つ増えます",
+    "games.wendao.atlasAdvisor.priority": "あと最少{{n}}回の出発でそろう地域",
+    "games.wendao.atlasAdvisor.unlock": "次に開放を目指す地域 · {{region}}",
+    "games.wendao.atlasAdvisor.claimed": "風物印を受領済み",
+    "games.wendao.atlasAdvisor.unknown": "開放状況が不明",
+    "games.wendao.atlasAdvisor.open": "旅ができます",
+    "games.wendao.atlasAdvisor.locked": "まだ旅ができません",
+    "games.wendao.atlasAdvisor.clues": "未収集の風物の手がかり · {{sources}}",
+    "games.wendao.atlasAdvisor.story": "奇遇の進み具合 · {{title}} {{done}}/{{total}}"
   }
 }

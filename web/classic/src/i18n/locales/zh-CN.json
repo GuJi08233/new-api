@@ -21924,6 +21924,23 @@
     "games.wendao.masteryAdvisor.stone": "灵石 +{{n}}",
     "games.wendao.masteryAdvisor.essence": "器魂 +{{n}}",
     "games.wendao.masteryAdvisor.herb": "灵草 +{{n}}",
-    "games.wendao.masteryAdvisor.permanent": "已领取的试炼进度跨日保留。"
+    "games.wendao.masteryAdvisor.permanent": "已领取的试炼进度跨日保留。",
+    "games.wendao.atlasAdvisor.title": "图鉴探索与里程碑顾问",
+    "games.wendao.atlasAdvisor.curios": "已收录风物",
+    "games.wendao.atlasAdvisor.regions": "可游历地界",
+    "games.wendao.atlasAdvisor.encounters": "已完成奇遇",
+    "games.wendao.atlasAdvisor.seals": "已领风物印",
+    "games.wendao.atlasAdvisor.partial": "部分记录不全，仅列出能确认的进度与建议。",
+    "games.wendao.atlasAdvisor.ready": "可领风物印 · 在下方对应页领取",
+    "games.wendao.atlasAdvisor.limits": "奖励为当前预览，实际数额受修为和库存上限影响。",
+    "games.wendao.atlasAdvisor.return": "本次从{{region}}归来可补一件风物",
+    "games.wendao.atlasAdvisor.priority": "最快集齐一页 · 还需出发 {{n}} 次",
+    "games.wendao.atlasAdvisor.unlock": "下一处待解锁 · {{region}}",
+    "games.wendao.atlasAdvisor.claimed": "已领印",
+    "games.wendao.atlasAdvisor.unknown": "开放状态未知",
+    "games.wendao.atlasAdvisor.open": "可游历",
+    "games.wendao.atlasAdvisor.locked": "待解锁",
+    "games.wendao.atlasAdvisor.clues": "未收录风物的线索 · {{sources}}",
+    "games.wendao.atlasAdvisor.story": "奇遇 · {{title}} {{done}}/{{total}}"
   }
 }

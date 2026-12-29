@@ -85,6 +85,7 @@ import TideBanner from './TideBanner';
 import TravelAtlasPanel from './TravelAtlasPanel';
 import TravelPanel, { TravelLootNotice, travelElapsed } from './TravelPanel';
 import {
+  atlasField,
   cultivation,
   quantity,
   travelCap,
@@ -191,6 +192,7 @@ const WorldPage = () => {
   const book = worldState?.duelBook || null;
   const standing = worldState?.standing || null;
   const travel = worldState?.travel || null;
+  const atlas = worldState?.atlas;
   const meditation = useMemo(
     () =>
       worldState?.meditation ??
@@ -449,11 +451,7 @@ const WorldPage = () => {
       const received = res.data.loot;
       if (received) {
         // 仅提示本次新增的一件。重放旧收据或跨页面补齐多件时不冒报。
-        const curio = travelDiscovery(
-          worldState?.atlas,
-          res.data.atlas,
-          received.region,
-        );
+        const curio = travelDiscovery(atlas, res.data.atlas, received.region);
         setLoot({ ...received, curio });
       }
       playSound(
@@ -562,9 +560,8 @@ const WorldPage = () => {
       ? snapshotTime.toISOString().slice(0, 10)
       : '';
   const meditationActive = meditation?.active || null;
-  const travelRegion = validRegion(travelActive?.region)
-    ? travelActive.region
-    : null;
+  const destination = atlasField(travelActive, 'region');
+  const travelRegion = validRegion(destination) ? destination : null;
   const travelRate =
     !travelActive && Array.isArray(travel?.rates) ? travel.rates[here] : null;
   const travelExp =
@@ -588,7 +585,8 @@ const WorldPage = () => {
     (node) => node?.side === QINGLAN_LAMP_SIDE,
   );
   const qlMeta = getQinglanLampMeta(t);
-  const heroNodes = hero.nodes || {};
+  const nodeRecords = atlasField(hero, 'nodes');
+  const heroNodes = nodeRecords || {};
   const heroOpen = Array.isArray(hero.open) ? hero.open : [];
   const qlDoneCount = QINGLAN_LAMP_NODES.filter(
     (nid) => (heroNodes[nid]?.clears || 0) > 0,
@@ -1230,7 +1228,7 @@ const WorldPage = () => {
         <div id='wd-world-travel'>
           <TravelPanel
             travel={travel}
-            atlas={worldState?.atlas}
+            atlas={atlas}
             region={here}
             blocked={Boolean(book.active || hero.battle)}
             riftActive={riftActive}
@@ -1246,7 +1244,10 @@ const WorldPage = () => {
             }
           />
           <TravelAtlasPanel
-            atlas={worldState?.atlas}
+            atlas={atlas}
+            available={travel?.available}
+            activeRegion={travelActive ? (travelRegion ?? -1) : null}
+            nodes={nodeRecords}
             region={travelRegion ?? loot?.region ?? here}
             busy={busy || Boolean(hero.battle)}
             error={atlasError}

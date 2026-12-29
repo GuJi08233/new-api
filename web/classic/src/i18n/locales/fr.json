@@ -21865,6 +21865,23 @@
     "games.wendao.masteryAdvisor.stone": "Pierres spirituelles +{{n}}",
     "games.wendao.masteryAdvisor.essence": "Essence d’artefact +{{n}}",
     "games.wendao.masteryAdvisor.herb": "Herbes spirituelles +{{n}}",
-    "games.wendao.masteryAdvisor.permanent": "Les récompenses reçues restent comptabilisées le lendemain."
+    "games.wendao.masteryAdvisor.permanent": "Les récompenses reçues restent comptabilisées le lendemain.",
+    "games.wendao.atlasAdvisor.title": "Guide de l’atlas et étapes clés",
+    "games.wendao.atlasAdvisor.curios": "Curiosités trouvées",
+    "games.wendao.atlasAdvisor.regions": "Régions accessibles",
+    "games.wendao.atlasAdvisor.encounters": "Récits terminés",
+    "games.wendao.atlasAdvisor.seals": "Sceaux obtenus",
+    "games.wendao.atlasAdvisor.partial": "Il manque des données. Seules les avancées et les destinations confirmées sont indiquées.",
+    "games.wendao.atlasAdvisor.ready": "Sceaux à récupérer sur les pages ci-dessous",
+    "games.wendao.atlasAdvisor.limits": "Les récompenses affichées tiennent compte des plafonds de culture et de stockage et peuvent changer à la collecte.",
+    "games.wendao.atlasAdvisor.return": "Au retour de votre voyage à {{region}}, vous trouverez une curiosité.",
+    "games.wendao.atlasAdvisor.priority": "Page la plus proche d’être remplie · départs restants {{n}}",
+    "games.wendao.atlasAdvisor.unlock": "Prochaine région à débloquer · {{region}}",
+    "games.wendao.atlasAdvisor.claimed": "Sceau obtenu",
+    "games.wendao.atlasAdvisor.unknown": "Accès inconnu",
+    "games.wendao.atlasAdvisor.open": "Accessible",
+    "games.wendao.atlasAdvisor.locked": "Verrouillée",
+    "games.wendao.atlasAdvisor.clues": "Indices sur les curiosités manquantes · {{sources}}",
+    "games.wendao.atlasAdvisor.story": "Récit · {{title}} {{done}}/{{total}}"
   }
 }

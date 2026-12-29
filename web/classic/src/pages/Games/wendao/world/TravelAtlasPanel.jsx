@@ -17,15 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { REGION_IDS, getRegionText } from '../duel/text';
+import { getRegionText } from '../duel/text';
 import {
   ATLAS_TOTAL,
+  atlasAccess,
+  atlasPages,
+  atlasSealReady,
   quantity,
-  travelAtlasSnapshot,
+  travelAtlasSummary,
   travelNumberOptions,
 } from './travel_snapshot';
+import TravelAtlasAdvisorPanel from './TravelAtlasAdvisorPanel';
 import './travel_atlas.css';
 
 // 山岚、流火、冰晶、双叶、幽月与星潮。收藏后朱印落款。
@@ -62,7 +66,7 @@ function AtlasSeal({ region }) {
   );
 }
 
-function AtlasPage({ page, name, busy, onAction }) {
+function AtlasPage({ page, name, ready, busy, onAction }) {
   const { t, i18n } = useTranslation();
   return (
     <article className={page.claimed ? 'is-sealed' : ''}>
@@ -102,7 +106,7 @@ function AtlasPage({ page, name, busy, onAction }) {
                 })}
               </span>
             )}
-            {page.claimable && (
+            {ready && (
               <button
                 type='button'
                 disabled={busy || !onAction}
@@ -128,6 +132,9 @@ function AtlasPage({ page, name, busy, onAction }) {
 
 const TravelAtlasPanel = React.memo(function TravelAtlasPanel({
   atlas,
+  available,
+  activeRegion,
+  nodes,
   region,
   busy,
   error,
@@ -136,17 +143,24 @@ const TravelAtlasPanel = React.memo(function TravelAtlasPanel({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const pagesId = useId();
-  if (!Array.isArray(atlas?.regions) || !atlas.regions.length) return null;
+  const summary = useMemo(() => travelAtlasSummary(atlas), [atlas]);
+  const snapshot = useMemo(
+    () => (open ? atlasPages(summary) : null),
+    [open, summary],
+  );
+  const access = useMemo(
+    () => (open ? atlasAccess(available) : null),
+    [open, available],
+  );
+  if (!summary.length) return null;
 
   const regions = open ? getRegionText(t) : null;
-  const snapshot = open
-    ? travelAtlasSnapshot(atlas.regions, atlas.found, atlas.total)
-    : null;
-  const found = quantity(atlas.found);
-  const total = quantity(atlas.total);
-  const validTotal = total > 0 && total <= ATLAS_TOTAL;
+  const found = snapshot ? snapshot.found : quantity(summary.found);
+  const total = quantity(summary.total);
+  const validTotal = total === ATLAS_TOTAL;
   // 当前游历的地域排在最前，领印时保持原位，方便接着读小传。
   const pages = snapshot ? [...snapshot.pages.values()] : [];
+  const ready = (page) => atlasSealReady(page, access[page.region]);
   const current = pages.findIndex((page) => page.region === region);
   if (current > 0) pages.unshift(...pages.splice(current, 1));
   return (
@@ -162,29 +176,28 @@ const TravelAtlasPanel = React.memo(function TravelAtlasPanel({
         <strong>{t('wendao.atlas.title')}</strong>
         <span>
           {t('wendao.atlas.progress', {
-            found:
-              validTotal &&
-              found !== null &&
-              found <= total &&
-              !snapshot?.inconsistent
-                ? found
-                : '—',
+            found: validTotal && found !== null && found <= total ? found : '—',
             total: validTotal ? total : '—',
           })}
         </span>
-        {quantity(atlas.claimable) > 0 &&
-          atlas.claimable <= REGION_IDS.length && (
-            <i
-              className='wd-atlas-dot'
-              role='img'
-              aria-label={t('wendao.atlas.ready')}
-            />
-          )}
+        {(snapshot ? pages.some(ready) : summary.hasReadySeal) && (
+          <i
+            className='wd-atlas-dot'
+            role='img'
+            aria-label={t('wendao.atlas.ready')}
+          />
+        )}
       </button>
       <div id={pagesId} hidden={!open}>
         {open && (
           <>
             <p className='wd-atlas-hint'>{t('wendao.atlas.hint')}</p>
+            <TravelAtlasAdvisorPanel
+              snapshot={snapshot}
+              access={access}
+              activeRegion={activeRegion}
+              nodes={nodes}
+            />
             {error && <p role='alert'>{error}</p>}
             <div className='wd-atlas-pages'>
               {pages.map((page) => (
@@ -192,6 +205,7 @@ const TravelAtlasPanel = React.memo(function TravelAtlasPanel({
                   key={page.id}
                   name={regions[page.id]?.name}
                   page={page}
+                  ready={ready(page)}
                   busy={busy}
                   onAction={onAction}
                 />

@@ -55,6 +55,13 @@ test.each([
   ],
   [
     'world',
+    'TravelAtlasAdvisorPanel',
+    'atlas_advisor',
+    '.wd-atlas-advisor',
+    'button',
+  ],
+  [
+    'world',
     'TravelAdvisorPanel',
     'travel_advisor',
     '.wd-travel-advisor',
@@ -378,7 +385,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|gameGet|gamePostOnce|fetch|localStorage)\b/,
           );
         }
-        if (['almanac_advisor', 'haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'collection_advisor', 'transmog_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
+        if (['almanac_advisor', 'haggle_advisor', 'astrolabe_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'collection_advisor', 'transmog_advisor', 'gear_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'treasure_pavilion_advisor', 'stat_advisor'].includes(name))
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|now|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
@@ -484,7 +491,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -857,10 +864,13 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/DailyPlannerModal.jsx',
     'wendao/daily_planner.js',
     'wendao/world/TravelAtlasPanel.jsx',
+    'wendao/world/TravelAtlasAdvisorPanel.jsx',
+    'wendao/world/atlas_advisor.js',
     'wendao/world/TravelAdvisorPanel.jsx',
     'wendao/world/travel_advisor.js',
     'wendao/world/travel_snapshot.js',
     'wendao/world/travel_advisor.test.jsx',
+    'wendao/world/atlas_advisor.test.jsx',
     'sect/HaggleBoothPanel.jsx',
     'sect/TomeStudyPanel.jsx',
     'sect/SectBuildAdvisorPanel.jsx',
@@ -1144,6 +1154,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/TalismanSealCard.jsx',
     'wendao/world/ArmsAdvisorPanel.jsx',
     'wendao/world/arms_advisor.js',
+    'wendao/world/TravelAtlasAdvisorPanel.jsx',
+    'wendao/world/atlas_advisor.js',
     'wendao/world/TravelAdvisorPanel.jsx',
     'wendao/world/travel_advisor.js',
     'wendao/world/travel_snapshot.js',

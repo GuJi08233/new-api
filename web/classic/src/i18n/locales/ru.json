@@ -21885,6 +21885,23 @@
     "games.wendao.masteryAdvisor.stone": "Духовные камни +{{n}}",
     "games.wendao.masteryAdvisor.essence": "Сущность артефакта +{{n}}",
     "games.wendao.masteryAdvisor.herb": "Духовные травы +{{n}}",
-    "games.wendao.masteryAdvisor.permanent": "Полученные награды учитываются и на следующий день."
+    "games.wendao.masteryAdvisor.permanent": "Полученные награды учитываются и на следующий день.",
+    "games.wendao.atlasAdvisor.title": "Путеводитель по атласу и вехам",
+    "games.wendao.atlasAdvisor.curios": "Найдено диковин",
+    "games.wendao.atlasAdvisor.regions": "Открыто краёв",
+    "games.wendao.atlasAdvisor.encounters": "Завершено историй",
+    "games.wendao.atlasAdvisor.seals": "Получено печатей",
+    "games.wendao.atlasAdvisor.partial": "Часть записей отсутствует. Показаны только подтверждённые достижения и маршруты.",
+    "games.wendao.atlasAdvisor.ready": "Печати можно забрать на страницах ниже",
+    "games.wendao.atlasAdvisor.limits": "Награды указаны предварительно. При получении действуют пределы совершенствования и вместимости хранилища.",
+    "games.wendao.atlasAdvisor.return": "По возвращении из края «{{region}}» вы найдёте одну диковину",
+    "games.wendao.atlasAdvisor.priority": "Ближе всего к заполнению · осталось поездок {{n}}",
+    "games.wendao.atlasAdvisor.unlock": "Следующий край для открытия · {{region}}",
+    "games.wendao.atlasAdvisor.claimed": "Печать получена",
+    "games.wendao.atlasAdvisor.unknown": "Доступ неизвестен",
+    "games.wendao.atlasAdvisor.open": "Доступен",
+    "games.wendao.atlasAdvisor.locked": "Закрыт",
+    "games.wendao.atlasAdvisor.clues": "Подсказки о недостающих диковинах · {{sources}}",
+    "games.wendao.atlasAdvisor.story": "История · {{title}} {{done}}/{{total}}"
   }
 }

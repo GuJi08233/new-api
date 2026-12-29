@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { REGION_IDS } from '../duel/text';
 import {
   TRAVEL_CAP_SECONDS,
+  atlasField,
   cultivation,
   quantity,
   travelAtlasSnapshot,
@@ -31,17 +32,17 @@ import {
 // of the trip in flight belong to TravelPanel, not the next departure.
 export function travelAdvisorView(input) {
   const { travel, atlas, region } = input ?? {};
+  const active = atlasField(travel, 'active');
+  const activeRegion = atlasField(active, 'region');
   return {
-    available: travel?.available,
-    rates: travel?.rates,
-    pages: atlas?.regions,
-    atlasFound: atlas?.found,
-    atlasTotal: atlas?.total,
+    available: atlasField(travel, 'available'),
+    rates: atlasField(travel, 'rates'),
+    pages: atlasField(atlas, 'regions'),
+    atlasFound: atlasField(atlas, 'found'),
+    atlasTotal: atlasField(atlas, 'total'),
     selected: validRegion(region) ? region : null,
-    traveling: Boolean(travel?.active),
-    activeRegion: validRegion(travel?.active?.region)
-      ? travel.active.region
-      : null,
+    traveling: Boolean(active),
+    activeRegion: validRegion(activeRegion) ? activeRegion : null,
   };
 }
 

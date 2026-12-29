@@ -25,7 +25,8 @@ import { I18nextProvider } from 'react-i18next';
 import zhCN from '../../../../i18n/locales/zh-CN.json';
 import en from '../../../../i18n/locales/en.json';
 import TravelAtlasPanel from './TravelAtlasPanel';
-import { travelDiscovery } from './travel_snapshot';
+import { travelAtlasSnapshot, travelDiscovery } from './travel_snapshot';
+import { travelAdvisorView } from './travel_advisor';
 
 const i18n = i18next.createInstance();
 let rendered;
@@ -137,8 +138,9 @@ test('claim sends region zero once, busy blocks it and the server stamp removes 
   const onAction = mock(() => {});
   const root = renderAtlas({ onAction });
   act(() => root.findByType('button').props.onClick());
-  const [toggle, claim] = root.findAllByType('button');
-  expect(root.findAllByType('button')).toHaveLength(2);
+  const toggle = root.findByProps({ className: 'wd-atlas-summary' });
+  const pages = root.findByProps({ className: 'wd-atlas-pages' });
+  const claim = pages.findByType('button');
   expect(claim.props['aria-label']).toBe('领取青岚山风物印');
   const page = root.findAllByType('article')[0];
   expect(page.findByType('footer').findByType('span').children).toEqual([
@@ -162,7 +164,9 @@ test('claim sends region zero once, busy blocks it and the server stamp removes 
     },
   });
   expect(toggle.props['aria-expanded']).toBe(true);
-  expect(root.findAllByType('button')).toHaveLength(1);
+  expect(
+    root.findByProps({ className: 'wd-atlas-pages' }).findAllByType('button'),
+  ).toHaveLength(0);
   expect(root.findAllByType('i')).toHaveLength(0);
   expect(page.findByType('footer').findByType('strong').children).toEqual([
     '已钤青岚山风物印',
@@ -197,12 +201,124 @@ test('compact pages and unknown slots never crash, leak private text or offer a 
   });
   const root = renderAtlas({ atlas: { regions: sparse } });
   act(() => root.findByType('button').props.onClick());
-  expect(root.findAllByType('button')).toHaveLength(1);
+  expect(
+    root.findByProps({ className: 'wd-atlas-pages' }).findAllByType('button'),
+  ).toHaveLength(0);
   const text = JSON.stringify(rendered.toJSON());
   expect(text).toContain('赤霞原');
   expect(text).toContain('万妖林');
   expect(text).not.toContain(zhCN.translation['wendao.atlas.shell.story']);
   expect(text).not.toMatch(/NaN|Infinity|∞|undefined|\{\{|\+-1/);
+});
+
+test('legacy count-only pages keep their single identifier and never invent individual slots', () => {
+  const pages = [
+    { id: null, region: 0, found: 2, curios: null },
+    {
+      id: 'chixia',
+      region: null,
+      found: 3,
+      claimed: null,
+      claimable: true,
+      exp: 0,
+      stone: 0,
+    },
+    { id: 'guixu', found: 1 },
+  ];
+  const snapshot = travelAtlasSnapshot(pages, 6, 18);
+  expect(snapshot.inconsistent).toBe(false);
+  expect(
+    [...snapshot.pages.values()].map(({ id, found, curios }) => [
+      id,
+      found,
+      curios,
+    ]),
+  ).toEqual([
+    ['qinglan', 2, null],
+    ['chixia', 3, null],
+    ['guixu', 1, null],
+  ]);
+  expect(snapshot.pages.get(1)).toMatchObject({
+    claimable: true,
+    exp: 0,
+    stone: 0,
+  });
+  expect(travelDiscovery({ regions: pages }, atlas, 0)).toBeNull();
+});
+
+test('the collapsed reward dot rejects impossible seal counts without reading pages', () => {
+  let reads = 0;
+  const regions = [];
+  Object.defineProperty(regions, 0, {
+    get() {
+      reads++;
+      return atlas.regions[0];
+    },
+  });
+  for (const [found, claimable] of [
+    [2, 1],
+    [5, 2],
+    [18, 7],
+    [NaN, 1],
+  ]) {
+    const root = renderAtlas({
+      atlas: { regions, total: 18, found, claimable },
+    });
+    expect(root.findAllByType('i')).toHaveLength(0);
+  }
+  expect(reads).toBe(0);
+});
+
+test('unreadable atlas fields do not break the travel advisor or the return notice', () => {
+  for (const key of ['regions', 'found', 'total']) {
+    const damaged = Object.defineProperty({ ...atlas }, key, {
+      get() {
+        throw Error('unreadable ' + key);
+      },
+    });
+    expect(() => travelAdvisorView({ atlas: damaged })).not.toThrow();
+    expect(travelDiscovery(damaged, atlas, 0)).toBeNull();
+    expect(travelDiscovery(atlas, damaged, 0)).toBeNull();
+  }
+});
+
+test('the scroll offers no impossible preview even when the stamp is ready', () => {
+  const root = renderAtlas({
+    atlas: {
+      regions: [
+        { ...atlas.regions[0], exp: 25.001 },
+        { ...atlas.regions[1], stone: 121 },
+      ],
+    },
+  });
+  act(() => root.findByType('button').props.onClick());
+  for (const footer of root.findAllByType('footer'))
+    expect(footer.findAllByType('span')).toHaveLength(0);
+  expect(
+    root.findByProps({ className: 'wd-atlas-pages' }).findByType('button').props
+      .disabled,
+  ).toBe(true);
+});
+
+test('an invalid total and a contradictory travel gate cannot show progress or offer a seal', () => {
+  const root = renderAtlas({
+    atlas: { ...atlas, total: 8 },
+    available: [false],
+  });
+  const toggle = root.findByType('button');
+  expect(toggle.findByType('span').children).toEqual(['已收录 —/—']);
+  act(() => toggle.props.onClick());
+  const pages = root.findByProps({ className: 'wd-atlas-pages' });
+  expect(pages.findAllByType('button')).toHaveLength(0);
+  expect(toggle.findAllByType('i')).toHaveLength(0);
+  renderAtlas({ available: ['false'] });
+  expect(pages.findAllByType('button')).toHaveLength(0);
+  renderAtlas({ available: null });
+  expect(pages.findAllByType('button')).toHaveLength(0);
+  renderAtlas({ available: [true] });
+  expect(pages.findByType('button').props['aria-label']).toBe(
+    '领取青岚山风物印',
+  );
 });
 
 test('return notices identify exactly one new curio by region and slot, even after reordering', () => {

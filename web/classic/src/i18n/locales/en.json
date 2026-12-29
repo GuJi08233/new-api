@@ -21979,6 +21979,23 @@
     "games.wendao.masteryAdvisor.stone": "Spirit Stones +{{n}}",
     "games.wendao.masteryAdvisor.essence": "Artifact Essence +{{n}}",
     "games.wendao.masteryAdvisor.herb": "Spirit Herbs +{{n}}",
-    "games.wendao.masteryAdvisor.permanent": "Claimed rewards count toward progress across days."
+    "games.wendao.masteryAdvisor.permanent": "Claimed rewards count toward progress across days.",
+    "games.wendao.atlasAdvisor.title": "Atlas guide and milestones",
+    "games.wendao.atlasAdvisor.curios": "Curios found",
+    "games.wendao.atlasAdvisor.regions": "Regions unlocked",
+    "games.wendao.atlasAdvisor.encounters": "Stories completed",
+    "games.wendao.atlasAdvisor.seals": "Seals claimed",
+    "games.wendao.atlasAdvisor.partial": "Some records are incomplete. Only confirmed progress and routes are shown.",
+    "games.wendao.atlasAdvisor.ready": "Seals ready to claim on the pages below",
+    "games.wendao.atlasAdvisor.limits": "Rewards are estimates. Cultivation and storage limits apply when you claim.",
+    "games.wendao.atlasAdvisor.return": "Returning from {{region}} will add one curio",
+    "games.wendao.atlasAdvisor.priority": "Fewest new trips to finish a page · {{n}}",
+    "games.wendao.atlasAdvisor.unlock": "Next region to unlock · {{region}}",
+    "games.wendao.atlasAdvisor.claimed": "Seal claimed",
+    "games.wendao.atlasAdvisor.unknown": "Access unknown",
+    "games.wendao.atlasAdvisor.open": "Open for travel",
+    "games.wendao.atlasAdvisor.locked": "Locked",
+    "games.wendao.atlasAdvisor.clues": "Clues for missing curios · {{sources}}",
+    "games.wendao.atlasAdvisor.story": "Story · {{title}} {{done}}/{{total}}"
   }
 }

@@ -147,6 +147,18 @@ test('横屏按扣除安全区后的宽度展开资源和快捷键，长称号�
   expect(desktop['.wd-hud-btn-label'].display).toBe('inline');
 });
 
+test('游历图鉴的卷轴、顾问和领印按钮均保留 44px 触控高度', () => {
+  const atlas = breakpointStyles('./world/travel_atlas.css');
+  const advisor = breakpointStyles('./world/atlas_advisor.css');
+  for (const rule of [
+    atlas['.wd-atlas-summary'],
+    atlas['.wd-atlas footer button'],
+    advisor['.wd-atlas-advisor button'],
+  ]) {
+    expect(rule['min-height']).toBe('44px');
+  }
+});
+
 test('手机导航、页签、弹窗和高频面板的触控高度至少 40px', () => {
   const mobile = breakpointStyles(
     './wendao.css',

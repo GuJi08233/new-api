@@ -72,6 +72,10 @@ export default function TravelPanel({
     [i18n.language],
   );
   const { go } = useWendaoShell();
+  const advisorView = React.useMemo(
+    () => travelAdvisorView({ travel, atlas, region }),
+    [travel, atlas, region],
+  );
   const now = useWendaoNow(
     (time) => nowProp ?? (travel?.active ? time : 0) ?? 0,
   );
@@ -243,7 +247,7 @@ export default function TravelPanel({
         </div>
       )}
       {loot && <TravelLootNotice loot={loot} />}
-      <TravelAdvisorPanel {...travelAdvisorView({ travel, atlas, region })} />
+      <TravelAdvisorPanel {...advisorView} />
     </section>
   );
 }
