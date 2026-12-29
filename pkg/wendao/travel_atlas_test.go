@@ -176,3 +176,14 @@ func TestTravelAtlasClaimCapsAndPermanentStamp(t *testing.T) {
 	_, err = again.HeroApply(claim, 0, "d1", 0)
 	require.ErrorIs(t, err, ErrUnavailable)
 }
+
+func TestWorldTravelAtlasDamagedExperience(t *testing.T) {
+	sv := looseSave(t)
+	h := sv.Hero
+	h.Exp = math.NaN()
+	h.AtlasMask = atlasCurios
+	v := sv.TravelAtlasView()
+	assert.Zero(t, v.Regions[0].Exp)
+	assert.False(t, v.Regions[0].Claimable)
+	assert.False(t, h.canClaimTravelAtlas(-1))
+}

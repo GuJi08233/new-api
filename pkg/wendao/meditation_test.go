@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -226,4 +227,45 @@ func TestMeditationGuixuSpiritVeinGrants95Pct(t *testing.T) {
 	assert.Equal(t, 5, view.Active.Region)
 	assert.Equal(t, 95, view.Active.BonusPct)
 	assert.InDelta(t, save.Hero.CultivateRate(save.Sect)*1.95, view.Active.Rate, 1e-9)
+}
+
+func TestWorldMeditationClockAndCorruptCultivation(t *testing.T) {
+	sv := looseSave(t)
+	sv.Sect.Last = 1200
+	assert.Error(t, sv.StartMeditation(0, 1100))
+	assert.Nil(t, sv.Hero.Meditation)
+	sv = looseSave(t)
+	require.NoError(t, sv.StartMeditation(0, 1200))
+	sv.Seen = 1400
+	assert.Error(t, sv.LeaveMeditation(sv.Hero.Meditation.Token, 1300))
+	assert.Equal(t, int64(1200), sv.Hero.Last)
+	sv = looseSave(t)
+	sv.Hero.Exp = math.NaN()
+	assert.Error(t, sv.StartMeditation(0, 1200))
+	sv.Hero.Exp = 0
+	sv.Hero.Realm = -1
+	assert.Zero(t, sv.Hero.IdleRate(sv.Sect))
+	assert.Error(t, sv.StartMeditation(0, 1200))
+}
+
+func TestWorldMeditationCannotBackdateVeinBonus(t *testing.T) {
+	sv := looseSave(t)
+	h := sv.Hero
+	h.Meditation = &Meditation{Started: 2000, Region: 0, Token: "old"}
+	assert.Error(t, sv.LeaveMeditation("old", 3000))
+	assert.Equal(t, int64(1000), h.Last)
+	assert.Zero(t, h.Exp)
+}
+
+func TestCorruptCultivationRatesDoNotSettleOrConsumeIncense(t *testing.T) {
+	for _, lv := range []int{-100, math.MaxInt} {
+		sv := looseSave(t)
+		h := sv.Hero
+		h.Cave[RoomQuiet] = lv
+		assert.Zero(t, h.IdleRate(sv.Sect))
+		assert.Nil(t, h.CaveIncenseView(sv.Sect, 1200))
+		assert.Error(t, sv.StartMeditation(0, 1200))
+		assert.Equal(t, int64(1000), h.Last)
+		assert.Zero(t, h.Exp)
+	}
 }

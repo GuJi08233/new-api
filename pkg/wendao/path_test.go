@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -352,4 +353,87 @@ func TestSectLibraryNewRound2Arms(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWorldPathClockBalanceAndIdentity(t *testing.T) {
+	sv := &Save{Hero: &Hero{Layer: 1, Realm: 2, Last: 100}, Sect: NewStorehouse(7, 100)}
+	sv.Sect.Res.Stone = 0
+	_, err := sv.FoundSect(200)
+	require.ErrorIs(t, err, ErrCost)
+	assert.Equal(t, int64(100), sv.Sect.Last)
+	p := &Path{Sect: "taixu", Rank: RankInner, Stipend: "2027-01-01", Merit: math.MaxInt, Earned: math.MaxInt}
+	sv.Hero.Path = p
+	assert.False(t, sv.PathView("2026-12-31").StipendReady)
+	_, err = sv.ClaimStipend("2026-12-31")
+	assert.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, "2027-01-01", p.Stipend)
+	sv.Sect.Res.Stone = 100
+	_, err = sv.Donate(Cost{Stone: 20})
+	assert.Error(t, err)
+	assert.Equal(t, 100, sv.Sect.Res.Stone)
+	sv.GrantMerit(20)
+	assert.Equal(t, math.MaxInt, p.Merit)
+	assert.Equal(t, math.MaxInt, p.Earned)
+	sv.Sect.Pills[PillHeal] = math.MaxInt
+	_, err = sv.Exchange("pill_" + PillHeal)
+	assert.Error(t, err)
+	assert.Equal(t, math.MaxInt, p.Merit)
+	assert.Error(t, sv.LeaveSect(99))
+}
+func TestWorldPathInvalidRankOrSect(t *testing.T) {
+	sv := &Save{Hero: &Hero{Path: &Path{Sect: "taixu", Rank: math.MaxInt}}, Sect: NewStorehouse(1, 0)}
+	_, err := sv.ClaimStipend("2027-01-01")
+	require.Error(t, err)
+	sv.Hero.Path = &Path{Sect: "missing"}
+	_, err = sv.Exchange("pill_" + PillHeal)
+	assert.Error(t, err)
+}
+
+func TestWorldPathCannotBackdateLeaveOrClaimInvalidDay(t *testing.T) {
+	sv := looseSave(t)
+	require.NoError(t, sv.JoinSect("jingang", 1100))
+	sv.Hero.Last = 2000
+	_, err := sv.ClaimStipend("bad")
+	assert.Error(t, err)
+	assert.Empty(t, sv.Hero.Path.Stipend)
+	assert.Error(t, sv.LeaveSect(1200))
+	assert.Equal(t, "disciple", sv.Identity())
+}
+
+func TestFoundSectChecksHeartbeatAndRecruitDeadlineBeforePayment(t *testing.T) {
+	for _, now := range []int64{1500, math.MaxInt64 - 3600} {
+		save := looseSave(t)
+		save.Hero.Realm, save.Sect.Res.Stone, save.Seen = FoundRealm, FoundCost, 2000
+		rng := save.Sect.Rng
+		_, err := save.FoundSect(now)
+		assert.Error(t, err)
+		assert.Equal(t, FoundCost, save.Sect.Res.Stone)
+		assert.Equal(t, rng, save.Sect.Rng)
+		assert.Equal(t, int64(1000), save.Sect.Last)
+		assert.False(t, save.Sect.IsFounded())
+	}
+}
+
+func TestJoinSectDoesNotBackdateSettledHero(t *testing.T) {
+	sv := looseSave(t)
+	sv.Hero.Last = 2000
+	assert.ErrorIs(t, sv.JoinSect("taixu", 1500), ErrUnavailable)
+	assert.Equal(t, "loose", sv.Identity())
+	assert.Equal(t, int64(2000), sv.Hero.Last)
+}
+
+func TestPathStipendRejectsInvalidLedgerAndFullPreview(t *testing.T) {
+	sv := looseSave(t)
+	require.NoError(t, sv.JoinSect("taixu", 1000))
+	sv.Hero.Path.Stipend = "1"
+	const day = "2027-01-01"
+	assert.False(t, sv.PathView(day).StipendReady)
+	_, err := sv.ClaimStipend(day)
+	assert.Error(t, err)
+	sv.Hero.Path.Stipend = ""
+	sv.Sect.Res.Stone = math.MaxInt
+	assert.False(t, sv.PathView(day).StipendReady)
+	_, err = sv.ClaimStipend(day)
+	assert.ErrorIs(t, err, ErrItemLimit)
+	assert.Empty(t, sv.Hero.Path.Stipend)
 }

@@ -292,3 +292,16 @@ func TestDivinationTravelAtStockLimit(t *testing.T) {
 	assert.Equal(t, Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt}, s.Res)
 	assert.Equal(t, math.MaxInt, h.Essence)
 }
+
+func TestWorldBrokenLotCannotReissueGift(t *testing.T) {
+	const day = "2026-12-31"
+	h := &Hero{Divination: &DivinationState{Day: day}}
+	s := NewSect(1, 0)
+	rng, before := s.Rng, s.Res
+	v := h.DivinationView(s, day)
+	assert.False(t, v.CanDraw)
+	_, err := h.divineLot(s, false, day)
+	assert.Error(t, err)
+	assert.Equal(t, rng, s.Rng)
+	assert.Equal(t, before, s.Res)
+}

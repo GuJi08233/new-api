@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -232,4 +233,21 @@ func TestChronicleMissionWinSurvivesPendingStoryAndReload(t *testing.T) {
 			assert.Equal(t, StoryAncientSword, s.PendingStory.Key)
 		})
 	}
+}
+
+func TestWorldChronicleRejectsFullOrDuplicateWithoutMutation(t *testing.T) {
+	s := NewSect(1, 0)
+	story := &DiscipleStory{Key: StoryAncientSword}
+	s.PendingStory = story
+	s.Pills[PillBreak] = math.MaxInt - 1
+	before := s.Res
+	_, err := s.resolveChronicle(ChoiceSwordReturnTomb, 1)
+	assert.Error(t, err)
+	assert.Equal(t, before, s.Res)
+	assert.Equal(t, math.MaxInt-1, s.Pills[PillBreak])
+	s.Chronicles = []ChronicleEntry{{Key: story.Key}}
+	s.PendingStory = story
+	_, err = s.resolveChronicle(ChoiceSwordReturnTomb, 1)
+	assert.Error(t, err)
+	assert.Same(t, story, s.PendingStory)
 }

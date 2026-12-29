@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"math"
+	"math/bits"
 	"slices"
 )
 
@@ -53,6 +54,9 @@ var counters = [Elements]int{1, 4, 3, 0, 2}
 
 // ElementEdge 返回 attacker 打 defender 的五行关系：1 相克(伤害 ×1.3)，-1 被克(×0.8)，0 无关。
 func ElementEdge(attacker, defender int) int {
+	if attacker < 0 || attacker >= Elements || defender < 0 || defender >= Elements {
+		return 0
+	}
 	switch {
 	case counters[attacker] == defender:
 		return 1
@@ -129,6 +133,9 @@ const (
 // NewTournament 让宗门里的 team(一到 TeamSize 名没受伤的弟子)报名大比，带上最多三颗回春丹(调用方从库存里扣掉 Taken 颗)。
 // 有弟子不在宗门或受伤时返回 ErrUnavailable。
 func NewTournament(seed uint64, s *Sect, team []int, now int64) (*Tournament, error) {
+	if s == nil || !s.IsFounded() || s.Buildings[BuildingHall] > MaxBuildingLevel || now < s.Last {
+		return nil, ErrUnavailable
+	}
 	fighters, err := s.teamFighters(team, now)
 	if err != nil {
 		return nil, err
@@ -140,7 +147,7 @@ func NewTournament(seed uint64, s *Sect, team []int, now int64) (*Tournament, er
 	}
 	// 对手主要跟着出战弟子的平均战力走，比同级门派强的宗门只占一点便宜：大比比的是临场应对，不是挂机攒的战力。
 	t.Base = math.Pow(float64(sum)/float64(len(team)), 0.75) * math.Pow(HallPower(t.Hall), 0.25)
-	t.Taken = min(s.Pills[PillHeal], PouchPills)
+	t.Taken = min(max(0, s.Pills[PillHeal]), PouchPills)
 	t.Pills = t.Taken
 	t.nextOpponent()
 	return t, nil
@@ -154,13 +161,17 @@ func (s *Sect) teamFighters(team []int, now int64) ([]*Fighter, error) {
 	var fighters []*Fighter
 	for i, id := range team {
 		d := s.disciple(id)
-		if d == nil || slices.Contains(team[:i], id) {
+		if id <= 0 || d == nil || slices.Contains(team[:i], id) {
 			return nil, ErrAction
 		}
-		if !d.home(now) {
+		if !d.home(now) || !d.validCombatStats() {
 			return nil, ErrUnavailable
 		}
-		fighters = append(fighters, s.fighterAt(d, now))
+		fighter := s.fighterAt(d, now)
+		if fighter.Power <= 0 {
+			return nil, ErrUnavailable
+		}
+		fighters = append(fighters, fighter)
 	}
 	return fighters, nil
 }
@@ -169,8 +180,16 @@ func (s *Sect) combatPower(d *Disciple, now int64) int {
 	return s.combatPowerWithGuardian(d, s.OfficerBonuses(now).CombatPct)
 }
 
+func (d *Disciple) validCombatStats() bool {
+	return d != nil && d.Realm >= 0 && d.Realm <= MaxRealm && d.Layer > 0 && d.Layer <= MaxLayer &&
+		d.Talent > 0 && d.Talent < len(talentMult) && d.Element >= 0 && d.Element < Elements
+}
+
 // 护法随队远征时全队暂停护法加成，其余加成仍与实战一样合并后取整。
 func (s *Sect) combatPowerWithGuardian(d *Disciple, guardianPct int) int {
+	if !d.validCombatStats() || s.Buildings[BuildingLibrary] < 0 || s.Buildings[BuildingLibrary] > MaxBuildingLevel {
+		return 0
+	}
 	bonus := guardianPct + s.ChronicleCombatPct() + s.GrandArrayBonuses().CombatPct + s.ManualBonuses().CombatPct
 	return d.combatPower(s.Power(d), bonus)
 }
@@ -203,6 +222,10 @@ func (t *Tournament) Rounds() int {
 
 func (t *Tournament) nextOpponent() {
 	if len(t.Arena) > 0 {
+		if t.Arena[t.Round] == nil {
+			t.Opponent = nil
+			return
+		}
 		opponent := *t.Arena[t.Round]
 		opponent.Hp, opponent.Qi = opponent.MaxHp, 0
 		t.Opponent = &opponent
@@ -235,7 +258,7 @@ func (t *Tournament) chooseIntent() {
 	if o.Qi >= spellQi {
 		weights[3] = 30
 	}
-	if o.Hp*10 < o.MaxHp*3 {
+	if greaterHPProduct(o.MaxHp, 3, o.Hp, 10) {
 		weights[1] += 15
 	}
 	t.Intent = moves[pickWeighted(&t.Rng, weights)]
@@ -249,6 +272,21 @@ func (t *Tournament) Champion() bool { return t.Wins == t.Rounds() }
 
 // Play 执行一步：pick 选第 index 名弟子上场，或者在斗法里出一招。
 func (t *Tournament) Play(move string, index int) error {
+	if t == nil || t.Round < 0 || t.Round >= t.Rounds() || t.Wins != t.Round ||
+		len(t.Fighters) == 0 || len(t.Fighters) > TeamSize || len(t.Arena) > TeamSize ||
+		t.Taken < 0 || t.Taken > PouchPills || t.Pills < 0 || t.Pills > t.Taken ||
+		t.Opponent == nil || t.Opponent.Hp <= 0 ||
+		!(t.Base >= 0 && t.Base < float64(math.MaxInt/hpPerPower)/2) {
+		return ErrAction
+	}
+	for _, group := range [][]*Fighter{t.Fighters, t.Arena, {t.Opponent}} {
+		for _, f := range group {
+			if f == nil || f.Fought < 0 || f.Fought > t.Round || f.Power < 0 || f.Power > math.MaxInt/hpPerPower || f.MaxHp <= 0 || f.Hp < 0 || f.Hp > f.MaxHp ||
+				f.Element < 0 || f.Element >= Elements || f.Qi < 0 || f.Qi > maxQi {
+				return ErrAction
+			}
+		}
+	}
 	if move == "pick" {
 		if t.Phase != PhasePick || index < 0 || index >= len(t.Fighters) || t.Fighters[index].Hp <= 0 {
 			return ErrAction
@@ -257,7 +295,7 @@ func (t *Tournament) Play(move string, index int) error {
 		t.Fighters[index].Qi = 0
 		return nil
 	}
-	if t.Phase != PhaseDuel {
+	if t.Phase != PhaseDuel || t.Current < 0 || t.Current >= len(t.Fighters) || t.Fighters[t.Current].Hp <= 0 || t.Turn < 0 || t.Turn >= DuelTurns {
 		return ErrAction
 	}
 	me := t.Fighters[t.Current]
@@ -332,15 +370,15 @@ func (t *Tournament) resolve(move string) {
 	}
 	switch move {
 	case MoveMeditate:
-		turn.Healed = me.MaxHp * meditateHp / 100
+		turn.Healed = percentOf(me.MaxHp, meditateHp)
 	case MovePill:
-		turn.Healed = me.MaxHp * healPillPct / 100
+		turn.Healed = percentOf(me.MaxHp, healPillPct)
 		t.Pills--
 	}
 	gainQi(me, move)
 	gainQi(o, theirs)
 	t.Charged = theirs == MoveCharge
-	me.Hp = min(me.Hp+turn.Healed, me.MaxHp) - turn.Taken - turn.Struck
+	me.Hp = me.Hp + min(turn.Healed, me.MaxHp-me.Hp) - turn.Taken - turn.Struck
 	o.Hp -= turn.Dealt + turn.Counter
 	me.Hp, o.Hp = max(me.Hp, 0), max(o.Hp, 0)
 	t.Turn++
@@ -355,7 +393,7 @@ func (t *Tournament) resolve(move string) {
 		lost = true
 	case t.Turn >= DuelTurns:
 		// 回合用完按剩余生命的比例判，一样多算输：擂台要打赢才算数。
-		won = me.Hp*o.MaxHp > o.Hp*me.MaxHp
+		won = greaterHPProduct(me.Hp, o.MaxHp, o.Hp, me.MaxHp)
 		lost = !won
 	}
 	switch {
@@ -365,7 +403,7 @@ func (t *Tournament) resolve(move string) {
 		t.Round++
 		for _, f := range t.Fighters {
 			if f.Hp > 0 {
-				f.Hp = min(f.Hp+f.MaxHp*roundRegen/100, f.MaxHp)
+				f.Hp += min(percentOf(f.MaxHp, roundRegen), f.MaxHp-f.Hp)
 			}
 		}
 		if t.Round == t.Rounds() {
@@ -387,35 +425,58 @@ func (t *Tournament) Score() int { return t.Wins }
 
 // TournamentReward 是一次大比给宗门的声望与灵石：每胜一场 8 声望、40×主殿等级灵石，每天只有前三次有。
 func TournamentReward(t *Tournament, hall int) Cost {
+	if t == nil || t.Wins < 0 || t.Wins > TournamentRounds || hall < 0 || hall > MaxBuildingLevel {
+		return Cost{}
+	}
 	return Cost{Stone: 40 * hall * t.Wins, Rep: 8 * t.Wins}
 }
 
 // RecordTournament 把大比的结果记进宗门：放回没用完的回春丹，记战绩，今天前三次大比发声望与灵石，返回发了多少。day 是
 // 游戏中心的日期。
 func (s *Sect) RecordTournament(t *Tournament, day string, now int64) Cost {
-	s.Pills[PillHeal] += t.Pills
-	if s.Stats.Day != day {
+	if t == nil || t.Wins < 0 || t.Wins > TournamentRounds {
+		return Cost{}
+	}
+	if t.Pills > 0 && t.Pills <= min(t.Taken, PouchPills) && s.Pills != nil {
+		s.Pills[PillHeal] += stockGain(s.Pills[PillHeal], t.Pills)
+	}
+	stale := s.Stats.Day > day || now < s.Last
+	if !stale && s.Stats.Day != day {
 		s.Stats.Day, s.Stats.DayRuns = day, 0
 	}
-	s.Stats.Tournaments++
-	s.Stats.Wins += t.Wins
+	s.Stats.Tournaments += stockGain(s.Stats.Tournaments, 1)
+	s.Stats.Wins += stockGain(s.Stats.Wins, t.Wins)
 	s.Stats.BestRounds = max(s.Stats.BestRounds, t.Wins)
 	if t.Champion() {
-		s.Stats.Champions++
+		s.Stats.Champions += stockGain(s.Stats.Champions, 1)
 	}
 	var reward Cost
-	if s.Stats.DayRuns < DailyRewardRuns {
-		reward = TournamentReward(t, s.Buildings[BuildingHall])
+	if !stale && s.Stats.DayRuns >= 0 && s.Stats.DayRuns < DailyRewardRuns {
+		reward = TournamentReward(t, s.Buildings[BuildingHall]).cappedByStock(s.Res)
 		s.gain(reward)
 	}
-	s.Stats.DayRuns++
+	if !stale {
+		s.Stats.DayRuns += stockGain(s.Stats.DayRuns, 1)
+	}
 	if t.Wins > 0 {
 		var mvp *Disciple
-		if len(t.Fighters) > 0 {
+		if len(t.Fighters) > 0 && t.Fighters[0] != nil {
 			mvp = s.disciple(t.Fighters[0].Id)
 		}
 		s.checkChronicleTriggers(now, nil, false, nil, true, mvp)
 	}
 	s.record(now, []Ev{{K: "tournament", N: t.Wins}})
 	return reward
+}
+
+// 比较剩余血量比例时保留完整交叉乘积，平手仍判负。
+func greaterHPProduct(a, b, c, d int) bool {
+	hi, lo := bits.Mul64(uint64(a), uint64(b))
+	otherHi, otherLo := bits.Mul64(uint64(c), uint64(d))
+	return hi > otherHi || hi == otherHi && lo > otherLo
+}
+
+// percentOf 计算非负库存或血量的整数百分比，按原规则截断。
+func percentOf(amount, pct int) int {
+	return amount/100*pct + amount%100*pct/100
 }

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -266,5 +267,50 @@ func TestSpiritTreeGearOverflowZeroCoinsAndRiftIsolation(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, mods, after.Mods())
 		assert.Equal(t, run.MaxHP(), after.MaxHP())
+	}
+}
+
+func TestWorldSpiritTreeAtCapacity(t *testing.T) {
+	h := &Hero{Day: "2026-12-28", Essence: math.MaxInt, SpiritTree: &SpiritTreeState{Charges: 12, TotalShakes: math.MaxInt, Today: math.MaxInt, Pity: 9}}
+	s := NewSect(1, 0)
+	s.Res = Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt}
+	for _, key := range RareKeys {
+		s.Rare[key] = math.MaxInt
+	}
+	evs, err := h.shakeSpiritTree(s, HeroAction{}, 1, h.Day)
+	require.NoError(t, err)
+	require.Len(t, evs, 1)
+	assert.Empty(t, evs[0].Tree.Resources)
+	assert.Zero(t, evs[0].Tree.Essence)
+	assert.Empty(t, evs[0].Tree.Rare)
+	assert.Equal(t, math.MaxInt, h.Essence)
+	assert.Equal(t, math.MaxInt, h.SpiritTree.Today)
+	assert.Equal(t, math.MaxInt, h.SpiritTree.TotalShakes)
+	assert.Equal(t, math.MaxInt, s.Res.Stone)
+	rng := s.Rng
+	_, err = h.shakeSpiritTree(s, HeroAction{}, math.MaxInt64, h.Day)
+	assert.Error(t, err)
+	assert.Equal(t, rng, s.Rng)
+}
+
+func TestWorldTreeExhaustedGearAndRoad(t *testing.T) {
+	for _, full := range []bool{true, false} {
+		s := NewSect(1, 0)
+		s.Rng = Rng{S: 4}
+		h := &Hero{Day: treeDay,
+			Realm: 4, Essence: math.MaxInt, NextGear: math.MaxInt,
+			SpiritTree: &SpiritTreeState{Charges: 1, NextChargeAt: 1800, TotalShakes: 570, Pity: 9, Today: 4},
+			Road:       &DaoRoad{Month: RoadMonth(treeDay), Points: math.MaxInt}}
+		if full {
+			h.GearBag = make([]*Gear, MaxGearBag)
+		}
+		evs, err := h.shakeSpiritTree(s, HeroAction{}, 0, treeDay)
+		require.NoError(t, err)
+		require.Len(t, evs, 1)
+		assert.Zero(t, evs[0].Tree.GearID)
+		assert.Zero(t, evs[0].Tree.Overflow)
+		assert.Equal(t, math.MaxInt, h.NextGear)
+		assert.Equal(t, math.MaxInt, h.Essence)
+		assert.Equal(t, math.MaxInt, h.Road.Points)
 	}
 }

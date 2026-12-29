@@ -124,3 +124,11 @@ func TestDaoTitleHidesInvalidSavedTitle(t *testing.T) {
 		assert.Equal(t, id, save.Hero.Title, "projection must not edit the save")
 	}
 }
+
+func TestWorldExplicitlyUnclaimedLegacyTitleStaysPrivate(t *testing.T) {
+	sv := &Save{Hero: &Hero{Title: "sect_founder", Achieves: map[string]int64{"s_found_sect": 0}}, Sect: NewSect(1, 0)}
+	assert.Empty(t, DaoCardRankFromSave(sv, "").HeroTitle)
+	assert.Empty(t, WeeklyDigestFromSave(sv, "", "", 0, WeeklyDigestAlliance{}).Title)
+	assert.Empty(t, JourneyMemoirFromSave(sv, 0, 0).Title)
+	assert.Equal(t, "sect_founder", sv.Hero.Title)
+}

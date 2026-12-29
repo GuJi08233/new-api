@@ -54,6 +54,9 @@ type CurioBoxView struct {
 
 // curioBoxAt 只读预览 UTC 当日进度。换日只恢复次数，保留保底与吉签，不下发私有的请求编号。
 func (h *Hero) curioBoxAt(now int64) *CurioBoxState {
+	if h == nil || now < h.Last {
+		return nil
+	}
 	day := time.Unix(now, 0).UTC().Format(time.DateOnly)
 	box := &CurioBoxState{Day: day}
 	prev := h.CurioBox
@@ -70,7 +73,11 @@ func (h *Hero) curioBoxAt(now int64) *CurioBoxState {
 	if prev.Day == day {
 		box.Opened = prev.Opened
 	}
-	box.Pity, box.Last = prev.Pity, prev.Last
+	box.Pity = prev.Pity
+	if prev.Last != nil {
+		last := *prev.Last
+		box.Last = &last
+	}
 	return box
 }
 
@@ -105,7 +112,7 @@ func (sv *Save) prepareCurioBox(a HeroAction, now int64, day string) (*CurioBoxS
 		return nil, ErrReplayed
 	}
 	box := sv.Hero.curioBoxAt(now)
-	if box == nil || box.Day != a.ExpectedDay || sv.dailyAheadOf(day) {
+	if box == nil || sv.ActivityClockAhead(now) || !sv.Hero.validCultivation() || box.Day != a.ExpectedDay || sv.dailyAheadOf(day) {
 		return nil, ErrStaleState
 	}
 	if sv.Hero.Battle != nil || box.Opened >= curioBoxDailyLimit {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/doufa"
+	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
 const RiftHistoryLimit = 5
@@ -34,11 +35,25 @@ func (r RiftRecord) MarshalJSON() ([]byte, error) {
 
 func (r *RiftRecord) UnmarshalJSON(data []byte) error {
 	// 用切片读取实际列数。可选战报损坏时只丢弃这一条，避免影响整个问道存档。
-	fields := r.fields()
+	*r = RiftRecord{}
+	var record RiftRecord
+	fields := record.fields()
 	row := fields[:]
-	if err := common.Unmarshal(data, &row); err != nil || len(row) != len(fields) {
-		*r = RiftRecord{}
+	if err := common.Unmarshal(data, &row); err != nil || len(row) != len(fields) ||
+		!dungeon.IsClass(record.Class) || record.At < 0 || (record.Won && record.Abandoned) {
+		return nil
 	}
+	// 历史只允许目录内的羁绊，每系最多一次。坏行不占最近五局的位置。
+	catalog := doufa.ComputeRiftSynergies(nil)
+	if len(record.Synergies) > len(catalog) {
+		return nil
+	}
+	for i, tag := range record.Synergies {
+		if slices.Contains(record.Synergies[:i], tag) || !slices.ContainsFunc(catalog, func(s doufa.RiftSynergy) bool { return s.Tag == tag }) {
+			return nil
+		}
+	}
+	*r = record
 	return nil
 }
 

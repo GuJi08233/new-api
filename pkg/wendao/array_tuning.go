@@ -36,7 +36,7 @@ func rotateArray(nodes *[Elements]int, index, delta int) {
 }
 
 func (h *Hero) ArrayTuningView(s *Sect, userID int, now int64) *ArrayTuningView {
-	if h == nil || s == nil || userID <= 0 || now < 0 || h.Last > now {
+	if h == nil || s == nil || userID <= 0 || now < 0 || s.Last > now || h.Last > now {
 		return nil
 	}
 	today := time.Unix(now, 0).UTC().Truncate(24 * time.Hour)

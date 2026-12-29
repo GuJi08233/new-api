@@ -135,8 +135,11 @@ type Brew struct {
 
 // StokeWindow 返回这一炉能调火的时间段：炼到三分之一到三分之二之间。
 func (b *Brew) StokeWindow() (from, to int64) {
+	if b == nil || b.Start < 0 || b.End < b.Start {
+		return 0, 0
+	}
 	span := b.End - b.Start
-	return b.Start + span/3, b.Start + span*2/3
+	return b.Start + span/3, b.Start + span/3*2 + span%3*2/3
 }
 
 // Buff 是服下的金刚丹、龙虎丹还剩几场药力，Power 是每场给的护体或力量。
@@ -159,7 +162,7 @@ func FurnaceSlots(level int) int {
 }
 
 // TemperCap 是某个境界淬体丹最多加到多少生命。
-func TemperCap(realm int) int { return temperBase + temperRealm*realm }
+func TemperCap(realm int) int { return temperBase + temperRealm*min(max(realm, 0), MaxRealm) }
 
 // sectAlchemy 分开记录宗门丹房的双倍概率与洞府开炉时锁定的品质分。
 type sectAlchemy struct {
@@ -187,17 +190,24 @@ func (a sectAlchemy) newBrew() *Brew {
 
 // brew 在一座空丹炉里开炉：花资源与灵药，按火候定出炉时间。
 func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	recipe, ok := elixirRecipe(id)
 	spec, okFire := fireSpec(fire)
 	if !ok || !okFire {
 		return nil, ErrAction
 	}
 	level := h.Cave[RoomFurnace]
-	if level < recipe.Furnace || len(h.Furnaces) >= FurnaceSlots(level) {
+	if level < recipe.Furnace || level > MaxRoomLevel || len(h.Furnaces) >= FurnaceSlots(level) {
 		return nil, ErrUnavailable
 	}
 	if recipe.Rare != "" && s.Rare[recipe.Rare] < recipe.RareN {
 		return nil, ErrCost
+	}
+	seconds := int64(recipe.Hours) * 3600 * int64(spec.TimePct) / 100
+	if now < 0 || now > math.MaxInt64-seconds {
+		return nil, ErrUnavailable
 	}
 	if err := s.pay(recipe.Cost); err != nil {
 		return nil, err
@@ -207,7 +217,6 @@ func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
 		s.Rare[recipe.Rare] -= recipe.RareN
 		evs = append(evs, Ev{K: "rare", S: recipe.Rare, N: -recipe.RareN})
 	}
-	seconds := int64(recipe.Hours) * 3600 * int64(spec.TimePct) / 100
 	b := s.alchemyModifiers().newBrew()
 	b.Recipe, b.Fire, b.Start, b.End = id, fire, now, now+seconds
 	h.Furnaces = append(h.Furnaces, b)
@@ -215,12 +224,26 @@ func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
 	return append(evs, Ev{K: "hero_brew", S: id}), nil
 }
 
+func (b *Brew) valid() bool {
+	if b == nil || b.Start < 0 || b.End < b.Start || fireIndex(b.Fire) < 0 {
+		return false
+	}
+	_, ok := elixirRecipe(b.Recipe)
+	return ok
+}
+
 // stoke 给一炉调火：只能在调火的时间段里调一次。
 func (h *Hero) stoke(index int, now int64) ([]Ev, error) {
+	if now < h.Last {
+		return nil, ErrStaleState
+	}
 	if index < 0 || index >= len(h.Furnaces) {
 		return nil, ErrAction
 	}
 	b := h.Furnaces[index]
+	if !b.valid() {
+		return nil, ErrAction
+	}
 	from, to := b.StokeWindow()
 	if b.Stoked || now < from || now > to {
 		return nil, ErrUnavailable
@@ -268,6 +291,9 @@ func (h *Hero) recipeScore(b *Brew) int {
 
 // QualityScore 是一炉的个人品质分，含丹室、功法、火候、调火与熟练。
 func (h *Hero) QualityScore(b *Brew) int {
+	if h == nil || b == nil {
+		return 0
+	}
 	q := h.personalQuality()
 	return q.furnace + q.path + h.recipeScore(b)
 }
@@ -279,6 +305,9 @@ func (h *Hero) QualityScoreWithSect(s *Sect, b *Brew, now int64) int {
 
 // QualityScoreWithTide 是收丹时的总品质分，不含随机数。
 func (h *Hero) QualityScoreWithTide(s *Sect, b *Brew, now int64, day string) int {
+	if h == nil || b == nil {
+		return 0
+	}
 	return h.elixirQualityAt(s, now, day).baseScore(b) + h.recipeScore(b)
 }
 
@@ -295,10 +324,16 @@ func elixirGrade(score int) int {
 
 // collect 收一炉炼好的丹：先确保整炉能入袋，再判定炸炉与品级。
 func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	if index < 0 || index >= len(h.Furnaces) {
 		return nil, ErrAction
 	}
 	b := h.Furnaces[index]
+	if !b.valid() {
+		return nil, ErrAction
+	}
 	if now < b.End {
 		return nil, ErrUnavailable
 	}
@@ -315,7 +350,7 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 		lowest, highest = elixirGrade(score), elixirGrade(score+99)
 	}
 	for grade := lowest; grade <= highest; grade++ {
-		if MaxElixirStack-stock[grade] < recipe.Yield {
+		if stock[grade] < 0 || stock[grade] > MaxElixirStack-recipe.Yield {
 			return nil, ErrFull
 		}
 	}
@@ -329,6 +364,12 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 	if recipe.Graded {
 		grade = elixirGrade(score + s.Rng.Intn(100))
 	}
+	if h.Mastery == nil {
+		h.Mastery = map[string]int{}
+	}
+	if h.Elixirs == nil {
+		h.Elixirs = map[string][Grades]int{}
+	}
 	stock[grade] += recipe.Yield
 	h.Elixirs[b.Recipe] = stock
 	h.Mastery[b.Recipe] = min(max(h.Mastery[b.Recipe], 0), masteryMax-1) + 1
@@ -337,7 +378,21 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 
 // collectAll 逐炉按最新库存收丹，跳过未熟和放不下的炉子。只有全部已熟炉都放不下时才返回 ErrFull。
 func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	var evs []Ev
+	// 批量收丹可跳过满仓的炉次，坏档则在第一次掷点前拒绝整批。
+	for _, b := range h.Furnaces {
+		if !b.valid() {
+			return nil, ErrAction
+		}
+		for _, n := range h.Elixirs[b.Recipe] {
+			if n < 0 || n > MaxElixirStack {
+				return nil, ErrAction
+			}
+		}
+	}
 	emptyErr := ErrUnavailable
 	for i := 0; i < len(h.Furnaces); {
 		if now < h.Furnaces[i].End {
@@ -363,18 +418,24 @@ func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
 
 // takeElixir 服一颗丹室炼的丹。
 func (h *Hero) takeElixir(s *Sect, id string, grade int, expected *Buff, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	recipe, ok := elixirRecipe(id)
 	if !ok || grade < 0 || grade >= Grades {
 		return nil, ErrAction
 	}
 	stock := h.Elixirs[id]
-	if stock[grade] < 1 {
+	if stock[grade] < 1 || stock[grade] > MaxElixirStack {
 		return nil, ErrCost
 	}
 	power := recipe.Effect[grade]
 	var evs []Ev
 	switch id {
 	case ElixirTemper:
+		if h.Tempered < 0 {
+			return nil, ErrUnavailable
+		}
 		room := TemperCap(h.Realm) - h.Tempered
 		if room <= 0 {
 			return nil, ErrUnavailable
@@ -391,18 +452,27 @@ func (h *Hero) takeElixir(s *Sect, id string, grade int, expected *Buff, now int
 		} else if expected != nil {
 			return nil, ErrUnavailable
 		}
+		if h.Buffs == nil {
+			h.Buffs = map[string]*Buff{}
+		}
 		h.Buffs[id] = &Buff{Power: power, Left: recipe.Battles[grade]}
 		evs = append(evs, Ev{K: "hero_buff", S: id, N: recipe.Battles[grade]})
 	case ElixirInsight:
-		if h.Bottleneck() || h.QiReady > now {
+		if !h.validCultivationRate(s) || h.Bottleneck() || h.QiReady > now {
+			return nil, ErrUnavailable
+		}
+		if now > math.MaxInt64-qiPillCooldown {
+			return nil, ErrUnavailable
+		}
+		gain := min(h.CultivateRate(s)*float64(power), h.expCapacity())
+		if !(gain > 0) {
 			return nil, ErrUnavailable
 		}
 		h.QiReady = now + qiPillCooldown
-		gain := h.CultivateRate(s) * float64(power)
 		evs = append(evs, Ev{K: "hero_exp", N: int(math.Round(gain))})
 		evs = append(evs, h.addExp(gain)...)
 	case ElixirGolden:
-		if h.Golden >= GoldenMax {
+		if h.Golden < 0 || h.Golden >= GoldenMax {
 			return nil, ErrUnavailable
 		}
 		h.Golden++
@@ -431,10 +501,11 @@ func (h *Hero) buffPower() (block, strength int) {
 // spendBuffs 开战时给身上每种药力扣掉一场，用完的去掉。
 func (h *Hero) spendBuffs() {
 	for id, buff := range h.Buffs {
-		buff.Left--
-		if buff.Left <= 0 {
+		if buff == nil || buff.Left <= 1 {
 			delete(h.Buffs, id)
+			continue
 		}
+		buff.Left--
 	}
 }
 

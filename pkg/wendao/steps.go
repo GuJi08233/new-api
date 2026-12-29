@@ -1,5 +1,7 @@
 package wendao
 
+import "slices"
+
 // 问心阶是历练通关(重铸封印)以后的终局挑战：问道宗山门后的五十级石阶，每一级守着一个心魔，化作宗主一路打过的敌人。
 // 只能挑战上一次登到的下一级，赢了才能往上走；每一级第一次登上给修为与宗门资源，强敌那一级另给破境丹，首领那一级
 // 另给洗髓丹。输了没有损失(随行弟子照样受伤)，可以一直再来。问心阶不发游戏币。
@@ -56,6 +58,9 @@ type Step struct {
 
 // StepOf 返回第 step 级(1 到 MaxSteps)。修为按同类节点的基础修为乘以固定倍率后减半。
 func StepOf(step int) Step {
+	if step < 1 || step > MaxSteps {
+		return Step{}
+	}
 	kind, enemies := NodeCombat, stepFoes[(step-1)%len(stepFoes)]
 	pill := ""
 	switch {
@@ -69,7 +74,7 @@ func StepOf(step int) Step {
 	base := Cost{Stone: 2000 + 100*step, Herb: 600 + 40*step, Ore: 600 + 40*step}.scale(reward.Mult)
 	base.Rep = reward.Rep
 	return Step{
-		Step: step, Kind: kind, Enemies: enemies, HP: scale[0] + scale[2]*step, Dmg: scale[1] + scale[3]*step,
+		Step: step, Kind: kind, Enemies: slices.Clone(enemies), HP: scale[0] + scale[2]*step, Dmg: scale[1] + scale[3]*step,
 		Exp: nodeExp[kind] * stepExpMultiplier / 2, Reward: base, Pill: pill,
 	}
 }

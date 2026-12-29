@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -12,6 +13,28 @@ import (
 )
 
 const insightMidnight = int64(1704067200) // 2024-01-01 00:00 UTC
+
+func TestDuelInsightPreviewBeforeHeroCreation(t *testing.T) {
+	h := &Hero{}
+	const now = insightMidnight + 86399
+	view := h.DuelInsightView(7, now)
+	require.NotNil(t, view)
+	assert.Equal(t, &DuelInsightView{Day: "2024-01-01", Key: "q03"}, view)
+	assert.Equal(t, &DuelInsightView{Day: "2024-01-02", Key: "q04"}, h.DuelInsightView(7, now+1))
+	assert.Nil(t, h.DuelInsightView(0, now))
+	assert.Nil(t, (*Hero)(nil).DuelInsightView(7, now))
+	assert.Equal(t, Hero{}, *h)
+
+	// 能预览题号不代表能用未初始化的主角领取奖励。
+	sv := &Save{Hero: h, Sect: NewSect(1, now)}
+	before := sv.Sect.Res
+	choice := 0
+	evs, err := sv.HeroApply(HeroAction{Type: "duel_insight_answer", UserID: 7, ExpectedDay: view.Day, Choice: &choice}, now, view.Day, 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Empty(t, evs)
+	assert.Equal(t, Hero{}, *h)
+	assert.Equal(t, before, sv.Sect.Res)
+}
 
 func TestDuelInsightRotationAndSealedView(t *testing.T) {
 	sv, err := ParseSave(`{"schema":23,"hero":{"class":"warrior","layer":1},"sect":{"rng":{"s":20}}}`)
@@ -199,5 +222,37 @@ func TestDuelInsightBottleneckReportsOnlyStoredExp(t *testing.T) {
 		assert.Equal(t, ExpNeed(0, MaxLayer), sv.Hero.Exp)
 		assert.Equal(t, math.MaxInt, sv.Sect.Res.Stone)
 		assert.Equal(t, 1, sv.Hero.DuelInsight.Wins)
+	}
+}
+
+func TestWorldInsightNoNegativeWinsOrViewAlias(t *testing.T) {
+	h := &Hero{Layer: 1, DuelInsight: &DuelInsightState{Day: "2026-12-31", Wins: -8}}
+	now := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC).Unix()
+	day, q := h.duelInsightForDay(1, now)
+	h.answerDuelInsight(NewSect(1, now), day, q, q.correct)
+	v := h.DuelInsightView(1, now)
+	require.NotNil(t, v)
+	assert.Equal(t, 1, v.Wins)
+	*v.Chosen = -1
+	assert.Equal(t, q.correct, h.DuelInsight.Chosen)
+}
+
+func TestInvalidCultivationCannotSpendInsightOrSparAttempt(t *testing.T) {
+	choice := 0
+	for _, a := range []HeroAction{
+		{Type: "duel_insight_answer", UserID: 1, Choice: &choice, ExpectedDay: "1970-01-01"},
+		{Type: "spar_bounty", UserID: 1, Moves: []int{0, 1, 2}, ExpectedDay: "1970-01-01"},
+	} {
+		t.Run(a.Type, func(t *testing.T) {
+			sv := newHearthSave(t, 100)
+			sv.Hero.Exp = math.NaN()
+			before := sv.Sect.Res
+			_, err := sv.HeroApply(a, 101, a.ExpectedDay, 0)
+			require.Error(t, err)
+			assert.Equal(t, int64(100), sv.Hero.Last)
+			assert.Equal(t, before, sv.Sect.Res)
+			assert.Nil(t, sv.Hero.DuelInsight)
+			assert.Nil(t, sv.Hero.SparBountyResult)
+		})
 	}
 }

@@ -223,3 +223,9 @@ func TestFortuneTreeGoldenLeafCapsAfterIdleCultivation(t *testing.T) {
 		})
 	}
 }
+
+func TestWorldFortuneTreeInvalidExperience(t *testing.T) {
+	h := &Hero{Layer: 1, Exp: math.NaN()}
+	a := HeroAction{RequestId: "1", ExpectedDay: "1970-01-01"}
+	assert.Error(t, h.checkFortuneTree(a, 100))
+}

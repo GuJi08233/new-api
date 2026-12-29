@@ -392,3 +392,58 @@ func TestExpeditionGuardianPreviewMatchesDeparture(t *testing.T) {
 		assert.Equal(t, before.Disciples[i].PowerWithoutGuardian, d.CombatPower)
 	}
 }
+
+func TestWorldExpeditionOddsLootAndClock(t *testing.T) {
+	bold, steady := ExpeditionChances(math.MaxInt, 1, 3)
+	assert.Equal(t, 90, bold)
+	assert.Equal(t, 98, steady)
+	sv := &Save{Hero: &Hero{Essence: math.MaxInt - 1}}
+	assert.Equal(t, 1, sv.CreditExpeditionEssence([]Ev{{K: "expedition_essence", N: math.MaxInt}, {K: "expedition_essence", N: 2}}))
+	assert.Equal(t, math.MaxInt, sv.Hero.Essence)
+	s := NewSect(1, 0)
+	s.Buildings[BuildingHall] = 3
+	s.Disciples[0].Realm, s.Disciples[1].Realm = 1, 1
+	s.ExpeditionDay = "1970-01-02"
+	_, err := s.startExpedition(ExpeditionSiteEmber, []int{1, 2}, 100)
+	assert.Error(t, err)
+	s.Expedition = nil
+	s.ExpeditionDay = ""
+	s.Disciples[0].Mission, s.Disciples[1].Mission = 0, 0
+	_, err = s.startExpedition(ExpeditionSiteEmber, []int{1, 2}, 100)
+	require.NoError(t, err)
+	s.Expedition.Stage = 3
+	s.ExpeditionClears = math.MaxInt
+	s.Res.Stone = math.MaxInt
+	_, err = s.expeditionStep(ExpeditionOptSteady, 101)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, s.ExpeditionClears)
+	assert.Equal(t, math.MaxInt, s.Res.Stone)
+}
+func TestWorldExpeditionRejectsCorruptProgress(t *testing.T) {
+	for _, exp := range []*Expedition{
+		{Stage: 4, Team: []int{1, 2}}, {Stage: 1, Team: []int{1, 1}}, {Stage: 2, Team: []int{1, 2}, Loot: Cost{Stone: -120}},
+		{Stage: 2, Team: []int{1, 2}, Essence: math.MaxInt}, {Stage: 1, Team: []int{1, 2}, Started: 101},
+	} {
+		s := NewSect(1, 0)
+		exp.Site = ExpeditionSiteEmber
+		s.Expedition = exp
+		rng, stock := s.Rng, s.Res
+		_, err := s.expeditionStep(ExpeditionOptSteady, 100)
+		assert.Error(t, err)
+		assert.Equal(t, rng, s.Rng)
+		assert.Equal(t, stock, s.Res)
+		assert.Same(t, exp, s.Expedition)
+	}
+}
+
+func TestExpeditionRejectsUnusableTeamBeforeDailyCharge(t *testing.T) {
+	s := NewSect(1, 100)
+	s.Buildings[BuildingHall] = 3
+	s.Disciples[0].Realm, s.Disciples[1].Realm = 1, 1
+	s.Disciples[0].Id = 0
+	_, err := s.startExpedition(ExpeditionSiteEmber, []int{0, 2}, 100)
+	require.Error(t, err)
+	assert.Zero(t, s.ExpeditionRuns)
+	assert.Zero(t, s.Disciples[1].Mission)
+	assert.Nil(t, s.Expedition)
+}

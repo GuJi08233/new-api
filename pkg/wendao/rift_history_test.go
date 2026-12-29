@@ -92,3 +92,20 @@ func TestRiftHistoryDamagedEntryDoesNotBlockSave(t *testing.T) {
 	assert.Equal(t, 17, restored.Rift.Crystals)
 	assert.Equal(t, 4, restored.Rift.Runs)
 }
+
+func TestRiftHistoryDropsUnknownIdentifiersWithoutChangingProgress(t *testing.T) {
+	const data = `{"schema":23,"rift":{"crystals":17,"runs":4},"rift_history":[
+		[106,"private",2,3,18,[],false,true],
+		[105,"mage",2,3,18,["private"],false,true],
+		[104,"mage",2,3,18,["sword","sword"],false,true],
+		[103,"mage",2,3,18,[],true,true],
+		[102,"mage",2,3,18,["wind"],false,true]
+	]}`
+	save, err := ParseSave(data)
+	require.NoError(t, err)
+	require.Len(t, save.RiftHistory, 1)
+	assert.Equal(t, int64(102), save.RiftHistory[0].At)
+	assert.Equal(t, []string{"wind"}, save.RiftHistory[0].Synergies)
+	assert.Equal(t, 17, save.Rift.Crystals)
+	assert.Equal(t, 4, save.Rift.Runs)
+}

@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"errors"
+	"math"
 	"slices"
 )
 
@@ -62,14 +63,20 @@ func (s *Sect) AddItem(id string, n int) error {
 		return ErrItemLimit
 	}
 	if item.Pill != "" {
-		if s.Pills[item.Pill]+n > MaxItemStack {
+		if s.Pills[item.Pill] < 0 || s.Pills[item.Pill] > MaxItemStack-n {
 			return ErrItemLimit
+		}
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
 		}
 		s.Pills[item.Pill] += n
 		return nil
 	}
-	if s.Items[id]+n > MaxItemStack {
+	if s.Items[id] < 0 || s.Items[id] > MaxItemStack-n {
 		return ErrItemLimit
+	}
+	if s.Items == nil {
+		s.Items = map[string]int{}
 	}
 	s.Items[id] += n
 	return nil
@@ -83,20 +90,35 @@ func (s *Sect) useItem(id string, now int64) ([]Ev, error) {
 	if s.Items[id] < 1 {
 		return nil, ErrNoItem
 	}
+	if now < s.Last {
+		return nil, ErrStaleState
+	}
 	var evs []Ev
 	switch id {
 	case ItemSpirit:
+		if !s.validProduction() {
+			return nil, ErrUnavailable
+		}
 		rates := s.Rates(now)
-		evs = s.gain(Cost{Stone: int(rates.Stone * spiritHours), Herb: int(rates.Herb * spiritHours), Ore: int(rates.Ore * spiritHours)})
+		for _, rate := range []float64{rates.Stone, rates.Herb, rates.Ore} {
+			if !(rate >= 0 && rate*spiritHours < float64(math.MaxInt)) {
+				return nil, ErrItemLimit
+			}
+		}
+		reward := Cost{Stone: int(rates.Stone * spiritHours), Herb: int(rates.Herb * spiritHours), Ore: int(rates.Ore * spiritHours)}
+		evs = s.gain(reward.cappedByStock(s.Res))
 		if len(evs) == 0 {
 			return nil, ErrItemLimit
 		}
 	case ItemRecruit:
+		if now > math.MaxInt64-RecruitInterval {
+			return nil, ErrUnavailable
+		}
 		s.refreshRecruits(now)
 	case ItemSwift:
 		hurried := false
 		for _, m := range s.Missions {
-			if m.End > now {
+			if m != nil && m.End > now {
 				m.End, hurried = now, true
 			}
 		}
@@ -109,4 +131,19 @@ func (s *Sect) useItem(id string, now int64) ([]Ev, error) {
 		delete(s.Items, id)
 	}
 	return append(evs, Ev{K: "item", S: id}), nil
+}
+
+// canStoreDrops 用于必须整份发放的奖励。掉落不受商店的购买堆叠上限约束。
+func (s *Sect) canStoreDrops(pills, rare map[string]int) bool {
+	for key, n := range pills {
+		if s.Pills == nil || stockGain(s.Pills[key], n) != n {
+			return false
+		}
+	}
+	for key, n := range rare {
+		if s.Rare == nil || stockGain(s.Rare[key], n) != n {
+			return false
+		}
+	}
+	return true
 }

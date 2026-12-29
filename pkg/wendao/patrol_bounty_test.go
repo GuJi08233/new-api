@@ -205,3 +205,13 @@ func TestPatrolBountyValidationClockAndFullStore(t *testing.T) {
 	assert.Contains(t, events, Ev{K: "res", S: "ore", N: 2})
 	assert.NotContains(t, events, Ev{K: "res", S: "stone", N: 1})
 }
+
+func TestWorldPatrolDamagedRosterDoesNotTick(t *testing.T) {
+	s := NewSect(7, 0)
+	s.Disciples[1].Talent = math.MaxInt
+	sector := 1
+	_, err := s.Apply(Action{Type: "patrol_bounty", ExpectedDay: "1970-01-01", RequestId: "p", Sector: &sector, Disciple: 1}, 1)
+	assert.Error(t, err)
+	assert.Zero(t, s.Last)
+	assert.Zero(t, s.PatrolCount)
+}

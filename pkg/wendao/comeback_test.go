@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -226,4 +227,70 @@ func TestResumeOldSaveFallbackAndBottleneck(t *testing.T) {
 	empty.Resume(100000)
 	assert.Nil(t, empty.Back, "a player without idle progress has no income to summarize")
 	assert.Equal(t, int64(100000), empty.Seen)
+}
+
+func TestWorldResumeDoesNotPartiallySettleBackdatedSave(t *testing.T) {
+	sv := looseSave(t)
+	sv.Seen, sv.Hero.Last = 1000, 4000
+	sv.Resume(3000)
+	assert.Equal(t, int64(1000), sv.Sect.Last)
+	assert.Equal(t, int64(1000), sv.Seen)
+	assert.Nil(t, sv.Back)
+}
+
+func TestWorldSettlementInvalidInputsStayAtomic(t *testing.T) {
+	for _, field := range []string{"carry", "production", "exp", "recruit"} {
+		t.Run(field, func(t *testing.T) {
+			s := tomeSect(100, 3)
+			now := int64(3700)
+			switch field {
+			case "carry":
+				s.Carry.Stone = math.Inf(1)
+			case "production":
+				s.Buildings[BuildingArray] = math.MaxInt
+			case "exp":
+				s.Disciples[0].Exp = math.NaN()
+			case "recruit":
+				now = math.MaxInt64
+			}
+			before, rng := s.Res, s.Rng
+			_, err := s.Apply(Action{Type: "tome_milestone_claim", Tier: 1, RequestId: "book"}, now)
+			require.Error(t, err)
+			assert.Nil(t, s.TomeStudy)
+			assert.Equal(t, before, s.Res)
+			assert.Equal(t, rng, s.Rng)
+			assert.Equal(t, int64(100), s.Last)
+		})
+	}
+}
+
+func TestWorldDamagedRosterStopsDailySettlement(t *testing.T) {
+	for _, a := range []Action{
+		{Type: "mentor_teach", Disciple: 1, Style: "dao"},
+		{Type: "dao_riddle", Choice: 1, ExpectedDay: "1970-01-01"},
+		{Type: "tome_study", RequestId: "book", ExpectedDay: "1970-01-01"},
+	} {
+		t.Run(a.Type, func(t *testing.T) {
+			s := tomeSect(100, 3)
+			s.Disciples[1].Talent = math.MaxInt
+			before, rng := s.Res, s.Rng
+			require.NotPanics(t, func() {
+				_, err := s.Apply(a, 3700)
+				assert.Error(t, err)
+			})
+			assert.Equal(t, before, s.Res)
+			assert.Equal(t, rng, s.Rng)
+			assert.Equal(t, int64(100), s.Last)
+		})
+	}
+}
+
+func TestResumeSkipsDamagedCultivationBeforeSettlingSect(t *testing.T) {
+	sv := looseSave(t)
+	sv.Hero.Exp = math.NaN()
+	sv.Resume(5000)
+	assert.Nil(t, sv.Back)
+	assert.Equal(t, int64(1000), sv.Sect.Last)
+	assert.Equal(t, int64(1000), sv.Hero.Last)
+	assert.Zero(t, sv.Seen)
 }

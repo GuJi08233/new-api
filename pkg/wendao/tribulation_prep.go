@@ -24,8 +24,9 @@ type TribulationPrepTip struct {
 }
 
 func (v *HeroView) tribulationPrepView(s *Sect) TribulationPrepView {
+	base := max(0, v.FightMaxHP) - min(max(0, v.FightMods.Vigor), max(0, v.FightMaxHP))
 	prep := TribulationPrepView{
-		HPMargin: v.FightMaxHP, HPCap: v.FightMaxHP - v.FightMods.Vigor + journeyVigorCap,
+		HPMargin: v.FightMaxHP, HPCap: base + stockGain(base, journeyVigorCap),
 		DefenseMargin: v.FightMods.Ward, DefenseCap: journeyWardCap,
 		Tips: make([]TribulationPrepTip, 0, 3),
 	}

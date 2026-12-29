@@ -46,7 +46,7 @@ type CaveIncenseView struct {
 // 即使两次操作在服务器本地仍是同一个记账日。
 func (h *Hero) incenseDay(now int64) string {
 	day := time.Unix(now, 0).UTC().Format(time.DateOnly)
-	if h.IncenseDay > day || (h.Last > now && time.Unix(h.Last, 0).UTC().Format(time.DateOnly) > day) {
+	if h.IncenseDay > day || h.Last > now {
 		return ""
 	}
 	return day
@@ -62,7 +62,7 @@ func incenseReward(kind int, rate, capacity float64, stock Cost) IncenseReward {
 }
 
 func (h *Hero) CaveIncenseView(s *Sect, now int64) *CaveIncenseView {
-	if h == nil || s == nil {
+	if !h.validCultivationRate(s) || s.Last > now {
 		return nil
 	}
 	day := h.incenseDay(now)
@@ -78,6 +78,8 @@ func (h *Hero) CaveIncenseView(s *Sect, now int64) *CaveIncenseView {
 		spec := incenseKinds[h.IncenseKind]
 		v.Receipt = &IncenseOption{Kind: h.IncenseKind, Key: spec.key, Cost: spec.cost, IncenseReward: *h.IncenseReward}
 		if h.IncenseReward.Chest != nil {
+			chest := *h.IncenseReward.Chest
+			v.Receipt.Chest = &chest
 			v.Progress = incenseCycle // 领匣当天七珠全亮，次日从零开始。
 		}
 		return v
@@ -97,7 +99,7 @@ func (h *Hero) checkIncense(s *Sect, a HeroAction, now int64) error {
 		return ErrAction
 	}
 	day := h.incenseDay(now)
-	if a.ExpectedDay != day || h.IncenseDay == day {
+	if a.ExpectedDay != day || h.IncenseDay == day || !h.validCultivationRate(s) || s.Last > now {
 		return ErrStaleState
 	}
 	if h.Battle != nil || h.IncenseDays == math.MaxInt {

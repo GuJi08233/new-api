@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 )
 
@@ -58,10 +59,15 @@ func (h *Hero) SavedBuildPresetCount() int {
 		return 0
 	}
 	count := 0
-	for _, p := range h.BuildPresets {
-		if p != nil {
-			count++
+	for _, p := range h.BuildPresets[:min(len(h.BuildPresets), MaxBuildPresets)] {
+		// 旧方案可能早于现有法术名和持有记录，应用时再核对当前持有状态。
+		if p == nil || p.Skill == "" || len(p.Weapons) < 1 || len(p.Weapons) > 2 || !doufa.HasWeapon(p.Weapons[0]) {
+			continue
 		}
+		if len(p.Weapons) == 2 && (p.Weapons[0] == p.Weapons[1] || !doufa.HasWeapon(p.Weapons[1])) {
+			continue
+		}
+		count++
 	}
 	return count
 }
@@ -88,7 +94,7 @@ func (h *Hero) saveBuildPreset(index int, name string) error {
 	loadout := h.Loadout()
 	beast := 0
 	if h.BeastOut > 0 {
-		if _, err := h.availableBeast(h.BeastOut); err == nil {
+		if !h.isBeastPatrolling(h.BeastOut) && h.hatchedBeast(h.BeastOut) != nil {
 			beast = h.BeastOut
 		}
 	}
@@ -142,7 +148,7 @@ func (h *Hero) applyBuildPreset(index int) ([]Ev, error) {
 
 	if p.Beast == 0 {
 		h.BeastOut = 0
-	} else if _, err := h.availableBeast(p.Beast); err == nil {
+	} else if h.hatchedBeast(p.Beast) != nil {
 		h.BeastOut = p.Beast
 	}
 

@@ -56,7 +56,7 @@ type ArtifactCompare struct {
 // CompareArtifact previews a single replacement without changing the save.
 // Invalid IDs and slots leave both sides of the comparison identical.
 func CompareArtifact(h *Hero, id int) ArtifactCompare {
-	current, counts := h.equipSummary()
+	current, counts := h.previewEquipment()
 	currentRating := h.GearRating()
 	preview, previewCounts, previewRating := current, counts, currentRating
 	var slot string
@@ -68,7 +68,7 @@ func CompareArtifact(h *Hero, id int) ArtifactCompare {
 			trial.Equipped = make(map[string]int, len(h.Equipped)+1)
 			maps.Copy(trial.Equipped, h.Equipped)
 			trial.Equipped[slot] = id
-			preview, previewCounts = trial.equipSummary()
+			preview, previewCounts = trial.previewEquipment()
 			previewRating = trial.GearRating()
 		}
 	}

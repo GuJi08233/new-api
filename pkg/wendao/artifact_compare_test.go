@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"maps"
+	"math"
 	"os"
 	"testing"
 
@@ -109,4 +110,15 @@ func TestArtifactCompareEmptySlotUsesOwnedGear(t *testing.T) {
 	assert.Equal(t, 10, got.PreviewMods.Vigor)
 	assert.Equal(t, 30, got.ScoreDelta)
 	assert.Nil(t, h.Equipped)
+}
+
+func TestWorldArtifactOverflowAndCopy(t *testing.T) {
+	g := &Gear{Id: 1, Slot: EquipRobe, Base: GearAffix{Stat: "damage", Val: math.MaxInt/8 + 1}, Affixes: []GearAffix{{Stat: "damage", Val: math.MaxInt/8 + 1}}}
+	h := &Hero{GearBag: []*Gear{g}}
+	v := CompareArtifact(h, 1)
+	require.NotNil(t, v.Candidate)
+	assert.Greater(t, v.PreviewScore, 0)
+	assert.Positive(t, v.ScoreDelta)
+	v.Candidate.Affixes[0].Val = 0
+	assert.Equal(t, math.MaxInt/8+1, g.Affixes[0].Val)
 }

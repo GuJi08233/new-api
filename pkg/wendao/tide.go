@@ -282,6 +282,12 @@ func (h *Hero) resolveTideEncounter(s *Sect, a HeroAction, day string) ([]Ev, er
 	if a.Option == "b" {
 		choice = enc.Choices[1]
 	}
+	if choice.Exp > 0 && !h.validCultivation() {
+		return nil, ErrUnavailable
+	}
+	if choice.Reward.cappedByStock(s.Res) != choice.Reward || stockGain(h.Essence, choice.Essence) != choice.Essence || !s.canStoreDrops(choice.Pills, choice.Rare) {
+		return nil, ErrItemLimit
+	}
 	var evs []Ev
 	if choice.Cost != (Cost{}) {
 		if err := s.pay(choice.Cost); err != nil {
@@ -293,8 +299,10 @@ func (h *Hero) resolveTideEncounter(s *Sect, a HeroAction, day string) ([]Ev, er
 		evs = append(evs, s.gain(choice.Reward)...)
 	}
 	if choice.Exp > 0 {
-		evs = append(evs, Ev{K: "hero_exp", N: choice.Exp})
-		evs = append(evs, h.addExp(float64(choice.Exp))...)
+		if exp := min(float64(choice.Exp), h.expCapacity()); exp > 0 {
+			evs = append(evs, Ev{K: "hero_exp", N: int(exp), Exp: exp})
+			evs = append(evs, h.addExp(exp)...)
+		}
 	}
 	if choice.Essence > 0 {
 		h.Essence += choice.Essence
@@ -313,13 +321,13 @@ func (h *Hero) resolveTideEncounter(s *Sect, a HeroAction, day string) ([]Ev, er
 		}
 	}
 	if choice.BeastBond > 0 {
-		if b := h.beast(h.BeastOut); b != nil && b.Hatch == 0 {
-			b.Bond = min(b.Bond+choice.BeastBond, MaxBond)
+		if b := h.hatchedBeast(h.BeastOut); b != nil {
+			b.Bond = min(min(max(b.Bond, 0), MaxBond)+choice.BeastBond, MaxBond)
 			evs = append(evs, Ev{K: "hero_beast_bond", S: b.Kind, N: b.Bond, V: b.Id})
 		}
 	}
 	h.TideDay = day
 	h.TideDone = true
-	h.TideCount++
+	h.TideCount = max(0, h.TideCount) + stockGain(h.TideCount, 1)
 	return append([]Ev{{K: "tide_encounter", S: enc.Tide}}, evs...), nil
 }

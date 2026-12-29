@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -316,4 +317,41 @@ func TestTideCannotRollBackDay(t *testing.T) {
 	assert.Equal(t, 14, sv.Hero.Essence)
 	assert.Equal(t, 2, sv.Hero.DayRepeats)
 	assert.Equal(t, 3, sv.Hero.Salvaged)
+}
+
+func TestWorldTideFullRewardDoesNotTakeCost(t *testing.T) {
+	h := &Hero{Layer: 1}
+	s := NewSect(1, 0)
+	s.Pills[PillQi] = math.MaxInt
+	day := "2024-01-02"
+	enc := WorldEncounterOfDay(day, h)
+	a := HeroAction{Option: "a", EncounterKey: enc.Key, Day: day}
+	before := s.Res
+	_, err := h.resolveTideEncounter(s, a, day)
+	assert.Error(t, err)
+	assert.Equal(t, before, s.Res)
+	assert.False(t, h.TideDone)
+	assert.Equal(t, math.MaxInt, s.Pills[PillQi])
+	h.TideCount = math.MaxInt
+	s.Pills[PillQi] = 0
+	_, err = h.resolveTideEncounter(s, a, "2024-01-02")
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, h.TideCount)
+}
+
+func TestTideReportsActualCultivationAndRejectsInvalidExperience(t *testing.T) {
+	const day = "2024-01-01"
+	s := NewSect(1, 100)
+	h := &Hero{Layer: MaxLayer, Exp: math.NaN()}
+	a := HeroAction{Option: "a", Day: day, EncounterKey: "stargaze_terrace"}
+	_, err := h.resolveTideEncounter(s, a, day)
+	require.Error(t, err)
+	assert.False(t, h.TideDone)
+	assert.Zero(t, h.Essence)
+	h.Exp = ExpNeed(h.Realm, h.Layer) - 2.5
+	evs, err := h.resolveTideEncounter(s, a, day)
+	require.NoError(t, err)
+	assert.Equal(t, ExpNeed(h.Realm, h.Layer), h.Exp)
+	assert.Contains(t, evs, Ev{K: "hero_exp", N: 2, Exp: 2.5})
+	assert.Equal(t, 12, h.Essence)
 }

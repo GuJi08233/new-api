@@ -2,6 +2,7 @@ package wendao
 
 import (
 	_ "embed"
+	"maps"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -70,7 +71,7 @@ func (s *Sect) daoRiddleStreak(today time.Time) int {
 	if last == nil || last.Day != today.AddDate(0, 0, -1).Format(time.DateOnly) {
 		return 0
 	}
-	return last.Streak
+	return max(0, last.Streak)
 }
 
 func (s *Sect) DaoRiddleView(now int64) *DaoRiddleView {
@@ -82,9 +83,14 @@ func (s *Sect) DaoRiddleView(now int64) *DaoRiddleView {
 	v := &DaoRiddleView{Day: today.Format(time.DateOnly), Key: q.key}
 	last := s.DaoRiddle
 	if last != nil && last.Day == v.Day {
-		v.Streak, v.Answered = last.Streak, true
+		if last.Choice < 0 || last.Choice > 2 {
+			return v
+		}
+		snapshot := *last
+		last = &snapshot
+		v.Streak, v.Answered = max(last.Streak, 0), true
 		v.Choice, v.CorrectChoice = &last.Choice, &q.correct
-		v.Explanation, v.Gain = daoRiddleNotes[q.key], &last.Gain
+		v.Explanation, v.Gain = maps.Clone(daoRiddleNotes[q.key]), &last.Gain
 	} else {
 		v.Streak = s.daoRiddleStreak(today)
 	}
@@ -100,16 +106,20 @@ func (s *Sect) answerDaoRiddle(a Action, now int64) ([]Ev, error) {
 	}
 	today := time.Unix(now, 0).UTC()
 	day := today.Format(time.DateOnly)
-	if a.ExpectedDay != day || (s.DaoRiddle != nil && s.DaoRiddle.Day >= day) {
+	if now < s.Last || a.ExpectedDay != day || (s.DaoRiddle != nil && s.DaoRiddle.Day >= day) {
 		return nil, ErrStaleState
 	}
 
 	// 先校验再结算。丹房满时照常作答，避免用容量错误试探正确选项。
+	if !s.canTick(now) {
+		return nil, ErrUnavailable
+	}
 	evs := s.Tick(now)
 	record := &DaoRiddleRecord{Day: day, Choice: a.Choice}
 	stone := 8
 	if a.Choice == daoRiddleForDay(today).correct {
-		record.Streak = s.daoRiddleStreak(today) + 1
+		record.Streak = s.daoRiddleStreak(today)
+		record.Streak += stockGain(record.Streak, 1)
 		stone = 30
 		switch record.Streak {
 		case 3:
@@ -117,7 +127,10 @@ func (s *Sect) answerDaoRiddle(a Action, now int64) ([]Ev, error) {
 		case 7:
 			stone += 35
 		}
-		if s.Pills[PillQi] < MaxItemStack {
+		if s.Pills == nil {
+			s.Pills = map[string]int{}
+		}
+		if s.Pills[PillQi] >= 0 && s.Pills[PillQi] < MaxItemStack {
 			s.Pills[PillQi]++
 			record.Gain.Qi = 1
 			evs = append(evs, Ev{K: "pill", S: PillQi, N: 1})

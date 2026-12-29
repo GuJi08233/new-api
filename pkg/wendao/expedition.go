@@ -253,16 +253,17 @@ func ExpeditionChances(teamPower, stagePower, luckyCount int) (bold int, steady 
 	if stagePower <= 0 {
 		stagePower = 1
 	}
-	ratio := float64(teamPower) / float64(stagePower)
-	bold = min(max(int(math.Round(62*ratio))+luckyCount*4, 20), 90)
-	steady = min(max(int(math.Round(72+20*ratio))+luckyCount*3, 75), 98)
+	ratio := float64(max(teamPower, 0)) / float64(stagePower)
+	luckyCount = min(max(luckyCount, 0), ExpeditionMaxTeam)
+	bold = min(max(int(min(90, math.Round(62*ratio)))+luckyCount*4, 20), 90)
+	steady = min(max(int(min(98, math.Round(72+20*ratio)))+luckyCount*3, 75), 98)
 	return bold, steady
 }
 
 func (s *Sect) expeditionTeamStats(team []int, now int64) (power int, lucky int, members []*Disciple) {
 	for _, id := range team {
 		d := s.disciple(id)
-		if d == nil {
+		if !d.validCombatStats() {
 			continue
 		}
 		members = append(members, d)
@@ -285,7 +286,7 @@ func addCost(a, b Cost) Cost {
 
 func (s *Sect) releaseExpeditionTeam() {
 	for _, d := range s.Disciples {
-		if d.Mission == ExpeditionMissionMarker || s.inExpedition(d.Id) {
+		if d != nil && d.Mission == ExpeditionMissionMarker {
 			d.Mission = 0
 		}
 	}
@@ -330,12 +331,16 @@ func (s *Sect) startExpedition(siteKey string, team []int, now int64) ([]Ev, err
 	members := make([]*Disciple, 0, len(team))
 	for i, id := range team {
 		d := s.disciple(id)
-		if d == nil || slices.Contains(team[:i], id) {
+		if id <= 0 || d == nil || slices.Contains(team[:i], id) {
 			return nil, ErrAction
 		}
 		members = append(members, d)
 	}
-	if s.Expedition != nil || s.Buildings[BuildingHall] < spec.MinHall {
+	if now < s.Last || s.ExpeditionDay > s.expeditionToday(now) {
+		return nil, ErrStaleState
+	}
+	if s.Expedition != nil || s.Buildings[BuildingHall] < spec.MinHall || s.Buildings[BuildingHall] > MaxBuildingLevel ||
+		s.Buildings[BuildingLibrary] < 0 || s.Buildings[BuildingLibrary] > MaxBuildingLevel {
 		return nil, ErrUnavailable
 	}
 	runs := s.expeditionRunsToday(now)
@@ -343,7 +348,7 @@ func (s *Sect) startExpedition(siteKey string, team []int, now int64) ([]Ev, err
 		return nil, ErrUnavailable
 	}
 	for _, d := range members {
-		if !d.home(now) || d.Realm < spec.MinRealm {
+		if !d.validCombatStats() || !d.home(now) || d.Realm < spec.MinRealm {
 			return nil, ErrUnavailable
 		}
 	}
@@ -375,7 +380,13 @@ func (s *Sect) expeditionStep(option string, now int64) ([]Ev, error) {
 	if !ok {
 		return nil, ErrUnavailable
 	}
-	stage := min(max(exp.Stage, 1), ExpeditionMaxStage)
+	if now < max(s.Last, exp.Started) || now > math.MaxInt64-ExpeditionFailInjury {
+		return nil, ErrStaleState
+	}
+	if !exp.validFor(s, spec) {
+		return nil, ErrUnavailable
+	}
+	stage := exp.Stage
 	teamPower, luckyCount, members := s.expeditionTeamStats(exp.Team, now)
 	stagePower := expeditionStagePower(spec, stage)
 	boldChance, steadyChance := ExpeditionChances(teamPower, stagePower, luckyCount)
@@ -445,7 +456,7 @@ func (s *Sect) expeditionStep(option string, now int64) ([]Ev, error) {
 			exp.Rare = spec.RarePool
 		}
 		loot, essence, rare, site := exp.Loot, exp.Essence, exp.Rare, exp.Site
-		s.ExpeditionClears++
+		s.ExpeditionClears += stockGain(s.ExpeditionClears, 1)
 		s.releaseExpeditionTeam()
 		s.Expedition = nil
 		evs = append(evs, s.deliverExpeditionSpoils(site, 1, loot, essence, rare)...)
@@ -458,8 +469,11 @@ func (s *Sect) expeditionStep(option string, now int64) ([]Ev, error) {
 
 func (s *Sect) deliverExpeditionSpoils(site string, outcome int, loot Cost, essence int, rare string) []Ev {
 	var evs []Ev
-	evs = append(evs, s.gain(loot)...)
-	if rare != "" {
+	evs = append(evs, s.gain(loot.cappedByStock(s.Res))...)
+	if rare != "" && stockGain(s.Rare[rare], 1) > 0 {
+		if s.Rare == nil {
+			s.Rare = map[string]int{}
+		}
 		s.Rare[rare]++
 		evs = append(evs, Ev{K: "rare", S: rare, N: 1})
 	}
@@ -478,9 +492,10 @@ func (sv *Save) CreditExpeditionEssence(evs []Ev) int {
 	total := 0
 	for _, ev := range evs {
 		if ev.K == "expedition_essence" && ev.N > 0 {
-			total += ev.N
+			total += stockGain(total, ev.N)
 		}
 	}
+	total = stockGain(sv.Hero.Essence, total)
 	if total > 0 {
 		sv.Hero.Essence += total
 	}
@@ -506,7 +521,7 @@ func (s *Sect) expeditionView(now int64) ExpeditionView {
 		Sites:      sites,
 	}
 	if exp := s.Expedition; exp != nil {
-		if spec, ok := ExpeditionSiteOf(exp.Site); ok {
+		if spec, ok := ExpeditionSiteOf(exp.Site); ok && exp.validFor(s, spec) {
 			teamPower, luckyCount, _ := s.expeditionTeamStats(exp.Team, now)
 			stagePower := expeditionStagePower(spec, exp.Stage)
 			boldChance, steadyChance := ExpeditionChances(teamPower, stagePower, luckyCount)
@@ -524,4 +539,23 @@ func (s *Sect) expeditionView(now int64) ExpeditionView {
 		}
 	}
 	return v
+}
+
+// 未结算的远征最多累积两重战利品。以三重均按最高倍率强攻为宽松上限，
+// 兼容旧版进度，同时保证后续叠加、折半和通关奖励均不会回绕。
+func (exp *Expedition) validFor(s *Sect, spec ExpeditionSiteSpec) bool {
+	if exp.Stage < 1 || exp.Stage > ExpeditionMaxStage || len(exp.Team) < ExpeditionMinTeam || len(exp.Team) > ExpeditionMaxTeam ||
+		(exp.Rare != "" && exp.Rare != spec.RarePool) || exp.Essence < 0 || !exp.Loot.nonNegative() {
+		return false
+	}
+	for i, id := range exp.Team {
+		d := s.disciple(id)
+		if id <= 0 || slices.Contains(exp.Team[:i], id) || !d.validCombatStats() || (d.Mission != 0 && d.Mission != ExpeditionMissionMarker) || d.Outpost != 0 || d.Injured > exp.Started {
+			return false
+		}
+	}
+	factor := float64(ExpeditionMaxStage) * expeditionStageRewardMult[ExpeditionMaxStage] * 1.6
+	limit := spec.StageLoot.scale(factor)
+	return exp.Essence <= int(math.Ceil(float64(spec.StageEssence)*factor)) && exp.Loot.Stone <= limit.Stone &&
+		exp.Loot.Herb <= limit.Herb && exp.Loot.Ore <= limit.Ore && exp.Loot.Rep <= limit.Rep
 }

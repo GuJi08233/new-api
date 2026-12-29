@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -207,4 +208,20 @@ func TestSparkAcrossMidnightAndExpCap(t *testing.T) {
 	assert.Equal(t, 1.5, evs[len(evs)-1].Exp)
 	assert.Equal(t, 1, h.Spark.UsedToday)
 	assert.Equal(t, "d2", h.Spark.Day)
+}
+
+func TestWorldSparkActualRewardsAndExhaustedSequence(t *testing.T) {
+	s := NewSect(1, 0)
+	s.Res.Stone = math.MaxInt
+	h := &Hero{Layer: 1, Essence: math.MaxInt, Spark: &SparkState{Pending: &PendingSpark{Id: "1"}}}
+	evs := h.claimSpark(s, 0)
+	assert.Zero(t, evs[len(evs)-1].Stone)
+	assert.Equal(t, math.MaxInt, s.Res.Stone)
+	h.Spark.Pending = &PendingSpark{Id: "2"}
+	evs = h.claimSpark(s, 1)
+	assert.Zero(t, evs[len(evs)-1].Essence)
+	assert.Equal(t, math.MaxInt, h.Essence)
+	h.Spark = &SparkState{Seq: math.MaxUint64}
+	h.advanceSpark(100)
+	assert.Nil(t, h.Spark.Pending)
 }

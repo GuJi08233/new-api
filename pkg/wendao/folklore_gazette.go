@@ -74,7 +74,7 @@ func (h *Hero) gazetteClockAhead(s *Sect, now int64, utcDay string) bool {
 func (sv *Save) validateGazetteAction(a HeroAction, now int64, localDay string) error {
 	h := sv.Hero
 	utcDay, _ := gazetteIssue(now)
-	if h.gazetteClockAhead(sv.Sect, now, utcDay) || h.Day > localDay || sv.dailyAheadOf(localDay) {
+	if !h.validCultivation() || h.gazetteClockAhead(sv.Sect, now, utcDay) || h.Day > localDay || sv.dailyAheadOf(localDay) {
 		return ErrStaleState
 	}
 	if h.Battle != nil {
@@ -107,6 +107,9 @@ func (h *Hero) gazetteMilestone(s *Sect, tier int) GazetteMilestone {
 }
 
 func (h *Hero) gazetteGift(s *Sect) (int, float64) {
+	if !h.validCultivation() {
+		return 0, 0
+	}
 	return stockGain(s.Res.Stone, 12), min(h.expCapacity(), 10)
 }
 
@@ -122,7 +125,7 @@ func (h *Hero) GazetteView(s *Sect, now int64) GazetteView {
 	v.Stone, v.Exp = h.gazetteGift(s)
 	for i := range v.Milestones {
 		v.Milestones[i] = h.gazetteMilestone(s, i+1)
-		if v.ClockSkew {
+		if v.ClockSkew || !h.validCultivation() {
 			v.Milestones[i].Claimable = false
 		}
 	}

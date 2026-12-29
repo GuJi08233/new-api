@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -210,4 +211,22 @@ func TestMentorTeachRejectsInvalidOrUnavailableDisciple(t *testing.T) {
 			assert.Equal(t, before, after)
 		})
 	}
+}
+
+func TestWorldMentorLedgerAndRewardBounds(t *testing.T) {
+	s := NewSect(10, 100)
+	a := Action{Type: "mentor_teach", Disciple: 1, Style: "craft"}
+	s.MentorRecords = []MentorRecord{{Day: "1970-01-02"}}
+	_, err := s.Apply(a, 100)
+	assert.ErrorIs(t, err, ErrStaleState)
+	s.MentorRecords = nil
+	s.Res.Stone = math.MaxInt
+	_, err = s.Apply(a, 100)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, s.Res.Stone)
+	s.Disciples[0].Insight = math.MaxInt
+	a.Style = "dao"
+	_, err = s.Apply(a, 86500)
+	require.NoError(t, err)
+	assert.Equal(t, 10, s.Disciples[0].Insight)
 }

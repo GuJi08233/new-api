@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -430,4 +431,94 @@ func TestAchieveBeastAwakenSurvivesRelease(t *testing.T) {
 	require.ErrorIs(t, err, ErrUnavailable)
 	assert.Equal(t, 160, loaded.Hero.Essence)
 	assert.Equal(t, 2400, loaded.Sect.Res.Stone)
+}
+
+func TestWorldAchievementProgressAndAdmission(t *testing.T) {
+	sv := &Save{Hero: &Hero{BeastDex: map[string]int{BeastTiger: 0, BeastFox: -1, "ghost": 1},
+		Mastery: map[string]int{"ghost": math.MaxInt},
+		Elixirs: map[string][3]int{"bad": {0, 0, 1}},
+		Arms:    &Arms{Weapons: []string{"bad", "bad"}}}, Sect: NewSect(1, 0)}
+	for _, id := range []string{"beast_dex_3", "c_elixir_high", "w_arms_collector", "j_reseal"} {
+		_, err := sv.claimAchieve(id, 1)
+		assert.Error(t, err, id)
+	}
+	assert.Nil(t, sv.Hero.Achieves)
+	sv.Hero.Realm = 5
+	sv.Hero.Essence = math.MaxInt
+	before := sv.Sect.Res
+	_, err := sv.claimAchieve("void_ascend", 1)
+	assert.Error(t, err)
+	assert.Equal(t, before, sv.Sect.Res)
+	assert.Zero(t, sv.Sect.Pills[PillMarrow])
+	assert.Nil(t, sv.Hero.Achieves)
+	sv.Hero.Essence = 0
+	sv.Sect.Pills[PillMarrow] = math.MaxInt
+	_, err = sv.claimAchieve("void_ascend", 1)
+	assert.Error(t, err)
+	sv.Sect.Pills[PillMarrow] = 0
+	_, err = sv.claimAchieve("void_ascend", 1)
+	require.NoError(t, err)
+	assert.Equal(t, 120, sv.Hero.Essence)
+}
+func TestWorldAchievementRewardsDoNotAliasRules(t *testing.T) {
+	sv := &Save{Hero: &Hero{Realm: 2}, Sect: NewSect(1, 0)}
+	for _, v := range AchieveView(sv).Items {
+		if v.Id != "j_golden_core" {
+			continue
+		}
+		original := v.Pills[PillBreak]
+		defer func() { v.Pills[PillBreak] = original }()
+		v.Pills[PillBreak] = 99
+		_, err := sv.claimAchieve(v.Id, 1)
+		require.NoError(t, err)
+		assert.Equal(t, 1, sv.Sect.Pills[PillBreak])
+	}
+}
+
+func TestWorldInvalidCatalogEntriesAreNotMilestones(t *testing.T) {
+	h := &Hero{Layer: 1, Relics: []string{"x", "x", "x", "x", "x", "x"},
+		GearBag:      []*Gear{{Quality: math.MaxInt, Enhance: math.MaxInt}},
+		Beasts:       []*Beast{{Id: 1, Kind: "invalid", Stage: 2}},
+		BuildPresets: []*BuildPreset{{}}}
+	s := NewSect(1, 0)
+	s.Officers = map[string]int{"unknown": 1}
+	s.Chronicles = []ChronicleEntry{{}}
+	s.Outposts = []Outpost{{}}
+	sv := &Save{Hero: h, Sect: s}
+	for _, item := range AchieveView(sv).Items {
+		if item.Id == "s_found_sect" {
+			continue
+		}
+		assert.False(t, item.Done, item.Id)
+	}
+	assert.Equal(t, 1, DaoCardRankFromSave(sv, "").CodexDone)
+	assert.Equal(t, 1, WeeklyDigestFromSave(sv, "", "", 0, WeeklyDigestAlliance{}).CodexDone)
+}
+
+func TestInvalidMilestonesDoNotUnlockRewardsOrRaiseRank(t *testing.T) {
+	sv := newHeroSave(t, dungeon.ClassMage)
+	h, s := sv.Hero, sv.Sect
+	h.Steps, h.Realm, h.Golden, h.BestBeastAwaken = math.MaxInt, math.MaxInt, math.MaxInt, math.MaxInt
+	h.BuildPresets = []*BuildPreset{{Weapons: []string{"missing"}, Skill: "fake"}}
+	s.Chronicles = []ChronicleEntry{{Key: StoryAncientSword, Choice: ChoiceHerbalRestore}}
+	s.GrandArray = &GrandArray{Level: math.MaxInt}
+	before := s.Res
+	for _, id := range []string{"j_golden_core", "body_merge", "void_ascend", "j_steps_10", "j_steps_50", "c_elixir_high", "beast_awaken", "beast_awaken_max", "build_preset", "s_chronicle", "grand_array"} {
+		_, err := sv.claimAchieve(id, 100)
+		assert.ErrorIs(t, err, ErrUnavailable, id)
+	}
+	assert.Equal(t, before, s.Res)
+	assert.Empty(t, h.Achieves)
+	assert.Equal(t, 1, AchieveView(sv).Done)
+	assert.Equal(t, 1, DaoCardRankFromSave(sv, "").CodexDone)
+	assert.Equal(t, 1, WeeklyDigestFromSave(sv, "", "", 100, WeeklyDigestAlliance{}).CodexDone)
+}
+
+func TestDamagedGearCannotCompleteMilestones(t *testing.T) {
+	sv := newHeroSave(t, dungeon.ClassMage)
+	sv.Hero.GearBag = []*Gear{nil, {Slot: "missing", Quality: 4, Enhance: 5}, {Id: -1, Slot: EquipRobe, Quality: 3}}
+	for _, id := range []string{"c_forge_spirit", "c_forge_immortal", "gear_enhance5"} {
+		_, err := sv.claimAchieve(id, 100)
+		assert.ErrorIs(t, err, ErrUnavailable, id)
+	}
 }

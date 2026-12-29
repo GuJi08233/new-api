@@ -102,7 +102,9 @@ func (h *Hero) ownedSkills() []string {
 // Loadout 是主角出战的配置：配置过而且还都在手上的用它，否则是流派的默认。
 func (h *Hero) Loadout() Loadout {
 	if h.Arms != nil && h.Arms.Loadout != nil && h.loadoutOK(*h.Arms.Loadout) {
-		return *h.Arms.Loadout
+		l := *h.Arms.Loadout
+		l.Weapons = slices.Clone(l.Weapons)
+		return l
 	}
 	return Loadout{Weapons: doufa.StartingWeapons(h.Class), Skill: doufa.ClassSkill(h.Class)}
 }

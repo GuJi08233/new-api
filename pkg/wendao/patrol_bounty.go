@@ -209,10 +209,9 @@ func (s *Sect) claimPatrolBounty(a Action, now int64, hero *Hero) ([]Ev, error) 
 		return nil, ErrUnavailable
 	}
 	// Validate before ticking. Offline production may then fill the last free slots.
-	events := s.Tick(now)
-	gain = gain.cappedByStock(s.Res)
-	if gain == (Cost{}) {
-		return nil, ErrUnavailable
+	events, gain, err := s.tickForReward(now, gain, false)
+	if err != nil {
+		return nil, err
 	}
 	events = append(events, s.gain(gain)...)
 	s.PatrolDay = day

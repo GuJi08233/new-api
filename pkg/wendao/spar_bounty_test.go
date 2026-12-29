@@ -242,3 +242,20 @@ func TestSparBountyOmensDoNotIdentifyFinalMoves(t *testing.T) {
 	assert.NotEqual(t, report.Result.FriendMoves, other.Result.FriendMoves)
 	assert.Equal(t, report, first.SparBountyView(action.UserID, now))
 }
+
+func TestWorldSparReceiptBoundsAndIsolation(t *testing.T) {
+	h := &Hero{Layer: 1}
+	s := NewSect(1, 0)
+	challenge := sparBountyChallengeFor(3, 100)
+	h.applySparBounty(s, []int{1, 2, 0}, challenge)
+	v := h.SparBountyView(3, 100)
+	require.NotNil(t, v)
+	v.Result.Moves[0] = -1
+	assert.Equal(t, 1, h.SparBountyResult.Moves[0])
+	h.SparBountyResult.Moves[0] = 1
+	h.SparBountyResult.Reward.Rep = 1
+	assert.Nil(t, h.SparBountyView(3, 100))
+	h.SparBountyResult.Reward.Rep = 0
+	h.SparBountyResult.Exp = math.NaN()
+	assert.False(t, h.SparBountyResult.ValidForDay(challenge.Day))
+}

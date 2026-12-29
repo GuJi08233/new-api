@@ -125,7 +125,7 @@ func (s *Sect) triggerStory(key string, actor *Disciple, now int64) bool {
 func (s *Sect) pickStoryDisciple(minRealm int) *Disciple {
 	var best *Disciple
 	for _, d := range s.Disciples {
-		if d.Realm < minRealm {
+		if d == nil || d.Realm < minRealm {
 			continue
 		}
 		if best == nil || d.Realm > best.Realm || (d.Realm == best.Realm && d.Id < best.Id) {
@@ -210,8 +210,7 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	story := s.PendingStory
-	if s.hasChronicle(story.Key) {
-		s.PendingStory = nil
+	if s.hasChronicle(story.Key) || now < story.Triggered {
 		return nil, ErrUnavailable
 	}
 	var evs []Ev
@@ -220,15 +219,21 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 	case StoryHerbalCodex:
 		switch choice {
 		case ChoiceHerbalRestore:
-			evs = append(evs, s.gain(Cost{Herb: 200})...)
+			if s.Pills == nil || stockGain(s.Pills[PillQi], 1) != 1 {
+				return nil, ErrItemLimit
+			}
+			evs = append(evs, s.gain(Cost{Herb: 200}.cappedByStock(s.Res))...)
 			s.Pills[PillQi]++
 			evs = append(evs, Ev{K: "pill", S: PillQi, N: 1})
 		case ChoiceHerbalVisitOutpost:
+			if s.Rare == nil || stockGain(s.Rare[RareFruit], 2) != 2 {
+				return nil, ErrItemLimit
+			}
 			d := s.disciple(story.DiscipleId)
 			if d == nil {
 				// 旧档主角已下山时，优先交给境界高、编号小且尚可修炼的弟子。
 				for _, candidate := range s.Disciples {
-					if candidate.Bottleneck() {
+					if !candidate.validCultivation() || candidate.Bottleneck() {
 						continue
 					}
 					if d == nil || candidate.Realm > d.Realm || (candidate.Realm == d.Realm && candidate.Id < d.Id) {
@@ -240,10 +245,13 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 				}
 				story.DiscipleId, story.Name = d.Id, d.Name
 			}
+			if !d.validCultivation() {
+				return nil, ErrUnavailable
+			}
 			usedRoad = len(s.Outposts) == 0
 			s.Rare[RareFruit] += 2
 			evs = append(evs, Ev{K: "rare", S: RareFruit, N: 2})
-			evs = append(evs, s.gain(Cost{Rep: 150})...)
+			evs = append(evs, s.gain(Cost{Rep: 150}.cappedByStock(s.Res))...)
 			evs = append(evs, s.addExp(d, chronicleHerbalOutpostExp)...)
 		default:
 			return nil, ErrAction
@@ -251,9 +259,12 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 	case StoryAncientSword:
 		switch choice {
 		case ChoiceSwordTemperBlade:
-			evs = append(evs, s.gain(Cost{Ore: 300})...)
+			evs = append(evs, s.gain(Cost{Ore: 300}.cappedByStock(s.Res))...)
 		case ChoiceSwordReturnTomb:
-			evs = append(evs, s.gain(Cost{Rep: 200})...)
+			if s.Pills == nil || stockGain(s.Pills[PillBreak], 2) != 2 {
+				return nil, ErrItemLimit
+			}
+			evs = append(evs, s.gain(Cost{Rep: 200}.cappedByStock(s.Res))...)
 			s.Pills[PillBreak] += 2
 			evs = append(evs, Ev{K: "pill", S: PillBreak, N: 2})
 		default:
@@ -262,11 +273,17 @@ func (s *Sect) resolveChronicle(choice string, now int64) ([]Ev, error) {
 	case StorySpiritOrphan:
 		switch choice {
 		case ChoiceOrphanShelter:
-			evs = append(evs, s.gain(Cost{Herb: 250})...)
+			if s.Rare == nil || stockGain(s.Rare[RareLingzhi], 1) != 1 {
+				return nil, ErrItemLimit
+			}
+			evs = append(evs, s.gain(Cost{Herb: 250}.cappedByStock(s.Res))...)
 			s.Rare[RareLingzhi]++
 			evs = append(evs, Ev{K: "rare", S: RareLingzhi, N: 1})
 		case ChoiceOrphanGuideWild:
-			evs = append(evs, s.gain(Cost{Stone: 250, Rep: 120})...)
+			if s.Pills == nil || stockGain(s.Pills[PillQi], 2) != 2 {
+				return nil, ErrItemLimit
+			}
+			evs = append(evs, s.gain(Cost{Stone: 250, Rep: 120}.cappedByStock(s.Res))...)
 			s.Pills[PillQi] += 2
 			evs = append(evs, Ev{K: "pill", S: PillQi, N: 2})
 		default:

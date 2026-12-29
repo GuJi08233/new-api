@@ -182,3 +182,116 @@ func TestAlchemyHearthRewardCapacity(t *testing.T) {
 	assert.Equal(t, 1.0, v.GiftExp)
 	assert.True(t, h.Bottleneck())
 }
+
+func TestWorldFullAfterProductionIsAtomic(t *testing.T) {
+	const now = int64(1798156800)
+	day, target := hearthForecast(1, now)
+	sector := 0
+	for _, a := range []Action{
+		{Type: "hearth_tune", Flame: Fires[target].Key, RequestId: "heat", ExpectedDay: day},
+		{Type: "tome_milestone_claim", Tier: 1, RequestId: "read"},
+		{Type: "merit_stipend", ExpectedDay: day},
+		{Type: "patrol_bounty", Sector: &sector, Disciple: 1, RequestId: "patrol", ExpectedDay: day},
+	} {
+		t.Run(a.Type, func(t *testing.T) {
+			s := tomeSect(now-3600, 3)
+			s.Res = Cost{Stone: math.MaxInt - 1, Herb: math.MaxInt - 1, Ore: math.MaxInt}
+			s.RecruitAt, s.NextEventAt = now, now
+			before, err := common.Marshal(s)
+			require.NoError(t, err)
+			var events []Ev
+			if a.Type == "hearth_tune" {
+				events, err = (&Save{Sect: s}).TuneAlchemyHearth(1, a, now)
+			} else {
+				events, err = s.Apply(a, now)
+			}
+			require.Error(t, err)
+			assert.Empty(t, events)
+			after, err := common.Marshal(s)
+			require.NoError(t, err)
+			assert.JSONEq(t, string(before), string(after))
+			s.Res = Cost{}
+			if a.Type == "hearth_tune" {
+				_, err = (&Save{Sect: s}).TuneAlchemyHearth(1, a, now)
+			} else {
+				_, err = s.Apply(a, now)
+			}
+			require.NoError(t, err)
+			assert.Equal(t, now, s.Last)
+		})
+	}
+}
+func TestWorldHearthRejectsForgedResonance(t *testing.T) {
+	sv := newHearthSave(t, 100)
+	day, target := hearthForecast(1, 100)
+	s := sv.Sect
+	s.AlchemyHearth = &AlchemyHearth{Day: day, Resonance: 3}
+	_, err := sv.TuneAlchemyHearth(1, Action{Flame: Fires[target].Key, RequestId: "a", ExpectedDay: day}, 100)
+	require.Error(t, err)
+	assert.Empty(t, s.AlchemyHearth.Turns)
+	assert.Nil(t, s.AlchemyHearthView(1, 100))
+}
+
+func TestWorldInvalidExpCannotConsumeDailyRewards(t *testing.T) {
+	sv := newHearthSave(t, 100)
+	s, h := sv.Sect, sv.Hero
+	h.Exp = math.NaN()
+	day, target := hearthForecast(1, 100)
+	_, err := sv.TuneAlchemyHearth(1, Action{Flame: Fires[target].Key, RequestId: "a", ExpectedDay: day}, 101)
+	assert.Error(t, err)
+	assert.Nil(t, s.AlchemyHearth)
+	s.Buildings[BuildingHall] = ManualMinHall
+	s.Manuals = []*SectManual{{School: ManualSchoolArray, Level: 3}}
+	_, err = s.ApplyWithHero(Action{Type: "tome_study", RequestId: "b", ExpectedDay: day}, 101, h)
+	assert.Error(t, err)
+	assert.Nil(t, s.TomeStudy)
+	assert.Nil(t, sv.SparBountyView(1, 101))
+	assert.Equal(t, int64(100), s.Last)
+}
+
+func TestDamagedDailyReceiptsCannotExposeNonFiniteExperience(t *testing.T) {
+	s := tomeSect(100, 3)
+	day, target := hearthForecast(1, 100)
+	s.AlchemyHearth = &AlchemyHearth{Day: day, Turns: []HearthTurn{{RequestId: "first", Flame: Fires[target].Key}}, Resonance: 2, LastExp: math.Inf(1)}
+	assert.Nil(t, s.AlchemyHearthView(1, 100))
+	s.TomeStudy = &TomeStudyRecord{Day: day, Days: 1, Exp: math.NaN()}
+	assert.Nil(t, s.TomeStudyView(100))
+}
+
+func TestDailyRewardsCannotPredateSectCreation(t *testing.T) {
+	const day = "1970-01-01"
+	t.Run("hearth_tune", func(t *testing.T) {
+		// 旧宗门可以没有主角，温养仍须等到开宗时刻。
+		sv := &Save{Sect: NewSect(91, 101)}
+		tune := Action{Type: "hearth_tune", ExpectedDay: day, RequestId: "heat", Flame: FireSteady}
+		before, err := sv.Encode()
+		require.NoError(t, err)
+		_, err = sv.TuneAlchemyHearth(1, tune, 100)
+		require.ErrorIs(t, err, ErrStaleState)
+		after, err := sv.Encode()
+		require.NoError(t, err)
+		assert.Equal(t, before, after)
+		_, err = sv.TuneAlchemyHearth(1, tune, 101)
+		require.NoError(t, err)
+	})
+
+	// 主角时钟正常且资源充足，请求早于开宗时也不能扣费、领礼或消耗次数。
+	for _, action := range []HeroAction{
+		incenseAction(2, day),
+		{Type: "open_curio_box", ExpectedDay: day, RequestId: "box"},
+	} {
+		t.Run(action.Type, func(t *testing.T) {
+			save := newHearthSave(t, 101)
+			save.Hero.Last = 100
+			before, err := save.Encode()
+			require.NoError(t, err)
+			_, err = save.HeroApply(action, 100, day, 0)
+			require.ErrorIs(t, err, ErrStaleState)
+			after, err := save.Encode()
+			require.NoError(t, err)
+			assert.Equal(t, before, after)
+			_, err = save.HeroApply(action, 101, day, 0)
+			require.NoError(t, err)
+		})
+	}
+}

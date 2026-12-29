@@ -98,7 +98,13 @@ func (h *Hero) CodexHubView(s *Sect, now int64) CodexHubView {
 	}
 
 	affix := h.AffixCodexView()
-	bonds := h.BeastBondsView()
+	var companions Hero
+	for _, b := range h.Beasts {
+		if b.validHatchedBeast() {
+			companions.Beasts = append(companions.Beasts, b)
+		}
+	}
+	bonds := companions.BeastBondsView()
 	meridian := h.MeridianSummary()
 	titles := h.DaoTitleViews(s)
 	progress := []codexHubProgress{
@@ -117,11 +123,7 @@ func (h *Hero) CodexHubView(s *Sect, now int64) CodexHubView {
 				gardenCollected++
 			}
 		}
-		for _, manual := range s.Manuals {
-			if manual != nil && manual.Level > 0 {
-				manuals++
-			}
-		}
+		manuals = s.ManualCount()
 	}
 	progress = append(progress,
 		codexHubProgress{key: "garden_almanac", collected: gardenCollected, total: len(Crops), target: codexHubTargets[6]},

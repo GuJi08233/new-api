@@ -232,23 +232,31 @@ func (s *Sect) manualsUnlocked() bool {
 }
 
 // ManualCount 返回宗门已编纂的镇派秘卷数量(0..3)。
-func (s *Sect) ManualCount() int {
+func (s *Sect) ManualCount() int { return len(s.activeManuals()) }
+
+// 只读快照与旧档整理使用相同的流派去重与数量限制，不给缺失等级补进度。
+func (s *Sect) activeManuals() []*SectManual {
 	if !s.manualsUnlocked() {
-		return 0
+		return nil
 	}
-	return len(s.Manuals)
+	var active []*SectManual
+	for _, m := range s.Manuals {
+		if m == nil || m.Level < 1 || !isValidManualSchool(m.School) || slices.ContainsFunc(active, func(prev *SectManual) bool { return prev.School == m.School }) {
+			continue
+		}
+		active = append(active, m)
+		if len(active) == MaxSectManuals {
+			break
+		}
+	}
+	return active
 }
 
 // ManualTotalLevel 藏经总重随编纂、精进即时变化，不单独存档。
 func (s *Sect) ManualTotalLevel() int {
-	if !s.manualsUnlocked() {
-		return 0
-	}
 	total := 0
-	for _, m := range s.Manuals {
-		if m != nil {
-			total += min(max(m.Level, 1), MaxManualLevel)
-		}
+	for _, m := range s.activeManuals() {
+		total += min(m.Level, MaxManualLevel)
 	}
 	return min(total, MaxSectManuals*MaxManualLevel)
 }
@@ -256,13 +264,7 @@ func (s *Sect) ManualTotalLevel() int {
 // ManualBonuses 返回宗门全部镇派秘卷合并后的实时增益快照。
 func (s *Sect) ManualBonuses() ManualBonuses {
 	var total ManualBonuses
-	if !s.manualsUnlocked() {
-		return total
-	}
-	for _, m := range s.Manuals {
-		if m == nil {
-			continue
-		}
+	for _, m := range s.activeManuals() {
 		b := manualBonusesFor(m.School, m.Level)
 		total.CombatPct += b.CombatPct
 		total.DoublePillPct += b.DoublePillPct
@@ -372,11 +374,9 @@ func (s *Sect) manualsView() []ManualView {
 	if !s.manualsUnlocked() {
 		return []ManualView{}
 	}
-	views := make([]ManualView, 0, len(s.Manuals))
-	for _, m := range s.Manuals {
-		if m == nil {
-			continue
-		}
+	active := s.activeManuals()
+	views := make([]ManualView, 0, len(active))
+	for _, m := range active {
 		lv := min(max(m.Level, 1), MaxManualLevel)
 		mv := ManualView{
 			Id:     m.Id,

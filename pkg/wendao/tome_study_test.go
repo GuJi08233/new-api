@@ -253,3 +253,29 @@ func TestTomeStudyAllSealsSurviveReloadAndNewDay(t *testing.T) {
 	}
 	assert.Equal(t, before, sv.Sect.Res)
 }
+
+func TestWorldTomeRejectsRollbackAndZeroLevels(t *testing.T) {
+	s := tomeSect(100, 0, 0, 0)
+	assert.False(t, s.TomeStudyView(100).Milestones[0].Claimable)
+	s.Manuals[0].Level = 3
+	_, err := s.Apply(Action{Type: "tome_milestone_claim", Tier: 1, RequestId: "x"}, 99)
+	assert.ErrorIs(t, err, ErrStaleState)
+	assert.Nil(t, s.TomeStudy)
+}
+
+func TestTomeStalePreviewAndHeartbeatPreserveClaim(t *testing.T) {
+	s := tomeSect(100, 3)
+	v := s.TomeStudyView(99)
+	require.NotNil(t, v)
+	assert.Equal(t, 3, v.TotalLevel)
+	assert.False(t, v.Milestones[0].Claimable)
+	h := &Hero{Layer: 1, Last: 101}
+	a := Action{Type: "tome_milestone_claim", Tier: 1, RequestId: "x"}
+	_, err := s.ApplyWithHero(a, 100, h)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Nil(t, s.TomeStudy)
+	_, err = s.ApplyWithHero(a, 101, h)
+	require.NoError(t, err)
+	_, err = s.ApplyWithHero(a, 101, h)
+	assert.ErrorIs(t, err, ErrReplayed)
+}

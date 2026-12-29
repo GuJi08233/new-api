@@ -222,3 +222,13 @@ func TestFolkloreGazetteActualRewardsAtCapacity(t *testing.T) {
 	assert.Contains(t, events, Ev{K: "claim_gazette_milestone", N: 1, Ore: 1})
 	assert.Equal(t, Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt}, sv.Sect.Res)
 }
+
+func TestWorldGazetteInvalidExperienceStopsBeforeTick(t *testing.T) {
+	sv := newHearthSave(t, 100)
+	sv.Hero.Exp = math.Inf(-1)
+	v := sv.Hero.GazetteView(sv.Sect, 101)
+	assert.Zero(t, v.Exp)
+	_, err := sv.HeroApply(HeroAction{Type: "read_gazette", ExpectedDay: v.Day}, 101, v.Day, 0)
+	assert.Error(t, err)
+	assert.Equal(t, int64(100), sv.Hero.Last)
+}

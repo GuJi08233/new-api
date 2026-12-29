@@ -1,8 +1,6 @@
 package wendao
 
-import (
-	"time"
-)
+import "time"
 
 // SpiritTreeDewState is the compact persisted state for the free daily root
 // watering ritual. The day is UTC so a player's daily window is independent of
@@ -142,8 +140,11 @@ func (h *Hero) waterSpiritTree(s *Sect, a HeroAction, now int64) ([]Ev, error) {
 	if s == nil {
 		return nil, ErrUnavailable
 	}
+	if !h.validCultivation() {
+		return nil, ErrUnavailable
+	}
 	state := h.SpiritTreeDew
-	if state != nil && state.LastDay == day {
+	if now < h.Last || now < s.Last || (state != nil && state.LastDay >= day) {
 		return nil, ErrStaleState
 	}
 	if state == nil {
@@ -152,14 +153,14 @@ func (h *Hero) waterSpiritTree(s *Sect, a HeroAction, now int64) ([]Ev, error) {
 	}
 	previous := state.LastDay
 	if previous != "" && previous == spiritTreeDewPreviousDay(day) {
-		state.Streak = max(state.Streak, 0) + 1
+		state.Streak = max(state.Streak, 0) + stockGain(state.Streak, 1)
 	} else {
 		state.Streak = 1
 	}
-	state.TotalDays = max(state.TotalDays, 0) + 1
+	state.TotalDays = max(state.TotalDays, 0) + stockGain(state.TotalDays, 1)
 	grand := state.Streak%spiritTreeDewCycleDays == 0
 	if grand {
-		state.CycleCount = max(state.CycleCount, 0) + 1
+		state.CycleCount = max(state.CycleCount, 0) + stockGain(state.CycleCount, 1)
 	}
 	state.LastDay = day
 	reward := spiritTreeDewBaseReward()
@@ -167,8 +168,9 @@ func (h *Hero) waterSpiritTree(s *Sect, a HeroAction, now int64) ([]Ev, error) {
 		reward = spiritTreeDewGrandReward(state.CycleCount)
 	}
 	reward.Fortune = spiritTreeDewFortuneFor(day)
-	state.LastReward = &reward
-	state.Nourishment += reward.Nourishment
+	reward.Resources = reward.Resources.cappedByStock(s.Res)
+	reward.Nourishment = stockGain(state.Nourishment, reward.Nourishment)
+	state.Nourishment = max(state.Nourishment, 0) + reward.Nourishment
 	evs := s.gain(reward.Resources)
 	if reward.Exp > 0 {
 		// Match the actual cultivation gain at the ninth-layer bottleneck. The
@@ -187,5 +189,7 @@ func (h *Hero) waterSpiritTree(s *Sect, a HeroAction, now int64) ([]Ev, error) {
 			evs = append(evs, h.addExp(float64(reward.Exp))...)
 		}
 	}
+	stored := reward
+	state.LastReward = &stored
 	return append(evs, Ev{K: "tree_dew", Dew: &reward}), nil
 }

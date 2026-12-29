@@ -67,6 +67,10 @@ func (s *Sect) TomeStudyView(now int64) *TomeStudyView {
 		}
 		v.Days = max(0, r.Days)
 		if r.Day == v.Day {
+			if !(r.Exp >= 0 && r.Exp <= 4+MaxSectManuals*MaxManualLevel) ||
+				r.Stone < 0 || r.Stone > 12+2*MaxSectManuals*MaxManualLevel {
+				return nil
+			}
 			v.StudiedToday = true
 			v.Note = int(midnight.Weekday()) + 1
 			v.Stone, v.Exp = r.Stone, r.Exp
@@ -79,7 +83,7 @@ func (s *Sect) TomeStudyView(now int64) *TomeStudyView {
 	for i := range v.Milestones {
 		m := &v.Milestones[i]
 		m.Claimed = r != nil && r.Seals&(1<<i) != 0
-		m.Claimable = !m.Claimed && v.TotalLevel >= m.Required
+		m.Claimable = !m.Claimed && v.TotalLevel >= m.Required && now >= s.Last
 	}
 	return v
 }
@@ -115,6 +119,9 @@ func (s *Sect) applyTomeStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 			return nil, ErrReplayed
 		}
 	}
+	if now < s.Last || (hero != nil && now < hero.Last) {
+		return nil, ErrStaleState
+	}
 	// 只在奖励成功入账后写回副本，拒绝的操作不消耗收据。
 	r.Receipts[a.Tier] = &tomeReceipt{Id: id, Sum: sum}
 	if claim {
@@ -122,9 +129,9 @@ func (s *Sect) applyTomeStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 		if !m.Claimable {
 			return nil, ErrUnavailable
 		}
-		evs := s.Tick(now)
-		if m.Reward.cappedByStock(s.Res) != m.Reward {
-			return nil, ErrItemLimit
+		evs, _, err := s.tickForReward(now, m.Reward, true)
+		if err != nil {
+			return nil, err
 		}
 		r.Seals |= 1 << (a.Tier - 1)
 		s.TomeStudy = &r
@@ -132,8 +139,11 @@ func (s *Sect) applyTomeStudy(a Action, now int64, hero *Hero) ([]Ev, error) {
 		return append(evs, Ev{K: a.Type, N: m.Tier}), nil
 	}
 
-	if a.ExpectedDay != v.Day || v.StudiedToday || now < s.Last {
+	if a.ExpectedDay != v.Day || v.StudiedToday || (hero != nil && !hero.validCultivation()) {
 		return nil, ErrStaleState
+	}
+	if !s.canTick(now) {
+		return nil, ErrUnavailable
 	}
 	evs := s.Tick(now)
 	r.Day, r.Days = v.Day, min(v.Days, math.MaxInt-1)+1

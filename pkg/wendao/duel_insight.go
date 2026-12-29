@@ -2,6 +2,7 @@ package wendao
 
 import (
 	_ "embed"
+	"maps"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -48,12 +49,19 @@ type DuelInsightView struct {
 	Commentary    map[string]string `json:"commentary,omitempty"`
 }
 
-// 每人错峰轮转，连续十二个 UTC 日覆盖全题库。读题、判题都不消耗宗门随机数。
+// 作答会结算修为，必须在切日和扣除次数前拒绝未初始化或损坏的主角。
 func (h *Hero) duelInsightForDay(userID int, now int64) (string, duelInsightQuestion) {
+	if !h.validCultivation() {
+		return "", duelInsightQuestion{}
+	}
+	return h.duelInsightQuestionAt(userID, now)
+}
+
+// 创角前也能按用户和 UTC 日预览题号。读题、判题都不消耗宗门随机数。
+func (h *Hero) duelInsightQuestionAt(userID int, now int64) (string, duelInsightQuestion) {
 	today := time.Unix(now, 0).UTC().Truncate(24 * time.Hour)
 	day := today.Format(time.DateOnly)
-	// 存档已在后一个 UTC 日结算或答题时，不再展示或补答回拨前的旧题。
-	if h.Last >= today.Add(24*time.Hour).Unix() || (h.DuelInsight != nil && h.DuelInsight.Day > day) {
+	if h == nil || userID <= 0 || h.Last > now || (h.DuelInsight != nil && h.DuelInsight.Day > day) {
 		return "", duelInsightQuestion{}
 	}
 	days := today.Unix() / 86400
@@ -63,10 +71,7 @@ func (h *Hero) duelInsightForDay(userID int, now int64) (string, duelInsightQues
 }
 
 func (h *Hero) DuelInsightView(userID int, now int64) *DuelInsightView {
-	if userID <= 0 {
-		return nil
-	}
-	day, q := h.duelInsightForDay(userID, now)
+	day, q := h.duelInsightQuestionAt(userID, now)
 	if day == "" {
 		return nil
 	}
@@ -75,25 +80,26 @@ func (h *Hero) DuelInsightView(userID int, now int64) *DuelInsightView {
 	if last == nil {
 		return v
 	}
-	v.Wins = last.Wins
+	v.Wins = max(last.Wins, 0)
 	if last.Day != day {
 		return v
 	}
 	// 损坏或与题号不符的答卷不能触发揭晓，也不能抹掉当天的作答记录。
-	if last.Chosen < 0 || last.Chosen > 2 || last.Won != (last.Chosen == q.correct) {
+	if !h.validCultivation() || last.Chosen < 0 || last.Chosen > 2 || last.Won != (last.Chosen == q.correct) {
 		return nil
 	}
 	v.Answered = true
-	v.Chosen, v.Correct = &last.Chosen, &q.correct
+	choice := last.Chosen
+	v.Chosen, v.Correct = &choice, &q.correct
 	v.CommentaryKey = "wendao.duelInsight." + q.key + ".note"
-	v.Commentary = duelInsightNotes[v.CommentaryKey]
+	v.Commentary = maps.Clone(duelInsightNotes[v.CommentaryKey])
 	return v
 }
 
 func (h *Hero) answerDuelInsight(s *Sect, day string, q duelInsightQuestion, choice int) []Ev {
 	record := &DuelInsightState{Day: day, Chosen: choice, Won: choice == q.correct}
 	if h.DuelInsight != nil {
-		record.Wins = h.DuelInsight.Wins
+		record.Wins = max(h.DuelInsight.Wins, 0)
 	}
 	h.DuelInsight = record
 	if !record.Won {

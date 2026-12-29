@@ -55,6 +55,25 @@ func TestDaoCardViewFromSaveIncludesLongTermProgress(t *testing.T) {
 	assert.Less(t, len(encoded), 1536)
 }
 
+func TestDaoCardCompletedSealsSurviveOlderRealmSnapshot(t *testing.T) {
+	h := &Hero{Realm: 5, Layer: 7, Tribulation: &TribulationState{}}
+	for i := range h.Tribulation.Trials {
+		h.Tribulation.Trials[i].Seal = &TribulationReward{}
+	}
+	sv := &Save{Hero: h}
+	const week = "2026-W53"
+	self := DaoCardViewFromSave(sv, week, "", 0)
+	public := DaoCardViewFromRank(DaoCardRankFromSave(sv, week), week)
+	assert.Equal(t, 6, self.Seals)
+	assert.Equal(t, self, public)
+
+	// 道牒保留六境圆满的展示，未解锁境界的道印仍不能用于斗法。
+	mods := h.tribulationMods()
+	h.Tribulation.Trials[5].Seal = nil
+	assert.Equal(t, 5, DaoCardViewFromSave(sv, week, "", 0).Seals)
+	assert.Equal(t, mods, h.tribulationMods())
+}
+
 func TestDaoCardRankCountsClaimedAndUnclaimedAchievementsOnce(t *testing.T) {
 	save := &Save{Hero: &Hero{
 		Realm: 2,
@@ -91,4 +110,29 @@ func TestDaoCardViewFromRankIsProjectionOnly(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotContains(t, string(encoded), "balance")
 	assert.NotContains(t, string(encoded), "Data")
+}
+
+func TestWorldCardUsesPublicCatalogAndValidRanges(t *testing.T) {
+	rank := DaoCardRankProjection{HeroClass: "secret", HeroTitle: "seed", SectName: "private",
+		BeastKind: "id", BeastStage: 99, BeastResonance: true,
+		GearSetElement: 99, GearSetPieces: 4,
+		Realm: -1, Layer: 999, SpiritTreeLevel: 99}
+	card := DaoCardViewFromRank(rank, "2026-W53")
+	assert.Empty(t, card.Class)
+	assert.Empty(t, card.Title)
+	assert.Empty(t, card.SectName)
+	assert.Empty(t, card.BeastKind)
+	assert.Zero(t, card.BeastStage)
+	assert.False(t, card.BeastResonance)
+	assert.Equal(t, -1, card.ActiveSet)
+	assert.Equal(t, 0, card.Realm)
+	assert.Equal(t, MaxLayer, card.Layer)
+	assert.Equal(t, 10, card.SpiritTreeLevel)
+	sv := &Save{Hero: &Hero{Path: &Path{Sect: "secret"}, Class: "seed", Title: "dao_smith", BeastOut: 1, Beasts: []*Beast{nil, {Id: 1, Kind: BeastTiger, Stage: 2}}}}
+	v := DaoCardViewFromSave(sv, "2026-W53", "云", -99)
+	assert.Empty(t, v.Title)
+	assert.Empty(t, v.SectName)
+	assert.Equal(t, BeastTiger, v.BeastKind)
+	assert.Zero(t, v.AllianceContribution)
+	assert.Equal(t, "dao_smith", sv.Hero.Title)
 }

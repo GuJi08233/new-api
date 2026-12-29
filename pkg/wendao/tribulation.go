@@ -1,6 +1,10 @@
 package wendao
 
-import "github.com/QuantumNous/new-api/pkg/doufa"
+import (
+	"math"
+
+	"github.com/QuantumNous/new-api/pkg/doufa"
+)
 
 const (
 	tribulationRealms     = 6
@@ -68,23 +72,31 @@ func (h *Hero) tribulationView() TribulationView {
 	for i := range v.Trials {
 		if h.Tribulation != nil {
 			v.Trials[i].TribulationTrial = h.Tribulation.Trials[i]
+			if seal := v.Trials[i].Seal; seal != nil {
+				copySeal := *seal
+				v.Trials[i].Seal = &copySeal
+			}
 		}
 		v.Trials[i].BodyChance = v.Trials[i].bodyChance()
 	}
 	return v
 }
 
-func (h *Hero) tribulationMods() doufa.Mods {
-	var mods doufa.Mods
+func (h *Hero) unlockedSealCount() int {
+	count := 0
 	if h.Tribulation != nil {
 		for i, trial := range h.Tribulation.Trials {
 			if i < h.Realm && trial.Seal != nil {
-				mods.Vigor += tribulationSealHP
-				mods.Damage += tribulationSealDamage
+				count++
 			}
 		}
 	}
-	return mods
+	return count
+}
+
+func (h *Hero) tribulationMods() doufa.Mods {
+	seals := h.unlockedSealCount()
+	return doufa.Mods{Vigor: seals * tribulationSealHP, Damage: seals * tribulationSealDamage}
 }
 
 func (h *Hero) applyTribulation(s *Sect, a HeroAction, now int64) ([]Ev, error) {
@@ -104,7 +116,7 @@ func (h *Hero) applyTribulation(s *Sect, a HeroAction, now int64) ([]Ev, error) 
 	if a.ExpectedRealm == nil || *a.ExpectedRealm != h.Realm || a.ExpectedStep == nil || *a.ExpectedStep != trial.Step {
 		return nil, ErrStaleState
 	}
-	if trial.Seal != nil || now < trial.ReadyAt {
+	if trial.Seal != nil || now < trial.ReadyAt || trial.Step < 0 || trial.Step == math.MaxInt {
 		return nil, ErrUnavailable
 	}
 	if a.Type == "tribulation_start" {
@@ -133,29 +145,36 @@ func (h *Hero) applyTribulation(s *Sect, a HeroAction, now int64) ([]Ev, error) 
 		return evs, nil
 	}
 
-	if trial.Strike < 1 || trial.Strike > tribulationStrikes {
+	if trial.Strike < 1 || trial.Strike > tribulationStrikes || trial.Temper < trial.Strike-1 || trial.Temper > 2*(trial.Strike-1) {
 		return nil, ErrUnavailable
 	}
-	switch a.Option {
-	case "steady":
-		trial.Temper++
-	case "body":
-		if !s.Rng.Chance(trial.bodyChance()) {
-			failed := Ev{K: "tribulation_fail", N: realm, V: trial.Strike}
-			*trial = TribulationTrial{Step: trial.Step + 1, ReadyAt: now + 60}
-			return []Ev{failed}, nil
-		}
-		trial.Temper += 2
-	default:
+	if a.Option != "steady" && a.Option != "body" {
 		return nil, ErrAction
 	}
+	if a.Option == "body" && now > math.MaxInt64-60 {
+		return nil, ErrUnavailable
+	}
+	temper := trial.Temper + 1 + boolInt(a.Option == "body")
+	var reward *TribulationReward
+	if trial.Strike == tribulationStrikes {
+		reward = tribulationReward(realm, temper)
+		if stockGain(s.Res.Stone, reward.Stone) != reward.Stone || stockGain(h.Essence, reward.Essence) != reward.Essence ||
+			s.Rare == nil || stockGain(s.Rare[RareLingzhi], reward.Lingzhi) != reward.Lingzhi {
+			return nil, ErrItemLimit
+		}
+	}
+	if a.Option == "body" && !s.Rng.Chance(trial.bodyChance()) {
+		failed := Ev{K: "tribulation_fail", N: realm, V: trial.Strike}
+		*trial = TribulationTrial{Step: trial.Step + 1, ReadyAt: now + 60}
+		return []Ev{failed}, nil
+	}
+	trial.Temper = temper
 	trial.Step++
 	if trial.Strike < tribulationStrikes {
 		trial.Strike++
 		return nil, nil
 	}
 
-	reward := tribulationReward(realm, trial.Temper)
 	trial.Strike, trial.Seal = 0, reward
 	evs := s.gain(Cost{Stone: reward.Stone})
 	h.Essence += reward.Essence

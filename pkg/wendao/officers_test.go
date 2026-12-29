@@ -203,3 +203,14 @@ func TestOfficerBonusesApplyAcrossAlchemyGardenAndCombat(t *testing.T) {
 	assert.Equal(t, int(math.Round(float64(baseFighter.Power)*float64(100+combatPct)/100)), boostedFighter.Power)
 	assert.Equal(t, boostedFighter.Power*hpPerPower, boostedFighter.MaxHp)
 }
+
+func TestWorldRejectedOfficerChangeDoesNotTick(t *testing.T) {
+	s := NewSect(21, 100)
+	rng := s.Rng
+	_, err := s.AppointOfficer(OfficerTeaching, 999, 50000)
+	require.ErrorIs(t, err, ErrAction)
+	_, err = s.VacateOfficer(OfficerTeaching, 50000)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, int64(100), s.Last)
+	assert.Equal(t, rng, s.Rng)
+}
