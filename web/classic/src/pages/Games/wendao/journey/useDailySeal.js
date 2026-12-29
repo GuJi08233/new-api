@@ -169,11 +169,15 @@ export function useDailySeal(
         }
         confirmed.current = next;
         setView(next);
-        // 回包和首次读回都丢失时，重连后首次确认本页待结算的提交也要通知其他页。
+        // 重连可能已跨 UTC 零点。昨日战报也能确认原提交，只在原盘首次转为已签收时广播。
+        const receipt = next.done ? next : next.history;
         const recovered =
-          !start?.done && pending.current === next.day && next.done;
+          !start?.done &&
+          start?.day === pending.current &&
+          receipt?.done &&
+          receipt.day === pending.current;
         if (userId && (moves || recovered)) {
-          if (next.done) writeGameStorage(channel, next.day);
+          if (next.done || recovered) writeGameStorage(channel, receipt.day);
           else if (
             probing &&
             next.day === start.day &&

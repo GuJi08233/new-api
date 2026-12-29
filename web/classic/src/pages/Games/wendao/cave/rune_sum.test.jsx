@@ -794,3 +794,40 @@ test('同步主角失败时，继承的 401 不会抹掉已经签收的战报', 
   expect(find('receipt').children[0]).toContain('+10');
   expect(find('session').findByType('button').props.disabled).toBeFalsy();
 });
+
+test('跨 UTC 零点重连，昨日战报确认待结算提交时只广播一次原日期', async () => {
+  clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day + 'T23:59:50Z'));
+  const win = new EventTarget();
+  const setItem = mock();
+  override('window', win);
+  override('localStorage', {
+    getItem: () => JSON.stringify({ id: 41 }),
+    setItem,
+  });
+  const offline = async () => {
+    throw Error('offline');
+  };
+  const get = mock(async () => ({ data: tomorrow }))
+    .mockResolvedValueOnce({ data: start })
+    .mockImplementationOnce(offline);
+  const post = mock(offline);
+  const onRefresh = mock(async () => true).mockResolvedValueOnce(false);
+  renderCard({ get, post, onRefresh }, 41);
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(setItem).not.toHaveBeenCalled();
+  clock.mockReturnValue(Date.parse(tomorrow.day + 'T00:00:01Z'));
+  await act(async () => win.dispatchEvent(new Event('online')));
+  expect(find('toggle').props['aria-expanded']).toBe(false);
+  await toggle();
+  expect(find('receipt').children[0]).toContain(day + ' UTC');
+  expect(setItem.mock.calls).toEqual([
+    ['wendao:rune-sum:41', JSON.stringify(day)],
+  ]);
+  await act(async () => win.dispatchEvent(new Event('online')));
+  expect(onRefresh).toHaveBeenCalledTimes(2);
+  expect(setItem).toHaveBeenCalledTimes(1);
+  expect(post).toHaveBeenCalledTimes(1);
+});
