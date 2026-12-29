@@ -1,0 +1,669 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.lighthouses-page {
+  --gold: #7b4412;
+  --tide: #005b69;
+  --ink: #102f3a;
+  --haze: #364f60;
+  --border: #24576330;
+  --rose: #9a1837;
+  --panel: #fcfffe;
+  --accent: #43759116;
+  --paper: #e7f4f6;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #288fa41e, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #569ad624, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .lighthouses-page {
+  --gold: #ffda90;
+  --tide: #8ce6e0;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #a7b8ff38;
+  --rose: #ff9586;
+  --panel: #102b3b;
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .lighthouses-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lighthouses-page *,
+.lighthouses-page *::before,
+.lighthouses-page *::after {
+  box-sizing: border-box;
+}
+.lighthouses-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.lighthouses-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.lighthouses-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  touch-action: manipulation;
+  color: inherit;
+}
+.lighthouses-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.lighthouses-page button:disabled {
+  color: var(--haze);
+  border-style: dashed;
+  cursor: default;
+}
+.lighthouses-page button[aria-pressed='true'] {
+  color: var(--tide);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.lighthouses-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.lighthouses-page button.lighthouses-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffba69, #ffda90 54%, #ffc36d);
+  color: #092d31;
+  border-color: #edaa50;
+  box-shadow: 0 5px 20px #c5913c32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.lighthouses-page svg {
+  flex-shrink: 0;
+}
+.lighthouses-page [role='alert'] {
+  color: var(--rose);
+}
+.lighthouses-page > p,
+.lighthouses-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.lighthouses-bar,
+.lighthouses-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.lighthouses-bar,
+.lighthouses-brand,
+.lighthouses-bar span,
+.lighthouses-page h2,
+.lighthouses-tools,
+.lighthouses-actions,
+.lighthouses-round,
+.lighthouses-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.lighthouses-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.lighthouses-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.lighthouses-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.lighthouses-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.lighthouses-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.lighthouses-side {
+  display: grid;
+  gap: 14px;
+}
+.lighthouses-content :is(main, aside) {
+  min-width: 0;
+}
+.lighthouses-stage,
+.lighthouses-side section,
+.lighthouses-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.lighthouses-side section,
+.lighthouses-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 21px;
+}
+.lighthouses-side h2,
+.lighthouses-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.lighthouses-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.lighthouses-best b {
+  color: var(--tide);
+}
+.lighthouses-side h3 {
+  font-size: 15px;
+}
+.lighthouses-rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.lighthouses-rule svg {
+  width: 106px;
+  color: var(--tide);
+  stroke: currentColor;
+  fill: none;
+  stroke-linejoin: round;
+}
+.lighthouses-rule text {
+  fill: currentColor;
+  font:
+    bold 16px system-ui,
+    sans-serif;
+  stroke: none;
+}
+
+.lighthouses-tip {
+  border-left: 3px solid var(--tide);
+  padding-left: 12px;
+}
+.lighthouses-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tide);
+}
+.lighthouses-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #47a5b414, transparent 67%), var(--panel);
+}
+.lighthouses-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #5fbcc132, transparent 43%),
+    radial-gradient(circle, #197d8b23 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.lighthouses-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 176px);
+  aspect-ratio: 1;
+  border: 1px solid #39889e73;
+  border-radius: 24%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #41789b3d,
+    0 0 60px #127e9238;
+  margin: 10px auto;
+}
+.lighthouses-intro-art::before,
+.lighthouses-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.lighthouses-intro-art::before {
+  top: 0;
+}
+.lighthouses-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.lighthouses-intro h1 {
+  max-width: 100%;
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  line-height: 1.25;
+}
+.lighthouses-intro > p {
+  max-width: min(100%, 27em);
+  font-size: 15px;
+}
+.lighthouses-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.lighthouses-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.lighthouses-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.lighthouses-actions,
+.lighthouses-tools,
+.lighthouses-win h2 {
+  justify-content: center;
+}
+.lighthouses-actions p {
+  width: 100%;
+}
+.lighthouses-round,
+.lighthouses-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.lighthouses-round strong {
+  color: var(--gold);
+}
+.lighthouses-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.lighthouses-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+/* Reserve the tallest localized hint so a warning never moves the board
+   underneath a finger. Only the current hint is visible and announced. */
+.lighthouses-hints {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.lighthouses-hints span {
+  grid-area: 1 / 1;
+}
+.lighthouses-hints span[aria-hidden='true'] {
+  visibility: hidden;
+}
+.lighthouses-hints span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.lighthouses-status[data-state='good'],
+.lighthouses-win {
+  color: var(--tide);
+}
+.lighthouses-status[data-state='bad'] {
+  color: var(--rose);
+}
+.lighthouses-win {
+  margin-bottom: 18px;
+}
+.lighthouses-win h2 {
+  font-size: 21px;
+}
+.lighthouses-brush {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px auto 16px;
+  max-width: 488px;
+}
+.lighthouses-brush button {
+  flex-wrap: wrap;
+  padding-inline: 6px;
+  line-height: 1.35;
+}
+.lighthouses-brush span {
+  font-size: 21px;
+  line-height: 1;
+}
+.lighthouses-board {
+  contain: layout style;
+  margin: 0 auto 16px;
+  width: min(100%, 488px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  --sheet: #e9f8fa;
+  --line: #91b8c4;
+  --check: #004452;
+  --error: #991336;
+  --warn: #ffe6e6;
+  --focus: #00518b;
+  background: var(--sheet);
+  outline: 3px solid #193349;
+  box-shadow:
+    0 0 0 5px #9ebeca,
+    0 7px 18px #001d3240;
+  border-radius: 3px;
+  color: #132e45;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  container-type: inline-size;
+}
+:is(.dark, [theme-mode='dark']) .lighthouses-board {
+  --sheet: #c3dee5;
+  --line: #70898a;
+  --check: #004538;
+  --error: #850725;
+  --warn: #f6cdd0;
+  --focus: #003f73;
+}
+.lighthouses-board [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.lighthouses-cell {
+  display: grid;
+  place-items: center;
+  position: relative;
+  scroll-margin-block: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  border: solid var(--line);
+  border-width: 1px 0 0 1px;
+  background: var(--sheet);
+  cursor: pointer;
+  font:
+    750 clamp(14px, calc(40cqw / var(--n)), 34px) / 1 system-ui,
+    sans-serif;
+  color: var(--check);
+}
+.lighthouses-cell[data-mark='1'] {
+  background: #064569;
+  border-color: #5786a4;
+  color: #fffbea;
+}
+.lighthouses-cell[data-clue] {
+  background: #ffedba;
+}
+.lighthouses-cell svg {
+  position: absolute;
+  width: 69%;
+  height: 69%;
+  pointer-events: none;
+}
+.lighthouses-brush svg {
+  width: 21px;
+  height: 21px;
+}
+.lighthouses-cell[data-mark='2']::before {
+  content: '';
+  width: 19%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+}
+.lighthouses-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.lighthouses-cell[aria-invalid='true'] {
+  color: var(--error);
+  background: var(--warn);
+  box-shadow: inset 0 0 0 2px var(--error);
+}
+.lighthouses-cell[data-mark='1'][aria-invalid='true'] {
+  color: #fff3df;
+  background: #550f25;
+  box-shadow: inset 0 0 0 3px #ff7b87;
+}
+.lighthouses-cell[data-target]:not([data-mark='1'], [data-clue]) {
+  background: #95e3e5;
+}
+.lighthouses-cell[data-target]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--focus);
+  border-radius: 16%;
+  pointer-events: none;
+}
+.lighthouses-cell[data-target][data-mark='1']::after {
+  border-color: #ffda90;
+}
+.lighthouses-cell[aria-selected='true'],
+.lighthouses-cell:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.lighthouses-cell[data-mark='1']:focus-visible {
+  outline-color: white;
+  outline-offset: -4px;
+}
+.lighthouses-cell b {
+  position: absolute;
+  right: 5%;
+  top: 5%;
+  font:
+    800 clamp(10px, calc(24cqw / var(--n)), 17px) / 1 Arial,
+    sans-serif;
+}
+.lighthouses-tools {
+  margin: 9px auto 10px;
+}
+.lighthouses-stage > .lighthouses-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .lighthouses-page button:enabled:hover,
+  .lighthouses-page a:hover {
+    border-color: var(--tide);
+    color: var(--tide);
+  }
+  .lighthouses-page button.lighthouses-primary:enabled:hover {
+    box-shadow: 0 0 22px #f3b3575e;
+    color: #181626;
+    border-color: #edaa50;
+  }
+  .lighthouses-cell[aria-disabled='false'][aria-invalid='false']:hover {
+    box-shadow: inset 0 0 0 2px #147f9e;
+  }
+  .lighthouses-cell[data-mark='1'][aria-disabled='false'][aria-invalid='false']:hover {
+    box-shadow: inset 0 0 0 2px #8ce6e0;
+  }
+}
+@media (max-width: 980px) {
+  .lighthouses-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .lighthouses-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lighthouses-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .lighthouses-tools button {
+    flex-direction: column;
+    flex: 1 1 0;
+  }
+  .lighthouses-brush button {
+    gap: 2px;
+    padding-inline: 3px;
+    flex-direction: column;
+  }
+  .lighthouses-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lighthouses-brand {
+    display: none;
+  }
+  .lighthouses-content,
+  .lighthouses-bar {
+    padding-inline: 10px;
+  }
+  .lighthouses-bar {
+    min-height: 56px;
+  }
+  .lighthouses-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .lighthouses-stage {
+    padding: 10px 12px 16px;
+  }
+  .lighthouses-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .lighthouses-tools,
+  .lighthouses-levels {
+    gap: 6px;
+  }
+  .lighthouses-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .lighthouses-levels strong {
+    font-size: 19px;
+  }
+  .lighthouses-status {
+    font-size: 13px;
+  }
+}
+/* At 320px the seven columns need 308px plus the board outline. */
+@media (max-width: 360px) {
+  .lighthouses-content {
+    padding-inline: 5px;
+  }
+  .lighthouses-stage:not(.lighthouses-intro) {
+    padding-inline: 0;
+  }
+  .lighthouses-stage
+    > :is(
+      .lighthouses-round,
+      .lighthouses-status,
+      .lighthouses-tools,
+      .lighthouses-brush,
+      p
+    ) {
+    margin-inline: 6px;
+  }
+  .lighthouses-intro h1 {
+    font-size: 26px;
+  }
+}
+/* Fit the 300px verification widget within the narrowest intro panel. */
+@media (max-width: 346px) {
+  .lighthouses-intro .game-turnstile {
+    zoom: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lighthouses-page button {
+    transition: none;
+  }
+}

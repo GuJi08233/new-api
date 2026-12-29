@@ -248,7 +248,7 @@ func TestDefaultFreeGameRulesPayOneCoinADay(t *testing.T) {
 		assert.GreaterOrEqual(t, rule.MinSecondsPerCoin, 120, game)
 		assert.LessOrEqual(t, rule.MinSecondsPerCoin, 300, game)
 	}
-	assert.Equal(t, 146, checked, "139 个技巧游戏与 7 个人机对战")
+	assert.Equal(t, 147, checked, "140 个技巧游戏与 7 个人机对战")
 }
 
 func TestGameSettingKnightsTour(t *testing.T) {

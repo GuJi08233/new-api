@@ -5974,6 +5974,30 @@ export const RenbanIcon = createGameIcon('RenbanIcon', (id) => (
   </>
 ));
 
+export const LighthousesIcon = createGameIcon('LighthousesIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'dusk'} x2='0' y2='1'>
+        <stop stopColor='#11294e' />
+        <stop offset='1' stopColor='#128598' />
+      </linearGradient>
+      <linearGradient id={id + 'beam'}>
+        <stop stopColor='#fff5ab' />
+        <stop offset='1' stopColor='#ffe694' stopOpacity='.15' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}dusk)`} />
+    <path d='M12 9L29 5V15L12 11Z' fill={`url(#${id}beam)`} />
+    <path d='M7 23L9 12H14L16 23Z' fill='#fff6da' />
+    <path d='M7.5 20L8 17L14.4 14L15 17Z M7.5 8L11.5 4L15.5 8Z' fill='#ff7058' />
+    <path d='M9 9H14V12H9Z' fill='#ffe888' />
+    <path d='M7.5 12.4H15.5M5 23H17' stroke='#182d4b' strokeWidth='1.6' strokeLinecap='round' />
+    <path d='M22 13V20H17Z M23 15V20H27Z' fill='#fff9e9' />
+    <path d='M17 21H28L25 24H20Z' fill='#ffc667' />
+    <path d='M4 25Q7 23 10 25T16 25T22 25T28 25M9 28Q12 26 15 28T21 28' stroke='#96edec' strokeWidth='1.3' strokeLinecap='round' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -6072,6 +6096,7 @@ export const BESPOKE_GAME_ICONS = {
   antiknight: AntiknightIcon,
   fourwinds: FourwindsIcon,
   renban: RenbanIcon,
+  lighthouses: LighthousesIcon,
   herugolf: HerugolfIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,

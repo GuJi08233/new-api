@@ -118,6 +118,7 @@ export const GAME_PAGES = {
   antiknight: lazy(() => import('./antiknight')),
   fourwinds: lazy(() => import('./fourwinds')),
   renban: lazy(() => import('./renban')),
+  lighthouses: lazy(() => import('./lighthouses')),
   herugolf: lazy(() => import('./herugolf')),
   dosunfuwari: lazy(() => import('./dosunfuwari')),
   hotaru: lazy(() => import('./hotaru')),

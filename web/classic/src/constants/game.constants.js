@@ -438,6 +438,11 @@ export const getGameLevelNames = (t) => ({
     t('games.renban.medium'),
     t('games.renban.hard'),
   ],
+  lighthouses: [
+    t('games.lighthouses.easy'),
+    t('games.lighthouses.medium'),
+    t('games.lighthouses.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -679,6 +684,7 @@ export const GAME_ORDER = [
   'antiknight',
   'fourwinds',
   'renban',
+  'lighthouses',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -854,6 +860,7 @@ export const GAME_SECTIONS = [
       'antiknight',
       'fourwinds',
       'renban',
+      'lighthouses',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1720,6 +1727,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.renban.description'),
     score: 'level',
     scoreName: t('games.renban.score'),
+    isNew: true,
+  },
+  lighthouses: {
+    kind: 'skill',
+    name: t('games.lighthouses.name'),
+    description: t('games.lighthouses.description'),
+    score: 'level',
+    scoreName: t('games.lighthouses.score'),
     isNew: true,
   },
   moonsun: {
