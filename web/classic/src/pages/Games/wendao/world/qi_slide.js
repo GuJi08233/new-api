@@ -86,43 +86,53 @@ export const isPuzzleRecord = (value) =>
 // Keep the shared seal's request lock, abort signal, 401 handling and GET
 // reconciliation. Only the result and replay flag belong to these games.
 export function dailyPuzzleTransport(get, post, result) {
+  const unreadable = Symbol('unreadable');
   function field(source, key) {
     if (!source || typeof source !== 'object') return undefined;
-    const descriptor = Object.getOwnPropertyDescriptor(source, key);
-    if (!descriptor) return undefined;
-    if (!Object.hasOwn(descriptor, 'value'))
-      throw Error('Invalid puzzle response');
-    return descriptor.value;
+    try {
+      const descriptor = Object.getOwnPropertyDescriptor(source, key);
+      if (!descriptor) return undefined;
+      return Object.hasOwn(descriptor, 'value') ? descriptor.value : unreadable;
+    } catch {
+      return unreadable;
+    }
+  }
+  async function request(submitting, url, payload, config, active) {
+    if (submitting && !payload) return null;
+    let response;
+    try {
+      const send = submitting ? post : get;
+      response = await send(url, payload, config, active);
+    } catch (error) {
+      if (config.signal.aborted) return;
+      // Only a confirmed HTTP 401 expires the session. Unknown POST
+      // outcomes must still reach the shared seal's GET reconciliation.
+      return field(field(error, 'response'), 'status') === 401
+        ? { __proto__: null, auth: true }
+        : null;
+    }
+    if (config.signal.aborted) return;
+    const auth = field(response, 'auth');
+    if (auth === true) return { __proto__: null, auth: true };
+    if (auth !== undefined && auth !== false) return null;
+    const data = field(response, 'data');
+    if (!submitting)
+      return { __proto__: null, data: dailyPuzzleSnapshot(data) };
+    const replayed = field(data, 'replayed');
+    if (replayed !== undefined && typeof replayed !== 'boolean') return null;
+    return {
+      __proto__: null,
+      data: {
+        __proto__: null,
+        replayed,
+        [result]: dailyPuzzleSnapshot(field(data, result)),
+      },
+    };
   }
   return {
-    async get(url, t, config, active) {
-      const response = await get(url, t, config, active);
-      if (config.signal.aborted) return;
-      if (field(response, 'auth') === true)
-        return { __proto__: null, auth: true };
-      return {
-        __proto__: null,
-        data: dailyPuzzleSnapshot(field(response, 'data')),
-      };
-    },
-    async post(url, body, config, active) {
-      if (!body) return null;
-      const response = await post(url, body, config, active);
-      if (config.signal.aborted) return;
-      if (field(response, 'auth') === true)
-        return { __proto__: null, auth: true };
-      const data = field(response, 'data');
-      const replayed = field(data, 'replayed');
-      if (replayed !== undefined && typeof replayed !== 'boolean') return null;
-      return {
-        __proto__: null,
-        data: {
-          __proto__: null,
-          replayed,
-          [result]: dailyPuzzleSnapshot(field(data, result)),
-        },
-      };
-    },
+    get: (url, t, config, active) => request(false, url, t, config, active),
+    post: (url, body, config, active) =>
+      request(true, url, body, config, active),
   };
 }
 

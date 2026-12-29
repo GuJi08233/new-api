@@ -645,3 +645,44 @@ test('玉盘请求编号与实际手顺共用提交时的值', () => {
   for (const bad of [-1, NaN, Infinity])
     expect(qiSlideRequest(day, [bad, ...moves.slice(1)])).toBeNull();
 });
+
+test('读盘失败只认自有的 401 状态，首次错误可重试', async () => {
+  const get = mock(async () => {
+    throw { response: { status: 401 } };
+  }).mockImplementationOnce(async () => {
+    throw { response: Object.create({ status: 401 }) };
+  });
+  renderCard({ get });
+  await toggle();
+  expect(tree.root.findByProps({ role: 'alert' }).children[0]).toBe(
+    i18n.t('games.wendao.qiSlide.retry'),
+  );
+  await click(find('session').findByType('button'));
+  expect(tree.root.findByProps({ role: 'alert' }).children[0]).toBe(
+    i18n.t('登录已过期，请重新登录'),
+  );
+  expect(all('board')).toHaveLength(0);
+});
+
+test('提交失败的异常响应属性不可读时仍只通过 GET 核实实收', async () => {
+  const read = mock(() => {
+    throw Error('unreadable status');
+  });
+  const response = Object.defineProperty({}, 'status', { get: read });
+  const get = mock()
+    .mockResolvedValueOnce({ data: start })
+    .mockResolvedValueOnce({ data: done });
+  const post = mock(async () => {
+    throw { response };
+  });
+  const onRefresh = mock(async () => true);
+  renderCard({ get, post, onRefresh });
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(read).not.toHaveBeenCalled();
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+  expect(find('receipt').children[0]).toContain(day + ' UTC');
+});
