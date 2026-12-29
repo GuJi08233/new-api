@@ -290,6 +290,8 @@ import * as lineageAdvisor from '../sect/lineage_advisor';
 import SectDailyGapAdvisorPanel from '../sect/SectDailyGapAdvisorPanel';
 import * as gapAdvisor from '../sect/sect_daily_gap_advisor';
 import { ContractList } from './duel/Contracts';
+import SparAdvisorPanel from './duel/SparAdvisorPanel';
+import * as sparAdvisor from './duel/spar_advisor';
 import ContractsAdvisorPanel from './duel/ContractsAdvisorPanel';
 import CodexHubModal from './CodexHubModal';
 import PillBalanceCard from './cave/PillBalanceCard';
@@ -8872,4 +8874,74 @@ test('R34-GD 灵符数织折叠时不读盘，展开后心跳不重绘或重新�
     'sc-rune',
     'sc-rune-grid',
   );
+});
+
+test('R35-GP 镜像顾问折叠不读快照与时钟，同日心跳零重绘，换日收起并停订', () => {
+  const clock = testClock(86396);
+  const time = spyOn(clock, 'getSnapshot');
+  const render = spyOn(SparAdvisorPanel, 'type');
+  const derive = spyOn(sparAdvisor, 'deriveSparAdvisor');
+  const inspect = mock(Reflect.getOwnPropertyDescriptor);
+  const world = new Proxy(
+    { duelBook: { day: '1970-01-01', spar_wins: 1, spar_limit: 3 } },
+    { getOwnPropertyDescriptor: inspect },
+  );
+  const hero = { realm: 1, layer: 2, class: 'mage' };
+  const data = {
+    self: 42,
+    realm: [{ ...hero, user_id: 7, rank: 1 }],
+  };
+  const page = (state) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <SparAdvisorPanel hero={hero} world={state} board='realm' data={data} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(world));
+    });
+    const find = (id) =>
+      tree.root.findByProps({ 'data-testid': 'spar-advisor-' + id });
+    const toggle = () => act(() => find('toggle').props.onClick());
+    clock.tick();
+    expect(clock.listeners.size).toBe(0);
+    expect(time).not.toHaveBeenCalled();
+    expect(inspect).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    toggle();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(inspect).toHaveBeenCalled();
+    const report = find('report').props;
+    inspect.mockClear();
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(world)));
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(find('report').props).toBe(report);
+    expect(inspect).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    toggle();
+    toggle();
+    expect(derive).toHaveBeenCalledTimes(1);
+    clock.tick();
+    expect(find('toggle').props['aria-expanded']).toBe(false);
+    expect(clock.listeners.size).toBe(0);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page({})));
+    expect(derive).toHaveBeenCalledTimes(1);
+    toggle();
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => tree.update(page(world)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+    time.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
 });

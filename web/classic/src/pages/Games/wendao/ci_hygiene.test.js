@@ -3585,3 +3585,34 @@ test('灵礼匣标题渐变与顾问两种主题的正文、提示和按钮对�
     for (const text of [ink, red]) check(text, wash);
   }
 });
+
+test('R35-GP 镜像顾问保留许可头，只读榜单与共享时钟，无请求、写入或 Semi 依赖', () => {
+  const header =
+    readFileSync(join(games, 'common/GameIcons.jsx'), 'utf8').split(
+      '*/',
+      1,
+    )[0] + '*/';
+  for (const name of [
+    'SparAdvisorPanel.jsx',
+    'spar_advisor.js',
+    'spar_advisor.test.jsx',
+    'spar_advisor.css',
+  ]) {
+    const file = 'wendao/duel/' + name;
+    const source = readFileSync(join(games, file), 'utf8');
+    expect(source, file).toStartWith(header);
+    if (name.endsWith('.css')) {
+      expect(unguardedAnimations(parse(source))).toEqual([]);
+      continue;
+    }
+    expect(semiImportChain(file), file).toBeUndefined();
+    expect(source, file).not.toMatch(/\bmock\s*\.\s*module\s*\(/);
+    if (name.endsWith('.test.jsx')) continue;
+    expect(source, file).not.toMatch(
+      /\b(?:gameGet|gamePost\w*|fetch|XMLHttpRequest|axios|localStorage|sessionStorage|patchState|syncDuelState|useWendao|Date\.now|setInterval|setTimeout|requestAnimationFrame)\b|common\/api|@douyinfe\/semi-/,
+    );
+    if (name === 'spar_advisor.js') {
+      expect(importsOf(file)).toEqual([]);
+    }
+  }
+});

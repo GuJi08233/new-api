@@ -1,0 +1,143 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-spar-advisor {
+  --spar-accent: #24583e;
+  --spar-risk: #903c24;
+  contain: layout style;
+  container-type: inline-size;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+html.dark .wd-spar-advisor,
+body[theme-mode='dark'] .wd-spar-advisor {
+  --spar-accent: #91d5af;
+  --spar-risk: #ffb69e;
+}
+
+.wd-spar-advisor button,
+.wd-spar-advisor select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-spar-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--spar-accent);
+  font: 700 16px/1.4 var(--wd-serif, serif);
+  text-align: start;
+}
+
+.wd-spar-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-spar-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-spar-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-spar-advisor select {
+  margin-top: 4px;
+  border: 1px solid var(--spar-accent);
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.wd-spar-advisor button:focus-visible,
+.wd-spar-advisor select:focus-visible {
+  outline: 2px solid var(--spar-accent);
+  outline-offset: -4px;
+}
+
+.wd-spar-report,
+.wd-spar-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 12px 12px;
+}
+
+.wd-spar-match {
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+}
+
+.wd-spar-report label,
+.wd-spar-report p {
+  min-width: 0;
+  margin: 0;
+}
+
+.wd-spar-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.wd-spar-totals,
+.wd-spar-reward {
+  color: var(--spar-accent);
+}
+
+.wd-spar-warning {
+  color: var(--spar-risk);
+}
+
+.wd-spar-note {
+  color: var(--wd-ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-spar-advisor button svg {
+    transition: none;
+  }
+}

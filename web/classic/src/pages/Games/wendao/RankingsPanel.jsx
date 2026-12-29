@@ -52,6 +52,7 @@ import { getHeroTitle, getTitleNames } from './journey/text';
 import DaoCardModal from './DaoCardModal';
 import { readDaoCardField } from './dao_card_advisor';
 import DuelRun from './duel/DuelRun';
+import SparAdvisorPanel from './duel/SparAdvisorPanel';
 import { useWendaoNow } from './context';
 import { rankingsWeekIndex, readRankingsWeek } from './rankings_advisor';
 import RankingsAdvisorPanel from './RankingsAdvisorPanel';
@@ -1005,6 +1006,15 @@ const RankingsPanel = ({ visible, onClose }) => {
           ))}
         </div>
 
+        {hasHero && ['realm', 'gear', 'tower'].includes(tab) && (
+          <SparAdvisorPanel
+            key={tab}
+            hero={hero}
+            world={shell.worldState}
+            board={tab}
+            data={data}
+          />
+        )}
         <div aria-busy={loading}>
           {loading && <p role='status'>{t('加载中')}</p>}
           {error ? (

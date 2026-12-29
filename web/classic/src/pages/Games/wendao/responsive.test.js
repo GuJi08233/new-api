@@ -2257,3 +2257,45 @@ test('灵符数织四列触控、焦点及双主题提交首帧与禁用对比�
     }
   }
 });
+
+test('R35-GP 镜像顾问在 320px 下单列折行，焦点和双主题文字对比度达标', () => {
+  const file = './duel/spar_advisor.css';
+  const styles = breakpointStyles(file);
+  const root = '.wd-spar-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'container-type': 'inline-size',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  for (const control of [' button', ' select']) {
+    const selector = root + control;
+    expect(styles[selector]).toMatchObject({
+      'min-width': '44px',
+      'min-height': '44px',
+      'box-sizing': 'border-box',
+      width: '100%',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    });
+    expect(styles[selector + ':focus-visible'].outline).toContain('solid');
+  }
+  for (const selector of ['.wd-spar-report', '.wd-spar-match']) {
+    expect(styles[selector]['grid-template-columns']).toBe('minmax(0, 1fr)');
+  }
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles['.wd-spar-totals']['flex-wrap']).toBe('wrap');
+  const reduced = breakpointStyles(
+    file,
+    'media',
+    '(prefers-reduced-motion: reduce)',
+  );
+  expect(reduced[root + ' button svg'].transition).toBe('none');
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--spar-accent'], colors['--spar-risk']];
+  });
+});
