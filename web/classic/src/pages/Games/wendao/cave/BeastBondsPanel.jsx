@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fallbackBeastBonds } from './beast_advisor';
+import { BEAST_KINDS as KIND_ORDER } from './beast_advisor';
+import BeastBondsAdvisorPanel from './BeastBondsAdvisorPanel';
+import { readBeastBondsSnapshot } from './beast_bonds_advisor';
 import './beast_bonds.css';
-
-const KIND_ORDER = ['baihu', 'lu', 'gui', 'que', 'yuan', 'hu'];
 
 const legacyNames = {
   element_trio: '五行聚灵',
@@ -51,7 +51,7 @@ const litKindsForBond = (bondId, beasts) => {
 
 const bondName = (t, id) =>
   t(`wendao.beastBonds.bond.${id}.name`, {
-    defaultValue: legacyNames[id] || id,
+    defaultValue: Object.hasOwn(legacyNames, id) ? legacyNames[id] : id,
   });
 
 const bondCondition = (t, id) =>
@@ -93,20 +93,13 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
   stages,
 }) {
   const { t } = useTranslation();
-  const snapshot = hero?.beast_bonds?.bonds;
-  const data =
-    Array.isArray(snapshot) &&
-    snapshot.length &&
-    snapshot.every(
-      (bond) =>
-        typeof bond?.id === 'string' &&
-        (!bond.required_kinds || Array.isArray(bond.required_kinds)),
-    )
-      ? hero.beast_bonds
-      : fallbackBeastBonds(hero, info);
+  const snapshot = useMemo(
+    () => readBeastBondsSnapshot(hero, info),
+    [hero, info],
+  );
+  const { data, beasts: currentBeasts } = snapshot;
   const bonds = data.bonds;
   const active = bonds.filter((bond) => bond.unlocked ?? bond.active).length;
-  const currentBeasts = Array.isArray(hero?.beasts) ? hero.beasts : [];
   const total = data.total_count || KIND_ORDER.length;
   const owned = data.current_owned_count ?? data.owned_count ?? 0;
   const summary = data.summary || {};
@@ -148,7 +141,7 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
         </summary>
         <div className='beast-bonds-codex'>
           {KIND_ORDER.map((kind) => {
-            const tier = (data.dex ?? hero?.beast_dex)?.[kind] || 0;
+            const tier = data.dex[kind] || 0;
             const kindInfo = kinds?.[kind];
             const stage =
               tier > 0
@@ -220,6 +213,7 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
           })}
         </div>
       </details>
+      <BeastBondsAdvisorPanel snapshot={snapshot} />
     </section>
   );
 });

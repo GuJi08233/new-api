@@ -196,6 +196,7 @@ test('手机导航、页签、弹窗和高频面板的触控高度至少 40px', 
       '.beast-patrol-field select',
     ],
     ['./cave/beast_bonds.css', '.beast-bonds-details > summary'],
+    ['./cave/beast_bonds_advisor.css', '.wd-bba-panel button'],
     ['./doufa/mastery_trials.css', '.df-mastery-btn'],
     ['./doufa/rift_history.css', '.df-history-toggle'],
     ['../sect/sect_theme.css', '.sc-theme-panel .sc-theme-action'],
@@ -465,7 +466,6 @@ test('剑意辨势窄屏可换行，触控至少 44px，明暗主题所有文字
   }
 });
 
-
 test('灵符顾问允许窄屏标题、品阶与长译文换行并保留 44px 触控区域', () => {
   const panel = breakpointStyles('./world/talisman_codex_advisor.css');
   expect(panel['.wd-talisman-advisor']).toMatchObject({
@@ -633,36 +633,6 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     return [colors['--trib-accent'], colors['--trib-risk']];
   });
 });
-
-function expectPaperContrast(highlights) {
-  const theme = breakpointStyles('./wendao.css');
-  const luminance = (hex) => {
-    const [r, g, b] = hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => {
-        const n = parseInt(pair, 16) / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-    return r * 0.2126 + g * 0.7152 + b * 0.0722;
-  };
-  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
-    const palette = theme[prefix + '.wd-page'];
-    for (const ink of [
-      palette['--wd-ink'],
-      palette['--wd-ink-2'],
-      ...highlights(prefix),
-    ]) {
-      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
-        const a = luminance(ink);
-        const b = luminance(paper);
-        expect(
-          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  }
-}
 
 test('R33-EZ 套装顾问在窄屏换行，双主题保留键盘焦点和禁用态墨色', () => {
   const styles = breakpointStyles('./cave/gear_set_advisor.css');
@@ -897,36 +867,6 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     return [colors['--trib-accent'], colors['--trib-risk']];
   });
 });
-
-function expectPaperContrast(highlights) {
-  const theme = breakpointStyles('./wendao.css');
-  const luminance = (hex) => {
-    const [r, g, b] = hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => {
-        const n = parseInt(pair, 16) / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-    return r * 0.2126 + g * 0.7152 + b * 0.0722;
-  };
-  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
-    const palette = theme[prefix + '.wd-page'];
-    for (const ink of [
-      palette['--wd-ink'],
-      palette['--wd-ink-2'],
-      ...highlights(prefix),
-    ]) {
-      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
-        const a = luminance(ink);
-        const b = luminance(paper);
-        expect(
-          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  }
-}
 
 test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和强调色均可读', () => {
   const styles = breakpointStyles('./journey/tribulation_advisor.css');
@@ -1358,6 +1298,29 @@ test('R33-FX 深渊顾问在窄屏单列换行并保留 44px 触控区域', () =
   for (const selector of ['.wd-aaa-enemies li', '.wd-aaa-affixes li']) {
     expect(mobile[selector]['flex-direction']).toBe('column');
   }
+});
+
+test('R34-GH 万灵羁绊顾问适应窄屏和长译文，双主题下正文和加成均可读', () => {
+  const css = breakpointStyles('./cave/beast_bonds_advisor.css');
+  const root = '.wd-bba-panel';
+  expect(css[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(css[root + ' button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css[root + ' button strong']['min-width']).toBe('0');
+  expect(css[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(css['.wd-bba-columns']['grid-template-columns']).toContain('min(100%,');
+  expect(css['.wd-bba-goal']['flex-wrap']).toBe('wrap');
+  expectPaperContrast((prefix) => [css[prefix + root]['--bba-accent']]);
 });
 
 test('R33-FQ 羁绊顾问窄屏单列换行，双主题增益与正文对比度达标', () => {

@@ -129,6 +129,7 @@ import TowerSealCard from './journey/TowerSealCard';
 import * as towerSeal from './journey/tower_seal';
 import TribulationPanel from './journey/TribulationPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
+import BeastBondsAdvisorPanel from './cave/BeastBondsAdvisorPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
 import BeastPatrolAdvisorPanel from './cave/BeastPatrolAdvisorPanel';
 import * as beastPatrolAdvisor from './cave/beast_patrol_advisor';
@@ -1032,6 +1033,13 @@ test.each([
     BeastSynergyGuide,
     (watch) => ({
       hero: watch(hero, 'beasts'),
+    }),
+  ],
+  [
+    'R34-GH 万灵羁绊补齐顾问',
+    BeastBondsAdvisorPanel,
+    (watch) => ({
+      hero: watch({ beast_dex: { lu: 2 }, beasts: [] }, 'beast_dex'),
     }),
   ],
   [
@@ -6009,7 +6017,6 @@ test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换
   }
   expect(clock.listeners.size).toBe(0);
 });
-
 
 test.each([
   [

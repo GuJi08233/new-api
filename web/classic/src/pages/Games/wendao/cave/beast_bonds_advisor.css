@@ -1,0 +1,164 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-bba-panel {
+  --bba-accent: #235747;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .wd-bba-panel,
+html.dark .wd-bba-panel {
+  --bba-accent: #93d9bb;
+}
+
+.wd-bba-panel button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper);
+  color: var(--bba-accent);
+  cursor: pointer;
+  font: 700 16px/1.4 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-bba-panel button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-bba-panel button:focus-visible {
+  outline: 2px solid var(--bba-accent);
+  outline-offset: 2px;
+}
+
+.wd-bba-panel button:disabled {
+  opacity: 1;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+  cursor: default;
+}
+
+.wd-bba-panel button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-bba-panel button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-bba-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 10px 10px;
+}
+
+.wd-bba-report :is(h6, p, ol) {
+  margin: 0;
+}
+
+.wd-bba-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 10px;
+}
+
+.wd-bba-group {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+}
+
+.wd-bba-group h6 {
+  font: 700 16px/1.5 var(--wd-serif);
+}
+
+.wd-bba-total {
+  margin-block: 8px;
+  padding: 6px 8px;
+  border-inline-start: 3px solid var(--bba-accent);
+  border-radius: 3px 8px 8px 3px;
+  background: var(--wd-paper-2);
+}
+
+.wd-bba-total strong,
+.wd-bba-gain,
+.wd-bba-group li::marker {
+  color: var(--bba-accent);
+  font-weight: 700;
+}
+
+.wd-bba-group ol {
+  list-style: decimal;
+  padding-inline-start: 1.4em;
+}
+
+.wd-bba-group li {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--wd-line);
+}
+
+.wd-bba-goal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.wd-bba-note {
+  color: var(--wd-ink-2);
+}
+
+.wd-bba-group .wd-bba-note {
+  padding-block-start: 8px;
+}
+
+[data-motion='lite'] .wd-bba-panel button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-bba-panel button svg {
+    transition: none;
+  }
+}
