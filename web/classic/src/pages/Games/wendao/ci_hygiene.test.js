@@ -657,14 +657,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
         }
-        if (
-          name === 'beast_patrol_advisor' ||
-          name === 'lineage_advisor' ||
-          name === 'artifact_compare_advisor' ||
-          name === 'road_advisor' ||
-          name === 'gear_set_advisor' ||
-          name === 'beast_bonds_advisor'
-        )
+        if (name === 'beast_patrol_advisor' || name === 'lineage_advisor' || name === 'artifact_compare_advisor' || name === 'road_advisor' || name === 'gear_set_advisor' || name === 'beast_bonds_advisor')
           expect(source, file).not.toMatch(
             /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
           );
