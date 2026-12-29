@@ -23,6 +23,20 @@ type TravelRate struct {
 	Essence int     `json:"essence,omitempty"`
 }
 
+// 行程使用出发时的快照，不按当前养成重算。材料按秒折算，乘积须能覆盖整段离线上限。
+func (t *Travel) valid() bool {
+	if t == nil || t.Region < 0 || t.Region >= len(Regions) || t.Started < 0 ||
+		t.Rate.Exp < 0 || math.IsNaN(t.Rate.Exp) || math.IsInf(t.Rate.Exp, 0) {
+		return false
+	}
+	for _, rate := range [...]int{t.Rate.Res.Stone, t.Rate.Res.Herb, t.Rate.Res.Ore, t.Rate.Essence} {
+		if rate < 0 || rate > math.MaxInt/OfflineCap {
+			return false
+		}
+	}
+	return true
+}
+
 // TravelProgress 是目前结束这次游历时能领取的收获。Exp 已按主角当前境界的瓶颈截断。
 type TravelProgress struct {
 	Travel
@@ -136,18 +150,21 @@ func (h *Hero) travelProgress(stock Cost, now int64) *TravelProgress {
 		return nil
 	}
 	t := h.Travel
-	elapsed := min(max(now-t.Started, 0), int64(OfflineCap))
+	if !t.valid() || now < t.Started {
+		return &TravelProgress{Travel: *t, CapSeconds: OfflineCap}
+	}
+	elapsed := min(now-t.Started, int64(OfflineCap))
 	hours := float64(elapsed) / 3600
 	res := Cost{
-		Stone: int(math.Floor(float64(t.Rate.Res.Stone)*hours + 1e-9)),
-		Herb:  int(math.Floor(float64(t.Rate.Res.Herb)*hours + 1e-9)),
-		Ore:   int(math.Floor(float64(t.Rate.Res.Ore)*hours + 1e-9)),
+		Stone: t.Rate.Res.Stone * int(elapsed) / 3600,
+		Herb:  t.Rate.Res.Herb * int(elapsed) / 3600,
+		Ore:   t.Rate.Res.Ore * int(elapsed) / 3600,
 	}
 	return &TravelProgress{Travel: *t, Elapsed: elapsed, CapSeconds: OfflineCap,
 		Exp:     min(t.Rate.Exp*hours, h.expCapacity()),
 		Res:     res.cappedByStock(stock),
-		Essence: stockGain(h.Essence, int(math.Floor(float64(t.Rate.Essence)*hours+1e-9))),
-		Capped:  now-t.Started >= OfflineCap}
+		Essence: stockGain(h.Essence, t.Rate.Essence*int(elapsed)/3600),
+		Capped:  elapsed == OfflineCap}
 }
 
 // TravelView 返回游历状态；没有主角或储物处时为 nil。
@@ -177,15 +194,24 @@ func (sv *Save) StartTravel(region int, now int64) error {
 	if !h.TravelReached(region) {
 		return ErrUnavailable
 	}
-	h.tick(sv.Sect, now)
-	h.Travel = &Travel{Token: common.GetUUID(), Region: region, Started: now, Rate: h.TravelRateAt(sv.Sect, region, activityDay(h, sv.Sect, now))}
+	// 用结清闭关后的层数定收益，避免异常养成生成一趟无法归来的行程。
+	next := *h
+	next.tick(sv.Sect, now)
+	trip := &Travel{Region: region, Started: now, Rate: next.TravelRateAt(sv.Sect, region, activityDay(&next, sv.Sect, now))}
+	if !trip.valid() {
+		return ErrUnavailable
+	}
+	trip.Token = common.GetUUID()
+	next.Travel = trip
+	*h = next
 	return nil
 }
 
 // FinishTravel 将这次行程的修为与材料各入账一次，随后恢复普通闭关。旧页面的 token 不能结束后来新开的一次游历。
 func (sv *Save) FinishTravel(token string, now int64) (*TravelLoot, error) {
 	h := sv.Hero
-	if h == nil || sv.Sect == nil || h.Travel == nil || token == "" || token != h.Travel.Token || now < h.Travel.Started {
+	if h == nil || sv.Sect == nil || !h.Travel.valid() || token == "" || token != h.Travel.Token ||
+		now < h.Travel.Started || now < h.Last {
 		return nil, ErrUnavailable
 	}
 	progress := h.travelProgress(sv.Sect.Res, now)

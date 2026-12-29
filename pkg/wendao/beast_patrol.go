@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -205,12 +206,13 @@ func (h *Hero) claimBeastPatrol(s *Sect, id int, now int64) ([]Ev, error) {
 	}
 	reward := beastPatrolRewardOf(patrol, rule, rare)
 	h.BeastPatrols = slices.DeleteFunc(h.BeastPatrols, func(other BeastPatrol) bool { return other.Id == id })
-	evs := s.gain(reward.Cost)
+	evs := s.gain(reward.Cost.cappedByStock(s.Res))
+	reward.Essence = stockGain(h.Essence, reward.Essence)
 	if reward.Essence > 0 {
 		h.Essence += reward.Essence
 		evs = append(evs, Ev{K: "hero_essence", N: reward.Essence})
 	}
-	if reward.Rare != "" {
+	if reward.Rare != "" && s.Rare[reward.Rare] < math.MaxInt {
 		s.Rare[reward.Rare]++
 		evs = append(evs, Ev{K: "rare", S: reward.Rare, N: 1})
 	}

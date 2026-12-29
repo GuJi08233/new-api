@@ -201,7 +201,7 @@ func BeastExpNeed(level int) float64 {
 
 // BeastSlots 是兽苑某一级能养几只灵兽(蛋也占一个位置)：开辟就有一只，4 级、8 级各多一只。
 func BeastSlots(den int) int {
-	if den <= 0 {
+	if den <= 0 || den > MaxRoomLevel {
 		return 0
 	}
 	return 1 + den/4
@@ -209,6 +209,9 @@ func BeastSlots(den int) int {
 
 // LevelCap 是这只灵兽现在最多升到几级：本阶的上限与兽苑等级的三倍取小的。
 func (b *Beast) LevelCap(den int) int {
+	if den <= 0 || den > MaxRoomLevel {
+		return 0
+	}
 	return min(beastStageLevels[b.Stage], denLevelCap*den)
 }
 
@@ -223,7 +226,8 @@ func (b *Beast) powerWithBonus(extraPct int) int {
 		return 0
 	}
 	p := (1 + 0.3*float64(b.Level)) * talentMult[b.Aptitude] * beastStages[b.Stage] * (1 + float64(b.Bond)/500)
-	base := max(int(math.Round(p)), 1)
+	// 斗法力道上限为 200。异常等级或亲密度也要在转整数和乘百分比之前限幅。
+	base := int(min(max(math.Round(p), 1), 200))
 	pct := beastAwakenPowerPct[b.Awaken] + extraPct
 	return (base*(100+pct) + 50) / 100
 }
@@ -613,7 +617,8 @@ func (h *Hero) releaseBeast(s *Sect, id int) ([]Ev, error) {
 		h.BeastOut = 0
 	}
 	evs := []Ev{{K: "hero_beast_release", S: b.Kind}}
-	return append(evs, s.gain(Cost{Rep: b.Level})...), nil
+	rep := stockGain(s.Res.Rep, min(max(b.Level, 0), MaxBeastLevel))
+	return append(evs, s.gain(Cost{Rep: rep})...), nil
 }
 
 // BeastElement 返回灵兽种类对应的五行(0 金、1 木、2 水、3 火、4 土)；九尾灵狐等稀有灵兽返回 -1(可与任意激活的五行套装共鸣)。

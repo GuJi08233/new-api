@@ -34,7 +34,14 @@ import {
 } from './road_advisor';
 import { useWendao } from './store';
 
-const formatTierRewards = (tier, t, resNames, pillText, rareNames, bagFull) => {
+const formatTierRewards = (
+  tier,
+  t,
+  resNames,
+  pillText,
+  rareNames,
+  overflowLabel,
+) => {
   const chips = [];
   const reward = tier.reward || {};
   for (const key of ['stone', 'herb', 'ore', 'rep']) {
@@ -66,8 +73,8 @@ const formatTierRewards = (tier, t, resNames, pillText, rareNames, bagFull) => {
   if (tier.gear_drop) {
     chips.push({
       label:
-        bagFull && !tier.claimed
-          ? `${t('灵宝')}/${t('仙器')} · ${t('行囊已满')}`
+        overflowLabel && !tier.claimed
+          ? `${t('灵宝')}/${t('仙器')} · ${overflowLabel}`
           : t('必得灵宝/仙器法器'),
       featured: true,
     });
@@ -114,8 +121,13 @@ const RoadPanel = () => {
   const maxPoints = snapshot.max_points ?? DEFAULT_ROAD_MAX_POINTS;
   const { tier: tierReached, claimable, month, tiers } = snapshot;
 
+  const overflowLabel = snapshot.gear_ids_exhausted
+    ? t('熔炼')
+    : bagFull
+      ? t('行囊已满')
+      : '';
   const needsOverflowConfirmation =
-    bagFull &&
+    (bagFull || snapshot.gear_ids_exhausted) &&
     tiers.some((tier) => tier.tier === 9 && tier.unlocked && !tier.claimed);
 
   const pct =
@@ -140,8 +152,10 @@ const RoadPanel = () => {
         const payload = { action: 'claim_road', index, expected_month: month };
         if (needsOverflowConfirmation && (index === -1 || index === 9)) {
           const accepted = await confirm({
-            title: t('行囊已满'),
-            content: t('wendao.roadGuard.overflowPrompt'),
+            title: overflowLabel,
+            content: snapshot.gear_ids_exhausted
+              ? `${t('灵宝')}/${t('仙器')} → ${t('器魂')} · ${t('此修改将不可逆')}`
+              : t('wendao.roadGuard.overflowPrompt'),
             okText: t('熔炼'),
             okType: 'danger',
           });
@@ -200,6 +214,8 @@ const RoadPanel = () => {
       confirm,
       month,
       needsOverflowConfirmation,
+      overflowLabel,
+      snapshot.gear_ids_exhausted,
       notify,
       patchState,
       refreshAgenda,
@@ -318,7 +334,7 @@ const RoadPanel = () => {
             resNames,
             pillText,
             rareNames,
-            bagFull,
+            overflowLabel,
           );
           const remain = Math.max(0, (tier.points || 0) - points);
 

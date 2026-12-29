@@ -639,3 +639,50 @@ func TestBeastAwakenRejectionKeepsResourcesAndRoad(t *testing.T) {
 		})
 	}
 }
+
+func TestBeastPatrolAndReleaseAtCapacity(t *testing.T) {
+	save := newDenSave(t, MaxRoomLevel)
+	h, s := save.Hero, save.Sect
+	h.Beasts = []*Beast{{Id: 7, Kind: BeastTiger, Level: 10, Aptitude: 3, Stage: 2, Awaken: 1}}
+	beastAct(t, save, HeroAction{Type: "start_beast_patrol", Beast: 7, Site: BeastPatrolAncientRuin}, 0, "d1")
+	h.Essence = math.MaxInt - 4
+	s.Res = Cost{Stone: math.MaxInt - 3, Herb: math.MaxInt, Ore: math.MaxInt, Rep: math.MaxInt - 1}
+	s.Rng = Rng{S: 12} // 太古灵墟本次抽中灵药。
+	for _, id := range RareKeys {
+		s.Rare[id] = math.MaxInt
+	}
+	evs := beastAct(t, save, HeroAction{Type: "claim_beast_patrol", PatrolId: 1}, 8*3600, "d1")
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: 4})
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: 3})
+	assert.False(t, hasEv(evs, "rare"))
+	assert.Equal(t, math.MaxInt, h.Essence)
+	for _, id := range RareKeys {
+		assert.Equal(t, math.MaxInt, s.Rare[id])
+	}
+	evs = beastAct(t, save, HeroAction{Type: "release", Beast: 7}, 8*3600, "d1")
+	assert.Contains(t, evs, Ev{K: "res", S: "rep", N: 1})
+	assert.Equal(t, Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt, Rep: math.MaxInt}, s.Res)
+	assert.Empty(t, h.Beasts)
+	assert.Empty(t, h.BeastPatrols)
+}
+
+func TestBeastReleaseNeverDebitsReputation(t *testing.T) {
+	save := newDenSave(t, 1)
+	save.Hero.Beasts = []*Beast{{Id: 1, Kind: BeastDeer, Aptitude: 1, Level: -5}}
+	save.Sect.Res.Rep = 20
+	evs := heroAct(t, save, HeroAction{Type: "release", Beast: 1})
+	assert.Equal(t, 20, save.Sect.Res.Rep)
+	assert.False(t, hasEv(evs, "res"))
+}
+
+func TestBeastInvalidDenCannotGrantSlots(t *testing.T) {
+	save := newDenSave(t, math.MaxInt)
+	h, s := save.Hero, save.Sect
+	stock, rng := s.Res, s.Rng
+	assert.Zero(t, h.View(s, 0, "d1").BeastSlots)
+	_, err := save.HeroApply(HeroAction{Type: "lure", Item: "plain"}, 0, "d1", 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, stock, s.Res)
+	assert.Equal(t, rng, s.Rng)
+	assert.Empty(t, h.Beasts)
+}

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -52,6 +53,34 @@ func TestActivityChestSourcesAndOldSave(t *testing.T) {
 	s.Arena.Day = "2026-12-23"
 	s.Daily.Tasks[0].Claimed = true
 	assert.Equal(t, 70, h.View(s, 0, day).ActivityChests.Points)
+}
+
+func TestActivityChestActualRewardAtCapacity(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h, s := save.Hero, save.Sect
+	h.Day, h.DayRepeats = weekMonday, 4
+	h.TideDay, h.TideDone = weekMonday, true
+	s.Res = Cost{Stone: math.MaxInt - 3, Ore: math.MaxInt}
+	h.Essence = math.MaxInt - 1
+	tier := 1
+	action := HeroAction{Type: "claim_activity_chest", Tier: &tier, ExpectedDay: weekMonday}
+	box := h.View(s, 0, weekMonday).ActivityChests.Tiers[tier]
+	require.True(t, box.Claimable)
+	assert.Equal(t, ActivityChestReward{Cost: Cost{Stone: 3}, Essence: 1}, box.Reward)
+	evs, err := save.HeroApply(action, 0, weekMonday, 0)
+	require.NoError(t, err)
+	assert.Equal(t, []Ev{{K: "hero_activity_chest", N: 60}, {K: "res", S: "stone", N: 3}, {K: "hero_essence", N: 1}}, evs)
+	assert.Equal(t, Cost{Stone: math.MaxInt, Ore: math.MaxInt}, s.Res)
+	assert.Equal(t, math.MaxInt, h.Essence)
+	tier = 60
+	_, err = save.HeroApply(action, 0, weekMonday, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	s.Res.Herb = math.MaxInt
+	tier = 0
+	assert.False(t, h.View(s, 0, weekMonday).ActivityChests.Tiers[tier].Claimable)
+	_, err = save.HeroApply(action, 0, weekMonday, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, 2, h.ActivityClaimMask)
 }
 
 func TestActivityChestTiersAndRollover(t *testing.T) {

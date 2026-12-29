@@ -90,8 +90,10 @@ func (h *Hero) activityChestsView(s *Sect, day string) ActivityChestsView {
 		tier.Tier = i
 		tier.Claimed = h.ActivityDay == day && h.ActivityClaimMask&(1<<i) != 0
 		if !tier.Claimed && view.Points >= tier.Threshold {
+			tier.Reward.Cost = tier.Reward.Cost.cappedByStock(s.Res)
+			tier.Reward.Essence = stockGain(h.Essence, tier.Reward.Essence)
 			tier.PillFull = tier.Reward.Qi > 0 && s.Pills[PillQi] > MaxItemStack-tier.Reward.Qi
-			tier.Claimable = !tier.PillFull
+			tier.Claimable = !tier.PillFull && tier.Reward != (ActivityChestReward{})
 		}
 	}
 	return view

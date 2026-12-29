@@ -862,7 +862,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 		}
 	}
 	week, _ := WeekOf(day)
-	if h.Tower.aheadOf(week) {
+	if h.Tower.aheadOf(week) || (h.Weekly != nil && isoWeekAhead(h.Weekly.Week, week)) {
 		return nil, ErrStaleState
 	}
 	// 过期的签文请求不能先切日、结算闭关或重置当日次数。
@@ -910,6 +910,10 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 			return nil, ErrStaleState
 		}
 	}
+	// 宗门或契约可能已先切日，迟到的请求不能按旧周进度开战或领奖。
+	if (a.Type == "tower" || a.Type == "trial" || a.Type == "tower_jump" || a.Type == "tower_milestone_claim") && sv.dailyAheadOf(day) {
+		return nil, ErrStaleState
+	}
 	if a.Type == "tower_jump" || a.Type == "tower_milestone_claim" {
 		if a.ExpectedWeek == nil || *a.ExpectedWeek == "" {
 			return nil, ErrAction
@@ -933,8 +937,7 @@ func (sv *Save) HeroApply(a HeroAction, now int64, day string, seed uint64) ([]E
 	}
 	var milestone TowerMilestone
 	if a.Type == "tower_milestone_claim" {
-		// 宗门或契约可能已先切日，迟到的请求不能按旧周进度开箱。
-		if sv.dailyAheadOf(day) || h.TowerMilestoneWeek > week {
+		if h.TowerMilestoneWeek > week {
 			return nil, ErrStaleState
 		}
 		boxes := h.towerMilestones(week)
@@ -1773,12 +1776,18 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 	// 先确认唯一的战斗目标，避免无效战斗结束或领取共用奖励。
 	targets := boolInt(battle.Node != "") + boolInt(battle.Step != 0) +
 		boolInt(battle.Trial != 0) + boolInt(battle.TowerFloor != 0)
-	if targets != 1 || battle.Step < 0 || battle.Step > MaxSteps || battle.Trial < 0 || battle.Trial > WeeklyTrials {
+	if now < battle.Fight.Issued || targets != 1 || battle.Step < 0 || battle.Step > MaxSteps || battle.Trial < 0 || battle.Trial > WeeklyTrials {
 		return nil, ErrBattleMoved
 	}
 	n := JourneyNodeOf(battle.Node)
 	if battle.Node != "" && n == nil {
 		return nil, ErrBattleMoved
+	}
+	if battle.Trial > 0 {
+		w := h.Weekly
+		if !w.pendingTrial(battle.Week, battle.Trial) || battle.Fight.Kind != w.Trials[battle.Trial-1].Kind {
+			return nil, ErrBattleMoved
+		}
 	}
 	var tower *TowerFloor
 	if battle.TowerFloor != 0 {
@@ -1787,7 +1796,7 @@ func (sv *Save) FinishHeroFight(f *doufa.Fight, now int64) ([]Ev, error) {
 			return nil, ErrBattleMoved
 		}
 		tower = h.Tower.nextFloor()
-		if tower == nil || battle.TowerFloor != tower.Floor {
+		if tower == nil || battle.TowerFloor != tower.Floor || battle.Fight.Kind != tower.Kind {
 			return nil, ErrBattleMoved
 		}
 	}
@@ -2165,7 +2174,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		Spark:         h.sparkView(now, day),
 		TreasureShop:  h.treasureShopView(s, day),
 		CurioBox:      h.CurioBoxView(now),
-		Cave:          h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.BasinView(now),
+		Cave:          h.Cave, RoomCap: RoomCap(h.Realm), Basin: h.basinView(now, s.Res),
 		CaveTheme: sanctum.Active, CaveThemes: sanctum.Unlocked, CaveSanctum: sanctum,
 		Block: stats.block, Refine: h.Refine, Bless: h.Bless,
 		RefineBonus: stats.refine, RelicBonuses: h.relicBonuses(), Beasts: make([]BeastView, 0, len(h.Beasts)), BeastOut: h.BeastOut,
@@ -2272,7 +2281,7 @@ func (h *Hero) View(s *Sect, now int64, day string) HeroView {
 		}
 	}
 	if tv := h.TowerView(week); tv != nil {
-		if tv.Unlocked {
+		if tv.Unlocked && tv.Week == week {
 			tv.Ends = WeekEnd(day)
 		}
 		if tv.CanJump && s != nil {

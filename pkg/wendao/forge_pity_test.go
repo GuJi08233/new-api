@@ -167,3 +167,19 @@ func TestForgePityTemperUTCAndLegacySave(t *testing.T) {
 	_, err = save.HeroApply(temper, now, localDay, 0)
 	assert.ErrorIs(t, err, ErrStaleState, "a clock rollback cannot grant yesterday's gift again")
 }
+
+func TestForgePityTemperAfterUTCRollback(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	// UTC 零点前后仍是同一个本地记账日。新日先同步，尚未温炉。
+	const day = "2026-12-25"
+	midnight := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC).Unix()
+	_, err := save.HeroApply(HeroAction{Type: "sync"}, midnight, day, 0)
+	require.NoError(t, err)
+	before, err := save.Encode()
+	require.NoError(t, err)
+	_, err = save.HeroApply(HeroAction{Type: "forge_temper", ExpectedDay: day}, midnight-1, day, 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	after, err := save.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+}

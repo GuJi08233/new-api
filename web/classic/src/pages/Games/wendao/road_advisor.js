@@ -191,6 +191,7 @@ export function roadPanelSnapshot(road, rules) {
   const month = read(road, 'month');
   return {
     month: typeof month === 'string' ? month : '',
+    gear_ids_exhausted: read(road, 'gear_ids_exhausted') === true,
     points,
     max_points: maxPoints,
     tier: safeInt(read(road, 'tier'), 0, ROAD_FINAL_TIER + 1) ?? 0,

@@ -58,6 +58,8 @@ type DaoRoadView struct {
 	Claimed   int            `json:"claimed"`
 	Claimable int            `json:"claimable"`
 	Tiers     []RoadTierView `json:"tiers"`
+	// 即使还有行囊空位，不能分配编号时终赏也需要确认熔炼。
+	GearIDsExhausted bool `json:"gear_ids_exhausted,omitempty"`
 }
 
 // RoadRules 是问道路引规则清单，供页面静态展示。
@@ -237,6 +239,8 @@ func (h *Hero) RoadView(month string) *DaoRoadView {
 		Claimed:   claimed,
 		Claimable: claimable,
 		Tiers:     tiers,
+
+		GearIDsExhausted: h != nil && h.gearIDsExhausted(),
 	}
 }
 
@@ -266,7 +270,7 @@ func (h *Hero) claimRoad(s *Sect, a HeroAction, month string) ([]Ev, error) {
 		return nil, ErrUnavailable
 	}
 	// 全领也必须在发放第一档前核对终赏，不能先发部分奖励再等待确认。
-	if slices.Contains(targets, RoadTiers-1) && len(h.GearBag) >= MaxGearBag && !a.ConfirmOverflow {
+	if slices.Contains(targets, RoadTiers-1) && !h.canStoreGear() && !a.ConfirmOverflow {
 		return nil, ErrStaleState
 	}
 
@@ -275,19 +279,19 @@ func (h *Hero) claimRoad(s *Sect, a HeroAction, month string) ([]Ev, error) {
 	for _, t := range targets {
 		r.Claimed |= 1 << t
 		spec := roadTierSpecs[t]
-		evs = append(evs, s.gain(spec.Reward)...)
-		if spec.Essence > 0 {
-			h.Essence += spec.Essence
-			evs = append(evs, Ev{K: "hero_essence", N: spec.Essence})
+		evs = append(evs, s.gain(spec.Reward.cappedByStock(s.Res))...)
+		if essence := stockGain(h.Essence, spec.Essence); essence > 0 {
+			h.Essence += essence
+			evs = append(evs, Ev{K: "hero_essence", N: essence})
 		}
 		for _, pill := range PillKeys {
-			if count := spec.Pills[pill]; count > 0 {
+			if count := stockGain(s.Pills[pill], spec.Pills[pill]); count > 0 {
 				s.Pills[pill] += count
 				evs = append(evs, Ev{K: "pill", S: pill, N: count})
 			}
 		}
 		for _, rare := range RareKeys {
-			if count := spec.Rare[rare]; count > 0 {
+			if count := stockGain(s.Rare[rare], spec.Rare[rare]); count > 0 {
 				s.Rare[rare] += count
 				evs = append(evs, Ev{K: "rare", S: rare, N: count})
 			}

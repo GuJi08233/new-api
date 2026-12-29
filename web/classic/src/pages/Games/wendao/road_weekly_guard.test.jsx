@@ -198,6 +198,34 @@ test('路引和顾问共用一次快照读取，坏档位不影响其他档位�
   expect(post).not.toHaveBeenCalled();
 });
 
+test('法器编号耗尽时即使还有空位也要先确认路引熔炼', async () => {
+  mountRoad(0, false, {
+    heroState: {
+      loaded: true,
+      hero: {
+        gear_bag: [],
+        road: {
+          month: '2026-12',
+          points: 1000,
+          gear_ids_exhausted: true,
+          claimable: 1,
+          tiers: [{ tier: 9, unlocked: true, claimed: false, gear_drop: true }],
+        },
+      },
+    },
+  });
+  post.mockResolvedValue({ data: { success: true, data: { events: [] } } });
+  act(() => {
+    byId('road-claim-9').props.onClick();
+  });
+  expect(post).not.toHaveBeenCalled();
+  expect(textOf(byId('wendao-confirm-dialog'))).toContain('熔炼');
+  expect(textOf(byId('wendao-confirm-dialog'))).not.toContain('腾出一格');
+  await click(byId('wendao-confirm-ok'));
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post.mock.calls[0][1].confirm_overflow).toBe(true);
+});
+
 for (const index of [9, -1]) {
   const id = index === 9 ? 'road-claim-9' : 'road-claim-all';
   const count = index === 9 ? 1 : 10;

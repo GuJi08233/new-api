@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -230,6 +231,36 @@ func roadRewardSave(t *testing.T, day string, bagSize int) *Save {
 	}
 	sv.Hero.NextGear = bagSize
 	return sv
+}
+
+func TestRoadGrandRewardNeedsConsentWhenGearIDsExhausted(t *testing.T) {
+	save := roadRewardSave(t, weekMonday, 0)
+	h, s := save.Hero, save.Sect
+	h.NextGear, h.Essence = math.MaxInt, math.MaxInt-201
+	assert.True(t, h.RoadView(weekMonday).GearIDsExhausted)
+	s.Res.Stone, s.Pills[PillQi], s.Rare[RareFruit] = math.MaxInt-1, math.MaxInt-1, math.MaxInt
+	a := HeroAction{Type: "claim_road", Index: -1}
+	rng := s.Rng
+	_, err := save.HeroApply(a, 0, weekMonday, 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	assert.Zero(t, h.Road.Claimed)
+	assert.Equal(t, rng, s.Rng)
+	assert.Equal(t, math.MaxInt-201, h.Essence)
+
+	a.ConfirmOverflow = true
+	evs, err := save.HeroApply(a, 0, weekMonday, 0)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, h.Essence)
+	assert.Equal(t, math.MaxInt, s.Res.Stone)
+	assert.Equal(t, math.MaxInt, s.Pills[PillQi])
+	assert.Equal(t, math.MaxInt, s.Rare[RareFruit])
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: 1})
+	assert.Contains(t, evs, Ev{K: "pill", S: PillQi, N: 1})
+	assert.NotContains(t, evs, Ev{K: "rare", S: RareFruit, N: 1})
+	assert.NotContains(t, evs, Ev{K: "hero_essence"})
+	assert.False(t, hasEv(evs, "hero_gear_drop"))
+	assert.Empty(t, h.GearBag)
+	assert.Equal(t, math.MaxInt, h.NextGear)
 }
 
 func TestRoadGrandRewardBagAndRealm(t *testing.T) {

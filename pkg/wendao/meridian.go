@@ -295,11 +295,11 @@ func (h *Hero) MeridianBeastBonus() int {
 
 // MeridianBeastPower 将阳维脉(镇岳)加成折算到出战灵兽力道并钳位在斗法合法范围 [1, 200]。
 func (h *Hero) MeridianBeastPower(base int) int {
-	p := max(base, 1)
+	p := min(max(base, 1), 200)
 	if pct := h.MeridianBeastPct(); pct > 0 {
 		p = (p*(100+pct) + 50) / 100
 	}
-	return min(max(p, 1), 200)
+	return min(p, 200)
 }
 
 // MeridianForgeLuckPct 返回阴维脉(天悟)提供的器室锻造高品福缘百分点(0/4/8/12)。
@@ -408,6 +408,11 @@ func (h *Hero) resetMeridians(s *Sect, usePill bool, expected map[string]int) ([
 	if h.MeridianTotalLevels() <= 0 {
 		return nil, ErrUnavailable
 	}
+	// 散功必须全额返还，先核对余量再消耗洗髓丹或灵石。
+	refund := h.MeridianSpentEssence()
+	if stockGain(h.Essence, refund) != refund {
+		return nil, ErrItemLimit
+	}
 	var evs []Ev
 	if usePill {
 		if s.Pills[PillMarrow] < 1 {
@@ -421,7 +426,6 @@ func (h *Hero) resetMeridians(s *Sect, usePill bool, expected map[string]int) ([
 		}
 		evs = append(evs, Ev{K: "res", S: "stone", N: -MeridianResetStone})
 	}
-	refund := h.MeridianSpentEssence()
 	h.Meridians = map[string]int{}
 	h.Essence += refund
 	if refund > 0 {

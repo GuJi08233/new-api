@@ -190,9 +190,11 @@ func TestAgendaOnlyOffersAvailableContracts(t *testing.T) {
 	save.Hero.Realm = 1
 	save.Hero.Path = &Path{Sect: "taixu"}
 	save.Duels = &DuelBook{Day: "d1", Bounties: []*Contract{
-		{Id: "done", Done: true, Tries: 1}, {Id: "spent", Tries: 0}, {Id: "locked", Region: 2, Tries: 1},
-		{Id: "ready1", Region: 1, Tries: 1}, {Id: "ready2", Region: 0, Tries: 2},
-	}, Tasks: []*Contract{{Id: "task1", Tries: 1}, {Id: "task2", Done: true, Tries: 1}}}
+		{Id: "done", Kind: DuelBounty, Tier: 1, Done: true, Tries: 1}, {Id: "spent", Kind: DuelBounty, Tier: 1, Tries: 0},
+		{Id: "locked", Kind: DuelBounty, Tier: 1, Region: 2, Tries: 1},
+		{Id: "wrongBoard", Kind: DuelTask, Tier: 1, Tries: 1}, {Id: "badTier", Kind: DuelBounty, Tier: 0, Tries: 1},
+		{Id: "ready1", Kind: DuelBounty, Tier: 2, Region: 1, Tries: 1}, {Id: "ready2", Kind: DuelBounty, Tier: 1, Region: 0, Tries: 2},
+	}, Tasks: []*Contract{{Id: "task1", Kind: DuelTask, Tier: 1, Tries: 1}, {Id: "task2", Kind: DuelTask, Tier: 1, Done: true, Tries: 1}}}
 	agenda := save.Agenda(0, "d1")
 	assert.Contains(t, agenda.Todos, Todo{Key: "bounties", Part: PartWorld, View: "bounties", Region: 1, N: 2})
 	assert.Contains(t, agenda.Todos, Todo{Key: "sect_tasks", Part: PartSect, Tab: "overview", N: 1})

@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -349,6 +350,7 @@ func TestMeridianBeastPowerAndForgeLuckAndSaveRoundTrip(t *testing.T) {
 		_, err := save.HeroApply(HeroAction{Type: "open_meridian", Item: MeridianYangwei}, 0, "d1", 0)
 		require.NoError(t, err)
 		assert.Equal(t, want, h.MeridianBeastPower(20), "yangwei lv %d", lv+1)
+		assert.Equal(t, 200, h.MeridianBeastPower(math.MaxInt))
 	}
 	assert.Equal(t, h.MeridianBeastPower(baseBeastPower), h.ActiveBeastSetup().Power, "ActiveBeastSetup applies yangwei bonus")
 	assert.Equal(t, 200, h.MeridianBeastPower(180), "clamped to doufa BeastSetup max 200")
@@ -380,4 +382,32 @@ func TestMeridianBeastPowerAndForgeLuckAndSaveRoundTrip(t *testing.T) {
 	assert.Equal(t, 3, reloaded.Hero.MeridianLevel(MeridianYangwei))
 	assert.Equal(t, 3, reloaded.Hero.MeridianLevel(MeridianYinwei))
 	assert.Equal(t, 6, reloaded.Hero.MeridianTotalLevels())
+
+	// 实际开战叠加经脉和灵兽自身加成，不能在钳位前回绕。
+	reloaded.Hero.Beasts[0].Level = math.MaxInt / 8
+	setup := reloaded.Hero.JourneySetup(NodeCombat, []string{"slime"}, 100, 100, 0)
+	require.NotNil(t, setup.Beast)
+	assert.Equal(t, 200, setup.Beast.Power)
+	assert.True(t, setup.Valid())
+}
+
+func TestMeridianResetRequiresFullRefundCapacity(t *testing.T) {
+	for _, pill := range []bool{false, true} {
+		save := newHeroSave(t, dungeon.ClassWarrior)
+		h, s := save.Hero, save.Sect
+		h.Meridians[MeridianRen] = 2
+		h.Essence = math.MaxInt - 49
+		s.Res.Stone, s.Pills[PillMarrow] = 100, 1
+		action := HeroAction{Type: "reset_meridians", UsePill: pill}
+		_, err := save.HeroApply(action, 0, "d1", 0)
+		require.ErrorIs(t, err, ErrItemLimit)
+		assert.Equal(t, 100, s.Res.Stone)
+		assert.Equal(t, 1, s.Pills[PillMarrow])
+		assert.Equal(t, 2, h.MeridianLevel(MeridianRen))
+		assert.Equal(t, math.MaxInt-49, h.Essence)
+		h.Essence--
+		evs := heroAct(t, save, action)
+		assert.Equal(t, math.MaxInt, h.Essence)
+		assert.Contains(t, evs, Ev{K: "meridian_reset", N: 50})
+	}
 }

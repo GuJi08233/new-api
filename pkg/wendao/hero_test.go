@@ -34,7 +34,9 @@ func heroAct(t *testing.T, save *Save, a HeroAction) []Ev {
 // winHeroBattle 单独验证历练结算；斗法重放的可信边界由接口与双端引擎测试覆盖。
 func winHeroBattle(t *testing.T, save *Save, pick int) []Ev {
 	t.Helper()
-	evs, err := save.FinishHeroFight(&doufa.Fight{Over: true, Won: true}, 0)
+	require.NotNil(t, save.Hero.Battle)
+	require.NotNil(t, save.Hero.Battle.Fight)
+	evs, err := save.FinishHeroFight(&doufa.Fight{Over: true, Won: true}, save.Hero.Battle.Fight.Issued)
 	require.NoError(t, err)
 	return evs
 }
