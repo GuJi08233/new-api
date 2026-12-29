@@ -104,6 +104,7 @@ export const GAME_PAGES = {
   balanceloop: lazy(() => import('./balanceloop')),
   midloop: lazy(() => import('./midloop')),
   doubleback: lazy(() => import('./doubleback')),
+  tilepaint: lazy(() => import('./tilepaint')),
   dosunfuwari: lazy(() => import('./dosunfuwari')),
   hotaru: lazy(() => import('./hotaru')),
   moonsun: lazy(() => import('./moonsun')),

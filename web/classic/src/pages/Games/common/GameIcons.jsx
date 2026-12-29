@@ -5674,6 +5674,28 @@ export const HotaruIcon = createGameIcon('HotaruIcon', (id) => (
   </>
 ));
 
+export const TilepaintIcon = createGameIcon('TilepaintIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'paint'} x2='1' y2='1'>
+        <stop stopColor='#a89bff' />
+        <stop offset='1' stopColor='#5442b3' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}paint)`} />
+    <rect x='4' y='5' width='22' height='22' rx='2' fill='#fff6de' />
+    <path d='M4 7Q4 5 6 5H11V12H19V20H4Z' fill='#192044' />
+    <path d='M4 20H19V27H6Q4 27 4 25Z' fill='#69e4cf' />
+    <path d='M4 12H26M4 20H26M11 5V27M19 5V27' stroke='#877aa1' strokeWidth='.55' />
+    <path d='M11 5V12H19V20H4M19 20V27' stroke='#111837' strokeWidth='1.6' />
+    <g stroke='#25214e' strokeWidth='1.1' strokeLinejoin='round'>
+      <path d='M19 16L26 4Q29 1 30 5L22 18Z' fill='#ffb454' />
+      <path d='M16 19L19 14L24 17L20 22Z' fill='#ffefdb' />
+      <path d='M16 19Q13 19 13 23Q13 25 10 25Q19 28 20 22Z' fill='#f6706a' />
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5758,6 +5780,7 @@ export const BESPOKE_GAME_ICONS = {
   doubleback: DoubleBackIcon,
   dosunfuwari: DosunfuwariIcon,
   hotaru: HotaruIcon,
+  tilepaint: TilepaintIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,

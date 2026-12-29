@@ -1,0 +1,636 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.tilepaint-page {
+  --gold: #834012;
+  --violet: #5041a4;
+  --ink: #201c42;
+  --haze: #484665;
+  --border: #453d8e38;
+  --rose: #a41534;
+  --panel: #fffefe;
+  --accent: #6355c914;
+  --paper: #f3f1fc;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #9884e71e, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #fba85b20, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .tilepaint-page {
+  --gold: #ffda90;
+  --violet: #ded8ff;
+  --ink: #f5f2ff;
+  --haze: #c8c3e1;
+  --border: #a7b8ff38;
+  --rose: #ffa8a3;
+  --panel: #201e38;
+  --paper: #100f21;
+  --accent: #ab98fb21;
+  color-scheme: dark;
+}
+.is-game-viewport .tilepaint-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tilepaint-page *,
+.tilepaint-page *::before,
+.tilepaint-page *::after {
+  box-sizing: border-box;
+}
+.tilepaint-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.tilepaint-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.tilepaint-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  color: inherit;
+}
+.tilepaint-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.tilepaint-page button:disabled {
+  color: var(--haze);
+  border-style: dashed;
+  cursor: default;
+}
+.tilepaint-page button[aria-pressed='true'] {
+  color: var(--violet);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #b69af421;
+}
+.tilepaint-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.tilepaint-page button.tilepaint-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffd69c, #ffb46b);
+  color: #361e2d;
+  border-color: #e3944a;
+  box-shadow: 0 5px 20px #ce743a35;
+  font-weight: 750;
+  font-size: 16px;
+}
+.tilepaint-page svg {
+  flex-shrink: 0;
+}
+.tilepaint-page [role='alert'] {
+  color: var(--rose);
+}
+.tilepaint-page > p,
+.tilepaint-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.tilepaint-bar,
+.tilepaint-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.tilepaint-bar,
+.tilepaint-brand,
+.tilepaint-bar span,
+.tilepaint-page h2,
+.tilepaint-tools,
+.tilepaint-actions,
+.tilepaint-round,
+.tilepaint-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tilepaint-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.tilepaint-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.tilepaint-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.tilepaint-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.tilepaint-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.tilepaint-side {
+  display: grid;
+  gap: 14px;
+}
+.tilepaint-content :is(main, aside) {
+  min-width: 0;
+}
+.tilepaint-stage,
+.tilepaint-side section,
+.tilepaint-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.tilepaint-side section,
+.tilepaint-pending {
+  display: grid;
+  gap: 12px;
+  padding: 21px;
+}
+.tilepaint-side h2,
+.tilepaint-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.tilepaint-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.tilepaint-best b {
+  color: var(--violet);
+}
+.tilepaint-side h3 {
+  font-size: 15px;
+}
+.tilepaint-rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.tilepaint-rule b {
+  padding: 4px 8px;
+  background: var(--accent);
+  color: var(--violet);
+  font-size: 20px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.tilepaint-tip {
+  border-left: 3px solid var(--violet);
+  padding-left: 12px;
+}
+.tilepaint-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--violet);
+}
+.tilepaint-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #808cd91c, transparent 67%), var(--panel);
+}
+.tilepaint-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #9679fd30, transparent 43%),
+    radial-gradient(circle, #6f65ae33 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.tilepaint-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  border: 1px solid #8571e999;
+  border-radius: 32%;
+  box-shadow:
+    0 0 0 6px #c9befc22,
+    0 0 0 7px #6b58c63d,
+    0 0 60px #7754ed38;
+  margin: 10px auto;
+}
+.tilepaint-intro-art::before,
+.tilepaint-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.tilepaint-intro-art::before {
+  top: 0;
+}
+.tilepaint-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.tilepaint-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.tilepaint-intro > p {
+  max-width: 27em;
+  font-size: 15px;
+}
+.tilepaint-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.tilepaint-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.tilepaint-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.tilepaint-actions,
+.tilepaint-tools,
+.tilepaint-win h2 {
+  justify-content: center;
+}
+.tilepaint-actions p {
+  width: 100%;
+}
+.tilepaint-round,
+.tilepaint-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.tilepaint-round strong {
+  color: var(--gold);
+}
+.tilepaint-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.tilepaint-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+/* Reserve the tallest localized hint so a warning never moves the board
+   underneath a finger. Only the current hint is visible and announced. */
+.tilepaint-hints {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.tilepaint-hints span {
+  grid-area: 1 / 1;
+}
+.tilepaint-hints span[aria-hidden='true'] {
+  visibility: hidden;
+}
+.tilepaint-hints span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.tilepaint-status[data-state='good'],
+.tilepaint-win {
+  color: var(--violet);
+}
+.tilepaint-status[data-state='bad'] {
+  color: var(--rose);
+}
+.tilepaint-win {
+  margin-bottom: 18px;
+}
+.tilepaint-win h2 {
+  font-size: 21px;
+}
+.tilepaint-brush {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px auto 16px;
+  max-width: 550px;
+}
+.tilepaint-brush button {
+  flex: 1 1 0;
+  padding-inline: 6px;
+  line-height: 1.35;
+}
+.tilepaint-brush span {
+  font-size: 21px;
+  line-height: 1;
+}
+
+.tilepaint-sheet {
+  margin: 0 auto 20px;
+  width: min(100%, 504px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(calc(1 + var(--n)), minmax(0, 1fr));
+  grid-template-rows: repeat(calc(1 + var(--n)), minmax(0, 1fr));
+  container-type: inline-size;
+  user-select: none;
+}
+.tilepaint-cols,
+.tilepaint-rows {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+.tilepaint-cols {
+  grid-area: 1 / 2 / 2 / -1;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  padding-bottom: 6px;
+}
+.tilepaint-rows {
+  grid-area: 2 / 1 / -1 / 2;
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  padding-right: 6px;
+}
+.tilepaint-clue {
+  display: grid;
+  place-items: center;
+  font:
+    750 clamp(15px, calc(44cqw / (var(--n) + 1)), 26px) / 1 system-ui,
+    sans-serif;
+  width: min(1.55em, 100%);
+  aspect-ratio: 1;
+  border-radius: 30%;
+  color: var(--ink);
+  background: var(--accent);
+}
+.tilepaint-clue[data-state='none'] {
+  color: var(--haze);
+  background: none;
+}
+.tilepaint-clue[data-state='good'] {
+  color: #07473e;
+  background: #a9eddb;
+}
+.tilepaint-clue[data-state='bad'] {
+  color: #fff;
+  background: #ab1231;
+  text-decoration: underline;
+}
+.tilepaint-board {
+  grid-area: 2 / 2 / -1 / -1;
+  contain: layout style;
+  display: grid;
+  grid-template-rows: repeat(var(--n), minmax(0, 1fr));
+  outline: 3px solid #24213d;
+  box-shadow:
+    0 0 0 5px #a19cbb,
+    0 7px 18px #20194730;
+  color: #473c75;
+  background: #fffcf4;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+.tilepaint-board [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.tilepaint-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  scroll-margin-block: 6px;
+  min-width: 0;
+  border: solid #c0bbcd;
+  border-width: 1px 0 0 1px;
+  cursor: pointer;
+  font:
+    600 clamp(18px, calc(60cqw / (var(--n) + 1)), 36px) / 1 Arial,
+    sans-serif;
+}
+.tilepaint-cell[data-top] {
+  border-top: 3px solid #24213d;
+}
+.tilepaint-cell[data-left] {
+  border-left: 3px solid #24213d;
+}
+.tilepaint-cell[aria-disabled='true'] {
+  cursor: default;
+}
+/* Keep a light gutter on both sides of a heavy boundary, even where two
+   black tiles meet. The mark itself never changes a cell's hit area. */
+.tilepaint-cell[data-mark='1'] {
+  background: #111323;
+  border-color: #53556a;
+}
+.tilepaint-cell[data-mark='1']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 0 solid #fffcf4;
+  pointer-events: none;
+}
+.tilepaint-cell[data-mark='1'][data-top]::before {
+  border-top-width: 2px;
+}
+.tilepaint-cell[data-mark='1'][data-left]::before {
+  border-left-width: 2px;
+}
+.tilepaint-cell[data-mark='1'][data-bottom]::before {
+  border-bottom-width: 2px;
+}
+.tilepaint-cell[data-mark='1'][data-right]::before {
+  border-right-width: 2px;
+}
+.tilepaint-cell[aria-invalid='true'] {
+  color: #851530;
+  background: #ffe1dd;
+}
+.tilepaint-cell[aria-invalid='true'][data-mark='1'] {
+  background: #500d23;
+  box-shadow: inset 0 0 0 3px #ff637a;
+}
+.tilepaint-cell:focus-visible {
+  z-index: 1;
+  outline: 3px solid #5745c3;
+  outline-offset: -5px;
+}
+.tilepaint-cell[data-mark='1']:focus-visible {
+  outline-color: #ffd38d;
+}
+.tilepaint-tools {
+  margin: 9px auto 10px;
+}
+.tilepaint-stage > .tilepaint-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .tilepaint-page button:enabled:hover,
+  .tilepaint-page a:hover {
+    border-color: var(--violet);
+    color: var(--violet);
+  }
+  .tilepaint-page button.tilepaint-primary:enabled:hover {
+    box-shadow: 0 0 22px #ffb8775e;
+    color: #181626;
+    border-color: #e3944a;
+  }
+  .tilepaint-cell[aria-disabled='false'][aria-invalid='false']:hover {
+    box-shadow: inset 0 0 0 3px #10968e;
+  }
+}
+@media (max-width: 980px) {
+  .tilepaint-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .tilepaint-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tilepaint-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .tilepaint-brush button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .tilepaint-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tilepaint-brand {
+    display: none;
+  }
+  .tilepaint-content,
+  .tilepaint-bar {
+    padding-inline: 10px;
+  }
+  .tilepaint-bar {
+    min-height: 56px;
+  }
+  .tilepaint-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .tilepaint-stage {
+    padding: 10px 12px 16px;
+  }
+  .tilepaint-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .tilepaint-tools,
+  .tilepaint-levels {
+    gap: 6px;
+  }
+  .tilepaint-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .tilepaint-levels strong {
+    font-size: 19px;
+  }
+  .tilepaint-status {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tilepaint-page button {
+    transition: none;
+  }
+}

@@ -363,6 +363,11 @@ export const getGameLevelNames = (t) => ({
     t('games.hotaru.medium'),
     t('games.hotaru.hard'),
   ],
+  tilepaint: [
+    t('games.tilepaint.easy'),
+    t('games.tilepaint.medium'),
+    t('games.tilepaint.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -581,6 +586,7 @@ export const GAME_ORDER = [
   'doubleback',
   'dosunfuwari',
   'hotaru',
+  'tilepaint',
   'moonsun',
   'nurimisaki',
   'corral',
@@ -740,6 +746,7 @@ export const GAME_SECTIONS = [
       'doubleback',
       'dosunfuwari',
       'hotaru',
+      'tilepaint',
       'moonsun',
       'nurimisaki',
       'corral',
@@ -1492,6 +1499,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.hotaru.description'),
     score: 'level',
     scoreName: t('games.hotaru.score'),
+    isNew: true,
+  },
+  tilepaint: {
+    kind: 'skill',
+    name: t('games.tilepaint.name'),
+    description: t('games.tilepaint.description'),
+    score: 'level',
+    scoreName: t('games.tilepaint.score'),
     isNew: true,
   },
   moonsun: {
