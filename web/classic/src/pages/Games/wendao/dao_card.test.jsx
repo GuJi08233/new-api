@@ -1,17 +1,38 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeAll, describe, expect, mock, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
 import DaoCardModal, { buildDaoCardText } from './DaoCardModal';
 
 const i18n = i18next.createInstance();
-await i18n.init({
-  lng: 'en',
-  fallbackLng: 'en',
-  resources: { en },
-  interpolation: { escapeValue: false },
+beforeAll(async () => {
+  await i18n.init({
+    lng: 'en',
+    fallbackLng: 'en',
+    resources: { en },
+    interpolation: { escapeValue: false },
+  });
 });
 
 const card = {
@@ -79,7 +100,7 @@ describe('DaoCardModal', () => {
       value: { clipboard: { writeText } },
     });
     const renderer = create(
-      wrap(<DaoCardModal open card={card} onClose={() => {}} />),
+      wrap(<DaoCardModal open target='self' card={card} onClose={() => {}} />),
     );
     await act(async () => {
       await renderer.root
@@ -98,6 +119,13 @@ describe('DaoCardModal', () => {
     expect(copied).toContain('Great Void Temple · Star River');
     expect(copied).not.toMatch(/\{\{|wendao\.|\p{Script=Han}/u);
     expect(content(renderer)).toContain('Dao Card copied');
+    act(() =>
+      renderer.update(wrap(<DaoCardModal open target={99} card={card} />)),
+    );
+    expect(content(renderer)).not.toMatch(
+      /Dao Card copied|Star River|alliance/i,
+    );
+    act(() => renderer.unmount());
   });
 
   test('keeps the same text selected for manual copy when clipboard access is denied', async () => {
@@ -130,6 +158,45 @@ describe('DaoCardModal', () => {
       className: 'wd-dao-card-copy-text is-manual',
     });
     expect(textarea.props.value).toBe(buildDaoCardText(card, i18n.t));
+  });
+
+  test('a late clipboard denial cannot select the next player’s text or take focus', async () => {
+    let deny;
+    const pending = new Promise((_, reject) => {
+      deny = reject;
+    });
+    const writeText = mock(() => pending);
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { clipboard: { writeText } },
+    });
+    const focus = mock(() => {});
+    const select = mock(() => {});
+    const modal = (target) =>
+      wrap(<DaoCardModal open target={target} card={card} />);
+    const renderer = create(modal(99), {
+      createNodeMock: ({ type }) =>
+        type === 'textarea' ? { focus, select } : null,
+    });
+    try {
+      const pendingCopy = renderer.root
+        .findByProps({ 'data-testid': 'dao-card-copy' })
+        .props.onClick();
+      expect(writeText.mock.calls[0][0]).not.toMatch(/Star River|alliance/i);
+      act(() => renderer.update(modal('self')));
+      expect(renderer.root.findByType('textarea').props.value).toContain(
+        'Star River',
+      );
+      await act(async () => {
+        deny(new Error('denied'));
+        await pendingCopy;
+      });
+      expect(focus).not.toHaveBeenCalled();
+      expect(select).not.toHaveBeenCalled();
+      expect(renderer.root.findAllByProps({ role: 'status' })).toHaveLength(0);
+    } finally {
+      act(() => renderer.unmount());
+    }
   });
 
   test('shares only public progress and omits stages when no beast is deployed', () => {

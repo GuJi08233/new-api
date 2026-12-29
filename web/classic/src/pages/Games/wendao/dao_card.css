@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .wd-dao-card-player {
   max-width: 100%;
   overflow: hidden;
@@ -63,8 +82,8 @@
   top: 10px;
   right: 12px;
   z-index: 1;
-  width: 40px;
-  min-height: 40px;
+  width: 44px;
+  min-height: 44px;
   border: 0;
   color: #72552b;
   background: transparent;
@@ -72,7 +91,14 @@
   cursor: pointer;
 }
 
+.wd-dao-card-close:focus-visible,
+.wd-dao-card-copy:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
 .wd-dao-card-kicker {
+  padding-inline: 44px;
   color: #9d3427;
   font-size: 11px;
   letter-spacing: 0.22em;
@@ -151,7 +177,7 @@
   background: rgba(255, 252, 241, 0.45);
 }
 .wd-dao-card-grid small {
-  color: #8f6b3c;
+  color: #72552b;
   font-size: 11px;
 }
 .wd-dao-card-grid strong {
@@ -159,13 +185,13 @@
   font-size: 15px;
 }
 .wd-dao-card-grid span {
-  color: #76654d;
+  color: #665845;
   font-family: system-ui, sans-serif;
   font-size: 11px;
 }
 .wd-dao-card-affiliation {
   margin: 14px 0 0;
-  color: #765e3e;
+  color: #705638;
   font-size: 12px;
   text-align: center;
 }

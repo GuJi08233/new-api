@@ -666,6 +666,51 @@ test('R33-EZ 套装顾问在窄屏换行，双主题保留键盘焦点和禁用�
   }
 });
 
+test('R34-GG 道牒顾问窄屏可换行，保留键盘焦点与 4.5:1 文字对比度', () => {
+  const modal = breakpointStyles('./dao_card.css');
+  for (const control of ['.wd-dao-card-close', '.wd-dao-card-copy']) {
+    expect(modal[control]['min-height']).toBe('44px');
+    expect(modal[control + ':focus-visible'].outline).toContain('solid');
+  }
+  // Darkest base stop under the full gold overlay, before the lighter tiles.
+  const paper = rgbChannels('#e7d3a5');
+  for (const label of [
+    '.wd-dao-card-affiliation',
+    '.wd-dao-card-grid small',
+    '.wd-dao-card-grid span',
+  ]) {
+    expectTextContrast(rgbChannels(modal[label].color), paper);
+  }
+  const css = breakpointStyles('./dao_card_advisor.css');
+  const root = '.wd-dao-card-advisor';
+  expect(css[root]).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    background: 'transparent',
+  });
+  expect(css[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(css['.wd-dca-dimensions']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
+  expect(css['.wd-dca-dimensions > div']['flex-wrap']).toBe('wrap');
+  for (const selector of [
+    root,
+    root + ' button',
+    '.wd-dca-summary',
+    '.wd-dca-dimensions dd',
+  ]) {
+    expectTextContrast(
+      rgbChannels(css[selector].color),
+      rgbChannels(css[root].background),
+    );
+  }
+});
+
 test('道号顾问的佩戴信息、解锁差额与长译文可换行，触控区域至少 44px', () => {
   const panel = breakpointStyles('./dao_title_advisor.css');
   expect(panel['.wd-dao-title-advisor']).toMatchObject({

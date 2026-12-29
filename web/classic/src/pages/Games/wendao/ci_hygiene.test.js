@@ -75,6 +75,13 @@ test.each([
   ],
   [
     '.',
+    'DaoCardAdvisorPanel',
+    'dao_card_advisor',
+    '.wd-dao-card-advisor',
+    'button',
+  ],
+  [
+    '.',
     'DaoTitleAdvisorPanel',
     'dao_title_advisor',
     '.wd-dao-title-advisor',
@@ -639,6 +646,7 @@ test.each([
           name === 'daily_planner_advisor' ||
           name === 'agenda_report_advisor' ||
           name === 'tribulation_advisor' ||
+          name === 'dao_card_advisor' ||
           name === 'dao_title_advisor' ||
           name === 'tower_intel_advisor' ||
           name === 'rift_history_advisor' ||
@@ -826,6 +834,7 @@ test.each([
       name === 'array_advisor' ||
       name === 'activity_advisor' ||
       name === 'mastery_advisor' ||
+      name === 'dao_card_advisor' ||
       name === 'dao_title_advisor' ||
       name === 'tower_intel_advisor' ||
       name === 'rankings_advisor' ||
@@ -1386,6 +1395,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/meridian_codex.test.jsx',
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
+    'wendao/DaoCardAdvisorPanel.jsx',
+    'wendao/dao_card_advisor.js',
+    'wendao/dao_card_advisor.test.jsx',
     'wendao/DaoTitlePanel.jsx',
     'wendao/RoadAdvisorPanel.jsx',
     'wendao/road_advisor.js',
@@ -1940,6 +1952,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/talisman_codex_advisor.js',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
+    'wendao/DaoCardAdvisorPanel.jsx',
+    'wendao/dao_card_advisor.js',
     'wendao/DaoTitleAdvisorPanel.jsx',
     'wendao/dao_title_advisor.js',
     'wendao/cave/ForgeCodexAdvisorPanel.jsx',

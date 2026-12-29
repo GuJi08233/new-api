@@ -117,6 +117,9 @@ import TreasurePavilionAdvisorPanel from './world/TreasurePavilionAdvisorPanel';
 import * as treasureAdvisor from './world/treasure_pavilion_advisor';
 import WorldMapSvg from './world/WorldMapSvg';
 import DaoTitlePanel from './DaoTitlePanel';
+import DaoCardAdvisorPanel from './DaoCardAdvisorPanel';
+import DaoCardModal from './DaoCardModal';
+import * as daoCardAdvisor from './dao_card_advisor';
 import DaoTitleAdvisorPanel from './DaoTitleAdvisorPanel';
 import * as daoTitleAdvisor from './dao_title_advisor';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
@@ -6400,6 +6403,77 @@ test('R33-EZ 套装顾问折叠不推演，展开后隔离心跳和无关的材�
     act(() => tree?.unmount());
     derive.mockRestore();
     paint.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R34-GG 道牒顾问折叠不计算，同一投影跳过父级重绘', () => {
+  const clock = testClock();
+  const render = spyOn(DaoCardAdvisorPanel, 'type');
+  const derive = spyOn(daoCardAdvisor, 'deriveDaoCardAdvisor');
+  const readTitle = mock(() => '');
+  const card = Object.freeze({
+    realm: 1,
+    layer: 2,
+    seals: 0,
+    gear_score: 0,
+    active_set: -1,
+    beast_kind: '',
+    codex_done: 1,
+    codex_total: 50,
+    get title() {
+      return readTitle();
+    },
+  });
+  function Parent({ snapshot }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <DaoCardModal open target={7} card={snapshot} />
+      </>
+    );
+  }
+  const page = (snapshot) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(card));
+    });
+    expect(render).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(readTitle).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'dao-card-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(render).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000002']);
+    act(() => tree.update(page(card)));
+    expect(render).not.toHaveBeenCalled();
+    expect(readTitle).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page({ ...card, seals: 2 })));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(card)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });
