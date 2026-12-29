@@ -5627,6 +5627,28 @@ export const SashiganeIcon = createGameIcon('SashiganeIcon', () => (
   </>
 ));
 
+export const DosunfuwariIcon = createGameIcon('DosunfuwariIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sky'} x2='0' y2='1'>
+        <stop stopColor='#78d4ef' />
+        <stop offset='1' stopColor='#218488' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}sky)`} />
+    <path d='M1 19H16V13H31V24Q31 31 24 31H8Q1 31 1 24Z' fill='#ffc378' />
+    <g stroke='#123450' strokeWidth='1.5' strokeLinejoin='round'>
+      <path d='M1 19H16V13H31' fill='none' />
+      <path d='M9 15Q12 17 9 20T10 26' fill='none' />
+      <ellipse cx='9' cy='9.5' rx='5.3' ry='6.2' fill='white' />
+      <circle cx='23' cy='22' r='5.5' fill='#132c47' />
+    </g>
+    <path d='M21 21Q21 19 23 19' stroke='#e2f7fe' strokeWidth='1.5' fill='none' strokeLinecap='round' />
+    <path d='M22 3L26 7H23V10H21V7H18Z' fill='#123450' />
+  </>
+));
+
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5709,6 +5731,7 @@ export const BESPOKE_GAME_ICONS = {
   balanceloop: BalanceLoopIcon,
   midloop: MidLoopIcon,
   doubleback: DoubleBackIcon,
+  dosunfuwari: DosunfuwariIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,
   corral: CorralIcon,
