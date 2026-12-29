@@ -23,10 +23,12 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
-import { WendaoClockContext, useWendaoNow } from './context';
+import { WendaoClockContext, WendaoContext, useWendaoNow } from './context';
 import RankingsAdvisorPanel from './RankingsAdvisorPanel';
 import * as rankingsAdvisor from './rankings_advisor';
 import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
+import DailyPlannerAdvisorPanel from './DailyPlannerAdvisorPanel';
+import * as dailyPlannerAdvisor from './daily_planner_advisor';
 import AlchemyCodexPanel from './cave/AlchemyCodexPanel';
 import AlchemyCodexAdvisorPanel from './cave/AlchemyCodexAdvisorPanel';
 import * as alchemyCodexAdvisor from './cave/alchemy_codex_advisor';
@@ -8151,4 +8153,84 @@ test('R33-FG 玉简归序折叠零读盘与校验，展开后每秒心跳零重�
     'cv-jade',
     'cv-jade-swaps',
   );
+});
+
+test('R34-GF 今日规划折叠不派生，展开后隔离逐秒心跳和筛选，换日收起', () => {
+  const day = '2026-12-29';
+  const now = Date.parse(day) / 1000 + 3600;
+  const clock = testClock(now);
+  const render = spyOn(DailyPlannerAdvisorPanel, 'type');
+  const derive = spyOn(dailyPlannerAdvisor, 'deriveDailyPlannerAdvisor');
+  const reward = mock(() => ({ stone: 12 }));
+  const current = {
+    now,
+    activity_chests: {
+      day,
+      tiers: [
+        {
+          claimed: false,
+          claimable: true,
+          get reward() {
+            return reward();
+          },
+        },
+      ],
+    },
+  };
+  function Parent({ hero }) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <WendaoContext.Provider value={{ heroState: { hero } }}>
+          <DailyPlannerModal open onClose={noOp} />
+        </WendaoContext.Provider>
+      </>
+    );
+  }
+  const screen = (hero) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent hero={hero} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  const find = (id) => tree.root.findByProps({ 'data-testid': id });
+  const toggle = () => find('daily-planner-advisor-toggle');
+  try {
+    act(() => {
+      tree = create(screen(current));
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    expect(reward).not.toHaveBeenCalled();
+    act(() => toggle().props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(reward).toHaveBeenCalledTimes(1);
+    const report = find('daily-planner-advisor-report');
+    const before = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    act(() => find('daily-planner-filter-weekly').props.onClick());
+    expect(tree.root.findByType('time').children).toEqual([String(now + 3)]);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() =>
+      tree.update(screen({ ...current, gazette: { day, read_today: false } })),
+    );
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(reward).toHaveBeenCalledTimes(1);
+    act(() => tree.update(screen({ ...current, now: now + 86400 })));
+    expect(toggle().props['aria-expanded']).toBe(false);
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
 });
