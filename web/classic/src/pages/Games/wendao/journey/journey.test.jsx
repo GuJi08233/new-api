@@ -2649,3 +2649,63 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     },
   );
 });
+
+test('群峰观澜默认读盘只认自有的数值 401，不执行响应访问器', async () => {
+  const { API } = await import('../../../../helpers');
+  const { dailyPuzzleApi } = await import('../dailyPuzzleApi');
+  const get = spyOn(API, 'get');
+  const status = mock(() => 401);
+  const read = () =>
+    dailyPuzzleApi.get('/api/game/wendao/peak-sight', (k) => k);
+  try {
+    for (const error of [
+      Object.create({ response: { status: 401 } }),
+      { response: Object.create({ status: 401 }) },
+      { response: Object.defineProperty({}, 'status', { get: status }) },
+      { response: { status: '401' } },
+    ]) {
+      get.mockRejectedValueOnce(error);
+      expect((await read()).network).toBe(true);
+    }
+    expect(status).not.toHaveBeenCalled();
+    get.mockRejectedValueOnce({ response: { status: 401 } });
+    expect(await read()).toEqual({ auth: true });
+  } finally {
+    get.mockRestore();
+  }
+});
+
+test.each(['get', 'post'])(
+  '群峰观澜默认 %s 不接收继承的成功标记、盘面或访问器',
+  async (method) => {
+    const { API } = await import('../../../../helpers');
+    const { dailyPuzzleApi } = await import('../dailyPuzzleApi');
+    const send = spyOn(API, method);
+    const data = { day: '2026-12-31' };
+    const getter = mock(() => data);
+    const success = { success: true, data };
+    const url = '/api/game/wendao/peak-sight';
+    const request = () =>
+      dailyPuzzleApi[method](url, method === 'get' ? (k) => k : {});
+    try {
+      for (const response of [
+        Object.create({ data: success }),
+        { data: Object.assign(Object.create({ success: true }), { data }) },
+        { data: Object.assign(Object.create({ data }), { success: true }) },
+        {
+          data: Object.defineProperty({ success: true }, 'data', {
+            get: getter,
+          }),
+        },
+      ]) {
+        send.mockResolvedValueOnce(response);
+        expect((await request()).data).toBeUndefined();
+      }
+      expect(getter).not.toHaveBeenCalled();
+      send.mockResolvedValueOnce({ data: success });
+      expect(await request()).toEqual({ data });
+    } finally {
+      send.mockRestore();
+    }
+  },
+);

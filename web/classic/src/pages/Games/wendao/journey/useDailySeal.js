@@ -21,6 +21,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { USER_DATA_EVENT } from '../../../../helpers/data';
 import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
+import {
+  isPuzzleUnauthorized,
+  puzzleResponseField,
+} from '../dailyPuzzleResponse';
 
 const dayMs = 86400000;
 
@@ -93,7 +97,7 @@ export function useDailySeal(
         return false;
       }
       // 休眠时旧请求的 401 可能先于换日定时器到达，只让当日请求判定登录失效。
-      if (response?.auth) {
+      if (puzzleResponseField(response, 'auth') === true) {
         expire();
         return false;
       }
@@ -110,6 +114,7 @@ export function useDailySeal(
       if (moves && (!start || start.done || start.full)) return;
       const probing = moves && puzzle.isProbe?.(moves);
       locked = true;
+      let failure = 'retry';
       setLoading(true);
       setError('');
       try {
@@ -143,7 +148,7 @@ export function useDailySeal(
             }
           } catch (error) {
             if (!active()) return;
-            if (error?.response?.status === 401) return expire();
+            if (isPuzzleUnauthorized(error)) return expire();
             // 读回服务端已签收的战报。
           }
         }
@@ -185,6 +190,7 @@ export function useDailySeal(
         // 另一标签页可能在本页休眠跨日时结算，按道印增量判断是否需要同步主角。
         if (start && next.solves > start.solves) pending.current = start.day;
         if (pending.current && (next.done || next.day > pending.current)) {
+          failure = 'sync';
           const ok = await callbacks.current.onRefresh?.({
             signal,
             isCurrent: active,
@@ -195,8 +201,8 @@ export function useDailySeal(
         }
       } catch (error) {
         if (!active()) return;
-        if (error?.response?.status === 401) return expire();
-        setError('retry');
+        if (isPuzzleUnauthorized(error)) return expire();
+        setError(failure);
       } finally {
         if (!signal.aborted) {
           locked = false;

@@ -18,27 +18,38 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { API as gameClient } from '../../../helpers';
+import {
+  isPuzzleUnauthorized,
+  puzzleResponseField,
+} from './dailyPuzzleResponse';
+
+function puzzleResult(response) {
+  const data = puzzleResponseField(response, 'data');
+  return puzzleResponseField(data, 'success') === true
+    ? { data: puzzleResponseField(data, 'data') }
+    : { error: puzzleResponseField(data, 'message') };
+}
 
 // 每日解谜读写都转发取消信号，换日、换号或卸载即可中止。
 export const dailyPuzzleApi = {
   async get(url, t, config) {
     // gameGet 会在调用方检查账号前处理 401，旧请求可能登出刚切换的账号。
     try {
-      const { data } = await gameClient.get(url, {
+      const response = await gameClient.get(url, {
         ...config,
         skipErrorHandler: true,
       });
-      return data.success ? { data: data.data } : { error: data.message };
+      return puzzleResult(response);
     } catch (error) {
-      if (error?.response?.status === 401) return { auth: true };
+      if (isPuzzleUnauthorized(error)) return { auth: true };
       return { network: true, error: t('加载失败，请刷新重试') };
     }
   },
   async post(url, body, config) {
-    const { data } = await gameClient.post(url, body, {
+    const response = await gameClient.post(url, body, {
       ...config,
       skipErrorHandler: true,
     });
-    return data.success ? { data: data.data } : { error: data.message };
+    return puzzleResult(response);
   },
 };

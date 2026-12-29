@@ -688,3 +688,35 @@ test('当日提交 401 清空棋盘、阻止后续读回和主角刷新', async 
   expect(get).toHaveBeenCalledTimes(1);
   expect(onRefresh).not.toHaveBeenCalled();
 });
+
+test.each(['status', 'auth'])(
+  '同步主角时继承的 %s 不能清空实收，真正的 401 仍须清空',
+  async (field) => {
+    const get = mock(async () => ({ data: done })).mockResolvedValueOnce({
+      data: start,
+    });
+    const post = mock(async () => success);
+    const onRefresh = mock(async () => {
+      throw { response: { status: 401 } };
+    }).mockImplementationOnce(async ({ isCurrent }) => {
+      if (field === 'status')
+        throw { response: Object.create({ status: 401 }) };
+      isCurrent(Object.create({ auth: true }));
+      return false;
+    });
+    renderCard({ get, post, onRefresh });
+    await toggle();
+    solve();
+    await click(find('submit'));
+    expect(all('receipt')).toHaveLength(1);
+    expect(tree.root.findByProps({ role: 'alert' }).children[0]).toBe(
+      i18n.t('同步失败，请重试'),
+    );
+    await click(find('session').findByType('button'));
+    expect(all('receipt')).toHaveLength(0);
+    expect(tree.root.findByProps({ role: 'alert' }).children[0]).toBe(
+      i18n.t('登录已过期，请重新登录'),
+    );
+    expect(post).toHaveBeenCalledTimes(1);
+  },
+);
