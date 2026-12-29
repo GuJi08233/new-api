@@ -176,6 +176,58 @@ test('缺省、非法日历、过期、回拨、未加载与异常布尔值均�
   }
 });
 
+test('日盘与结算条件冲突、计数损坏或视图过期时不显示完成状态', () => {
+  const broken = snapshot(
+    {
+      forge_temper: { ...board, steps: ['gentle'] },
+      star_observatory: { ...pending, hits: 3, attempts: [{}, {}, {}] },
+      stele_cipher: { ...pending, solved: true },
+      realm_compass: { ...board, attempts: [{}], solved: false },
+      pill_refine: { ...pending, probes: [{}, {}, {}] },
+      relic_dig: { ...pending, full: NaN },
+    },
+    {
+      garden_brew: { ...pending, attempts: [{}, {}, {}, {}] },
+      market_appraise: { ...board, count: Infinity },
+    },
+  );
+  for (const state of [
+    broken,
+    snapshot({ clock_stale: true, forge_temper: board }),
+    snapshot({}, { reset_at: now, garden_brew: pending }),
+    snapshot({ relic_dig: { ...pending, probes: null } }),
+    snapshot({ star_observatory: { ...board, hits: NaN } }),
+    snapshot({ stele_cipher: { ...board, solves: -Infinity } }),
+  ]) {
+    const report = deriveDailyGamesHub(state, today);
+    expect(report.games.filter((game) => game.status !== 'unknown')).toEqual(
+      [],
+    );
+    expect(report.known).toBe(0);
+  }
+});
+
+test('达到次数上限、正常提前结算、仅试探尚未结算可区分', () => {
+  const state = snapshot(
+    {
+      forge_temper: { ...board, steps: ['gentle', 'steady', 'quench'] },
+      star_observatory: { ...board, hits: 3, attempts: [{}, {}, {}] },
+      stele_cipher: { ...board, solved: false, attempts: [{}, {}, {}, {}] },
+      realm_compass: { ...pending, solved: false, attempts: [] },
+      pill_refine: { ...pending, probes: [{}, {}] },
+      relic_dig: { ...pending, probes: [{}, {}, {}] },
+    },
+    {
+      garden_brew: { ...board, solved: true, attempts: [{}] },
+      market_appraise: { ...pending, probes: [{}, {}] },
+    },
+  );
+  expect(deriveDailyGamesHub(state, today)).toMatchObject({
+    known: 8,
+    completed: 4,
+  });
+});
+
 test('不执行访问器，不读取原型、数组、撤销代理或异常 descriptor，不影响其他卡片', () => {
   const fail = mock(() => {
     throw new Error('must not read');
@@ -249,9 +301,42 @@ test('原型上的 done 和 value 不能将缺失值或访问器变成已完成'
   expect(result.known).toBe(0);
 });
 
+test('缺失字段不取继承的访问器，进度计数和日期的访问器也不执行', () => {
+  const getter = mock(() => {
+    throw new Error('unexpected read');
+  });
+  const state = snapshot({
+    forge_temper: Object.defineProperty({ ...board }, 'steps', { get: getter }),
+    relic_dig: { day },
+    star_observatory: Object.defineProperty({ ...board }, 'hits', {
+      get: getter,
+    }),
+    realm_compass: Object.defineProperty({ done: true }, 'day', {
+      get: getter,
+    }),
+    stele_cipher: pending,
+  });
+  const saved = Object.getOwnPropertyDescriptor(Object.prototype, 'done');
+  let report;
+  try {
+    Object.defineProperty(Object.prototype, 'done', {
+      get: getter,
+      configurable: true,
+    });
+    report = deriveDailyGamesHub(state, today);
+  } finally {
+    if (saved) Object.defineProperty(Object.prototype, 'done', saved);
+    else delete Object.prototype.done;
+  }
+  expect(getter).not.toHaveBeenCalled();
+  expect(report).toMatchObject({ known: 1, completed: 0 });
+});
+
 test('别名共享同一份 descriptor 快照，读取失败后也不重试', () => {
   const counts = new Map();
+  const prototype = mock(Reflect.getPrototypeOf);
   const shared = new Proxy(board, {
+    getPrototypeOf: prototype,
     get() {
       throw new Error('unsafe property read');
     },
@@ -271,6 +356,7 @@ test('别名共享同一份 descriptor 快照，读取失败后也不重试', ()
   const result = deriveDailyGamesHub(state, today);
   expect(result.known).toBe(2);
   expect(result.completed).toBe(2);
+  expect(prototype).toHaveBeenCalledTimes(1);
   expect(counts.get('done')).toBe(1);
   expect([...counts.values()].every((n) => n === 1)).toBe(true);
   expect(new Set(fail.mock.calls.map(([, key]) => key)).size).toBe(

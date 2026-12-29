@@ -187,51 +187,113 @@ function snapshotReader() {
   return (record, key) => {
     if (!record || typeof record !== 'object' || record === Object.prototype)
       return invalid;
-    let fields = cache.get(record);
-    if (!fields) {
-      fields = new Map();
-      cache.set(record, fields);
+    let snapshot = cache.get(record);
+    if (!snapshot) {
+      snapshot = invalid;
+      try {
+        const array = Array.isArray(record);
+        const proto = Object.getPrototypeOf(record);
+        if (array || proto === null || proto === Object.prototype)
+          snapshot = { array, fields: new Map() };
+      } catch {
+        // 撤销的代理或无法确认类型的对象不参与本次派生。
+      }
+      cache.set(record, snapshot);
     }
+    // 数组只检查操作次数，不遍历盘面或读取答案、奖励。
+    if (snapshot === invalid || snapshot.array !== (key === 'length'))
+      return invalid;
+    const { fields } = snapshot;
     if (fields.has(key)) return fields.get(key);
     let value = invalid;
     try {
-      const proto = Object.getPrototypeOf(record);
-      if (
-        (proto === null || proto === Object.prototype) &&
-        !Array.isArray(record)
-      ) {
-        const field = Object.getOwnPropertyDescriptor(record, key);
-        if (!field) value = missing;
-        else if (Object.hasOwn(field, 'value')) value = field.value;
-      }
+      const field = Object.getOwnPropertyDescriptor(record, key);
+      if (!field) value = missing;
+      else if (Object.hasOwn(field, 'value')) value = field.value;
     } catch {
-      // 已撤销的代理或无法检查的属性只影响所在快照。
+      // 不重试无法检查的属性。
     }
     fields.set(key, value);
     return value;
   };
 }
 
-function currentView(read, state, source, day) {
+function currentClock(read, record, midnight) {
+  const stale = read(record, 'clock_stale');
+  if (stale !== missing && stale !== false) return false;
+  const reset = read(record, 'reset_at');
+  return reset === missing || reset === midnight;
+}
+
+function currentView(read, state, source, day, midnight) {
   const slice = read(state, source + 'State');
   const loaded = read(slice, 'loaded');
   if (loaded !== missing && loaded !== true) return null;
   const view = read(slice, source);
   if (hubUtcDay(read(view, 'now')) !== day) return null;
+  if (!currentClock(read, view, midnight)) return null;
   if (source === 'sect' && read(view, 'founded') !== true) return null;
   return view;
 }
 
+// 精简快照只需 day 和 done。若提供了更多进度字段，只用于排除与结算规则
+// 矛盾的记录。试探次数、累计印记和是否解出都不能代替 done。
+function consistentProgress(read, board, id, done) {
+  const full = read(board, 'full');
+  if (full !== missing && typeof full !== 'boolean') return false;
+  const count = read(
+    board,
+    id === 'garden_brew' || id === 'market_appraise' ? 'count' : 'solves',
+  );
+  if (count !== missing && (!Number.isSafeInteger(count) || count < 0))
+    return false;
+
+  if (id === 'forge_temper') {
+    const steps = read(board, 'steps');
+    if (steps === missing) return true;
+    const n = read(steps, 'length');
+    return Number.isSafeInteger(n) && n >= 0 && n <= 3 && done === (n === 3);
+  }
+  if (id === 'pill_refine' || id === 'market_appraise' || id === 'relic_dig') {
+    const probes = read(board, 'probes');
+    if (probes === missing) return true;
+    const n = read(probes, 'length');
+    return (
+      Number.isSafeInteger(n) && n >= 0 && n <= (id === 'relic_dig' ? 3 : 2)
+    );
+  }
+
+  // 观星、古碑、罗盘和灵丹调和均在解出或第四次尝试后结算。
+  const attempts = read(board, 'attempts');
+  const n = attempts === missing ? missing : read(attempts, 'length');
+  if (
+    n !== missing &&
+    (!Number.isSafeInteger(n) || n < 0 || n > 4 || (done && !n))
+  )
+    return false;
+  const stars = id === 'star_observatory';
+  const result = read(board, stars ? 'hits' : 'solved');
+  if (result === missing) return n !== 4 || done;
+  if (stars) {
+    if (
+      !Number.isInteger(result) ||
+      result < 0 ||
+      result > 3 ||
+      (n !== missing && result > n)
+    )
+      return false;
+  } else if (typeof result !== 'boolean') return false;
+  const solved = stars ? result === 3 : result;
+  return n === missing ? !solved || done : done === (solved || n === 4);
+}
+
 // 日期严格比较服务端 UTC 日键，不解析可能被 Date 自动纠正的非法日期。
-// 累计印记、试探次数和是否解出均不能证明已结算。
-function dailyGameStatus(read, board, today, midnight) {
-  if (read(board, 'day') !== today) return 'unknown';
-  const stale = read(board, 'clock_stale');
-  if (stale !== missing && stale !== false) return 'unknown';
-  const reset = read(board, 'reset_at');
-  if (reset !== missing && reset !== midnight) return 'unknown';
+function dailyGameStatus(read, board, id, today, midnight) {
+  if (read(board, 'day') !== today || !currentClock(read, board, midnight))
+    return 'unknown';
   const done = read(board, 'done');
-  if (typeof done !== 'boolean') return 'unknown';
+  if (typeof done !== 'boolean' || !consistentProgress(read, board, id, done))
+    return 'unknown';
   return done ? 'done' : 'pending';
 }
 
@@ -242,16 +304,17 @@ export function deriveDailyGamesHub(state, day) {
     Number.isSafeInteger(day) && day >= 0 && day <= lastDay
       ? new Date(day * 86400000).toISOString().slice(0, 10)
       : null;
+  const midnight = today && (day + 1) * 86400;
   const views = today && {
-    hero: currentView(read, state, 'hero', day),
-    sect: currentView(read, state, 'sect', day),
+    hero: currentView(read, state, 'hero', day, midnight),
+    sect: currentView(read, state, 'sect', day, midnight),
   };
   let known = 0;
   let completed = 0;
   const games = dailyGames.map((entry) => {
     const view = entry.source && views?.[entry.source];
     const status = view
-      ? dailyGameStatus(read, read(view, entry.id), today, (day + 1) * 86400)
+      ? dailyGameStatus(read, read(view, entry.id), entry.id, today, midnight)
       : 'unknown';
     if (status !== 'unknown') known++;
     if (status === 'done') completed++;
