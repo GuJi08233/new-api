@@ -14548,7 +14548,6 @@ test('R32-ET 剑意辨势七语覆盖五行、逐轮反馈和结算，保留原�
   }
 });
 
-
 test('R32-EU 灵符收集与研习顾问七语键、字形与插值保持一致且不动受保护的 63 键', () => {
   const prefix = 'games.wendao.talismanCodexAdvisor.';
   const source = fs.readFileSync(

@@ -6010,7 +6010,6 @@ test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换
   expect(clock.listeners.size).toBe(0);
 });
 
-
 test.each([
   [
     '剑意辨势',
@@ -8094,36 +8093,43 @@ test.each([
   ['economy', SectEconomyAdvisorPanel, 'sect', 'founded'],
   ['theme', SectThemeAdvisorPanel, 'sect', 'courtyard_themes'],
   ['vault', AllianceVaultAdvisorPanel, 'view', 'alliance'],
-])('%s 同一快照反复展开不重试失败的 getter，折叠换档保持惰性', (name, Panel, prop, field) => {
-  const read = mock(() => {
-    throw Error('unreadable');
-  });
-  const snapshot = () => Object.defineProperty(
-    prop === 'history' ? [] : Object.create(null), field, { get: read },
-  );
-  const page = (data) => (
-    <I18nextProvider i18n={i18n}>
-      <Panel {...{ [prop]: data }} />
-    </I18nextProvider>
-  );
-  let tree;
-  const toggle = () => act(() => tree.root.findByType('button').props.onClick());
-  try {
-    act(() => {
-      tree = create(page(snapshot()));
+])(
+  '%s 同一快照反复展开不重试失败的 getter，折叠换档保持惰性',
+  (name, Panel, prop, field) => {
+    const read = mock(() => {
+      throw Error('unreadable');
     });
-    expect(read).not.toHaveBeenCalled();
-    toggle();
-    expect(read).toHaveBeenCalledTimes(1);
-    toggle();
-    toggle();
-    expect(read).toHaveBeenCalledTimes(1);
-    toggle();
-    act(() => tree.update(page(snapshot())));
-    expect(read).toHaveBeenCalledTimes(1);
-    toggle();
-    expect(read).toHaveBeenCalledTimes(2);
-  } finally {
-    act(() => tree?.unmount());
-  }
-});
+    const snapshot = () =>
+      Object.defineProperty(
+        prop === 'history' ? [] : Object.create(null),
+        field,
+        { get: read },
+      );
+    const page = (data) => (
+      <I18nextProvider i18n={i18n}>
+        <Panel {...{ [prop]: data }} />
+      </I18nextProvider>
+    );
+    let tree;
+    const toggle = () =>
+      act(() => tree.root.findByType('button').props.onClick());
+    try {
+      act(() => {
+        tree = create(page(snapshot()));
+      });
+      expect(read).not.toHaveBeenCalled();
+      toggle();
+      expect(read).toHaveBeenCalledTimes(1);
+      toggle();
+      toggle();
+      expect(read).toHaveBeenCalledTimes(1);
+      toggle();
+      act(() => tree.update(page(snapshot())));
+      expect(read).toHaveBeenCalledTimes(1);
+      toggle();
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      act(() => tree?.unmount());
+    }
+  },
+);

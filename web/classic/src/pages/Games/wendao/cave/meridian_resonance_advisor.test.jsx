@@ -617,8 +617,13 @@ test('伪造或串档的图谱不可替换当前经脉，也不能调用外部�
   };
   for (const chart of [
     null,
-    { get sets() { return fail(); } },
+    {
+      get sets() {
+        return fail();
+      },
+    },
     { sets: { filter: fail } },
     readMeridianResonance({ meridians: {} }),
-  ]) expect(advise(hero, chart)).toEqual(expected);
+  ])
+    expect(advise(hero, chart)).toEqual(expected);
 });

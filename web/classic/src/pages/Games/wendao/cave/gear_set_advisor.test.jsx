@@ -459,14 +459,23 @@ test('读取失败的副词条不能按零条推荐注灵', async () => {
   act(() => {
     tree = create(
       <I18nextProvider i18n={i18n}>
-        <GearSetCodexPanel gearBag={[gear]} equip={equip} rules={rules}
-          level={1} stone={999} ore={999} essence={999} />
+        <GearSetCodexPanel
+          gearBag={[gear]}
+          equip={equip}
+          rules={rules}
+          level={1}
+          stone={999}
+          ore={999}
+          essence={999}
+        />
       </I18nextProvider>,
     );
   });
   click('toggle');
   click('advisor-toggle');
-  expect(text(find('recommendation'))).toBe(i18n.t('wendao.gearSetCodex.unavailable'));
+  expect(text(find('recommendation'))).toBe(
+    i18n.t('wendao.gearSetCodex.unavailable'),
+  );
   expect(text(find('advisor-report'))).toContain('Equipped 1/4');
   expect(fail).toHaveBeenCalledTimes(1);
 });

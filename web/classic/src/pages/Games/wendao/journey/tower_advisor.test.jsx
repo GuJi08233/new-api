@@ -656,6 +656,8 @@ test('冲层建议必须有明确的未领取和可领标记，不能采用继�
     [Object.create(ready)],
     [ready, { ...ready, claimed: true, claimable: false }],
   ]) {
-    expect(analyzeTowerClimb({ tower: { ...tower, milestones } }).claim).toBeUndefined();
+    expect(
+      analyzeTowerClimb({ tower: { ...tower, milestones } }).claim,
+    ).toBeUndefined();
   }
 });

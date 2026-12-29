@@ -80,7 +80,7 @@ let WendaoPanelContext;
 let WendaoConfirmContext;
 let SectTextProvider;
 let Sect;
-let DailyPanel;
+let DailyPanel, dailyPending;
 let Overview;
 let Disciples;
 let Missions;
@@ -323,7 +323,7 @@ beforeAll(async () => {
   ({ WendaoContext, WendaoPanelContext } = await import('../wendao/store'));
   ({ WendaoConfirmContext } = await import('../wendao/confirm'));
   ({ default: Sect } = await import('./index'));
-  ({ default: DailyPanel } = await import('./DailyPanel'));
+  ({ default: DailyPanel, dailyPending } = await import('./DailyPanel'));
   ({ default: Overview } = await import('./Overview'));
   ({ default: Disciples } = await import('./Disciples'));
   ({ default: Missions } = await import('./Missions'));
@@ -1023,16 +1023,33 @@ describe('每日宝箱连签倒计时', () => {
     });
     for (const daily of [
       { tasks: [task], chest: false },
-      { tasks: [Object.assign(Object.create({ claimed: false }), task)], chest: false },
-      { tasks: [Object.defineProperty({ ...task }, 'claimed', { get: broken })], chest: false },
+      {
+        tasks: [Object.assign(Object.create({ claimed: false }), task)],
+        chest: false,
+      },
+      {
+        tasks: [Object.defineProperty({ ...task }, 'claimed', { get: broken })],
+        chest: false,
+      },
       { tasks: [{ ...task, claimed: false }], chest: true },
       { tasks: [{ ...task, claimed: true }] },
     ]) {
-      const tree = create(wrap(<DailyPanel sect={{ daily }} now={BASE_NOW} />, {}));
+      const tree = create(
+        wrap(<DailyPanel sect={{ daily }} now={BASE_NOW} />, {}),
+      );
       expect(tree.root.findAllByType('button')).toHaveLength(0);
       tree.unmount();
     }
     expect(broken).toHaveBeenCalledTimes(1);
+  });
+
+  test('缺少开箱状态不能在宗门页签显示待领奖励', () => {
+    const tasks = [{ key: 'water', need: 1, have: 1, claimed: false }];
+    expect(dailyPending({ tasks, chest: false })).toBe(true);
+    expect(dailyPending({ tasks })).toBe(false);
+    expect(
+      dailyPending(Object.assign(Object.create({ chest: false }), { tasks })),
+    ).toBe(false);
   });
 
   test('没有功课或任务为空时不展示面板', () => {

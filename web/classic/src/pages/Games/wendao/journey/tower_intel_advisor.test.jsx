@@ -503,7 +503,10 @@ test('冲突的同档记录不能触发领取，独立档位保留', () => {
   const available = { tier: 1, floor: 1, claimed: false, claimable: true };
   const claimed = { ...available, claimed: true, claimable: false };
   const other = { ...available, tier: 2, floor: 3, exp: 2 ** 53 };
-  for (const pair of [[available, claimed], [claimed, available]]) {
+  for (const pair of [
+    [available, claimed],
+    [claimed, available],
+  ]) {
     const root = mount({ ...tower, milestones: [...pair, other] }, send);
     const first = root.findAllByProps({ 'data-testid': 'tower-milestone-1' });
     for (const button of first) {

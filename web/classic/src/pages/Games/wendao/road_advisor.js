@@ -95,15 +95,14 @@ function readRoadProgress(road, rules, read, forCards = false) {
   );
   const mask = read(road, 'claimed');
   const claimedMask = safeInt(mask === MISSING ? 0 : mask, 0, ROAD_CLAIM_MASK);
-  const tiers = [];
+  const byId = new Map();
   if (points === null || maxPoints === null || claimedMask === null)
-    return { points, maxPoints, tiers };
+    return { points, maxPoints, tiers: [] };
 
   const live = read(road, 'tiers', null);
   let rows = live == null ? [] : readArray(live, read);
   const fromRules = rows?.length === 0;
   if (fromRules) rows = readArray(read(rules, 'tiers'), read);
-  const seen = new Set();
   for (const [index, raw] of (rows ?? []).entries()) {
     if (!isRecord(raw)) continue;
     const tierValue = read(raw, 'tier');
@@ -113,7 +112,7 @@ function readRoadProgress(road, rules, read, forCards = false) {
       0,
       ROAD_FINAL_TIER,
     );
-    if (id === null || seen.has(id)) continue;
+    if (id === null) continue;
     const thresholdValue = read(raw, 'points');
     const threshold = safeInt(thresholdValue, 1, maxPoints);
     // A live card can display explicit state without a threshold. An
@@ -124,17 +123,35 @@ function readRoadProgress(road, rules, read, forCards = false) {
     // Static RoadTierSpec rows carry no per-player state.
     const received = Boolean(claimedMask & (1 << id));
     const reached = threshold !== null && points >= threshold;
-    const claimed = fromRules ? received : read(raw, 'claimed', forCards ? MISSING : received);
-    const unlocked = fromRules ? reached : read(raw, 'unlocked', forCards ? MISSING : reached);
+    const claimed = fromRules
+      ? received
+      : read(raw, 'claimed', forCards ? MISSING : received);
+    const unlocked = fromRules
+      ? reached
+      : read(raw, 'unlocked', forCards ? MISSING : reached);
+    // A later copy cannot settle a disagreement about a live tier.
+    if (byId.has(id)) {
+      const previous = byId.get(id);
+      if (
+        previous &&
+        (previous.points !== threshold ||
+          previous.claimed !== claimed ||
+          previous.unlocked !== unlocked)
+      )
+        byId.set(id, null);
+      continue;
+    }
     if (
       typeof claimed !== 'boolean' ||
       typeof unlocked !== 'boolean' ||
       (claimed && !unlocked) ||
       (mask !== MISSING && claimed !== received) ||
       (!stateOnly && unlocked !== reached)
-    ) continue;
-    seen.add(id);
-    tiers.push({
+    ) {
+      byId.set(id, null);
+      continue;
+    }
+    byId.set(id, {
       raw,
       index,
       tier: id,
@@ -144,7 +161,7 @@ function readRoadProgress(road, rules, read, forCards = false) {
       gear_drop: read(raw, 'gear_drop') === true,
     });
   }
-  return { points, maxPoints, tiers };
+  return { points, maxPoints, tiers: [...byId.values()].filter(Boolean) };
 }
 
 function roadAmounts(raw, read) {

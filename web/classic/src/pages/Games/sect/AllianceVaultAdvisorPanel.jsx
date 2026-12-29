@@ -124,10 +124,10 @@ const AllianceVaultAdvisorPanel = React.memo(
     const [expanded, setExpanded] = useState(false);
     const id = useId();
     const getReport = useMemo(
-    () => lazyAdvisorReport(deriveAllianceVaultAdvisor, props),
-    [props],
-  );
-  const report = expanded ? getReport() : null;
+      () => lazyAdvisorReport(deriveAllianceVaultAdvisor, props),
+      [props],
+    );
+    const report = expanded ? getReport() : null;
     return (
       <section
         className='sc-alliance-vault-advisor'

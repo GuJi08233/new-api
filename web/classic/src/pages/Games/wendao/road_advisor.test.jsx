@@ -305,7 +305,33 @@ test('路引档位与门槛、位图矛盾时，卡片和顾问都不能推断�
     expect(deriveRoadAdvisor({ road }).status).toBe('unavailable');
   }
   const claimed = { ...tier, claimed: true };
-  expect(advisor.roadPanelSnapshot({
-    points: 100, claimable: 1, tiers: [claimed],
-  }).claimable).toBe(0);
+  expect(
+    advisor.roadPanelSnapshot({
+      points: 100,
+      claimable: 1,
+      tiers: [claimed],
+    }).claimable,
+  ).toBe(0);
+});
+
+test('同一档位的实时领取状态冲突时，换序或重复副本均不能恢复领取', () => {
+  const ready = { tier: 0, points: 100, unlocked: true, claimed: false };
+  const received = { ...ready, claimed: true };
+  const other = { ...ready, tier: 1, points: 200 };
+  for (const pair of [
+    [ready, received],
+    [received, ready],
+  ]) {
+    const road = {
+      points: 200,
+      claimable: 2,
+      tiers: [...pair, other, { ...ready }],
+    };
+    const snapshot = advisor.roadPanelSnapshot(road);
+    expect(snapshot.tiers.map((row) => row.tier)).toEqual([1]);
+    expect(snapshot.claimable).toBe(0);
+    expect(
+      deriveRoadAdvisor({ road }).pendingNodes.map((row) => row.tier),
+    ).toEqual([1]);
+  }
 });

@@ -240,7 +240,15 @@ export function readMeridianResonance(hero) {
       // The summary is the sum of the validated active sets, never an override.
       summary[key] = (summary[key] ?? 0) + amount;
     }
-    return Object.freeze({ id, required, target, progress, stage, state, bonus });
+    return Object.freeze({
+      id,
+      required,
+      target,
+      progress,
+      stage,
+      state,
+      bonus,
+    });
   });
   const chart = Object.freeze({
     levels: Object.freeze(levels),
@@ -260,7 +268,8 @@ export function readMeridianResonance(hero) {
 
 export function deriveMeridianResonanceAdvisor(hero, chart) {
   const { levels, sets, canPlan } =
-    chartOwners.has(chart) && (hero === undefined || chartOwners.get(chart) === hero)
+    chartOwners.has(chart) &&
+    (hero === undefined || chartOwners.get(chart) === hero)
       ? chart
       : readMeridianResonance(hero);
   const active = sets.filter((set) => set.stage > 0).length;

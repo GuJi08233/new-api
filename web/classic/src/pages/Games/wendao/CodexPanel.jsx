@@ -345,7 +345,7 @@ const CodexPanel = () => {
             <button
               type='button'
               className={`wd-codex-title-chip${activeTitle === '' ? ' is-active' : ''}`}
-              disabled={titleBusy}
+              disabled={titleBusy || Boolean(busyId)}
               data-testid='codex-title-clear'
               onClick={() => selectTitle('')}
             >
@@ -356,7 +356,7 @@ const CodexPanel = () => {
                 key={tid}
                 type='button'
                 className={`wd-codex-title-chip${activeTitle === tid ? ' is-active' : ''}`}
-                disabled={titleBusy}
+                disabled={titleBusy || Boolean(busyId)}
                 data-testid={`codex-title-${tid}`}
                 title={titleDescriptions[tid]}
                 onClick={() => selectTitle(tid)}

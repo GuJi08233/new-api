@@ -351,7 +351,11 @@ describe('BeastSynergyAdvisorPanel', () => {
     });
     for (const snapshot of [
       beastSynergySnapshot({ beasts: trio }),
-      { get available() { return injected(); } },
+      {
+        get available() {
+          return injected();
+        },
+      },
       { available: true, combat: { map: injected } },
       null,
     ]) {

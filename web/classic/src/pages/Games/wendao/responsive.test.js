@@ -175,7 +175,6 @@ test('手机导航、页签、弹窗和高频面板的触控高度至少 40px', 
     '.wd-phone .wd-sheet-close',
     '.wd-confirm-btn',
     ".wd-phone button[role='tab']",
-    '.wd-phone .wd-rank-tab',
     '.wd-phone .wd-sheet-panel .semi-button',
   ]) {
     expect(mobile[selector]['min-height']).toBe('40px');
@@ -464,7 +463,6 @@ test('剑意辨势窄屏可换行，触控至少 44px，明暗主题所有文字
   }
 });
 
-
 test('灵符顾问允许窄屏标题、品阶与长译文换行并保留 44px 触控区域', () => {
   const panel = breakpointStyles('./world/talisman_codex_advisor.css');
   expect(panel['.wd-talisman-advisor']).toMatchObject({
@@ -632,36 +630,6 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     return [colors['--trib-accent'], colors['--trib-risk']];
   });
 });
-
-function expectPaperContrast(highlights) {
-  const theme = breakpointStyles('./wendao.css');
-  const luminance = (hex) => {
-    const [r, g, b] = hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => {
-        const n = parseInt(pair, 16) / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-    return r * 0.2126 + g * 0.7152 + b * 0.0722;
-  };
-  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
-    const palette = theme[prefix + '.wd-page'];
-    for (const ink of [
-      palette['--wd-ink'],
-      palette['--wd-ink-2'],
-      ...highlights(prefix),
-    ]) {
-      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
-        const a = luminance(ink);
-        const b = luminance(paper);
-        expect(
-          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  }
-}
 
 test('R33-EZ 套装顾问在窄屏换行，双主题保留键盘焦点和禁用态墨色', () => {
   const styles = breakpointStyles('./cave/gear_set_advisor.css');
@@ -896,36 +864,6 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     return [colors['--trib-accent'], colors['--trib-risk']];
   });
 });
-
-function expectPaperContrast(highlights) {
-  const theme = breakpointStyles('./wendao.css');
-  const luminance = (hex) => {
-    const [r, g, b] = hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => {
-        const n = parseInt(pair, 16) / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-    return r * 0.2126 + g * 0.7152 + b * 0.0722;
-  };
-  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
-    const palette = theme[prefix + '.wd-page'];
-    for (const ink of [
-      palette['--wd-ink'],
-      palette['--wd-ink-2'],
-      ...highlights(prefix),
-    ]) {
-      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
-        const a = luminance(ink);
-        const b = luminance(paper);
-        expect(
-          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  }
-}
 
 test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和强调色均可读', () => {
   const styles = breakpointStyles('./journey/tribulation_advisor.css');
@@ -1561,16 +1499,45 @@ test('R33-FZ 契约比较卡允许窄屏换行，双主题的优先级和风险�
   }
 });
 
-test('图鉴宿主的称号、分类和领取按钮可触控，奖励和进度文字对比度足够', () => {
+test('图鉴、路引、榜单和功课在窄屏保留 44px 控件并遵循减弱动效设置', () => {
   const css = breakpointStyles('./wendao.css');
   for (const selector of [
     ".wd-phone .wd-codex button[role='tab']",
+    ".wd-phone .wd-rank-tabs button[role='tab']",
+    '.wd-rank-row .wd-dao-card-player',
+    '.wd-rank-tab',
+    '.wd-rank-action',
     '.wd-codex-title-chip',
     '.wd-codex-tab',
     '.wd-codex-claim',
     '.wd-codex .wd-path-secondary',
-  ]) expect(css[selector]['min-height']).toBe('44px');
-  expect(css['.wd-codex']['overflow-wrap']).toBe('anywhere');
+    '.wd-road-claim',
+    '.sc-daily-action',
+  ]) {
+    expect(css[selector]['min-height'], selector).toBe('44px');
+  }
+  for (const selector of ['.wd-codex', '.wd-road']) {
+    expect(css[selector]['overflow-wrap']).toBe('anywhere');
+  }
+  const reduced = breakpointStyles(
+    './wendao.css',
+    'media',
+    '(prefers-reduced-motion: reduce)',
+  );
+  for (const selector of [
+    '.wd-rank-tab',
+    '.wd-rank-row',
+    '.wd-codex-title-chip',
+    '.wd-codex-progress-fill',
+    '.wd-road-progress-fill',
+  ]) {
+    expect(reduced[selector].transition, selector).toBe('none');
+  }
+});
+
+test('双主题下图鉴、路引、榜单和功课的奖励、进度与按钮文字对比度至少 4.5', () => {
+  const css = breakpointStyles('./wendao.css');
+  const sect = breakpointStyles('../sect/sect.css');
   for (const mode of ['', 'html.dark ']) {
     const theme = css[mode + '.wd-page'];
     for (const selector of [
@@ -1579,9 +1546,37 @@ test('图鉴宿主的称号、分类和领取按钮可触控，奖励和进度�
       '.wd-codex-step-num',
       '.wd-codex-done-label',
       '.wd-codex-lock-label',
+      '.wd-road-grand-tag',
+      '.wd-road-done-label',
+      '.wd-road-lock-label',
+      '.wd-road-reward-chip.is-featured',
+      '.wd-rank-score small',
+      '.wd-rank-empty',
+      '.sc-daily-claimed',
+      '.sc-daily .sc-muted',
     ]) {
-      const ink = css[selector].color.slice(4, -1);
-      expectTextContrast(rgbChannels(theme[ink]), rgbChannels(theme['--wd-paper-2']));
+      const ink = (css[selector] ?? sect[selector]).color.slice(4, -1);
+      expectTextContrast(
+        rgbChannels(theme[ink]),
+        rgbChannels(theme['--wd-paper-2']),
+      );
+    }
+    for (const selector of [
+      '.wd-codex-claim',
+      '.wd-road-claim',
+      '.wd-rank-action',
+      '.sc-daily-action',
+      '.sc-daily-action.is-primary',
+      '.wd-codex-claim:disabled',
+      '.wd-road-claim:disabled',
+      '.wd-rank-action:disabled',
+      '.sc-daily-action:disabled',
+    ]) {
+      const { color, background } = css[selector];
+      expectTextContrast(
+        rgbChannels(theme[color.slice(4, -1)]),
+        rgbChannels(theme[background.slice(4, -1)]),
+      );
     }
   }
 });

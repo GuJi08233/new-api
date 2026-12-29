@@ -515,7 +515,13 @@ test('换日收到新契约后收起旧报告，不沿用昨日的接取优先�
   const start = mock();
   const list = (day, contracts) => (
     <I18nextProvider i18n={i18n}>
-      <ContractList {...board} day={day} daily={{ day }} contracts={contracts} onStart={start} />
+      <ContractList
+        {...board}
+        day={day}
+        daily={{ day }}
+        contracts={contracts}
+        onStart={start}
+      />
     </I18nextProvider>
   );
   act(() => {
@@ -523,7 +529,9 @@ test('换日收到新契约后收起旧报告，不沿用昨日的接取优先�
   });
   toggle();
   act(() => tree.update(list('2026-12-30', [task])));
-  const button = tree.root.findByProps({ 'data-testid': 'contracts-advisor-toggle' });
+  const button = tree.root.findByProps({
+    'data-testid': 'contracts-advisor-toggle',
+  });
   expect(button.props['aria-expanded']).toBe(false);
   toggle();
   expect(JSON.stringify(tree.toJSON())).toContain('每波约 30 贡献');

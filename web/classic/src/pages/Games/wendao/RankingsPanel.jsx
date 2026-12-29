@@ -17,8 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Spin } from '@douyinfe/semi-ui';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Castle,
   Crown,
@@ -119,8 +124,8 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
         borderLeft: '3px solid var(--wd-gold, #b07a22)',
         borderRadius: 10,
         background:
-          'linear-gradient(135deg, var(--wd-gold-soft, rgba(176,122,34,0.1)) 0%, var(--wd-paper-2, var(--semi-color-bg-1)) 65%)',
-        color: 'var(--wd-ink, var(--semi-color-text-0))',
+          'linear-gradient(135deg, var(--wd-gold-soft, rgba(176,122,34,0.1)) 0%, var(--wd-paper-2) 65%)',
+        color: 'var(--wd-ink)',
       }}
     >
       <div
@@ -141,20 +146,16 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
             fontFamily: 'var(--wd-serif, inherit)',
             fontSize: 13,
             fontWeight: 700,
-            color: 'var(--wd-ink, var(--semi-color-text-0))',
+            color: 'var(--wd-ink)',
           }}
         >
-          <Swords
-            size={13}
-            style={{ color: 'var(--wd-red, var(--semi-color-primary))' }}
-            aria-hidden
-          />
+          <Swords size={13} style={{ color: 'var(--wd-red)' }} aria-hidden />
           <span>{t('我的战帖概况')}</span>
         </span>
         <span
           style={{
             fontSize: 11,
-            color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+            color: 'var(--wd-ink-2)',
           }}
         >
           {t('道友点击「切磋」将迎战此镜影')}
@@ -199,7 +200,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
               border:
                 '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 38%, transparent)',
               background: 'var(--wd-red-soft, rgba(178,58,42,0.12))',
-              color: 'var(--wd-red, var(--semi-color-primary))',
+              color: 'var(--wd-ink)',
               fontSize: 11,
               fontWeight: 600,
             }}
@@ -225,8 +226,8 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
             gap: 2,
             padding: '6px 8px',
             borderRadius: 8,
-            border: '1px solid var(--wd-line, var(--semi-color-border))',
-            background: 'var(--wd-paper, var(--semi-color-bg-0))',
+            border: '1px solid var(--wd-line)',
+            background: 'var(--wd-paper)',
           }}
         >
           <span
@@ -235,7 +236,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
               alignItems: 'center',
               gap: 4,
               fontSize: 11,
-              color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+              color: 'var(--wd-ink-2)',
             }}
           >
             <Gem size={11} aria-hidden />
@@ -249,7 +250,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
                   marginLeft: 6,
                   fontWeight: 500,
                   fontSize: 11,
-                  color: 'var(--wd-gold, var(--semi-color-warning))',
+                  color: 'var(--wd-ink)',
                 }}
               >
                 {t('{{el}}{{n}}件套', {
@@ -268,8 +269,8 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
             gap: 2,
             padding: '6px 8px',
             borderRadius: 8,
-            border: '1px solid var(--wd-line, var(--semi-color-border))',
-            background: 'var(--wd-paper, var(--semi-color-bg-0))',
+            border: '1px solid var(--wd-line)',
+            background: 'var(--wd-paper)',
           }}
         >
           <span
@@ -278,7 +279,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
               alignItems: 'center',
               gap: 4,
               fontSize: 11,
-              color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+              color: 'var(--wd-ink-2)',
             }}
           >
             <Flame size={11} aria-hidden />
@@ -299,7 +300,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
                       marginLeft: 4,
                       fontWeight: 400,
                       fontSize: 11,
-                      color: 'var(--wd-ink-2, var(--semi-color-text-1))',
+                      color: 'var(--wd-ink-2)',
                     }}
                   >
                     {beastStages[activeBeast.stage]}
@@ -314,7 +315,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
                       borderRadius: 999,
                       background:
                         'var(--wd-jade-soft, rgba(61, 122, 90, 0.14))',
-                      color: 'var(--wd-jade, var(--semi-color-success))',
+                      color: 'var(--wd-ink)',
                       fontSize: 10,
                       fontWeight: 700,
                     }}
@@ -327,7 +328,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
               <span
                 style={{
                   fontWeight: 400,
-                  color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+                  color: 'var(--wd-ink-2)',
                 }}
               >
                 {t('未出战')}
@@ -343,8 +344,8 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
             gap: 2,
             padding: '6px 8px',
             borderRadius: 8,
-            border: '1px solid var(--wd-line, var(--semi-color-border))',
-            background: 'var(--wd-paper, var(--semi-color-bg-0))',
+            border: '1px solid var(--wd-line)',
+            background: 'var(--wd-paper)',
           }}
         >
           <span
@@ -353,7 +354,7 @@ export const MySparProfileCard = React.memo(function MySparProfileCard({
               alignItems: 'center',
               gap: 4,
               fontSize: 11,
-              color: 'var(--wd-ink-3, var(--semi-color-text-2))',
+              color: 'var(--wd-ink-2)',
             }}
           >
             <Swords size={11} aria-hidden />
@@ -374,19 +375,28 @@ const RankingsPanel = ({ visible, onClose }) => {
   const hero = shell?.heroState?.hero || null;
   const hasHero = Boolean(hero);
   const [tab, setTab] = useState('realm');
-  const week = useMemo(() => readRankingsWeek(hero), [hero]);
-  const period = useWendaoNow((now) => rankingsWeekIndex(week, now));
+  const week = useMemo(
+    () => (visible ? readRankingsWeek(hero) : null),
+    [visible, hero],
+  );
+  const period = useWendaoNow((now) =>
+    visible ? rankingsWeekIndex(week, now) : null,
+  );
   const [boards, setBoards] = useState({ period });
   const sequence = useRef(0);
   const requests = useRef({});
-  const { data, loading = false, error } =
-    (boards.period === period && boards[tab]) || {};
+  const {
+    data,
+    loading = false,
+    error,
+  } = (boards.period === period && boards[tab]) || {};
   useEffect(() => {
+    if (!visible || boards.period === period) return;
     // A late legacy response can populate every tab. Retire its entire
     // request map before starting the first request of the new week.
     requests.current = {};
     setBoards({ period });
-  }, [period]);
+  }, [visible, boards.period, period]);
   const [sparTarget, setSparTarget] = useState(null);
   const [daoTarget, setDaoTarget] = useState(null);
   const [daoResponse, setDaoResponse] = useState(null);
@@ -478,15 +488,14 @@ const RankingsPanel = ({ visible, onClose }) => {
     if (isMe || !hasHero || !row.user_id || !row.class) return null;
     const label = row.name || `#${row.user_id}`;
     return (
-      <Button
-        size='small'
-        theme='light'
-        className='wd-rank-spar-btn'
-        icon={<Swords size={12} />}
+      <button
+        type='button'
+        className='wd-rank-action wd-rank-spar-btn'
         onClick={() => setSparTarget({ user_id: row.user_id, name: label })}
       >
+        <Swords size={12} aria-hidden />
         {t('切磋')}
-      </Button>
+      </button>
     );
   };
 
@@ -633,7 +642,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                     border:
                       '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 35%, transparent)',
                     background: 'var(--wd-red-soft, rgba(178,58,42,0.12))',
-                    color: 'var(--wd-red, var(--semi-color-primary))',
+                    color: 'var(--wd-ink)',
                     fontSize: 10,
                     fontWeight: 600,
                   }}
@@ -650,7 +659,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                     border:
                       '1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 45%, transparent)',
                     background: 'var(--wd-gold-soft, rgba(176,122,34,0.12))',
-                    color: 'var(--wd-gold, var(--semi-color-warning))',
+                    color: 'var(--wd-ink)',
                     fontSize: 10,
                     fontWeight: 600,
                   }}
@@ -717,7 +726,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                     border:
                       '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 35%, transparent)',
                     background: 'var(--wd-red-soft, rgba(178,58,42,0.12))',
-                    color: 'var(--wd-red, var(--semi-color-primary))',
+                    color: 'var(--wd-ink)',
                     fontSize: 10,
                     fontWeight: 600,
                   }}
@@ -733,7 +742,7 @@ const RankingsPanel = ({ visible, onClose }) => {
                   border:
                     '1px solid color-mix(in srgb, var(--wd-gold, #b07a22) 45%, transparent)',
                   background: 'var(--wd-gold-soft, rgba(176,122,34,0.12))',
-                  color: 'var(--wd-gold, var(--semi-color-warning))',
+                  color: 'var(--wd-ink)',
                   fontSize: 10,
                   fontWeight: 600,
                 }}
@@ -748,15 +757,12 @@ const RankingsPanel = ({ visible, onClose }) => {
                   border:
                     weekFloor > 0
                       ? '1px solid color-mix(in srgb, var(--wd-jade, #3d7a5a) 42%, transparent)'
-                      : '1px solid var(--wd-line, var(--semi-color-border))',
+                      : '1px solid var(--wd-line)',
                   background:
                     weekFloor > 0
                       ? 'var(--wd-jade-soft, rgba(61,122,90,0.14))'
-                      : 'var(--wd-paper, var(--semi-color-bg-0))',
-                  color:
-                    weekFloor > 0
-                      ? 'var(--wd-jade, var(--semi-color-success))'
-                      : 'var(--wd-ink-3, var(--semi-color-text-2))',
+                      : 'var(--wd-paper)',
+                  color: weekFloor > 0 ? 'var(--wd-ink)' : 'var(--wd-ink-2)',
                   fontSize: 10,
                   fontWeight: 600,
                 }}
@@ -838,15 +844,12 @@ const RankingsPanel = ({ visible, onClose }) => {
                   border:
                     bestTrib > 0
                       ? '1px solid color-mix(in srgb, var(--wd-red, #b23a2a) 42%, transparent)'
-                      : '1px solid var(--wd-line, var(--semi-color-border))',
+                      : '1px solid var(--wd-line)',
                   background:
                     bestTrib > 0
                       ? 'var(--wd-red-soft, rgba(178,58,42,0.14))'
-                      : 'var(--wd-paper, var(--semi-color-bg-0))',
-                  color:
-                    bestTrib > 0
-                      ? 'var(--wd-red, var(--semi-color-primary))'
-                      : 'var(--wd-ink-3, var(--semi-color-text-2))',
+                      : 'var(--wd-paper)',
+                  color: bestTrib > 0 ? 'var(--wd-ink)' : 'var(--wd-ink-2)',
                   fontSize: 10,
                   fontWeight: 600,
                 }}
@@ -944,23 +947,26 @@ const RankingsPanel = ({ visible, onClose }) => {
         headerExtra={
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             {hasHero && (
-              <Button
-                size='small'
-                theme='light'
+              <button
+                type='button'
+                className='wd-rank-action'
+                aria-haspopup='dialog'
                 data-testid='rankings-dao-card-button'
                 onClick={() => setDaoTarget('self')}
               >
                 {t('wendao.daoCard.heading')}
-              </Button>
+              </button>
             )}
-            <Button
-              size='small'
-              theme='borderless'
-              icon={<RefreshCw size={14} />}
-              loading={loading}
+            <button
+              type='button'
+              className='wd-rank-action'
+              aria-busy={loading}
+              disabled={loading}
               aria-label={t('刷新')}
               onClick={load}
-            />
+            >
+              <RefreshCw size={14} aria-hidden />
+            </button>
           </div>
         }
       >
@@ -987,13 +993,14 @@ const RankingsPanel = ({ visible, onClose }) => {
           ))}
         </div>
 
-        <Spin spinning={loading}>
+        <div aria-busy={loading}>
+          {loading && <p role='status'>{t('加载中')}</p>}
           {error ? (
             <div className='wd-rank-empty'>
               <p role='alert'>{error}</p>
-              <Button size='small' onClick={load}>
+              <button type='button' className='wd-rank-action' onClick={load}>
                 {t('重试')}
-              </Button>
+              </button>
             </div>
           ) : (
             <>
@@ -1001,7 +1008,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               {data && (
                 <RankingsAdvisorPanel board={tab} data={data} hero={hero} />
               )}
-              {rows.length === 0 ? (
+              {!data ? null : rows.length === 0 ? (
                 <div className='wd-rank-empty'>
                   {t('榜单虚位以待，静候道友登临')}
                 </div>
@@ -1010,7 +1017,7 @@ const RankingsPanel = ({ visible, onClose }) => {
               )}
             </>
           )}
-        </Spin>
+        </div>
       </PhoneSheet>
       {sparTarget && (
         <DuelRun
@@ -1037,4 +1044,4 @@ const RankingsPanel = ({ visible, onClose }) => {
   );
 };
 
-export default RankingsPanel;
+export default React.memo(RankingsPanel);

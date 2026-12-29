@@ -105,7 +105,8 @@ const RiftHistoryAdvisorPanel = React.memo(function RiftHistoryAdvisorPanel({
   const [open, setOpen] = useState(false);
   const id = useId();
   const getReport = useMemo(
-    () => lazyAdvisorReport(riftHistoryAdvisor.deriveRiftHistoryAdvisor, history),
+    () =>
+      lazyAdvisorReport(riftHistoryAdvisor.deriveRiftHistoryAdvisor, history),
     [history],
   );
   return (

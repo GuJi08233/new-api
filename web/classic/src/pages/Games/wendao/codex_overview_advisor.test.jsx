@@ -509,7 +509,10 @@ test('同一奖励对象只读一次，未知称号和道号不进入旧图鉴�
 
 test('已领与待领奖励的有效副本冲突时，不能按顺序决定可领项', () => {
   const claimed = { ...win, claimed: true };
-  for (const copies of [[win, claimed], [claimed, win]]) {
+  for (const copies of [
+    [win, claimed],
+    [claimed, win],
+  ]) {
     const rows = [...copies, steps, { ...win }];
     expect(readCodexItems(rows).items.map((row) => row.id)).toEqual([steps.id]);
     expect(derive({ items: rows })).toMatchObject({

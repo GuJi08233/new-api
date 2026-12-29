@@ -229,17 +229,21 @@ test('周结算丢弃隐藏标签和在途旧榜，当前标签重新获取并�
   const pending = Promise.withResolvers();
   const me = { user_id: 42, rank: 1 };
   const row = { user_id: 42, rank: 1, name: '新周', best_floor: 20 };
-  get.mockResolvedValueOnce(ok({ board: 'realm', realm: [], me }))
+  get
+    .mockResolvedValueOnce(ok({ board: 'realm', realm: [], me }))
     .mockReturnValueOnce(pending.promise)
     .mockResolvedValueOnce(ok({ board: 'tower', tower: [row], me }))
-    .mockResolvedValueOnce(ok({ board: 'tower', tower: [], me: { ...me, rank: 0 } }))
+    .mockResolvedValueOnce(
+      ok({ board: 'tower', tower: [], me: { ...me, rank: 0 } }),
+    )
     .mockResolvedValueOnce(ok({ board: 'realm', realm: [], me }));
   await act(async () => {
     rendered = create(page(ends - 2));
   });
   await switchTab('gear');
   await switchTab('tower');
-  const toggle = () => rendered.root.findByProps({ 'data-testid': 'rankings-advisor-toggle' });
+  const toggle = () =>
+    rendered.root.findByProps({ 'data-testid': 'rankings-advisor-toggle' });
   act(() => toggle().props.onClick());
   await act(async () => rendered.update(page(ends - 1)));
   expect(toggle().props['aria-expanded']).toBe(true);
@@ -253,4 +257,33 @@ test('周结算丢弃隐藏标签和在途旧榜，当前标签重新获取并�
   expect(rendered.root.findAllByType('li')).toHaveLength(0);
   await switchTab('realm');
   expect(urls().slice(3)).toEqual([api + '?board=tower', api + '?board=realm']);
+});
+
+test('关闭榜单时不读周历，同周重开复用数据，跨周重开刷新', async () => {
+  const ends = Date.parse('2026-12-27T16:00:00Z') / 1000;
+  const read = mock(() => ends);
+  const hero = {
+    now: ends - 2,
+    tower: Object.defineProperty({}, 'ends', { get: read }),
+  };
+  const page = (visible, now) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoContext.Provider value={{ heroState: { hero }, now }}>
+        <RankingsPanel visible={visible} onClose={() => {}} />
+      </WendaoContext.Provider>
+    </I18nextProvider>
+  );
+  get.mockResolvedValue(ok({ board: 'realm', realm: [] }));
+  await act(async () => {
+    rendered = create(page(false, ends - 2));
+  });
+  expect(read).not.toHaveBeenCalled();
+  await act(async () => rendered.update(page(true, ends - 2)));
+  await act(async () => rendered.update(page(false, ends - 1)));
+  await act(async () => rendered.update(page(true, ends - 1)));
+  expect(get).toHaveBeenCalledTimes(1);
+  await act(async () => rendered.update(page(false, ends)));
+  expect(get).toHaveBeenCalledTimes(1);
+  await act(async () => rendered.update(page(true, ends)));
+  expect(get).toHaveBeenCalledTimes(2);
 });

@@ -93,8 +93,10 @@ export function rankingsWeekIndex(week, seconds) {
   const now = count(seconds) ? Math.max(week?.now ?? 0, seconds) : week?.now;
   if (!now) return null;
   const monday = week?.ends ?? -3 * DAY;
-  return Math.round((monday + 3 * DAY) / (7 * DAY)) +
-    Math.floor((now - monday) / (7 * DAY));
+  return (
+    Math.round((monday + 3 * DAY) / (7 * DAY)) +
+    Math.floor((now - monday) / (7 * DAY))
+  );
 }
 
 export function readRankingsWeek(hero) {

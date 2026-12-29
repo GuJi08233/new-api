@@ -82,10 +82,7 @@ export function towerProgress(tower) {
         : null,
     total: valid(tower.total_clear) ? tower.total_clear : null,
   };
-  if (
-    allianceWeekOffset(week) === null ||
-    (ends != null && !valid(ends, 1))
-  )
+  if (allianceWeekOffset(week) === null || (ends != null && !valid(ends, 1)))
     return progress;
   progress.week = week;
   if (tower.completed === true) {
@@ -120,8 +117,10 @@ export function towerMilestones(tower, read = towerSnapshotReader()) {
         tiers.set(tier, null);
       continue;
     }
-    if (floor !== MILESTONE_FLOORS[tier - 1] ||
-        (claimed != null && typeof claimed !== 'boolean')) {
+    if (
+      floor !== MILESTONE_FLOORS[tier - 1] ||
+      (claimed != null && typeof claimed !== 'boolean')
+    ) {
       tiers.set(tier, null);
       continue;
     }

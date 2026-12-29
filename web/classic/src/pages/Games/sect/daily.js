@@ -100,7 +100,7 @@ export function dailyClaimStatus(daily) {
     else if (have === need) claimableCount++;
   }
   return {
-    claimableCount,
+    claimableCount: chest === false ? claimableCount : 0,
     chestReady: chest === false && claimed === tasks.length,
   };
 }

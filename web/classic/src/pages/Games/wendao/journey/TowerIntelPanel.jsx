@@ -110,7 +110,9 @@ function TowerIntelPanel({ tower, busy, act }) {
                               reward.herb >= 0
                                 ? reward.herb
                                 : 0,
-                            exp: (Number.isFinite(exp) && exp >= 0 && exp <= Number.MAX_SAFE_INTEGER
+                            exp: (Number.isFinite(exp) &&
+                            exp >= 0 &&
+                            exp <= Number.MAX_SAFE_INTEGER
                               ? exp
                               : 0
                             ).toLocaleString(i18n.language, {
