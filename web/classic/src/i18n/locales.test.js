@@ -17360,3 +17360,45 @@ test('R34-GC 丹秤鉴真七语覆盖卡片用词、插值和保护区边界', (
     }
   }
 });
+
+test('R34-GD 灵符数织七语键与插值一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.runeNonogram.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/sect/RuneNonogramCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.runeNonogram\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(18);
+  const variables = {
+    cell: ['col', 'colClue', 'row', 'rowClue'],
+    matched: ['clue'],
+    progress: ['n'],
+    won: ['day', 'exp'],
+    total: ['n'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((k) => k.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of keys) {
+      const value = translation[key];
+      expect(interpolationMultiset(value), key).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, key).toBeTruthy();
+      expect(text, key).not.toMatch(/[{}]|games\.wendao\./u);
+      if (lang === 'ja') expect(text, key).toMatch(/[ぁ-ゖァ-ヺ]/u);
+      else if (lang === 'zh-TW')
+        expect(text, key).not.toMatch(/[灵数织为点阵让连续线索两间过关键动换销复设请获计余结认总]/u);
+      else if (lang !== 'zh-CN') expect(text, key).not.toMatch(/\p{Script=Han}/u);
+    }
+  }
+});

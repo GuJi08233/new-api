@@ -1,0 +1,224 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-rune {
+  --rune-paper: #fffbf1;
+  --rune-wash: #ebece1;
+  --rune-ink: #243332;
+  --rune-muted: #47574f;
+  --rune-jade: #115c50;
+  --rune-seal: #983c27;
+  --rune-line: #79897b;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.85rem 0;
+  border: 1px solid var(--rune-line);
+  border-radius: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--rune-ink);
+  background: var(--rune-paper);
+}
+
+:is(html.dark, body.dark, body[theme-mode='dark']) .sc-rune {
+  --rune-paper: #142522;
+  --rune-wash: #243a35;
+  --rune-ink: #fff8e8;
+  --rune-muted: #c5d6cd;
+  --rune-jade: #90e3c8;
+  --rune-seal: #ffb09b;
+  --rune-line: #8ba99d;
+}
+
+.sc-rune button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--rune-line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--rune-ink);
+  background: var(--rune-paper);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: none;
+}
+
+.sc-rune button:enabled:not([aria-disabled='true']):hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.sc-rune button:focus-visible,
+.sc-rune [data-recover]:focus-visible {
+  outline: 3px solid var(--rune-seal);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.sc-rune button:disabled,
+.sc-rune button[aria-disabled='true'] {
+  border-style: dashed;
+  background: var(--rune-wash);
+  color: var(--rune-muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.sc-rune .sc-rune-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 10px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: start;
+  border: 0;
+  border-radius: inherit;
+}
+
+.sc-rune-toggle > svg {
+  grid-row: 1 / 3;
+  color: var(--rune-seal);
+}
+
+.sc-rune-toggle > svg:last-child {
+  grid-column: 3;
+  color: var(--rune-jade);
+}
+
+.sc-rune-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-rune-toggle > span,
+.sc-rune-keys {
+  font-size: 0.875rem;
+  color: var(--rune-muted);
+}
+
+.sc-rune-session,
+.sc-rune-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sc-rune-session {
+  max-width: 400px;
+  margin: auto;
+  padding: 6px 3% 14px;
+  text-align: center;
+}
+
+.sc-rune-session p {
+  margin: 0;
+}
+
+.sc-rune-grid {
+  display: grid;
+  grid-template-columns: minmax(36px, 0.9fr) repeat(4, minmax(44px, 1fr));
+  grid-template-rows: repeat(5, minmax(44px, 1fr));
+  gap: 4px;
+  width: min(100%, 306px);
+  margin: 0 auto;
+  aspect-ratio: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-rune-count,
+.sc-rune-clue,
+.sc-rune .sc-rune-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sc-rune-count {
+  font-size: 0.875rem;
+  color: var(--rune-seal);
+}
+
+.sc-rune-clue {
+  position: relative;
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--rune-wash);
+}
+
+.sc-rune-clue[data-column='true'] {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sc-rune-clue[data-complete='true'],
+.sc-rune-progress,
+.sc-rune-receipt {
+  color: var(--rune-jade);
+}
+
+.sc-rune-clue svg {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+}
+
+.sc-rune .sc-rune-cell[aria-pressed='true'],
+.sc-rune .sc-rune-submit:enabled {
+  border-color: var(--rune-jade);
+  background: var(--rune-jade);
+  color: var(--rune-paper);
+  font-weight: bold;
+}
+
+.sc-rune-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sc-rune-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.sc-rune-actions svg {
+  flex-shrink: 0;
+}
+
+.sc-rune [role='alert'] {
+  color: var(--rune-seal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-rune * {
+    scroll-behavior: auto;
+    transition: none !important;
+  }
+}

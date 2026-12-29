@@ -46,6 +46,9 @@ func TestWendaoArrayAlignBellChimeSwordStanceFourPalaceRoutesRequireLogin(t *tes
 		{http.MethodGet, "/api/game/wendao/qi-slide"},
 		{http.MethodPost, "/api/game/wendao/qi-slide"},
 		{http.MethodPost, "/api/game/wendao/qi-slide/solve"},
+		{http.MethodGet, "/api/game/wendao/rune-nonogram"},
+		{http.MethodPost, "/api/game/wendao/rune-nonogram"},
+		{http.MethodPost, "/api/game/wendao/rune-nonogram/solve"},
 	} {
 		req := httptest.NewRequest(route.method, route.path, nil)
 		rec := httptest.NewRecorder()

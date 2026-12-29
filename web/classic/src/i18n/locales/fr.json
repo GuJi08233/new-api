@@ -24075,6 +24075,24 @@
     "games.wendao.pillBalance.loading": "Vérification de la balance…",
     "games.wendao.pillBalance.retry": "Résultat non confirmé. Actualisez ou réessayez.",
     "games.wendao.pillBalance.refresh": "Actualiser la balance",
-    "games.wendao.pillBalance.full": "Prévoyez de la place pour 10 points de cultivation et 6 herbes, puis actualisez."
+    "games.wendao.pillBalance.full": "Prévoyez de la place pour 10 points de cultivation et 6 herbes, puis actualisez.",
+    "games.wendao.runeNonogram.title": "Nonogramme des runes",
+    "games.wendao.runeNonogram.daily": "Énigme quotidienne · culture +10",
+    "games.wendao.runeNonogram.rules": "Allumez les cases selon les longueurs indiquées pour chaque ligne et colonne, dans l’ordre. Laissez au moins une case vide entre les groupes. Toute solution conforme est acceptée.",
+    "games.wendao.runeNonogram.keys": "Déplacez-vous avec les flèches ou WASD. Espace ou Entrée change la case, Z annule le dernier coup et R réinitialise la grille.",
+    "games.wendao.runeNonogram.board": "Grille de runes de quatre cases sur quatre",
+    "games.wendao.runeNonogram.cell": "Ligne {{row}}, indice {{rowClue}}. Colonne {{col}}, indice {{colClue}}.",
+    "games.wendao.runeNonogram.matched": "{{clue}} (respecté)",
+    "games.wendao.runeNonogram.progress": "{{n}} indices respectés sur 8",
+    "games.wendao.runeNonogram.ready": "Les huit indices sont respectés. Vous pouvez valider.",
+    "games.wendao.runeNonogram.undo": "Annuler",
+    "games.wendao.runeNonogram.reset": "Recommencer",
+    "games.wendao.runeNonogram.submit": "Valider la grille",
+    "games.wendao.runeNonogram.loading": "Vérification de la grille…",
+    "games.wendao.runeNonogram.retry": "Résultat non confirmé. Actualisez la grille ou réessayez.",
+    "games.wendao.runeNonogram.refresh": "Actualiser la grille",
+    "games.wendao.runeNonogram.full": "Il manque de la place pour 10 points de culture. Franchissez un palier, puis actualisez.",
+    "games.wendao.runeNonogram.won": "{{day}} UTC · Grille résolue, culture +{{exp}}",
+    "games.wendao.runeNonogram.total": "Grilles résolues au total · {{n}}"
   }
 }

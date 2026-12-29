@@ -24035,6 +24035,24 @@
     "games.wendao.pillBalance.loading": "天秤を確認中…",
     "games.wendao.pillBalance.retry": "結果を確認できません。更新するか、もう一度お試しください。",
     "games.wendao.pillBalance.refresh": "天秤を更新",
-    "games.wendao.pillBalance.full": "修練値 10 と霊草 6 個分の空きを作ってから更新してください。"
+    "games.wendao.pillBalance.full": "修練値 10 と霊草 6 個分の空きを作ってから更新してください。",
+    "games.wendao.runeNonogram.title": "霊符のお絵かきロジック",
+    "games.wendao.runeNonogram.daily": "毎日の謎解き · 修為 +10",
+    "games.wendao.runeNonogram.rules": "行と列の数字に合わせてマスを灯します。数字は連続して灯すマスの数です。まとまりの間は一マス以上空けましょう。条件に合う解はすべて正解です。",
+    "games.wendao.runeNonogram.keys": "矢印キーか WASD で移動、空白キーか Enter で切り替え、Z で一手戻し、R で最初から。",
+    "games.wendao.runeNonogram.board": "縦横四マスの霊符陣",
+    "games.wendao.runeNonogram.cell": "{{row}} 行目のヒント {{rowClue}}、{{col}} 列目のヒント {{colClue}}",
+    "games.wendao.runeNonogram.matched": "{{clue}}（一致しています）",
+    "games.wendao.runeNonogram.progress": "ヒントの一致数 {{n}} / 8",
+    "games.wendao.runeNonogram.ready": "八つのヒントがすべて一致しました。解答を送れます。",
+    "games.wendao.runeNonogram.undo": "一手戻す",
+    "games.wendao.runeNonogram.reset": "やり直す",
+    "games.wendao.runeNonogram.submit": "解答を送る",
+    "games.wendao.runeNonogram.loading": "霊符陣を確認中…",
+    "games.wendao.runeNonogram.retry": "結果を確認できません。更新するか、もう一度お試しください。",
+    "games.wendao.runeNonogram.refresh": "霊符陣を更新",
+    "games.wendao.runeNonogram.full": "修為を10点受け取る余裕がありません。突破してから更新してください。",
+    "games.wendao.runeNonogram.won": "{{day}} UTC · 霊符陣を完成、修為 +{{exp}}",
+    "games.wendao.runeNonogram.total": "これまでの達成回数 {{n}} 回"
   }
 }
