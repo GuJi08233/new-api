@@ -23,7 +23,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -32,6 +31,7 @@ import (
 
 const (
 	peakSightExp          = 10
+	peakSightCatalogSize  = 576
 	peakSightPreviousKeys = "WENDAO_PEAK_SIGHT_PREVIOUS_KEYS"
 )
 
@@ -64,7 +64,7 @@ func peakSightClues(grid PeakSightGrid) [16]int {
 
 // 按字典序枚举 576 个拉丁方。仅缓存四边的可见数，同一题面的不同解分别计数。
 var peakSightCatalog = sync.OnceValue(func() [][16]int {
-	var catalog [][16]int
+	catalog := make([][16]int, 0, peakSightCatalogSize)
 	var grid PeakSightGrid
 	var rows, cols [4]int
 	var visit func(int)
@@ -101,19 +101,40 @@ func peakSightBoards(mask [4]byte) [][16]byte {
 		keep[side*2], keep[side*2+1] = side*4+pair[0], side*4+pair[1]
 	}
 	catalog := peakSightCatalog()
-	counts := make(map[[16]byte]int, len(catalog))
-	boards := make([][16]byte, 0, len(catalog))
-	for _, full := range catalog {
-		var clues [16]byte
+	// 八条 1..4 的线索组成 16 位索引。每个计数只需区分 0、1、2、更多，
+	// 用 16 KiB 的局部表代替按题面散列的 map，不跨请求缓存用户题面。
+	var counts [1 << 14]byte
+	var codes [peakSightCatalogSize]uint16
+	unique := 0
+	for i := range catalog {
+		var code uint16
 		for _, k := range keep {
-			clues[k] = byte(full[k])
+			code = code<<2 | uint16(catalog[i][k]-1)
 		}
-		counts[clues]++
-		if counts[clues] == 1 {
-			boards = append(boards, clues)
+		codes[i] = code
+		slot, shift := &counts[code>>2], (code&3)*2
+		n := (*slot >> shift) & 3
+		if n == 0 {
+			unique++
+		}
+		if n < 3 {
+			*slot += 1 << shift
 		}
 	}
-	return slices.DeleteFunc(boards, func(board [16]byte) bool { return counts[board] > 2 })
+	boards := make([][16]byte, 0, unique)
+	for i, code := range codes[:len(catalog)] {
+		slot, shift := &counts[code>>2], (code&3)*2
+		if n := (*slot >> shift) & 3; n == 0 || n > 2 {
+			continue
+		}
+		*slot &^= 3 << shift
+		var clues [16]byte
+		for _, k := range keep {
+			clues[k] = byte(catalog[i][k])
+		}
+		boards = append(boards, clues)
+	}
+	return boards
 }
 
 func peakSightBoard(userID int, day, key string) [16]int {
@@ -195,12 +216,6 @@ func (v *PeakSightView) clues() [16]int {
 	copy(clues[8:12], v.Left[:])
 	copy(clues[12:], v.Right[:])
 	return clues
-}
-
-// JSON 解码会把 K 和 k 折叠为同一字母，而通用预筛按字节长度截取字段名。
-// 仅在预筛时统一宽度，validEnvelope 仍检查原始字段名和数字。
-func hasPeakSightKey(data string) bool {
-	return hasDailySealKey(strings.ReplaceAll(data, "K", "k"), "peak_sight")
 }
 
 func (r Receipt) peakSightPayload() (string, error) {

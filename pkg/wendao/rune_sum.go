@@ -107,7 +107,18 @@ func runeSumBoard(userID int, day, key string) [16]int {
 
 // 解码签收题面。至多三格时，格间正交边数等于格数减一即可证明连通。
 func runeSumCages(board [16]int) []RuneSumCage {
-	var cages []RuneSumCage
+	// 每个小于 16 的值是一个笼首。一次分配所有笼及各自最多三个格位。
+	count := 0
+	for _, value := range board {
+		if value < 16 {
+			count++
+		}
+	}
+	if count == len(board) {
+		return nil
+	}
+	cages := make([]RuneSumCage, 0, count)
+	cells := make([][3]int, count)
 	var roots [16]int
 	for i, value := range board {
 		if value >= 16 {
@@ -125,11 +136,10 @@ func runeSumCages(board [16]int) []RuneSumCage {
 		if value < -3 || value == 0 || value > 12 {
 			return nil
 		}
-		roots[i] = len(cages)
-		cages = append(cages, RuneSumCage{Cells: []int{i}, Target: value})
-	}
-	if len(cages) == 16 {
-		return nil
+		index := len(cages)
+		roots[i] = index
+		cells[index][0] = i
+		cages = append(cages, RuneSumCage{Cells: cells[index][:1], Target: value})
 	}
 	for i := range cages {
 		cage := &cages[i]

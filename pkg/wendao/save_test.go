@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -546,4 +547,63 @@ func TestEncodedSaveRemainsSnapshot(t *testing.T) {
 	require.NotNil(t, original.Sect)
 	assert.Equal(t, 123, original.Sect.Res.Stone)
 	assert.NotEqual(t, first, second)
+}
+
+// 30 种玩法都有通用收据和独立归档，早期玩法另有主角、宗门或分散的进度字段。
+func TestDailySealSaveKeys(t *testing.T) {
+	for _, name := range []string{
+		"arena_drill", "relic_dig", "talisman_seal", "pill_refine",
+		"vein_breath", "stele_cipher", "realm_compass", "garden_brew",
+		"forge_temper", "star_observatory", "market_appraise", "meridian_flow",
+		"spirit_graft", "heart_lamp", "beast_lure", "tribulation_ward",
+		"tower_seal", "array_align", "bell_chime", "sword_stance", "four_palace",
+		"yin_yang_flip", "jade_sort", "qi_slide", "pill_balance", "rune_nonogram",
+		"lantern_hall", "lotus_balance", "rune_sum", "peak_sight",
+	} {
+		t.Run(name, func(t *testing.T) {
+			alias := strings.NewReplacer("K", "K", "S", "ſ").Replace(strings.ToUpper(name))
+			progress := `{"schema":23,"%s":null}`
+			switch name {
+			case "pill_refine", "forge_temper", "star_observatory":
+				progress = `{"schema":23,"hero":{"%s":null}}`
+			case "stele_cipher", "realm_compass":
+				progress = `{"schema":23,"hero":{"%s_seed":null}}`
+			case "garden_brew":
+				progress = `{"schema":23,"sect":{"%s_day":null}}`
+			case "market_appraise":
+				progress = `{"schema":23,"sect":{"%s":null}}`
+			}
+			for _, format := range []string{
+				progress,
+				`{"schema":23,"%s_ARCHIVE":null}`,
+				`{"schema":23,"receipts":[{"%s":null}]}`,
+				`{"schema":23,"receipts":[{"%s":1e999}]}`,
+				`{"schema":23,"garden_brew_archive":[{"%s":null}]}`,
+			} {
+				raw := fmt.Sprintf(format, alias)
+				save, err := ParseSave(raw)
+				assert.ErrorIs(t, err, ErrStaleState, raw)
+				assert.Nil(t, save, raw)
+			}
+		})
+	}
+}
+
+func TestDailySealEscapedAndUnrelatedKeys(t *testing.T) {
+	for _, raw := range []string{
+		`{"schema":23,"sect":{"mar\u212aet_apprai\u017fe":null}}`,
+		`{"schema":23,"receipts":[{"\u017fpirit_graft_mac":null}]}`,
+		`{"schema":23,"hero":{"ſtele_cipher_ſeed":1e999}}`,
+		`{"schema":23,"receipts":[{"market_appraise":null,"marKet_appraise":null}]}`,
+		`{"schema":23,"vein_breath_archive":null}`,
+	} {
+		save, err := ParseSave(raw)
+		require.ErrorIs(t, err, ErrStaleState, raw)
+		assert.Nil(t, save)
+	}
+	save, err := ParseSave(`{"schema":23,"receipts":[{"id":"peaK_ſight","sum":"mar\u212aet_appraise","at":1}],"extra":{"tower_ſeal":null}}`)
+	require.NoError(t, err)
+	require.Len(t, save.Receipts, 1)
+	assert.Equal(t, "peaK_ſight", save.Receipts[0].Id)
+	assert.Equal(t, "marKet_appraise", save.Receipts[0].Sum)
 }

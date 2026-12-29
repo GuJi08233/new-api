@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   useDailySeal,
+  useSealBoard,
   useSealUserId,
   useSealPanel,
 } from '../journey/useDailySeal';
@@ -79,14 +80,18 @@ function Lantern() {
 
 function LanternHallBoard({ view, locked, submit }) {
   const { t } = useTranslation();
-  const [boards, setBoards] = useState([0]);
+  const {
+    board: lamps,
+    canUndo,
+    canReset,
+    editBoard,
+    rewindBoard,
+  } = useSealBoard(0, locked);
   const [focus, setFocus] = useState(() => view.initial.indexOf(emptyCell));
   const cells = useRef([]);
-  const lamps = boards.at(-1);
-  const layout = lanternHallLayout(view.initial);
+  const layout = useMemo(() => lanternHallLayout(view.initial), [view.initial]);
   const { lit, litCount, total, conflicts, counts, matched, excess, solved } =
     lanternHallProgress(layout, lamps);
-  const canUndo = !locked && boards.length > 1;
 
   const focusCell = (index) => {
     setFocus(index);
@@ -95,12 +100,12 @@ function LanternHallBoard({ view, locked, submit }) {
   const toggle = (index) => {
     if (locked || view.initial[index] !== emptyCell) return;
     focusCell(index);
-    setBoards((prev) => [...prev, prev.at(-1) ^ (1 << index)]);
+    editBoard((current) => current ^ (1 << index));
   };
   const rewind = (reset) => {
-    if (!canUndo) return;
+    if (reset ? !canReset : !canUndo) return;
     focusCell(focus);
-    setBoards((prev) => (reset ? [0] : prev.slice(0, -1)));
+    rewindBoard(reset);
   };
   const handleKey = (event, index) => {
     const key = event.key.toLowerCase();
@@ -231,7 +236,7 @@ function LanternHallBoard({ view, locked, submit }) {
           <Undo2 size={16} aria-hidden='true' />
           {t('games.wendao.lanternHall.undo')}
         </button>
-        <button type='button' disabled={!canUndo} onClick={() => rewind(true)}>
+        <button type='button' disabled={!canReset} onClick={() => rewind(true)}>
           <RotateCcw size={16} aria-hidden='true' />
           {t('games.wendao.lanternHall.reset')}
         </button>

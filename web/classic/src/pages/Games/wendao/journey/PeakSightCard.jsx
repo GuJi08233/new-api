@@ -38,7 +38,7 @@ import { UserContext } from '../../../../context/User';
 import { accountId } from '../../../../helpers/data';
 import { puzzleResponseField } from '../dailyPuzzleResponse';
 import { dailyPuzzleTransport } from '../world/qi_slide';
-import { useDailySeal } from './useDailySeal';
+import { useDailySeal, useSealBoard } from './useDailySeal';
 import { peakSightProgress, peakSightPuzzle } from './peak_sight';
 import './peak_sight.css';
 
@@ -53,13 +53,17 @@ const empty = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
 function PeakSightBoard({ view, locked, submit }) {
   const { t } = useTranslation();
   const id = useId();
-  const [boards, setBoards] = useState([empty]);
+  const {
+    board: grid,
+    canUndo,
+    canReset,
+    editBoard,
+    rewindBoard,
+  } = useSealBoard(empty, locked);
   const [focus, setFocus] = useState(0);
   const cells = useRef([]);
-  const grid = boards.at(-1);
   const { conflicts, clues, filled, matched, missed, solved } =
     peakSightProgress(view, grid);
-  const canUndo = !locked && boards.length > 1;
 
   const focusCell = (index) => {
     setFocus(index);
@@ -70,19 +74,18 @@ function PeakSightBoard({ view, locked, submit }) {
     focusCell(index);
     const r = Math.floor(index / 4);
     const c = index % 4;
-    setBoards((prev) => {
-      const last = prev.at(-1);
-      if (last[r][c] === value) return prev;
+    editBoard((last) => {
+      if (last[r][c] === value) return last;
       const next = last.slice();
       next[r] = last[r].slice();
       next[r][c] = value;
-      return [...prev, next];
+      return next;
     });
   };
   const rewind = (reset) => {
-    if (!canUndo) return;
+    if (reset ? !canReset : !canUndo) return;
     focusCell(focus);
-    setBoards((prev) => (reset ? [empty] : prev.slice(0, -1)));
+    rewindBoard(reset);
   };
   const handleKey = (event, index) => {
     const { key } = event;
@@ -260,7 +263,7 @@ function PeakSightBoard({ view, locked, submit }) {
           <Undo2 size={16} aria-hidden='true' />
           {t('games.wendao.peakSight.undo')}
         </button>
-        <button type='button' disabled={!canUndo} onClick={() => rewind(true)}>
+        <button type='button' disabled={!canReset} onClick={() => rewind(true)}>
           <RotateCcw size={16} aria-hidden='true' />
           {t('games.wendao.peakSight.reset')}
         </button>

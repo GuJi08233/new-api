@@ -261,7 +261,13 @@ func (s *Save) retainedReceipt(id string, now int64) *Receipt {
 
 // 归档查询、清理和跨玩法收据归属校验共用同一目录。
 func (s *Save) dailyReceiptArchives() []*[]Receipt {
-	return []*[]Receipt{
+	// 让调用方在栈上容纳现有目录和追加的通用窗口，玩法增多时 append 仍可扩容。
+	var lists [32]*[]Receipt
+	return s.appendDailyReceiptArchives(lists[:0])
+}
+
+func (s *Save) appendDailyReceiptArchives(lists []*[]Receipt) []*[]Receipt {
+	return append(lists,
 		&s.ArenaDrillArchive, &s.RelicDigArchive, &s.TalismanSealArchive, &s.PillRefineArchive,
 		&s.VeinBreathArchive, &s.SteleCipherArchive, &s.RealmCompassArchive, &s.GardenBrewArchive,
 		&s.ForgeTemperArchive, &s.StarObservatoryArchive, &s.MarketAppraiseArchive, &s.MeridianFlowArchive,
@@ -277,7 +283,7 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 		&s.LotusBalanceArchive,
 		&s.RuneSumArchive,
 		&s.PeakSightArchive,
-	}
+	)
 }
 
 // 试投等操作只推进收据时间。即使回拨后的普通操作挤出了试投，归档仍能证明清理窗口曾推进到哪一天。

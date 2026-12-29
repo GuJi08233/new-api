@@ -55,6 +55,34 @@ export function useSealUserId() {
   return ownerId(sealField(account, 'user')) ?? null;
 }
 
+// 四阶棋盘保留最近 128 次编辑。初盘独立保留，撤销记录滚动后仍能重置。
+export function useSealBoard(initial, locked) {
+  const [start] = useState(initial);
+  const [boards, setBoards] = useState(() => [start]);
+  const board = boards.at(-1);
+  const canUndo = !locked && boards.length > 1;
+  const canReset = canUndo || (!locked && board !== start);
+  const editBoard = (edit) => {
+    if (locked) return;
+    setBoards((prev) => {
+      const current = prev.at(-1);
+      const next = edit(current);
+      if (next === current) return prev;
+      const history = prev.slice(-128);
+      history.push(next);
+      return history;
+    });
+  };
+  const rewindBoard = (reset) => {
+    if (locked) return;
+    setBoards((prev) => {
+      if (reset) return [start];
+      return prev.length > 1 ? prev.slice(0, -1) : prev;
+    });
+  };
+  return { board, canUndo, canReset, editBoard, rewindBoard };
+}
+
 // 折叠只释放网络会话。账号切换由面板的 key 一并重建读盘基准和待同步日期。
 export function useSealPanel() {
   const [open, setOpen] = useState(false);
@@ -281,8 +309,9 @@ export function useDailySeal(
             // 读回服务端已签收的战报。
           }
         }
-        if (!active()) return;
         if (!next) {
+          // 首次 GET 已在 run 入口核对过账号。仅在异步提交后读回时重新核对。
+          if (moves && !active()) return;
           const response = await get(path, callbacks.current.t, config, active);
           if (!active()) return;
           next = readView(response, false);

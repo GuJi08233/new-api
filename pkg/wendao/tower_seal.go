@@ -338,25 +338,6 @@ func newTowerSealView(day string, solves int, initial [9]int, par int) *TowerSea
 	return v
 }
 
-// 避免对没有九宫字段的旧档再次解析 JSON。大小写别名、转义键以及被 null
-// 覆盖的收据可能不会出现在解码后的结构体里，也需要检查原文。
-func hasTowerSealKey(data string) bool {
-	if strings.Contains(data, `\u`) || strings.Contains(data, "ſ") {
-		return true
-	}
-	for {
-		before, after, ok := strings.Cut(data, "_")
-		if !ok {
-			return false
-		}
-		if len(before) >= 6 && len(after) >= 4 && strings.EqualFold(before[len(before)-6:], `"tower`) &&
-			strings.EqualFold(after[:4], "seal") {
-			return true
-		}
-		data = after
-	}
-}
-
 // 在结构体解码吞掉重复键、未知字段和显式零值之前核对原始信封。
 func (sv *Save) validTowerSealEnvelope(data string) bool {
 	seen := make(map[string]bool)

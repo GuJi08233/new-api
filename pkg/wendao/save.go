@@ -239,41 +239,26 @@ func parseSave(data string) (*Save, error) {
 	save := &Save{}
 	if strings.TrimSpace(data) != "" {
 		if err := common.UnmarshalJsonStr(data, save); err != nil {
-			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
-			if strings.Contains(data, "tribulation_ward") || hasTowerSealKey(data) || hasArrayAlignKey(data) ||
-				hasDailySealKey(data, "bell_chime") || hasDailySealKey(data, "sword_stance") || hasDailySealKey(data, "four_palace") || hasDailySealKey(data, "yin_yang_flip") || hasDailySealKey(data, "jade_sort") || hasDailySealKey(data, "qi_slide") || hasDailySealKey(data, "pill_balance") ||
-				hasDailySealKey(data, "rune_nonogram") || hasDailySealKey(data, "lantern_hall") || hasDailySealKey(data, "lotus_balance") || hasDailySealKey(data, "rune_sum") || hasPeakSightKey(data) {
-				return nil, ErrStaleState
-			}
+			// 类型或数值越界时，错误可能带有私有盘面。所有玩法都核对原文，
+			// 包括字段路径只剩 receipts.at 的情况。
 			var fieldErr *json.UnmarshalTypeError
-			if errors.As(err, &fieldErr) && (strings.Contains(fieldErr.Field, "realm_compass") ||
-				strings.Contains(fieldErr.Field, "tribulation_ward") ||
-				strings.Contains(fieldErr.Field, "tower_seal") ||
-				strings.Contains(fieldErr.Field, "forge_temper") ||
-				strings.Contains(fieldErr.Field, "arena_drill") ||
-				strings.Contains(fieldErr.Field, "relic_dig") ||
-				strings.Contains(fieldErr.Field, "vein_breath") ||
-				(strings.Contains(fieldErr.Field, "receipts.") && (strings.Contains(data, "vein_breath") || strings.Contains(data, "spirit_graft"))) ||
-				strings.Contains(fieldErr.Field, "star_observatory") ||
-				strings.Contains(fieldErr.Field, "talisman_seal") ||
-				strings.Contains(fieldErr.Field, "meridian_flow") ||
-				strings.Contains(fieldErr.Field, "spirit_graft") ||
-				strings.Contains(fieldErr.Field, "beast_lure") ||
-				(strings.HasPrefix(fieldErr.Field, "receipts.") && strings.Contains(data, "beast_lure")) ||
-				strings.Contains(fieldErr.Field, "heart_lamp") ||
-				(strings.Contains(fieldErr.Field, "receipts.") && strings.Contains(data, "heart_lamp")) ||
-				(strings.HasPrefix(fieldErr.Field, "receipts.") && strings.Contains(data, "meridian_flow")) ||
-				strings.Contains(fieldErr.Field, "market_appraise") ||
-				strings.Contains(fieldErr.Field, "array_align") ||
-				strings.Contains(fieldErr.Field, "bell_chime") ||
-				strings.Contains(fieldErr.Field, "sword_stance") ||
-				strings.Contains(fieldErr.Field, "four_palace") ||
-				strings.Contains(fieldErr.Field, "yin_yang_flip") ||
-				strings.Contains(fieldErr.Field, "jade_sort") ||
-				strings.Contains(fieldErr.Field, "qi_slide") ||
-				strings.Contains(fieldErr.Field, "rune_nonogram") ||
-				strings.Contains(fieldErr.Field, "pill_refine")) {
-				return nil, ErrStaleState
+			if errors.As(err, &fieldErr) {
+				keys := make(map[string]bool)
+				if !collectDailySealKeys(data, keys) || len(keys) != 0 {
+					return nil, ErrStaleState
+				}
+				return nil, err
+			}
+			// 损坏的 JSON 可能无法遍历。四象护阵及后续道印沿用失效提示，
+			// 早期玩法的语法错误仍按普通坏档处理。
+			for _, name := range []string{
+				"tribulation_ward", "tower_seal", "array_align", "bell_chime", "sword_stance",
+				"four_palace", "yin_yang_flip", "jade_sort", "qi_slide", "pill_balance",
+				"rune_nonogram", "lantern_hall", "lotus_balance", "rune_sum", "peak_sight",
+			} {
+				if hasDailySealKey(data, name) {
+					return nil, ErrStaleState
+				}
 			}
 			return nil, err
 		}
@@ -281,65 +266,68 @@ func parseSave(data string) (*Save, error) {
 	if save.Schema > SaveSchema {
 		return nil, ErrNewerSave
 	}
-	if (save.VeinBreath != nil || strings.Contains(data, "vein_breath")) && !save.validVeinBreathEnvelope(data) {
+	keys := make(map[string]bool)
+	if !collectDailySealKeys(data, keys) {
 		return nil, ErrStaleState
 	}
-	if (save.MeridianFlow != nil || save.MeridianFlowArchive != nil || strings.Contains(data, "meridian_flow")) &&
-		!save.validMeridianFlowEnvelope(data) {
+	if (save.VeinBreath != nil || save.VeinBreathArchive != nil || keys["vein_breath"]) && !save.validVeinBreathEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.SpiritGraft != nil || save.SpiritGraftArchive != nil || strings.Contains(data, "spirit_graft")) && !save.validSpiritGraftEnvelope(data) {
+	if (save.MeridianFlow != nil || save.MeridianFlowArchive != nil || keys["meridian_flow"]) && !save.validMeridianFlowEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.BeastLure != nil || save.BeastLureArchive != nil || strings.Contains(data, "beast_lure")) && !save.validBeastLureEnvelope(data) {
+	if (save.SpiritGraft != nil || save.SpiritGraftArchive != nil || keys["spirit_graft"]) && !save.validSpiritGraftEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.HeartLamp != nil || save.HeartLampArchive != nil || strings.Contains(data, "heart_lamp")) && !save.validHeartLampEnvelope(data) {
+	if (save.BeastLure != nil || save.BeastLureArchive != nil || keys["beast_lure"]) && !save.validBeastLureEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.TribulationWard != nil || save.TribulationWardArchive != nil || strings.Contains(data, "tribulation_ward")) && !save.validWardEnvelope(data) {
+	if (save.HeartLamp != nil || save.HeartLampArchive != nil || keys["heart_lamp"]) && !save.validHeartLampEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.TowerSeal != nil || save.TowerSealArchive != nil || hasTowerSealKey(data)) && !save.validTowerSealEnvelope(data) {
+	if (save.TribulationWard != nil || save.TribulationWardArchive != nil || keys["tribulation_ward"]) && !save.validWardEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.ArrayAlign != nil || save.ArrayAlignArchive != nil || hasArrayAlignKey(data)) && !save.validArrayAlignEnvelope(data) {
+	if (save.TowerSeal != nil || save.TowerSealArchive != nil || keys["tower_seal"]) && !save.validTowerSealEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.BellChime != nil || save.BellChimeArchive != nil || hasDailySealKey(data, "bell_chime")) && !save.validBellChimeEnvelope(data) {
+	if (save.ArrayAlign != nil || save.ArrayAlignArchive != nil || keys["array_align"]) && !save.validArrayAlignEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.SwordStance != nil || save.SwordStanceArchive != nil || hasDailySealKey(data, "sword_stance")) && !save.swordStanceLedger().validEnvelope(data) {
+	if (save.BellChime != nil || save.BellChimeArchive != nil || keys["bell_chime"]) && !save.validBellChimeEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.FourPalace != nil || save.FourPalaceArchive != nil || hasDailySealKey(data, "four_palace")) && !save.fourPalaceLedger().validEnvelope(data) {
+	if (save.SwordStance != nil || save.SwordStanceArchive != nil || keys["sword_stance"]) && !save.swordStanceLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.YinYangFlip != nil || save.YinYangFlipArchive != nil || hasDailySealKey(data, "yin_yang_flip")) && !save.yinYangFlipLedger().validEnvelope(data) {
+	if (save.FourPalace != nil || save.FourPalaceArchive != nil || keys["four_palace"]) && !save.fourPalaceLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.JadeSort != nil || save.JadeSortArchive != nil || hasDailySealKey(data, "jade_sort")) && !save.jadeSortLedger().validEnvelope(data) {
+	if (save.YinYangFlip != nil || save.YinYangFlipArchive != nil || keys["yin_yang_flip"]) && !save.yinYangFlipLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.QiSlide != nil || save.QiSlideArchive != nil || hasDailySealKey(data, "qi_slide")) && !save.qiSlideLedger().validEnvelope(data) {
+	if (save.JadeSort != nil || save.JadeSortArchive != nil || keys["jade_sort"]) && !save.jadeSortLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.PillBalance != nil || save.PillBalanceArchive != nil || hasDailySealKey(data, "pill_balance")) && !save.validPillBalanceEnvelope(data) {
+	if (save.QiSlide != nil || save.QiSlideArchive != nil || keys["qi_slide"]) && !save.qiSlideLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.RuneNonogram != nil || save.RuneNonogramArchive != nil || hasDailySealKey(data, "rune_nonogram")) && !save.runeNonogramLedger().validEnvelope(data) {
+	if (save.PillBalance != nil || save.PillBalanceArchive != nil || keys["pill_balance"]) && !save.validPillBalanceEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.LanternHall != nil || save.LanternHallArchive != nil || hasDailySealKey(data, "lantern_hall")) && !save.lanternHallLedger().validEnvelope(data) {
+	if (save.RuneNonogram != nil || save.RuneNonogramArchive != nil || keys["rune_nonogram"]) && !save.runeNonogramLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.LotusBalance != nil || save.LotusBalanceArchive != nil || hasDailySealKey(data, "lotus_balance")) && !save.lotusBalanceLedger().validEnvelope(data) {
+	if (save.LanternHall != nil || save.LanternHallArchive != nil || keys["lantern_hall"]) && !save.lanternHallLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.RuneSum != nil || save.RuneSumArchive != nil || hasDailySealKey(data, "rune_sum")) && !save.runeSumLedger().validEnvelope(data) {
+	if (save.LotusBalance != nil || save.LotusBalanceArchive != nil || keys["lotus_balance"]) && !save.lotusBalanceLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
-	if (save.PeakSight != nil || save.PeakSightArchive != nil || hasPeakSightKey(data)) && !save.peakSightLedger().validEnvelope(data) {
+	if (save.RuneSum != nil || save.RuneSumArchive != nil || keys["rune_sum"]) && !save.runeSumLedger().validEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.PeakSight != nil || save.PeakSightArchive != nil || keys["peak_sight"]) && !save.peakSightLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema
