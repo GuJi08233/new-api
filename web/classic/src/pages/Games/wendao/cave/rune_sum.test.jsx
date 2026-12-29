@@ -122,7 +122,7 @@ for (const { userId, day, cages, solutions } of vectors) {
 }
 
 test('已确认的盘面、历史实收、提交快照分层冻结，重试编号绑定日期和解', () => {
-  const view = structuredClone(tomorrow);
+  const view = runeSumPuzzle.snapshot(structuredClone(tomorrow));
   expect(validRuneSumView(view)).toBe(true);
   for (const snapshot of [
     view,
@@ -667,4 +667,130 @@ test('当日提交 401 清空棋盘、阻止后续读回和主角刷新', async 
   );
   expect(get).toHaveBeenCalledTimes(1);
   expect(onRefresh).not.toHaveBeenCalled();
+});
+
+test('读盘只认自有的 401，继承的状态和登录标记不会清空会话', async () => {
+  const win = new EventTarget();
+  override('window', win);
+  const get = mock(async () => {
+    throw { response: { status: 401 } };
+  })
+    .mockRejectedValueOnce({ response: Object.create({ status: 401 }) })
+    .mockResolvedValueOnce(
+      Object.assign(Object.create({ auth: true }), { data: start }),
+    );
+  renderCard({ get });
+  await toggle();
+  expect(tree.root.findByProps({ role: 'alert' }).children[0]).toBe(
+    i18n.t('games.wendao.runeSum.retry'),
+  );
+  await click(find('session').findByType('button'));
+  expect(cells()).toHaveLength(16);
+  await act(async () => win.dispatchEvent(new Event('online')));
+  expect(cells()).toHaveLength(0);
+  expect(tree.root.findByProps({ role: 'alert' }).children[0]).toBe(
+    i18n.t('登录已过期，请重新登录'),
+  );
+});
+
+test('提交异常的状态不可读时只 GET 核实，不能执行状态访问器或丢失实收', async () => {
+  const read = mock(() => {
+    throw Error('unreadable');
+  });
+  const get = mock(async () => ({ data: done })).mockResolvedValueOnce({
+    data: start,
+  });
+  const post = mock(async () => {
+    throw { response: Object.defineProperty({}, 'status', { get: read }) };
+  });
+  const onRefresh = mock(async () => true);
+  renderCard({ get, post, onRefresh });
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(read).not.toHaveBeenCalled();
+  expect(onRefresh).toHaveBeenCalledTimes(1);
+  expect(find('receipt').children[0]).toContain('+10');
+});
+
+test('继承的结算结果不能直接触发实收或跨页同步', async () => {
+  const get = mock(async () => ({ data: start }));
+  const post = mock(async () => ({ data: Object.create(success.data) }));
+  const onRefresh = mock(async () => true);
+  renderCard({ get, post, onRefresh });
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(onRefresh).not.toHaveBeenCalled();
+  expect(all('receipt')).toHaveLength(0);
+  expect(find('submit').props.disabled).toBe(false);
+});
+
+test('拒绝继承或动态生成的算笼和实收字段，损坏对象不会让校验抛错', () => {
+  const read = mock(() => 3);
+  const view = structuredClone(start);
+  Object.defineProperty(view.cages[0], 'target', { get: read });
+  const revoked = Proxy.revocable(done, {});
+  revoked.revoke();
+  expect(validRuneSumView(Object.create(done))).toBe(false);
+  expect(validRuneSumView(view)).toBe(false);
+  expect(validRuneSumView(revoked.proxy)).toBe(false);
+  expect(validRuneSumView(start, revoked.proxy)).toBe(false);
+  expect(validRuneSumView(done, start, revoked.proxy)).toBe(false);
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('历史与当日各 15 笼时仍可读盘，只使用已确认的快照', async () => {
+  const digits = grid.flat();
+  const cages = [
+    start.cages[0],
+    ...digits
+      .slice(2)
+      .map((target, i) => ({ cells: [i + 2], op: '=', target })),
+  ];
+  const view = structuredClone({
+    ...tomorrow,
+    cages,
+    history: { ...done, cages: structuredClone(cages) },
+  });
+  const get = mock(async () => ({ data: view }));
+  renderCard({ get });
+  await toggle();
+  expect(all('clue')).toHaveLength(15);
+  expect(find('receipt').children[0]).toContain('+10');
+  view.cages[0].target = 99;
+  view.history.reward.exp = 99;
+  renderCard({ get, busy: true });
+  expect(all('clue')[0].children[0]).toBe('3+');
+  expect(find('receipt').children[0]).toContain('+10');
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+test('不把非数值格号或非字符串的昨日日期隐式转换成线索', () => {
+  const invalid = structuredClone(start);
+  invalid.cages[0].cells[0] = {};
+  expect(validRuneSumView(invalid)).toBe(false);
+  expect(validRuneSumView({ ...tomorrow, history: { ...done, day: {} } })).toBe(
+    false,
+  );
+  const malformed = structuredClone(grid);
+  malformed[0][0] = 0;
+  expect(runeSumPuzzle.request(day, malformed)).toBeNull();
+});
+
+test('同步主角失败时，继承的 401 不会抹掉已经签收的战报', async () => {
+  const get = mock(async () => ({ data: start }));
+  const onRefresh = mock(async () => {
+    throw Object.create({ response: { status: 401 } });
+  });
+  renderCard({ get, post: async () => success, onRefresh });
+  await toggle();
+  solve();
+  await click(find('submit'));
+  expect(all('receipt')).toHaveLength(1);
+  expect(find('receipt').children[0]).toContain('+10');
+  expect(find('session').findByType('button').props.disabled).toBeFalsy();
 });

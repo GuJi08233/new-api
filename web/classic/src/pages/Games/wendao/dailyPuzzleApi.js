@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { API as gameClient } from '../../../helpers';
+import { isPuzzleUnauthorized } from './world/qi_slide';
 
 // 每日解谜读写都转发取消信号，换日、换号或卸载即可中止。
 export const dailyPuzzleApi = {
@@ -30,7 +31,7 @@ export const dailyPuzzleApi = {
       });
       return data.success ? { data: data.data } : { error: data.message };
     } catch (error) {
-      if (error?.response?.status === 401) return { auth: true };
+      if (isPuzzleUnauthorized(error)) return { auth: true };
       return { network: true, error: t('加载失败，请刷新重试') };
     }
   },

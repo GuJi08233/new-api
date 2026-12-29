@@ -17,16 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-// The three daily games keep validated replies across renders and offline
+// Daily games keep validated replies across renders and offline
 // retries. Copy only JSON data properties, including dense array slots. Never
 // carry getters, prototype defaults or mutable network objects into React.
 const snapshots = new WeakSet();
-export function dailyPuzzleSnapshot(source) {
+export function dailyPuzzleSnapshot(
+  source,
+  { maxDepth = 3, maxKeys = 10, maxFields = 96 } = {},
+) {
   if (!source || typeof source !== 'object') return null;
   if (snapshots.has(source)) return source;
-  // Largest board is 9 tiles. The deepest path is probes[i].left[j] or
-  // history.rowClues[i][j]. Bound the whole tree before copying any values.
-  let budget = 96;
+  // Bound both individual containers and the whole tree before copying.
+  let budget = maxFields;
   const copies = new WeakMap();
   function copy(value, depth) {
     if (
@@ -34,7 +36,7 @@ export function dailyPuzzleSnapshot(source) {
       ['string', 'number', 'boolean'].includes(typeof value)
     )
       return value;
-    if (typeof value !== 'object' || depth > 3)
+    if (typeof value !== 'object' || depth > maxDepth)
       throw Error('Invalid puzzle field');
     if (copies.has(value)) {
       const previous = copies.get(value);
@@ -45,7 +47,7 @@ export function dailyPuzzleSnapshot(source) {
     const list = Array.isArray(value);
     const keys = Reflect.ownKeys(value);
     budget -= keys.length;
-    if (budget < 0 || keys.length > 10) throw Error('Oversized puzzle');
+    if (budget < 0 || keys.length > maxKeys) throw Error('Oversized puzzle');
     const result = list ? [] : Object.create(null);
     if (list) {
       const length = Object.getOwnPropertyDescriptor(value, 'length');
@@ -83,20 +85,30 @@ export function dailyPuzzleSnapshot(source) {
 export const isPuzzleRecord = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+const unreadable = Symbol('unreadable');
+export function ownPuzzleField(source, key) {
+  if (!source || typeof source !== 'object') return undefined;
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(source, key);
+    if (!descriptor) return undefined;
+    return Object.hasOwn(descriptor, 'value') ? descriptor.value : unreadable;
+  } catch {
+    return unreadable;
+  }
+}
+
+export function isPuzzleUnauthorized(error) {
+  return ownPuzzleField(ownPuzzleField(error, 'response'), 'status') === 401;
+}
+
 // Keep the shared seal's request lock, abort signal, 401 handling and GET
 // reconciliation. Only the result and replay flag belong to these games.
-export function dailyPuzzleTransport(get, post, result) {
-  const unreadable = Symbol('unreadable');
-  function field(source, key) {
-    if (!source || typeof source !== 'object') return undefined;
-    try {
-      const descriptor = Object.getOwnPropertyDescriptor(source, key);
-      if (!descriptor) return undefined;
-      return Object.hasOwn(descriptor, 'value') ? descriptor.value : unreadable;
-    } catch {
-      return unreadable;
-    }
-  }
+export function dailyPuzzleTransport(
+  get,
+  post,
+  result,
+  snapshot = dailyPuzzleSnapshot,
+) {
   async function request(submitting, url, payload, config, active) {
     if (submitting && !payload) return null;
     let response;
@@ -107,25 +119,24 @@ export function dailyPuzzleTransport(get, post, result) {
       if (config.signal.aborted) return;
       // Only a confirmed HTTP 401 expires the session. Unknown POST
       // outcomes must still reach the shared seal's GET reconciliation.
-      return field(field(error, 'response'), 'status') === 401
+      return isPuzzleUnauthorized(error)
         ? { __proto__: null, auth: true }
         : null;
     }
     if (config.signal.aborted) return;
-    const auth = field(response, 'auth');
+    const auth = ownPuzzleField(response, 'auth');
     if (auth === true) return { __proto__: null, auth: true };
     if (auth !== undefined && auth !== false) return null;
-    const data = field(response, 'data');
-    if (!submitting)
-      return { __proto__: null, data: dailyPuzzleSnapshot(data) };
-    const replayed = field(data, 'replayed');
+    const data = ownPuzzleField(response, 'data');
+    if (!submitting) return { __proto__: null, data: snapshot(data) };
+    const replayed = ownPuzzleField(data, 'replayed');
     if (replayed !== undefined && typeof replayed !== 'boolean') return null;
     return {
       __proto__: null,
       data: {
         __proto__: null,
         replayed,
-        [result]: dailyPuzzleSnapshot(field(data, result)),
+        [result]: snapshot(ownPuzzleField(data, result)),
       },
     };
   }

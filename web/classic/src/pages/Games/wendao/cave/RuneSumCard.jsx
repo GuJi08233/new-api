@@ -37,6 +37,7 @@ import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
 import { gameContextUserId } from '../../common/gameStorage';
 import { useDailySeal } from '../journey/useDailySeal';
+import { dailyPuzzleTransport } from '../world/qi_slide';
 import { runeSumLayout, runeSumProgress, runeSumPuzzle } from './rune_sum';
 import './rune_sum.css';
 
@@ -243,8 +244,19 @@ function RuneSumBoard({ view, locked, submit }) {
 
 function RuneSumSession(props) {
   const { t } = useTranslation();
+  const { get, post } = props;
+  const transport = useMemo(
+    () =>
+      dailyPuzzleTransport(
+        get,
+        post,
+        runeSumPuzzle.result,
+        runeSumPuzzle.snapshot,
+      ),
+    [get, post],
+  );
   const { view, loading, error, expired, session } = useDailySeal(
-    props,
+    { ...props, ...transport },
     runeSumPuzzle,
     t('games.wendao.runeSum.retry'),
     props.onRollover,

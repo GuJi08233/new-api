@@ -17,6 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { dailyPuzzleSnapshot, isPuzzleRecord } from '../world/qi_slide';
+
+// 今日和昨日各至多 15 笼。最深到 history.cages[i].cells，含数组 length 共至多 197 个字段。
+const runeSumSnapshot = (source) =>
+  dailyPuzzleSnapshot(source, { maxDepth: 4, maxKeys: 16, maxFields: 197 });
+
 const fields = new Set([
   'day',
   'cages',
@@ -34,7 +40,7 @@ export function runeSumLayout(cages) {
   const layout = Array(16).fill(null);
   let anchor = -1;
   for (const cage of cages) {
-    if (!cage || Object.keys(cage).length !== 3) return null;
+    if (!isPuzzleRecord(cage) || Object.keys(cage).length !== 3) return null;
     const { op, cells, target } = cage;
     if (!Array.isArray(cells) || !Number.isInteger(target) || target < 1)
       return null;
@@ -48,7 +54,7 @@ export function runeSumLayout(cages) {
         target <= size * 4);
     if (!validOp) return null;
 
-    if (cells[0] <= anchor) return null;
+    if (!Number.isInteger(cells[0]) || cells[0] <= anchor) return null;
     anchor = cells[0];
     let prev = -1;
     let edges = 0;
@@ -151,8 +157,15 @@ function solvable(layout) {
 }
 
 export function validRuneSumView(view, previous, grid) {
+  view = runeSumSnapshot(view);
+  if (previous != null) {
+    previous = runeSumSnapshot(previous);
+    if (!validRuneSumView(previous)) return false;
+  }
+  if (grid !== undefined) grid = dailyPuzzleSnapshot(grid);
   if (
-    typeof view?.day !== 'string' ||
+    !isPuzzleRecord(view) ||
+    typeof view.day !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(view.day) ||
     Object.keys(view).some((key) => !fields.has(key))
   )
@@ -217,11 +230,11 @@ export function validRuneSumView(view, previous, grid) {
       full ||
       !solves ||
       history !== undefined ||
-      reward?.exp !== 10 ||
+      !isPuzzleRecord(reward) ||
+      reward.exp !== 10 ||
       Object.keys(reward).length !== 1
     )
       return false;
-    Object.freeze(reward);
   } else {
     if (reward !== undefined) return false;
     if (history === undefined) {
@@ -232,20 +245,15 @@ export function validRuneSumView(view, previous, grid) {
       )
         return false;
     } else if (
-      history?.done !== true ||
+      !isPuzzleRecord(history) ||
+      history.done !== true ||
       history.solves !== solves ||
+      typeof history.day !== 'string' ||
       date - Date.parse(history.day) !== 86400000 ||
       !validRuneSumView(history, elapsed === 0 ? previous.history : previous)
     )
       return false;
   }
-  // useDailySeal 会复用已确认的引用作为同日校验基准，避免响应对象在校验后被异步改写。
-  for (const cage of cages) {
-    Object.freeze(cage.cells);
-    Object.freeze(cage);
-  }
-  Object.freeze(cages);
-  Object.freeze(view);
   return true;
 }
 
@@ -253,8 +261,20 @@ export const runeSumPuzzle = {
   slug: 'rune-sum',
   submitPath: '/solve',
   result: 'rune_sum_result',
+  snapshot: runeSumSnapshot,
   request(day, grid) {
-    const snapshot = Object.freeze(grid.map((row) => Object.freeze([...row])));
+    const snapshot = dailyPuzzleSnapshot(grid);
+    if (
+      !Array.isArray(snapshot) ||
+      snapshot.length !== 4 ||
+      snapshot.some(
+        (row) =>
+          !Array.isArray(row) ||
+          row.length !== 4 ||
+          row.some((n) => !Number.isInteger(n) || n < 1 || n > 4),
+      )
+    )
+      return null;
     return Object.freeze({
       request_id: `rune-sum:${day}:${snapshot.flat().join('')}`,
       expected_day: day,

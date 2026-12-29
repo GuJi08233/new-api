@@ -21,6 +21,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { USER_DATA_EVENT } from '../../../../helpers/data';
 import { readGameStorage, writeGameStorage } from '../../common/gameStorage';
+import { isPuzzleUnauthorized, ownPuzzleField } from '../world/qi_slide';
 
 const dayMs = 86400000;
 
@@ -93,7 +94,7 @@ export function useDailySeal(
         return false;
       }
       // 休眠时旧请求的 401 可能先于换日定时器到达，只让当日请求判定登录失效。
-      if (response?.auth) {
+      if (ownPuzzleField(response, 'auth') === true) {
         expire();
         return false;
       }
@@ -143,7 +144,7 @@ export function useDailySeal(
             }
           } catch (error) {
             if (!active()) return;
-            if (error?.response?.status === 401) return expire();
+            if (isPuzzleUnauthorized(error)) return expire();
             // 读回服务端已签收的战报。
           }
         }
@@ -195,7 +196,7 @@ export function useDailySeal(
         }
       } catch (error) {
         if (!active()) return;
-        if (error?.response?.status === 401) return expire();
+        if (isPuzzleUnauthorized(error)) return expire();
         setError('retry');
       } finally {
         if (!signal.aborted) {
