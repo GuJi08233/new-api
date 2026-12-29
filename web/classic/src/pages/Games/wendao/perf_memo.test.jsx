@@ -277,6 +277,8 @@ import * as gapAdvisor from '../sect/sect_daily_gap_advisor';
 import { ContractList } from './duel/Contracts';
 import ContractsAdvisorPanel from './duel/ContractsAdvisorPanel';
 import CodexHubModal from './CodexHubModal';
+import QiSlideCard from './world/QiSlideCard';
+import { qiSlidePuzzle } from './world/qi_slide';
 import CodexHubAdvisorPanel from './CodexHubAdvisorPanel';
 import * as codexHub from './codex_hub_advisor';
 import * as contractsAdvisor from './duel/contracts_advisor';
@@ -8388,3 +8390,14 @@ test.each([
     }
   },
 );
+
+test('R34-GB 玉盘归位折叠零读盘与校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '玉盘归位',
+    QiSlideCard,
+    qiSlidePuzzle,
+    { initial: [0, 1, 3, 4, 2, 6, 7, 5, 8], par: 4 },
+    'cv-qi-slide',
+    'cv-qi-slide-grid',
+  );
+});

@@ -16791,6 +16791,55 @@ test('R33-FG 玉简归序七语键和插值齐全，位于受保护的 63 键之
   }
 });
 
+test('R34-GB 玉盘归位七语键和插值齐全，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.qiSlide.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/world/QiSlideCard.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.qiSlide\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(20);
+  const variables = {
+    steps: ['par', 'used'],
+    shortest: ['n'],
+    tile: ['index', 'n'],
+    won: ['day', 'exp', 'steps'],
+    total: ['n'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((k) => k.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).toBeTruthy();
+      expect(text, label).not.toMatch(/[{}]|games\.wendao\./u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[盘归为邻数将块键动参复设请销来确获计余间过结认经实发达总]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
 test('Killer Sudoku localizes the grid, cage constraints and receipts in all seven languages', () => {
   const prefix = 'games.killer.';
   const used = new Set();

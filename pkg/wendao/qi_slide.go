@@ -1,0 +1,317 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+package wendao
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"fmt"
+	"slices"
+	"time"
+	"unicode/utf8"
+
+	"github.com/QuantumNous/new-api/common"
+	"github.com/tidwall/gjson"
+)
+
+const (
+	qiSlideExp          = 10
+	qiSlidePreviousKeys = "WENDAO_QI_SLIDE_PREVIOUS_KEYS"
+)
+
+var qiSlideGoal = [9]int{1, 2, 3, 4, 5, 6, 7, 8, 0}
+
+// qiSlideAdjacent is deliberately ordered by board index. Go and the browser
+// use the same click-index representation for every move.
+var qiSlideAdjacent = [9][]int{
+	{1, 3}, {0, 2, 4}, {1, 5},
+	{0, 4, 6}, {1, 3, 5, 7}, {2, 4, 8},
+	{3, 7}, {4, 6, 8}, {5, 7},
+}
+
+// 从目标反向 BFS 一次。首访深度即最短步数，只有偶逆序盘面可达。
+// 收据和请求都只查表，避免对坏档里的无解盘面搜索整个状态空间。
+var qiSlideBoards, qiSlideDistances = func() ([][9]int, map[[9]int]int) {
+	distances := map[[9]int]int{qiSlideGoal: 0}
+	queue := [][9]int{qiSlideGoal}
+	var boards [][9]int
+	for head := 0; head < len(queue); head++ {
+		board := queue[head]
+		depth := distances[board]
+		if depth >= 8 {
+			break
+		}
+		blank := slices.Index(board[:], 0)
+		for _, cell := range qiSlideAdjacent[blank] {
+			next := board
+			next[blank], next[cell] = next[cell], next[blank]
+			if _, seen := distances[next]; seen {
+				continue
+			}
+			distances[next] = depth + 1
+			queue = append(queue, next)
+			if depth+1 >= 4 {
+				boards = append(boards, next)
+			}
+		}
+	}
+	return boards, distances
+}()
+
+func qiSlideBoard(userID int, now int64) [9]int {
+	day := now / 86400
+	digest := sha256.Sum256([]byte(fmt.Sprintf("wendao:qi-slide:v1:%d:%d", userID, day)))
+	return qiSlideBoards[binary.BigEndian.Uint64(digest[:8])%uint64(len(qiSlideBoards))]
+}
+
+func qiSlideDistance(initial [9]int) int {
+	if depth, ok := qiSlideDistances[initial]; ok {
+		return depth
+	}
+	return -1
+}
+
+type QiSlideAction struct {
+	RequestID   string `json:"request_id"`
+	ExpectedDay string `json:"expected_day"`
+	Moves       []int  `json:"moves"`
+}
+
+func (a QiSlideAction) Valid() bool {
+	if !ValidStarRequestID(a.RequestID) || len(a.Moves) < 4 || len(a.Moves) > 8 {
+		return false
+	}
+	if _, err := time.Parse(time.DateOnly, a.ExpectedDay); err != nil {
+		return false
+	}
+	for _, move := range a.Moves {
+		if move < 0 || move >= 9 {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *QiSlideAction) UnmarshalJSON(data []byte) error {
+	type wire QiSlideAction
+	var decoded wire
+	if !utf8.Valid(data) || common.Unmarshal(data, &decoded) != nil || !QiSlideAction(decoded).Valid() {
+		return ErrStaleState
+	}
+	obj := gjson.ParseBytes(data)
+	if !validRelicFields(obj, "request_id", "expected_day", "moves") {
+		return ErrStaleState
+	}
+	items := obj.Get("moves").Array()
+	if len(items) != len(decoded.Moves) {
+		return ErrStaleState
+	}
+	for _, item := range items {
+		if item.Type != gjson.Number || len(item.Raw) != 1 || item.Raw[0] < '0' || item.Raw[0] > '8' {
+			return ErrStaleState
+		}
+	}
+	*a = QiSlideAction(decoded)
+	return nil
+}
+
+func (a QiSlideAction) sum() (string, error) {
+	a.RequestID = ""
+	return RequestSum(struct {
+		Kind string
+		Body QiSlideAction
+	}{"qi_slide", a})
+}
+
+func (a QiSlideAction) solves(initial [9]int) bool {
+	if len(a.Moves) < 4 || len(a.Moves) != qiSlideDistance(initial) {
+		return false
+	}
+	board := initial
+	blank := slices.Index(board[:], 0)
+	for _, cell := range a.Moves {
+		if !slices.Contains(qiSlideAdjacent[blank], cell) {
+			return false
+		}
+		board[blank], board[cell] = board[cell], board[blank]
+		blank = cell
+	}
+	return board == qiSlideGoal
+}
+
+type QiSlideState = sectSealState
+type QiSlideReport = sectSealReport[QiSlideAction, [9]int]
+
+type QiSlideReward struct {
+	Exp int `json:"exp"`
+}
+
+type QiSlideView struct {
+	Day     string         `json:"day"`
+	Initial [9]int         `json:"initial"`
+	Done    bool           `json:"done"`
+	Full    bool           `json:"full,omitempty"`
+	Solves  int            `json:"solves"`
+	Par     int            `json:"par"`
+	Steps   int            `json:"steps,omitempty"`
+	Final   *[9]int        `json:"final,omitempty"`
+	Reward  *QiSlideReward `json:"reward,omitempty"`
+	History *QiSlideView   `json:"history,omitempty"`
+}
+
+func (r Receipt) qiSlidePayload() (string, error) {
+	report := *r.QiSlide
+	report.MAC = ""
+	r.QiSlide = &report
+	data, err := common.Marshal(r)
+	return string(data), err
+}
+
+func (sv *Save) qiSlideLedger() sectSealLedger[QiSlideAction, [9]int] {
+	return sectSealLedger[QiSlideAction, [9]int]{
+		save: sv, name: "qi_slide", state: sv.QiSlide, archive: &sv.QiSlideArchive,
+		report:       func(r *Receipt) *QiSlideReport { return r.QiSlide },
+		payload:      Receipt.qiSlidePayload,
+		validReceipt: func(r Receipt) bool { return r.qiSlideView() != nil },
+	}
+}
+
+func (r Receipt) qiSlideView() *QiSlideView {
+	report := r.QiSlide
+	if report == nil || report.Solves <= 0 || (report.Solves == 1 && report.Previous != "") {
+		return nil
+	}
+	a := report.Action
+	if !a.Valid() || a.RequestID != r.Id || a.ExpectedDay != time.Unix(r.At, 0).UTC().Format(time.DateOnly) ||
+		!a.solves(report.Initial) {
+		return nil
+	}
+	if report.Reward != (sectSealReward{Exp: qiSlideExp}) || !report.Reward.matches(report.Events) {
+		return nil
+	}
+	if sum, err := a.sum(); err != nil || sum != r.Sum {
+		return nil
+	}
+	final := qiSlideGoal
+	return &QiSlideView{
+		Day: a.ExpectedDay, Initial: report.Initial, Done: true, Solves: report.Solves,
+		Par: len(a.Moves), Steps: len(a.Moves), Final: &final,
+		Reward: &QiSlideReward{Exp: qiSlideExp},
+	}
+}
+
+// 洞府创角后即可挑战，奖励只增加问道修为。
+func (sv *Save) CanPlayQiSlide() bool {
+	return sv != nil && sv.Hero != nil && sv.Sect != nil
+}
+
+func (sv *Save) QiSlideViewForDay(userID int, now int64, gameDay string) *QiSlideView {
+	return sv.qiSlideViewForDay(userID, now, gameDay, loadDailySealKeys(qiSlidePreviousKeys))
+}
+
+func (sv *Save) qiSlideViewForDay(userID int, now int64, gameDay string, keys []string) *QiSlideView {
+	if !sv.CanPlayQiSlide() {
+		return nil
+	}
+	day, latest := sv.qiSlideLedger().verifiedDay(userID, now, gameDay, keys)
+	if day == "" {
+		return nil
+	}
+	if sv.QiSlide != nil && sv.QiSlide.Day == day {
+		return latest.qiSlideView()
+	}
+	initial := qiSlideBoard(userID, now)
+	v := &QiSlideView{Day: day, Initial: initial, Par: qiSlideDistance(initial)}
+	if state := sv.QiSlide; state != nil {
+		v.Solves = state.Solves
+	}
+	if latest != nil {
+		v.History = latest.qiSlideView()
+	}
+	preview := *sv.Hero
+	preview.tick(sv.Sect, now)
+	v.Full = !(preview.expCapacity() >= qiSlideExp)
+	return v
+}
+
+func (sv *Save) ApplyQiSlide(a QiSlideAction, userID int, now int64, gameDay string) (*QiSlideView, []Ev, error) {
+	if userID <= 0 || !a.Valid() {
+		return nil, nil, ErrAction
+	}
+	if !sv.CanPlayQiSlide() {
+		return nil, nil, ErrUnavailable
+	}
+	keys := loadDailySealKeys(qiSlidePreviousKeys)
+	v := sv.qiSlideViewForDay(userID, now, gameDay, keys)
+	if v == nil {
+		return nil, nil, ErrStaleState
+	}
+	sum, err := a.sum()
+	if err != nil {
+		return nil, nil, err
+	}
+	r := sv.Receipt(a.RequestID)
+	if r == nil {
+		r = sv.archivedReceipt(a.RequestID)
+	}
+	if r != nil && r.At/86400 >= now/86400-1 {
+		if r.QiSlide == nil || r.Sum != sum || a.ExpectedDay != r.QiSlide.Action.ExpectedDay || !slices.Equal(a.Moves, r.QiSlide.Action.Moves) {
+			return nil, nil, ErrRequestReused
+		}
+		return r.qiSlideView(), slices.Clone(r.QiSlide.Events), ErrReplayed
+	}
+	if a.ExpectedDay != v.Day || v.Done || !a.solves(v.Initial) {
+		return nil, nil, ErrStaleState
+	}
+	if v.Full {
+		return nil, nil, ErrItemLimit
+	}
+	if sv.Hero.Battle != nil || (sv.Duels != nil && sv.Duels.Active != nil) {
+		return nil, nil, ErrUnavailable
+	}
+	if err := sv.Admit(a.RequestID, sum, now); err != nil {
+		if err == ErrReplayed {
+			return nil, nil, ErrStaleState
+		}
+		return nil, nil, err
+	}
+	reward := sectSealReward{Exp: qiSlideExp}
+	events, err := sv.grantSectSealReward(reward, now, gameDay)
+	if err != nil {
+		return nil, nil, err
+	}
+	a.Moves = slices.Clone(a.Moves)
+	report := &QiSlideReport{Action: a, Initial: v.Initial, Solves: v.Solves + 1, Reward: reward, Events: slices.Clone(events)}
+	if v.History != nil {
+		report.Previous = sv.QiSlide.Head
+	}
+	r = sv.Receipt(a.RequestID)
+	r.QiSlide = report
+	state, err := sv.qiSlideLedger().signedState(r, v.Day, userID, keys[0])
+	if err != nil {
+		return nil, nil, err
+	}
+	sv.QiSlide = state
+	settled := r.qiSlideView()
+	if settled == nil {
+		return nil, nil, ErrStaleState
+	}
+	return settled, events, nil
+}

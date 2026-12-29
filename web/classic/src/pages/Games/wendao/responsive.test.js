@@ -1832,3 +1832,39 @@ test('R34-GE 图鉴补全顾问窄屏换行、焦点可见，双主题文字对�
   expect(styles['.wd-cha-note'].color).toBe('var(--wd-ink-2)');
   expectPaperContrast(() => []);
 });
+
+test('玉盘归位三列触控、焦点及双主题启用、禁用和提交文字对比度达标', () => {
+  const css = breakpointStyles('./world/qi_slide.css');
+  const root = '.cv-qi-slide';
+  expect(css[root]).toMatchObject({ 'min-width': '0', 'overflow-wrap': 'anywhere' });
+  expect(css[root + '-grid']['grid-template-columns']).toBe('repeat(3, minmax(0, 1fr))');
+  expect(css[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    transition: 'none',
+    color: 'var(--qi-ink)',
+    background: 'var(--qi-paper)',
+  });
+  expect(css[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(css[root + ' button:disabled']).toMatchObject({
+    opacity: '1',
+    color: 'var(--qi-muted)',
+    background: 'var(--qi-wash)',
+  });
+  expect(css[root + ' .cv-qi-slide-submit:enabled']).toMatchObject({
+    color: 'var(--qi-paper)',
+    background: 'var(--qi-accent)',
+  });
+  const palettes = Object.values(css).filter((style) => style['--qi-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    for (const fg of ['--qi-ink', '--qi-accent', '--qi-warning', '--qi-muted']) {
+      for (const bg of ['--qi-paper', '--qi-wash']) {
+        expectTextContrast(rgbChannels(palette[fg]), rgbChannels(palette[bg]));
+      }
+    }
+    expectTextContrast(rgbChannels(palette['--qi-paper']), rgbChannels(palette['--qi-accent']));
+  }
+});

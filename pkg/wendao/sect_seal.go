@@ -55,7 +55,7 @@ func (r *Receipt) sectSealDigest() (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-type sectSealLedger[A any, B [3]int | [5]int | [16]int | FourPalaceGrid] struct {
+type sectSealLedger[A any, B [3]int | [5]int | [9]int | [16]int | FourPalaceGrid] struct {
 	save         *Save
 	name         string
 	state        *sectSealState
