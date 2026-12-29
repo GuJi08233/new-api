@@ -21,54 +21,22 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BellRing, Check, ChevronDown, ChevronUp, Compass } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWendaoDeadline } from '../wendao/context';
-import { buildSectStewardBrief, sectBriefDeadlines } from './sect_brief';
+import SectStewardAdvisorPanel, {
+  sectBriefItemLabel,
+} from './SectStewardAdvisorPanel';
+import {
+  hasFoundedSect,
+  sectStewardView,
+  stewardAllianceView,
+  stewardBoard,
+  stewardBriefDeadlines,
+} from './sect_steward_advisor';
 import './sect_brief.css';
 
 const GROUP_TEXT = {
   immediate: 'wendao.sectBrief.group.immediate',
   today: 'wendao.sectBrief.group.today',
   longTerm: 'wendao.sectBrief.group.longTerm',
-};
-
-const ITEM_TEXT = {
-  event: 'wendao.sectBrief.item.event',
-  missions: 'wendao.sectBrief.item.missions',
-  garden_harvest: 'wendao.sectBrief.item.gardenHarvest',
-  garden_ward: 'wendao.sectBrief.item.gardenWard',
-  daily: 'wendao.sectBrief.item.daily',
-  merit_stele: 'wendao.sectBrief.item.meritStele',
-  weekly_exam: 'wendao.sectBrief.item.weeklyExam',
-  spirit_spring: 'wendao.sectBrief.item.spiritSpring',
-  patrol_bounty: 'wendao.sectBrief.item.patrolBounty',
-  disciple_study: 'wendao.sectBrief.item.discipleStudy',
-  expedition: 'wendao.sectBrief.item.expedition',
-  tome_study: 'wendao.sectBrief.item.tomeStudy',
-  dao_riddle: 'wendao.sectBrief.item.daoRiddle',
-  mentor_teaching: 'wendao.sectBrief.item.mentorTeaching',
-  pending_story: 'wendao.sectBrief.item.pendingStory',
-  outpost_build: 'wendao.sectBrief.item.outpostBuild',
-  tome_milestone: 'wendao.tomeStudy.claim',
-  outpost_station: 'wendao.sectBrief.item.outpostStation',
-  grand_array: 'wendao.sectBrief.item.grandArray',
-  building: 'wendao.sectBrief.item.building',
-  officer: 'wendao.sectBrief.item.officer',
-  recruit: 'wendao.sectBrief.item.recruit',
-  alchemy_hearth: 'wendao.sectBrief.item.alchemyHearth',
-  garden_empty: 'wendao.sectBrief.item.gardenEmpty',
-  disciple_break: 'wendao.sectBrief.item.discipleBreak',
-  alliance_reward: 'wendao.sectBrief.item.allianceReward',
-  alliance_boss: 'wendao.sectBrief.item.allianceBoss',
-  banquet: 'wendao.sectBrief.item.banquet',
-  haggle_booth: 'wendao.sectBrief.item.haggleBooth',
-  alliance_assist: '灵气相助',
-  alliance_send: 'wendao.allianceGift.send',
-  alliance_wish_publish: 'wendao.allianceWish.publish',
-  alliance_wish_claim: 'wendao.allianceWish.claim',
-  theme: 'wendao.sectBrief.item.theme',
-  garden_almanac: 'wendao.sectBrief.item.gardenAlmanac',
-  alliance_gift: 'wendao.sectBrief.item.allianceGift',
-  alliance_mentor: 'wendao.sectBrief.item.allianceMentor',
-  alliance_wish: 'wendao.sectBrief.item.allianceWish',
 };
 
 // These cards share the current tab. A tab change alone would leave the
@@ -89,13 +57,6 @@ const OVERVIEW_CARDS = {
   theme: '.sc-theme-panel',
   building: '.sc-buildings',
 };
-
-function itemLabel(item, t) {
-  if (item.id === 'outpost_upgrade') return [t('下院'), t('升级')].join(' · ');
-  if (item.id === 'banquet' && item.group === 'immediate')
-    return t('wendao.banquet.claim');
-  return t(ITEM_TEXT[item.id] || 'wendao.sectBrief.unknown');
-}
 
 function countLabel(item, t) {
   return item.count > 1
@@ -129,7 +90,7 @@ function BriefItem({ item, onOpenTab, t, label, detail }) {
           <Compass size={15} />
         </span>
         <span className='sc-sect-brief-item-copy'>
-          <strong>{label ?? itemLabel(item, t)}</strong>
+          <strong>{label ?? sectBriefItemLabel(item, t)}</strong>
           <small>{detail ?? countLabel(item, t)}</small>
         </span>
         <span className='sc-sect-brief-item-arrow' aria-hidden='true'>
@@ -167,27 +128,16 @@ function BriefGroup({ group, onOpenTab, t }) {
 
 // This component is mounted only while the disclosure is open. Production
 // rates are automatic, and changing a stance has a cooldown, no daily quota.
-function BriefContent({
-  sect,
-  outposts,
-  occupied,
-  agendaTodos,
-  allianceView,
-  loadAlliance,
-  onOpenTab,
-  t,
-}) {
-  const deadlines = useMemo(() => sectBriefDeadlines(sect), [sect]);
+function BriefContent({ snapshot, loadAlliance, onOpenTab, t }) {
+  const { sect, outposts, allianceView } = snapshot;
+  const deadlines = useMemo(() => stewardBriefDeadlines(snapshot), [snapshot]);
   const boundary = useWendaoDeadline(deadlines);
-  const now = Number.isSafeInteger(sect.now)
-    ? Math.max(sect.now, boundary)
-    : boundary;
   const [alliance, setAlliance] = useState();
   useEffect(() => {
     if (allianceView || !loadAlliance) return;
     let active = true;
     loadAlliance().then((view) => {
-      if (active) setAlliance(view ?? null);
+      if (active) setAlliance(stewardAllianceView(view) ?? null);
     });
     return () => {
       active = false;
@@ -195,18 +145,11 @@ function BriefContent({
   }, [allianceView, loadAlliance]);
 
   const view = allianceView ?? alliance;
-  const brief = useMemo(
-    () =>
-      buildSectStewardBrief({
-        sect,
-        now,
-        outposts,
-        occupied,
-        agendaTodos,
-        allianceView: view,
-      }),
-    [sect, now, outposts, occupied, agendaTodos, view],
+  const board = useMemo(
+    () => stewardBoard({ ...snapshot, allianceView: view }, boundary),
+    [snapshot, view, boundary],
   );
+  const { brief, now } = board;
   const array = sect.grand_array;
   const switching =
     array?.unlocked === true &&
@@ -231,6 +174,7 @@ function BriefContent({
 
   return (
     <div className='sc-sect-brief-body'>
+      <SectStewardAdvisorPanel snapshot={board} />
       {loadAlliance && !view && (
         <p className='sc-sect-brief-empty' role='status'>
           {t('仙盟')} ·{' '}
@@ -294,9 +238,20 @@ function BriefContent({
 function SectStewardBriefPanel(props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const founded = props.sect?.founded === true;
-  const day = props.sect?.daily?.day;
-  const time = props.sect?.now;
+  const { sect, outposts, occupied, agendaTodos, allianceView } = props;
+  const founded = useMemo(() => hasFoundedSect(sect), [sect]);
+  const snapshot = useMemo(
+    () =>
+      open && founded
+        ? sectStewardView(
+            { sect, outposts, occupied, agendaTodos, allianceView },
+            founded,
+          )
+        : null,
+    [open, founded, sect, outposts, occupied, agendaTodos, allianceView],
+  );
+  const day = snapshot?.sect.daily?.day;
+  const time = snapshot?.now;
   const utcDay = Number.isSafeInteger(time) ? Math.floor(time / 86400) : 0;
   return (
     <details
@@ -326,7 +281,9 @@ function SectStewardBriefPanel(props) {
       {open && founded && (
         <BriefContent
           key={JSON.stringify([typeof day === 'string' ? day : '', utcDay])}
-          {...props}
+          snapshot={snapshot}
+          loadAlliance={props.loadAlliance}
+          onOpenTab={props.onOpenTab}
           t={t}
         />
       )}

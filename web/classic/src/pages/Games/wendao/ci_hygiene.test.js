@@ -46,6 +46,27 @@ function importsSemi(file) {
 
 test.each([
   [
+    'cave',
+    'AlchemyCodexAdvisorPanel',
+    'alchemy_codex_advisor',
+    '.wd-aca-panel',
+    'button',
+  ],
+  [
+    'cave',
+    'ForgeCodexAdvisorPanel',
+    'forge_codex_advisor',
+    '.wd-fca-panel',
+    'button',
+  ],
+  [
+    'sect',
+    'SectStewardAdvisorPanel',
+    'sect_steward_advisor',
+    '.sc-steward-advisor',
+    'button',
+  ],
+  [
     'journey',
     'TowerIntelAdvisorPanel',
     'tower_intel_advisor',
@@ -473,9 +494,11 @@ test.each([
           name === 'dao_title_advisor' ||
           name === 'tower_intel_advisor' ||
           name === 'rift_history_advisor' ||
+          name === 'forge_codex_advisor' ||
           name === 'talisman_codex_advisor' ||
           name === 'gear_set_advisor' ||
-          name === 'meridian_resonance_advisor'
+          name === 'meridian_resonance_advisor' ||
+          name === 'alchemy_codex_advisor'
         ) {
           expect(source, file).not.toMatch(
             /\b(?:WendaoClockContext|useWendao\w*|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
@@ -642,6 +665,9 @@ test.each([
       name === 'dao_title_advisor' ||
       name === 'tower_intel_advisor' ||
       name === 'rankings_advisor' ||
+      name === 'alchemy_codex_advisor' ||
+      name === 'forge_codex_advisor' ||
+      name === 'sect_steward_advisor' ||
       name === 'talisman_codex_advisor' ||
       name === 'gear_set_advisor' ||
       name === 'meridian_resonance_advisor' ||
@@ -719,6 +745,47 @@ function relativeLuminance(value) {
     });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+test('R33-FB 器谱顾问在两种主题的面板、卡片与按钮上保持 4.5:1 对比度', () => {
+  const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
+  const css = parse(
+    readFileSync(join(games, 'wendao/cave/forge_codex_advisor.css'), 'utf8'),
+  );
+  const styles = {};
+  css.walkRules((rule) => {
+    for (const selector of rule.selectors) {
+      const style = (styles[selector] ??= {});
+      rule.walkDecls(({ prop, value }) => {
+        style[prop] = value;
+      });
+    }
+  });
+  let themes = 0;
+  theme.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--wd-(paper|ink)(-2)?$/, ({ prop, value }) => {
+      colors['var(' + prop + ')'] = value;
+    });
+    if (!colors['var(--wd-paper)']) return;
+    themes++;
+    for (const [text, surface] of [
+      ['.wd-fca-panel', '.wd-fca-panel'],
+      ['.wd-fca-panel button', '.wd-fca-panel button'],
+      ['.wd-fca-note', '.wd-fca-panel'],
+      ['.wd-fca-panel', '.wd-fca-qualities div'],
+      ['.wd-fca-panel', '.wd-fca-slots li'],
+      ['.wd-fca-note', '.wd-fca-slots li'],
+    ]) {
+      const fg = relativeLuminance(colors[styles[text].color]);
+      const bg = relativeLuminance(colors[styles[surface].background]);
+      expect(
+        (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
+        text + ' on ' + surface,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  expect(themes).toBe(2);
+});
 
 test('道号顾问两种主题的标题、统计与解锁提示对比度至少为 4.5:1', () => {
   const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
@@ -990,6 +1057,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/FortuneTreeCard.jsx',
     'wendao/cave/CaveIncenseCard.jsx',
     'wendao/cave/AlchemyCodexPanel.jsx',
+    'wendao/cave/AlchemyCodexAdvisorPanel.jsx',
+    'wendao/cave/alchemy_codex_advisor.js',
+    'wendao/cave/alchemy_codex_advisor.test.jsx',
     'wendao/cave/alchemy_codex.js',
     'wendao/cave/ForgeTemperCard.jsx',
     'wendao/cave/forge_temper.test.jsx',
@@ -999,6 +1069,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/forge_advisor.js',
     'wendao/cave/forge_advisor.test.jsx',
     'wendao/cave/ForgeCodexPanel.jsx',
+    'wendao/cave/ForgeCodexAdvisorPanel.jsx',
+    'wendao/cave/forge_codex_advisor.js',
+    'wendao/cave/forge_codex_advisor.test.jsx',
     'wendao/cave/forge_codex.js',
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
@@ -1164,6 +1237,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/sect_build_advisor.test.jsx',
     'sect/SectShopAdvisorPanel.jsx',
     'sect/sect_shop_advisor.js',
+    'sect/SectStewardAdvisorPanel.jsx',
+    'sect/sect_steward_advisor.js',
+    'sect/sect_steward_advisor.test.jsx',
     'sect/SectEconomyAdvisorPanel.jsx',
     'sect/sect_economy_advisor.js',
     'sect/sect_economy_advisor.test.jsx',
@@ -1472,6 +1548,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/talisman_codex.js',
     'wendao/DaoTitleAdvisorPanel.jsx',
     'wendao/dao_title_advisor.js',
+    'wendao/cave/ForgeCodexAdvisorPanel.jsx',
+    'wendao/cave/forge_codex_advisor.js',
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/GearSetCodexAdvisorPanel.jsx',
@@ -1533,6 +1611,9 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/sect_build_advisor.js',
     'sect/SectShopAdvisorPanel.jsx',
     'sect/sect_shop_advisor.js',
+    'sect/SectStewardAdvisorPanel.jsx',
+    'sect/sect_steward_advisor.js',
+    'sect/sect_steward_advisor.test.jsx',
     'sect/SectEconomyAdvisorPanel.jsx',
     'sect/sect_economy_advisor.js',
     'sect/sect_economy_advisor.test.jsx',

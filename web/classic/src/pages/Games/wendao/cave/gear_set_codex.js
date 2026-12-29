@@ -36,17 +36,26 @@ const inRange = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 
 // HeroView.equip 引用行囊编号。只传原始集合和标量，时钟和其他资源不参与比较。
 export function gearSetView(input) {
-  const { hero, rules, res } = input ?? {};
-  return {
-    rules,
+  const { hero, rules, res, forge } = input ?? {};
+  const { gearBag, equip, fightMods, level, essence, stone, ore } = forge ?? {
     gearBag: hero?.gear_bag,
     equip: hero?.equip,
     fightMods: hero?.fight_mods ?? hero?.equip_summary?.total_mods,
     level: amount(hero?.cave?.forge),
-    inBattle: Boolean(hero?.battle),
     essence: amount(hero?.essence),
     stone: amount(res?.stone),
     ore: amount(res?.ore),
+  };
+  return {
+    rules,
+    gearBag,
+    equip,
+    fightMods,
+    level,
+    inBattle: Boolean(hero?.battle),
+    essence,
+    stone,
+    ore,
   };
 }
 

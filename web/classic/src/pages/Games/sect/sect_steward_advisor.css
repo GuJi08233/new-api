@@ -1,0 +1,149 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-steward-advisor {
+  --steward-accent: var(--wd-ink, #2b2824);
+  --steward-urgent: #a13528;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--wd-line-2, #d4c8af);
+  border-radius: 10px;
+  background: var(--wd-paper, #f5f0e5);
+  color: var(--wd-ink, #2b2824);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html.dark .sc-steward-advisor,
+body[theme-mode='dark'] .sc-steward-advisor {
+  --steward-urgent: #ff9682;
+}
+
+.sc-steward-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-jade-soft, #e4e6d5);
+  color: var(--steward-accent);
+  font: 700 15px/1.45 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-steward-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-steward-advisor button svg {
+  flex: none;
+}
+
+.sc-steward-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-steward-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-steward-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px;
+}
+
+.sc-steward-report h5,
+.sc-steward-report p,
+.sc-steward-report ol,
+.sc-steward-report ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-steward-report h5 {
+  color: var(--steward-accent);
+  font-size: 14px;
+}
+
+.sc-steward-report ol li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  padding-block: 5px;
+}
+
+.sc-steward-rank {
+  background: var(--wd-paper-2, #ebe3d1);
+  text-align: center;
+  font-weight: 700;
+  line-height: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.sc-steward-report p {
+  color: var(--wd-ink-2, #5c5750);
+}
+
+.sc-steward-report [data-priority='urgent'] p,
+.sc-steward-report [data-priority='urgent'] .sc-steward-rank {
+  color: var(--steward-urgent);
+  font-weight: 600;
+}
+
+.sc-steward-note {
+  border-top: 1px dashed var(--wd-line-2, #d4c8af);
+  padding-top: 8px;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-steward-advisor button svg {
+    transition: transform 150ms ease;
+  }
+}
+
+[data-motion='lite'] .sc-steward-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-steward-advisor button svg {
+    transition: none;
+  }
+}

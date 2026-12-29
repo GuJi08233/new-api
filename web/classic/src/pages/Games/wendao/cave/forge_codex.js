@@ -17,27 +17,62 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { enhanceGearCost, MAX_GEAR_ENHANCE } from './text';
+import {
+  enhanceGearCost,
+  EQUIP_SLOTS,
+  indexGearBag,
+  MAX_GEAR_ENHANCE,
+} from './text';
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 const MAX_FORGE_LEVEL = 14;
+export const MAX_GEAR_BAG = 40; // pkg/wendao/equip.go
 const PITY_MAX = 5;
 const amount = (n) =>
   Number.isFinite(n) && n > 0 ? Math.min(Math.trunc(n), MAX_SAFE) : 0;
+const stock = (n) => (Number.isSafeInteger(n) && n > 0 ? n : 0);
 const count = (n, fallback = 0) => {
   if (n == null) return fallback;
   return Number.isFinite(n) && n >= 0
     ? Math.min(Math.trunc(n), MAX_SAFE)
     : fallback;
 };
-const EMPTY_RECORD = Object.freeze({});
-const EMPTY_ARRAY = Object.freeze([]);
-const record = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value
-    : EMPTY_RECORD;
+const EMPTY_RECORD = Object.freeze(Object.create(null));
+// Keep the legacy array shape while distinguishing unavailable data from an empty bag.
+export const MISSING_GEAR_BAG = Object.freeze([]);
+
+function own(source, key) {
+  try {
+    if (source && typeof source === 'object' && Object.hasOwn(source, key))
+      return source[key];
+  } catch {
+    // An unreadable field must not discard the rest of the snapshot.
+  }
+}
+export { own as readForgeField };
+
+export function forgeArrayLength(value) {
+  try {
+    if (!Array.isArray(value)) return null;
+    const n = own(value, 'length');
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function forgeRecord(value) {
+  try {
+    if (value && typeof value === 'object' && !Array.isArray(value))
+      return value;
+  } catch {
+    // Revoked proxy.
+  }
+}
+
+const record = (value) => forgeRecord(value) ?? EMPTY_RECORD;
 const STONE_BY_REALM = [120, 220, 380, 620, 960, 1500, 2400];
-const CATALYSTS = ['', 'zhuguo', 'lingzhi', 'lotus'];
+export const CATALYSTS = Object.freeze(['', 'zhuguo', 'lingzhi', 'lotus']);
 const BASE_ODDS = [
   [55, 33, 10, 2, 0],
   [35, 38, 20, 6, 1],
@@ -46,18 +81,18 @@ const BASE_ODDS = [
   [4, 16, 32, 32, 16],
 ];
 
-function catalystKey(key) {
+export function catalystKey(key) {
   if (key === 'zhu_guo') return 'zhuguo';
   return CATALYSTS.includes(key) ? key : '';
 }
 
 function catalystKeys(rules) {
-  if (!Array.isArray(rules?.catalysts) || rules.catalysts.length === 0) {
-    return CATALYSTS;
-  }
+  const catalysts = own(rules, 'catalysts');
+  const length = forgeArrayLength(catalysts);
+  if (!length || length > CATALYSTS.length) return CATALYSTS;
   const keys = [];
-  for (const catalyst of rules.catalysts) {
-    const key = catalystKey(record(catalyst).key);
+  for (let i = 0; i < length; i++) {
+    const key = catalystKey(own(own(catalysts, i), 'key'));
     if (!keys.includes(key)) keys.push(key);
   }
   return keys.length ? keys : CATALYSTS;
@@ -67,7 +102,7 @@ function catalystKeys(rules) {
 function normalizeOdds(raw, fallback = BASE_ODDS[0]) {
   const source = Array.isArray(raw) ? raw : fallback;
   const values = Array.from({ length: 5 }, (_, index) => {
-    const value = source[index];
+    const value = own(source, index);
     return Number.isFinite(value) && value > 0 ? Math.min(value, MAX_SAFE) : 0;
   });
   const total = values.reduce((sum, value) => sum + value, 0);
@@ -91,52 +126,83 @@ function normalizeOdds(raw, fallback = BASE_ODDS[0]) {
   return normalized;
 }
 
+function ironVeinTide(hero) {
+  const spec = own(own(hero, 'tide'), 'tide');
+  return own(spec, 'key') === 'iron_vein' ? spec : null;
+}
+
+export function dismantleBonusPct(hero, tide = ironVeinTide(hero)) {
+  const iron = tide ? stock(own(tide, 'second_pct')) || 20 : 0;
+  const divination = own(hero, 'divination');
+  return (
+    iron +
+    (own(divination, 'blessing') === 'forge'
+      ? stock(own(divination, 'bonus'))
+      : 0)
+  );
+}
+
 // 只向 memo 面板传数值和视图里已有的稳定引用。今日报价已含玄铁脉涌折扣。
-export function forgeView({ hero = {}, rules = {}, res, rare } = {}) {
-  const safeHero = record(hero);
-  const safeRules = record(rules);
-  const realm = Math.min(amount(safeHero.realm), STONE_BY_REALM.length - 1);
-  const costs = Array.isArray(safeRules.forge_costs)
-    ? safeRules.forge_costs
-    : [];
-  const base = record(costs[Math.min(realm, Math.max(costs.length - 1, 0))]);
-  const tide = record(safeHero.tide).tide;
-  const tideSpec = record(tide);
-  const discount =
-    tideSpec.key === 'iron_vein' ? count(tideSpec.bonus_pct, 15) : 0;
+export function forgeView(input) {
+  const hero = record(own(input, 'hero'));
+  const rules = record(own(input, 'rules'));
+  const res = record(own(input, 'res'));
+  const rare = record(own(input, 'rare'));
+  const realm = Math.min(amount(own(hero, 'realm')), STONE_BY_REALM.length - 1);
+  const costs = own(rules, 'forge_costs');
+  const length = forgeArrayLength(costs);
+  const base = length ? record(own(costs, Math.min(realm, length - 1))) : null;
+  const tide = ironVeinTide(hero);
+  const discount = tide ? count(own(tide, 'bonus_pct'), 15) : 0;
   const price = (n) =>
     discount
       ? Math.max(1, Math.floor((amount(n) * (100 - discount) + 50) / 100))
       : amount(n);
-  const pity = record(safeHero.forge_pity);
-  const max = Math.min(count(pity.max, PITY_MAX) || PITY_MAX, PITY_MAX);
-  const quotedCost = record(safeHero.forge_cost);
-  const quotedStone = amount(quotedCost.stone);
-  const quotedOre = amount(quotedCost.ore);
-  const baseStone = amount(base.stone) || STONE_BY_REALM[realm];
-  const baseOre = amount(base.ore) || STONE_BY_REALM[realm] / 2;
+  const pity = record(own(hero, 'forge_pity'));
+  const rawPoints = own(pity, 'points');
+  const rawMax = own(pity, 'max');
+  const max = Math.min(count(rawMax, PITY_MAX) || PITY_MAX, PITY_MAX);
+  const quotedCost = record(own(hero, 'forge_cost'));
+  const bag = own(hero, 'gear_bag');
+  let gearBag = MISSING_GEAR_BAG;
+  try {
+    if (Array.isArray(bag)) gearBag = bag;
+  } catch {
+    // A revoked bag is unavailable, not a verified empty collection.
+  }
+  const summary = record(own(hero, 'equip_summary'));
+  const equipped = own(summary, 'equipped');
+  const quotedStone = amount(own(quotedCost, 'stone'));
+  const quotedOre = amount(own(quotedCost, 'ore'));
+  const baseStone = amount(own(base, 'stone')) || STONE_BY_REALM[realm];
+  const baseOre = amount(own(base, 'ore')) || STONE_BY_REALM[realm] / 2;
   return {
-    rules: safeRules,
+    rules,
     realm,
-    level: Math.min(amount(record(safeHero.cave).forge), MAX_FORGE_LEVEL),
-    odds: record(safeHero.forge_odds),
-    luck: amount(record(safeHero.meridian_summary).forge_luck_pct),
-    points: Math.min(amount(pity.points), max),
+    level: Math.min(
+      amount(own(record(own(hero, 'cave')), 'forge')),
+      MAX_FORGE_LEVEL,
+    ),
+    odds: record(own(hero, 'forge_odds')),
+    luck: amount(own(record(own(hero, 'meridian_summary')), 'forge_luck_pct')),
+    pity,
+    rawPoints,
+    rawMax,
+    points: Math.min(amount(rawPoints), max),
     max,
     stoneCost: quotedStone || price(baseStone),
     oreCost: quotedOre || price(baseOre),
-    gearBag: Array.isArray(safeHero.gear_bag) ? safeHero.gear_bag : EMPTY_ARRAY,
-    equipped:
-      record(safeHero.equip_summary).equipped === undefined
-        ? undefined
-        : record(record(safeHero.equip_summary).equipped),
-    equip: record(safeHero.equip),
-    essence: amount(safeHero.essence),
-    stone: amount(res?.stone),
-    ore: amount(res?.ore),
-    zhuguo: amount(rare?.zhuguo),
-    lingzhi: amount(rare?.lingzhi),
-    lotus: amount(rare?.lotus),
+    gearBag,
+    equipped: equipped === undefined ? undefined : record(equipped),
+    equip: record(own(hero, 'equip')),
+    fightMods: own(hero, 'fight_mods') ?? own(summary, 'total_mods'),
+    dismantleBonus: dismantleBonusPct(hero, tide),
+    essence: stock(own(hero, 'essence')),
+    stone: stock(own(res, 'stone')),
+    ore: stock(own(res, 'ore')),
+    zhuguo: stock(own(rare, 'zhuguo')),
+    lingzhi: stock(own(rare, 'lingzhi')),
+    lotus: stock(own(rare, 'lotus')),
   };
 }
 
@@ -156,13 +222,12 @@ function shift(odds, from, to, n) {
 export function forgeQualityOdds(view, catalyst = '') {
   const safeView = record(view);
   const key = catalystKey(catalyst);
-  const quoted = safeView.odds?.[key];
-  if (Array.isArray(quoted)) return normalizeOdds(quoted);
+  const quoted = own(own(safeView, 'odds'), key);
+  if (forgeArrayLength(quoted) === 5) return normalizeOdds(quoted);
   const index = Math.max(0, amount(safeView.level) - 1);
-  const rows = safeView.rules?.odds?.[key];
-  const row = Array.isArray(rows)
-    ? rows[Math.min(index, Math.max(rows.length - 1, 0))]
-    : null;
+  const rows = own(own(safeView.rules, 'odds'), key);
+  const length = forgeArrayLength(rows);
+  const row = length ? own(rows, Math.min(index, length - 1)) : null;
   const fallback = BASE_ODDS[Math.min(4, Math.floor(index / 2))];
   const odds = normalizeOdds(row, fallback);
   // EquipRules.odds 按灵药分列，只有缺少对应规则时才手动移权重。
@@ -222,41 +287,74 @@ export function forgeBaseAffixes(r, q) {
   ];
 }
 
-function forgeSlots({ realm, equipped, equip, gearBag }, q) {
-  const safeEquipped = record(equipped);
-  const safeEquip = record(equip);
-  const safeGearBag = Array.isArray(gearBag) ? gearBag : [];
+// The codex also inspects these items for set and ascension previews. Project
+// once, preserving bag occupancy even when an entry has no usable identity.
+export function readForgeInventory(bag, equipped, equip) {
+  const cache = new WeakMap();
+  const gear = (raw) => {
+    const item = forgeRecord(raw);
+    if (!item) return null;
+    if (!cache.has(item)) {
+      cache.set(item, {
+        id: own(item, 'id'),
+        slot: own(item, 'slot'),
+        quality: own(item, 'quality'),
+        element: own(item, 'element'),
+        enhance: own(item, 'enhance'),
+      });
+    }
+    return cache.get(item);
+  };
+  const length = bag === MISSING_GEAR_BAG ? null : forgeArrayLength(bag);
+  const gearBag =
+    length === null || length > MAX_GEAR_BAG
+      ? null
+      : Array.from({ length }, (_, i) => gear(own(bag, i)));
+  const summary = record(equipped);
+  const equippedIds = record(equip);
+  const worn = Object.create(null);
+  const ids = Object.create(null);
+  for (const slot of EQUIP_SLOTS) {
+    const item = gear(own(summary, slot));
+    if (item?.element !== undefined) worn[slot] = item;
+    ids[slot] = own(equippedIds, slot);
+  }
+  return { gearBag, occupied: length ?? 0, equipped: worn, equip: ids };
+}
+
+function forgeSlots(realm, { equipped, equip }, byId, q) {
   const slots = forgeBaseAffixes(realm, q);
   for (const slot of slots) {
-    const id = amount(safeEquip[slot.key]);
-    const summaryGear = record(safeEquipped[slot.key]);
-    const worn = Object.keys(summaryGear).length
-      ? summaryGear
-      : id > 0
-        ? safeGearBag.find(
-            (gear) => record(gear).id === id && record(gear).slot === slot.key,
-          )
-        : null;
-    const rawElement = record(worn).element;
+    const gear = byId.get(equip[slot.key]);
+    const worn = equipped[slot.key] ?? (gear?.slot === slot.key ? gear : null);
+    const rawElement = worn?.element;
     slot.element =
-      Number.isFinite(rawElement) && rawElement >= 0 && rawElement <= 4
-        ? Math.trunc(rawElement)
+      Number.isInteger(rawElement) && rawElement >= 0 && rawElement <= 4
+        ? rawElement
         : undefined;
   }
   return slots;
 }
 
-export function deriveForgeCodex(view, catalyst = '', quality = 3) {
+export function deriveForgeCodex(view, catalyst = '', quality = 3, inventory) {
   const safeView = record(view);
   const rules = record(safeView.rules);
   const level = Math.min(amount(safeView.level), MAX_FORGE_LEVEL);
   const max = Math.min(count(safeView.max, PITY_MAX) || PITY_MAX, PITY_MAX);
   const points = Math.min(amount(safeView.points), max);
-  const gearBag = Array.isArray(safeView.gearBag)
-    ? safeView.gearBag
-    : EMPTY_ARRAY;
-  const maxBag = count(rules.max_bag, 40);
-  const free = Math.max(0, maxBag - gearBag.length);
+  const items =
+    inventory ??
+    readForgeInventory(
+      own(safeView, 'gearBag'),
+      own(safeView, 'equipped'),
+      own(safeView, 'equip'),
+    );
+  const byId = indexGearBag(items.gearBag);
+  const maxBag = Math.min(
+    count(own(rules, 'max_bag'), MAX_GEAR_BAG),
+    MAX_GEAR_BAG,
+  );
+  const free = Math.max(0, maxBag - items.occupied);
   const keys = catalystKeys(rules);
   const plans = keys.map((key) => {
     const cost = {
@@ -275,7 +373,7 @@ export function deriveForgeCodex(view, catalyst = '', quality = 3) {
   const selected =
     plans.find((plan) => plan.key === catalystKey(catalyst)) ?? plans[0];
   const safeQuality = Math.min(amount(quality), 4);
-  const slots = forgeSlots(safeView, safeQuality);
+  const slots = forgeSlots(safeView.realm, items, byId, safeQuality);
   const setRules = Array.isArray(rules.sets) ? rules.sets : [];
   const sets = setRules.map((rawRule) => {
     const { element, two, four } = record(rawRule);
@@ -318,9 +416,8 @@ export function deriveForgeCodex(view, catalyst = '', quality = 3) {
   const ascendRare = catalystKey(rules.ascend_rare) || 'lotus';
   ascendCost[ascendRare] = count(rules.ascend_rare_count, 2);
   const ascend = materials(safeView, ascendCost);
-  const eligible = gearBag.filter(
-    (gear) =>
-      record(gear).quality === 3 && record(gear).enhance === MAX_GEAR_ENHANCE,
+  const eligible = [...byId.values()].filter(
+    (gear) => gear.quality === 3 && gear.enhance === MAX_GEAR_ENHANCE,
   ).length;
 
   return {

@@ -17,16 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { allianceWeekOffset, validDay as dayKey } from './alliance_advisor';
+import { dailyClaimStatus } from './daily';
+import { getDailyTaskText, OFFICER_POSTS, RARES } from './text';
+import { tomeStudyView } from './tome_advisor';
+
 // Only read the public views. The outpost and alliance envelopes are separate
 // from Sect.View, even when their actions also return a new sect snapshot.
 const GROUPS = ['immediate', 'today', 'longTerm'];
 const RESOURCES = ['stone', 'herb', 'ore', 'rep'];
+const dailyTasks = getDailyTaskText((key) => key);
 const list = (value) => (Array.isArray(value) ? value : []);
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0;
 const named = (value) => typeof value === 'string' && value.trim().length > 0;
-const dayKey = (value) =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const falseOrOmitted = (flag) => flag === undefined || flag === false;
 const unexpired = (view, now) =>
   view?.reset_at === undefined ||
   (positive(view.reset_at) && now < view.reset_at);
@@ -38,9 +43,7 @@ function canAfford(cost, res) {
     RESOURCES.every((key) => {
       const amount = cost[key];
       if (amount === undefined || amount === 0) return true;
-      return (
-        positive(amount) && Number.isInteger(res?.[key]) && res[key] >= amount
-      );
+      return positive(amount) && positive(res?.[key]) && res[key] >= amount;
     })
   );
 }
@@ -52,21 +55,24 @@ function addTask(groups, id, tab, group, count = 1) {
 
 function claimableTierCount(value) {
   return list(value).filter(
-    (tier) => tier?.claimable === true && tier.claimed === false && !tier.full,
+    (tier) =>
+      tier?.claimable === true &&
+      tier.claimed === false &&
+      falseOrOmitted(tier.full),
   ).length;
 }
 
 function dailyClaimable(daily) {
-  const tasks = list(daily?.tasks);
-  if (!tasks.length || daily.chest !== false) return 0;
-  if (tasks.every((task) => task?.claimed === true)) return 1;
-  return tasks.filter(
-    (task) =>
-      task?.claimed === false &&
-      positive(task.need) &&
-      nonnegative(task.have) &&
-      task.have >= task.need,
-  ).length;
+  if (daily?.chest !== false) return 0;
+  const status = dailyClaimStatus(daily);
+  if (
+    !status ||
+    !daily.tasks.every(
+      (task) => Object.hasOwn(dailyTasks, task.key) && task.need <= 3,
+    )
+  )
+    return 0;
+  return status.chestReady ? 1 : status.claimableCount;
 }
 
 function expeditionReady(expedition, available) {
@@ -139,45 +145,61 @@ function outpostTasks(groups, outposts, hall, res, available) {
   }
 }
 
-function allianceTasks(groups, todos, view, localDay, utcDay, hasFighters) {
+function allianceTasks(
+  groups,
+  todos,
+  view,
+  localDay,
+  localCurrent,
+  utcDay,
+  hasFighters,
+) {
   const agenda = new Set(
     list(todos)
       .filter(
         (todo) =>
           positive(todo?.n) &&
-          (!todo.part || todo.part === 'sect') &&
-          (!todo.tab || todo.tab === 'alliance'),
+          (todo.part === undefined || todo.part === 'sect') &&
+          (todo.tab === undefined || todo.tab === 'alliance'),
       )
       .map((todo) => todo.key),
   );
   // A fresh non-member response also invalidates old agenda reminders.
   if (view && !view.alliance && Array.isArray(view.list)) return;
   const member = view?.member;
-  const current = dayKey(view?.day) && (!localDay || view.day === localDay);
-  if (member && !current) return;
+  const current = dayKey(view?.day) && view.day === (localDay ?? utcDay);
+  // Pending alliance rewards are stored on the member until collected.
+  // Only boss attacks, assists and the banquet use the local reset.
   const pending = member
-    ? [member.pending_stone, member.pending_rep, member.pending_pills].some(
+    ? current &&
+      [member.pending_stone, member.pending_rep, member.pending_pills].some(
         positive,
       )
     : agenda.has('alliance_reward');
   if (pending) addTask(groups, 'alliance_reward', 'alliance', 'immediate');
   // The agenda also checks the cross-alliance daily attack record.
   if (
+    localCurrent &&
     agenda.has('alliance_boss') &&
     hasFighters &&
-    (!member || (member.attack_day !== view.day && positive(view.boss?.hp)))
+    (!member ||
+      (current &&
+        positive(view.boss?.hp) &&
+        (member.attack_day === '' ||
+          (dayKey(member.attack_day) && member.attack_day < view.day))))
   )
     addTask(groups, 'alliance_boss', 'alliance', 'today');
   if (!view) return;
 
   const { banquet, gift, mentor, wish } = view;
-  if (current && banquet?.day === view.day) {
+  if (localCurrent && current && banquet?.day === view.day) {
     if (banquet.claimable === true && banquet.toasted === true)
       addTask(groups, 'banquet', 'alliance', 'immediate');
     else if (banquet.toasted === false)
       addTask(groups, 'banquet', 'alliance', 'today');
   }
   if (
+    localCurrent &&
     current &&
     positive(view.self) &&
     nonnegative(view.assist_used) &&
@@ -200,7 +222,7 @@ function allianceTasks(groups, todos, view, localDay, utcDay, hasFighters) {
   if (gift?.day === utcDay) {
     if (
       gift.claimable === true &&
-      !gift.stock_full &&
+      falseOrOmitted(gift.stock_full) &&
       nonnegative(gift.claimed) &&
       positive(gift.claim_limit) &&
       gift.claimed < gift.claim_limit
@@ -211,9 +233,11 @@ function allianceTasks(groups, todos, view, localDay, utcDay, hasFighters) {
   }
   if (
     mentor?.day === utcDay &&
-    !mentor.locked &&
-    ((mentor.learnable === true && !mentor.learned && !mentor.stock_full) ||
-      (mentor.postable === true && !mentor.posted))
+    falseOrOmitted(mentor.locked) &&
+    ((mentor.learnable === true &&
+      falseOrOmitted(mentor.learned) &&
+      falseOrOmitted(mentor.stock_full)) ||
+      (mentor.postable === true && falseOrOmitted(mentor.posted)))
   )
     addTask(groups, 'alliance_mentor', 'alliance', 'today');
 
@@ -228,6 +252,7 @@ function allianceTasks(groups, todos, view, localDay, utcDay, hasFighters) {
   )
     addTask(groups, 'alliance_wish_publish', 'alliance', 'today');
   if (
+    positive(view.self) &&
     nonnegative(wish.boost_used) &&
     positive(wish.boost_limit) &&
     wish.boost_used < wish.boost_limit &&
@@ -237,7 +262,7 @@ function allianceTasks(groups, todos, view, localDay, utcDay, hasFighters) {
       (card) =>
         positive(card?.user_id) &&
         card.user_id !== view.self &&
-        !card.boosted &&
+        falseOrOmitted(card.boosted) &&
         nonnegative(card.boosts) &&
         card.boosts < wish.required,
     );
@@ -273,10 +298,15 @@ export function sectBriefDeadlines(sect) {
 }
 
 function sectTasks(groups, sect, input, now) {
+  const date = positive(now) && now <= 8.64e12 ? new Date(now * 1000) : null;
+  const today = date?.toISOString().slice(0, 10) ?? '';
+  // Advancing the shared clock can expire a snapshot, but cannot make a
+  // future-dated daily receipt in that snapshot valid.
   const utcDay =
-    positive(now) && now <= 8.64e12
-      ? new Date(now * 1000).toISOString().slice(0, 10)
-      : '';
+    positive(sect.now) &&
+    Math.floor(sect.now / 86400) !== Math.floor(now / 86400)
+      ? ''
+      : today;
   const { daily, garden, res, expedition } = sect;
   const localCurrent = unexpired(daily, now);
   const localDay = daily?.day;
@@ -309,17 +339,20 @@ function sectTasks(groups, sect, input, now) {
     utcDay &&
     merit?.day === utcDay &&
     merit.claimed === false &&
-    !merit.clock_stale &&
+    falseOrOmitted(merit.clock_stale) &&
     (positive(merit.preview?.stone) || positive(merit.preview?.herb))
   )
     addTask(groups, 'merit_stele', 'overview', 'immediate');
   const exam = sect.weekly_exam;
+  // WeeklyExamView resets at the next Monday in UTC. Its tiers are 0..2.
+  const daysToMonday = date ? 8 - (date.getUTCDay() || 7) : 0;
   if (
-    named(exam?.week) &&
-    /^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(exam.week) &&
-    !exam.clock_stale &&
+    today &&
+    exam &&
+    allianceWeekOffset(exam.week, today) !== null &&
+    falseOrOmitted(exam.clock_stale) &&
     positive(exam.reset_at) &&
-    now > 0 &&
+    exam.reset_at <= (Math.floor(now / 86400) + daysToMonday) * 86400 &&
     now < exam.reset_at
   )
     addTask(
@@ -327,7 +360,11 @@ function sectTasks(groups, sect, input, now) {
       'weekly_exam',
       'overview',
       'immediate',
-      claimableTierCount(exam.tiers),
+      claimableTierCount(
+        list(exam.tiers).filter(
+          (row) => nonnegative(row?.tier) && row.tier < 3,
+        ),
+      ),
     );
 
   const almanac = sect.garden_almanac ?? garden?.almanac;
@@ -342,7 +379,7 @@ function sectTasks(groups, sect, input, now) {
     utcDay &&
     ward?.day === utcDay &&
     unexpired(ward, now) &&
-    !ward.clock_stale &&
+    falseOrOmitted(ward.clock_stale) &&
     (!ward.last_report ||
       (dayKey(ward.last_report.day) && ward.last_report.day < utcDay)) &&
     (positive(ward.base_gain?.herb) ||
@@ -357,7 +394,7 @@ function sectTasks(groups, sect, input, now) {
   if (
     localCurrent &&
     dayKey(spring?.day) &&
-    (!localDay || localDay === spring.day) &&
+    (localDay ?? utcDay) === spring.day &&
     spring.drawn_today === false &&
     spring.last_report?.day !== spring.day
   )
@@ -397,10 +434,12 @@ function sectTasks(groups, sect, input, now) {
     utcDay &&
     patrol?.day === utcDay &&
     patrol.claimed === false &&
-    !patrol.clock_stale &&
-    !patrol.full &&
+    falseOrOmitted(patrol.clock_stale) &&
+    falseOrOmitted(patrol.full) &&
     available.length &&
-    list(patrol.bounties).some((route) => nonnegative(route?.sector))
+    list(patrol.bounties).some(
+      (route) => nonnegative(route?.sector) && route.sector < 3,
+    )
   )
     addTask(groups, 'patrol_bounty', 'overview', 'today');
   const study = sect.disciple_study;
@@ -434,20 +473,23 @@ function sectTasks(groups, sect, input, now) {
     addTask(groups, 'dao_riddle', 'overview', 'today');
 
   const tome = sect.tome_study;
+  // The seal claim takes a tier, without expected_day. Only daily study expires.
   if (
-    utcDay &&
-    tome?.day === utcDay &&
-    unexpired(tome, now) &&
+    today &&
+    dayKey(tome?.day) &&
+    tome.day <= today &&
     positive(tome.total_level)
   ) {
+    const studyCurrent = tome.day === utcDay && unexpired(tome, now);
+    const study = tomeStudyView(tome, !studyCurrent);
     addTask(
       groups,
       'tome_milestone',
       'overview',
       'immediate',
-      claimableTierCount(tome.milestones),
+      claimableTierCount(study?.milestones),
     );
-    if (tome.studied_today === false)
+    if (study?.milestones.length && study.daily?.state === 'preview')
       addTask(groups, 'tome_study', 'overview', 'today');
   }
   const hearth = sect.alchemy_hearth;
@@ -486,8 +528,8 @@ function sectTasks(groups, sect, input, now) {
     positive(array.max_level) &&
     array.level < array.max_level &&
     canAfford(cost, res) &&
-    (cost.rare === undefined ||
-      (named(cost.rare) &&
+    ((cost.rare === undefined && cost.rare_n === undefined) ||
+      (RARES.includes(cost.rare) &&
         positive(cost.rare_n) &&
         nonnegative(sect.rare?.[cost.rare]) &&
         sect.rare[cost.rare] >= cost.rare_n))
@@ -502,11 +544,14 @@ function sectTasks(groups, sect, input, now) {
   const assigned = new Set(officers.map((slot) => slot?.disciple_id));
   const vacancies = officers.filter(
     (slot) =>
-      named(slot?.post) &&
+      OFFICER_POSTS.includes(slot?.post) &&
       (slot.disciple_id === undefined || slot.disciple_id === 0),
   );
   const eligible = home.filter(
-    (d) => positive(d.realm) && !d.officer_post && !assigned.has(d.id),
+    (d) =>
+      positive(d.realm) &&
+      (d.officer_post === undefined || d.officer_post === '') &&
+      !assigned.has(d.id),
   );
   addTask(
     groups,
@@ -516,7 +561,12 @@ function sectTasks(groups, sect, input, now) {
     Math.min(vacancies.length, eligible.length),
   );
 
-  if (positive(sect.cap) && sect.cap > disciples.length) {
+  if (
+    Array.isArray(sect.disciples) &&
+    positive(sect.cap) &&
+    sect.cap > disciples.length &&
+    disciples.every((d) => positive(d?.id))
+  ) {
     const recruits = list(sect.recruits).filter(
       (c) => named(c?.sum) && canAfford(c.cost, res),
     );
@@ -566,15 +616,15 @@ function sectTasks(groups, sect, input, now) {
   }
 
   outpostTasks(groups, input.outposts, hall, res, available);
-  if (localCurrent)
-    allianceTasks(
-      groups,
-      input.agendaTodos ?? input.todos,
-      input.allianceView,
-      localDay,
-      utcDay,
-      home.length > 0,
-    );
+  allianceTasks(
+    groups,
+    input.agendaTodos ?? input.todos,
+    input.allianceView,
+    localDay,
+    localCurrent,
+    utcDay,
+    home.length > 0,
+  );
 }
 
 export function buildSectStewardBrief(input = {}) {

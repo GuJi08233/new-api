@@ -20,7 +20,9 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { deriveForgeCodex } from './forge_codex';
+import { deriveForgeCodex, readForgeInventory } from './forge_codex';
+import ForgeCodexAdvisorPanel from './ForgeCodexAdvisorPanel';
+import { readForgeQuotes } from './forge_codex_advisor';
 import {
   formatGearAffix,
   getEquipCatalystText,
@@ -254,10 +256,30 @@ const ForgeCodexPanel = React.memo(function ForgeCodexPanel(props) {
   const [expanded, setExpanded] = useState(false);
   const [page, setPage] = useState('odds');
   const [quality, setQuality] = useState(3);
+  // Reopening the same snapshot must not retry a failed getter.
+  const { gearBag, equipped, equip, odds: quotes } = props;
+  const getInventory = useMemo(() => {
+    let inventory;
+    return () => (inventory ??= readForgeInventory(gearBag, equipped, equip));
+  }, [gearBag, equipped, equip]);
+  const odds = useMemo(() => readForgeQuotes(quotes), [quotes]);
+  const inventory = expanded ? getInventory() : null;
   const codex = useMemo(
-    () => (expanded ? deriveForgeCodex(props, props.catalyst, quality) : null),
-    [expanded, props, quality],
+    () =>
+      expanded
+        ? deriveForgeCodex(
+            { ...props, odds },
+            props.catalyst,
+            quality,
+            inventory,
+          )
+        : null,
+    [expanded, props, inventory, odds, quality],
   );
+  let blocked = null;
+  if (props.level === 0) blocked = 'locked';
+  else if (codex?.free === 0) blocked = 'full';
+  else if (codex?.selected.availableNow === 0) blocked = 'materials';
   const catalysts = expanded && getEquipCatalystText(t);
   const labels = expanded && {
     '': t('wendao.forgeCodex.normal'),
@@ -294,6 +316,12 @@ const ForgeCodexPanel = React.memo(function ForgeCodexPanel(props) {
       </button>
       {codex && (
         <div className='wd-fc-body'>
+          <ForgeCodexAdvisorPanel
+            gearBag={inventory.gearBag}
+            odds={odds}
+            catalyst={codex.selected.key}
+            blocked={blocked}
+          />
           <div
             className='wd-fc-picks'
             role='group'

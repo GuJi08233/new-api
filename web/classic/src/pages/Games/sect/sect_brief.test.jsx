@@ -225,7 +225,7 @@ test('UTC receipts, the server-local spring and daily chest expire independently
     daily: {
       day: local,
       reset_at: MIDNIGHT + 3600,
-      tasks: [{ claimed: true }],
+      tasks: [{ key: 'claim', need: 2, have: 2, claimed: true }],
       chest: false,
     },
     spirit_spring: {
@@ -243,7 +243,7 @@ test('UTC receipts, the server-local spring and daily chest expire independently
       day: DAY,
       total_level: 4,
       studied_today: false,
-      milestones: [{ claimed: false, claimable: true }],
+      milestones: [{ tier: 1, required: 3, claimed: false, claimable: true }],
     },
   };
   const localTasks = {
@@ -260,8 +260,12 @@ test('UTC receipts, the server-local spring and daily chest expire independently
     tome_study: ['today', 'overview', 1],
     tome_milestone: ['immediate', 'overview', 1],
   });
-  expect(tasks(snapshot, { now: MIDNIGHT })).toEqual(localTasks);
-  expect(tasks(snapshot, { now: MIDNIGHT + 3600 })).toEqual({});
+  const permanent = { tome_milestone: ['immediate', 'overview', 1] };
+  expect(tasks(snapshot, { now: MIDNIGHT })).toEqual({
+    ...localTasks,
+    ...permanent,
+  });
+  expect(tasks(snapshot, { now: MIDNIGHT + 3600 })).toEqual(permanent);
   expect(
     tasks({
       ...snapshot,
@@ -278,7 +282,7 @@ test('UTC receipts, the server-local spring and daily chest expire independently
       tome_study: {
         ...snapshot.tome_study,
         studied_today: true,
-        milestones: [{ claimed: true, claimable: false }],
+        milestones: [{ tier: 1, required: 3, claimed: true, claimable: false }],
       },
     }),
   ).toEqual({});

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, Tooltip } from '@douyinfe/semi-ui';
 import {
   ArrowRightLeft,
@@ -41,13 +41,16 @@ import { activeModsList } from '../doufa/text';
 import ForgePityBar from '../journey/ForgePityBar';
 import ForgeTemperCard from './ForgeTemperCard';
 import ForgeAdvisorPanel from './ForgeAdvisorPanel';
-import {
-  dismantleBonusPct,
-  dismantleYield,
-  forgeAdvisorView,
-} from './forge_advisor';
+import { dismantleYield, forgeAdvisorView } from './forge_advisor';
 import ForgeCodexPanel from './ForgeCodexPanel';
-import { forgeQualityOdds, forgeView } from './forge_codex';
+import {
+  forgeArrayLength,
+  forgeQualityOdds,
+  forgeView,
+  MAX_GEAR_BAG,
+  readForgeField,
+} from './forge_codex';
+import { readForgeQuotes } from './forge_codex_advisor';
 import {
   EQUIP_SLOTS,
   MAX_GEAR_ENHANCE,
@@ -81,7 +84,7 @@ const formatModsText = (mods, t) => {
   return list;
 };
 
-export { dismantleBonusPct };
+export { dismantleBonusPct } from './forge_advisor';
 
 // 批量范围始终是整个行囊。清单只保存编号和数值，避免同步时引用到已变更的法器。
 export const BatchDismantlePanel = ({
@@ -595,7 +598,7 @@ export const GearInheritPanel = ({
 };
 
 // 器室：锻造本命法器、洗练熔炼与旧法宝祭炼三栏切换。
-const Forge = ({ info, hero, res, rare, busy, act }) => {
+const Forge = ({ info, hero, res, rare, busy, act, view: sharedView }) => {
   const { t } = useTranslation();
   const text = useDungeonText();
   const sectText = useSectText();
@@ -609,8 +612,21 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   const setNames = getEquipSetNames(t);
   const catalystText = getEquipCatalystText(t);
 
-  const view = forgeView({ hero, rules: equipRules, res, rare });
+  const snapshot = useMemo(
+    () => sharedView ?? forgeView({ hero, rules: equipRules, res, rare }),
+    [sharedView, hero, equipRules, res, rare],
+  );
+  const odds = useMemo(() => readForgeQuotes(snapshot.odds), [snapshot.odds]);
+  const equip = useMemo(
+    () =>
+      Object.fromEntries(
+        EQUIP_SLOTS.map((slot) => [slot, readForgeField(snapshot.equip, slot)]),
+      ),
+    [snapshot.equip],
+  );
+  const view = { ...snapshot, odds, equip };
   const { level: forge, essence, gearBag, equip: equippedMap } = view;
+  const bagSize = useMemo(() => forgeArrayLength(gearBag), [gearBag]);
   const slots = Array.isArray(equipRules?.slots)
     ? equipRules.slots.filter((key) => EQUIP_SLOTS.includes(key))
     : EQUIP_SLOTS;
@@ -630,7 +646,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
       if (gid > 0) presetGearIds.add(gid);
     }
   }
-  const dismantleBonus = dismantleBonusPct(hero);
+  const dismantleBonus = view.dismantleBonus;
 
   const [tab, setTab] = useState(equipRules ? 'forge_gear' : 'refine');
   const [slot, setSlot] = useState('weapon_charm');
@@ -730,13 +746,15 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
   };
 
   const forgeCost = { stone: view.stoneCost, ore: view.oreCost };
-  const bagFull = gearBag.length >= (equipRules?.max_bag ?? 40);
+  const bagFull =
+    bagSize === null ||
+    bagSize >= Math.min(equipRules?.max_bag ?? MAX_GEAR_BAG, MAX_GEAR_BAG);
   const shortCatalyst = Boolean(catalyst && (rare?.[catalyst] || 0) < 1);
   const currentOdds = forgeQualityOdds(view, catalyst);
 
   // 只在洗练页处理行囊明细。损坏的条目仍占用格子，不能参与熔炼和继承。
   const items =
-    tab === 'reforge'
+    tab === 'reforge' && bagSize !== null && bagSize <= MAX_GEAR_BAG
       ? [...indexGearBag(gearBag).values()].filter(
           ({ slot, quality, enhance = 0, realm = 0, affixes }) =>
             EQUIP_SLOTS.includes(slot) &&
@@ -769,7 +787,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
           {
             key: 'reforge',
             label: t('洗练熔炼'),
-            badge: gearBag.length,
+            badge: bagSize,
           },
         ]
       : []),
@@ -814,7 +832,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
             </span>
             <span>
               {t('法器行囊：{{have}} / {{max}}', {
-                have: gearBag.length,
+                have: bagSize,
                 max: equipRules.max_bag,
               })}
             </span>
@@ -822,7 +840,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
           {forge === 0 && (
             <p className='cv-hint'>{t('先在洞府开辟器室，才能锻造本命法器')}</p>
           )}
-          <ForgePityBar view={hero.forge_pity} busy={busy} act={act} />
+          <ForgePityBar view={view.pity} busy={busy} act={act} />
           <div className='eq-slots-pick'>
             {slots.map((slotKey) => {
               const Icon = SLOT_ICONS[slotKey] || Hammer;
@@ -980,7 +998,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
             <span>{t('当前器魂：{{n}}', { n: essence })}</span>
             <span>
               {t('行囊：{{have}} / {{max}}', {
-                have: gearBag.length,
+                have: bagSize,
                 max: equipRules.max_bag,
               })}
             </span>
@@ -990,7 +1008,7 @@ const Forge = ({ info, hero, res, rare, busy, act }) => {
               '注灵强化每次必定成功（最高 +5，每级主副属性 +12%）；2 条及以上副词条可点击词条锁定 1 条再洗练（器魂 +60%、灵石 +50%）。',
             )}
           </p>
-          {items.length > 0 && items.length === gearBag.length && (
+          {items.length > 0 && items.length === bagSize && (
             <BatchDismantlePanel
               key={[...equippedIds].sort((a, b) => a - b).join(',')}
               gearBag={gearBag}

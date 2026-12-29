@@ -400,6 +400,63 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
     }
   });
 
+  test('器室复用同一份行囊和报价，读不到穿戴摘要时仍能展开器谱', () => {
+    const info = makeCaveInfo();
+    info.equip = { max_bag: 40, catalysts: [{ key: '' }, { key: 'lotus' }] };
+    const bag = mock(() => [{ id: 1, slot: 'robe', quality: 3 }]);
+    const summary = mock(() => {
+      throw new Error('unreadable summary');
+    });
+    const equip = mock(() => ({ robe: 1 }));
+    const tide = mock(() => ({ tide: { key: 'iron_vein', second_pct: 20 } }));
+    const chance = mock(() => 61);
+    const row = Object.defineProperty([0, 0, 0, 61, 39], 3, { get: chance });
+    const lotus = mock(() => row);
+    const odds = mock(() =>
+      Object.defineProperty({ '': row }, 'lotus', { get: lotus }),
+    );
+    const hero = Object.defineProperties(makeHero(), {
+      gear_bag: { get: bag },
+      tide: { get: tide },
+      equip_summary: { get: summary },
+      equip: { get: equip },
+      forge_odds: { get: odds },
+    });
+    act(() => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={info}
+            hero={hero}
+            res={{ stone: 440, ore: 220 }}
+            rare={{ lotus: 1 }}
+            pills={{}}
+            now={250}
+            busy={false}
+            act={mock()}
+            focus={{ view: 'forge' }}
+          />,
+        ),
+      );
+    });
+    const find = (id) =>
+      rendered.root.findByProps({ 'data-testid': 'forge-' + id });
+    expect(lotus).not.toHaveBeenCalled();
+    for (const id of [
+      'codex-toggle',
+      'codex-advisor-toggle',
+      'catalyst-lotus',
+    ]) {
+      act(() => find(id).props.onClick());
+    }
+    expect(
+      find('codex-advisor-report').findByType('progress').props.value,
+    ).toBe(1);
+    for (const get of [bag, summary, equip, tide, odds, lotus, chance]) {
+      expect(get).toHaveBeenCalledTimes(1);
+    }
+  });
+
   test('炼器顾问跟随灵药选择，独立于图鉴，仍只由原按钮提交部位和灵药', async () => {
     const actFn = mock(async () => null);
     const info = makeCaveInfo();

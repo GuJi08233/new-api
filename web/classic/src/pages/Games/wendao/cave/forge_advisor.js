@@ -17,11 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { forgeQualityOdds, forgeView } from './forge_codex';
+import {
+  forgeQualityOdds,
+  forgeView,
+  MAX_GEAR_BAG as MAX_BAG,
+  MISSING_GEAR_BAG,
+  readForgeField,
+} from './forge_codex';
 import { EQUIP_SLOTS, MAX_GEAR_ENHANCE } from './text';
 
 // pkg/wendao/equip.go, forge_pity.go, cave.go and build_preset.go.
-const MAX_BAG = 40;
 const MAX_PITY = 5;
 const MAX_ROOM = 14;
 const MAX_PRESETS = 3;
@@ -35,14 +40,7 @@ const positive = (n) => valid(n) && n > 0;
 const boundedInteger = (n, limit) =>
   Number.isSafeInteger(n) ? Math.min(limit, Math.max(0, n)) : 0;
 
-export const dismantleBonusPct = (input = {}) => {
-  const { tide, divination } = input ?? {};
-  const iron =
-    tide?.tide?.key === 'iron_vein' ? stock(tide.tide.second_pct) || 20 : 0;
-  return (
-    iron + (divination?.blessing === 'forge' ? stock(divination.bonus) : 0)
-  );
-};
+export { dismantleBonusPct } from './forge_codex';
 
 // equip.go DismantleYield. Round the essence bonus per piece before adding.
 export function dismantleYield(gear, rules, bonusPct) {
@@ -86,20 +84,20 @@ export function forgeAdvisorView(input) {
     inBattle: Boolean(hero?.battle),
     rules: view.rules,
     luck: view.luck,
-    quoted: view.odds?.[selected],
-    points: hero?.forge_pity?.points,
-    max: hero?.forge_pity?.max,
+    quoted: readForgeField(view.odds, selected),
+    points: view.rawPoints,
+    max: view.rawMax,
     stoneCost: view.stoneCost,
     oreCost: view.oreCost,
-    stone: stock(res?.stone),
-    ore: stock(res?.ore),
+    stone: view.stone,
+    ore: view.ore,
     catalyst: selected,
-    herbs: selected ? stock(rare?.[selected]) : 0,
-    gearBag: hero?.gear_bag,
+    herbs: selected ? view[selected] : 0,
+    gearBag: view.gearBag === MISSING_GEAR_BAG ? undefined : view.gearBag,
     equip: view.equip,
     equipped: view.equipped,
     presets: hero?.build_presets,
-    bonus: hero ? dismantleBonusPct(hero) : 0,
+    bonus: view.dismantleBonus,
   };
 }
 

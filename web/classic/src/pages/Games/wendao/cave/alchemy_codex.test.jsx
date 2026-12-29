@@ -172,7 +172,9 @@ test('renders the codex without Semi UI and links recipe and fire selection', ()
 
 test('mind panel is collapsed by default and can expand', () => {
   const tree = renderPanel();
-  const toggle = tree.root.findByProps({ 'aria-expanded': false });
+  const toggle = tree.root.findByProps({
+    'data-testid': 'alchemy-codex-mind-toggle',
+  });
   expect(JSON.stringify(tree.toJSON())).not.toContain('Quality sources');
   renderAct(() => toggle.props.onClick());
   expect(JSON.stringify(tree.toJSON())).toContain('Quality sources');
@@ -220,7 +222,7 @@ test('old views use the supplied base once, without inventing tide or doubling b
   expect(legacy.baseQuality).toBe(16);
   const panel = renderPanel({ hero });
   renderAct(() =>
-    panel.root.findByProps({ 'aria-expanded': false }).props.onClick(),
+    panel.root.findByProps({ 'data-testid': 'alchemy-codex-mind-toggle' }).props.onClick(),
   );
   expect(JSON.stringify(panel.toJSON())).not.toContain('Double yield chance');
 });
@@ -316,7 +318,7 @@ test('codex shows the chosen fire time, exact shortages, and one simulated stoke
   renderAct(() => stoke.props.onClick());
   expect(body()).toContain('Quality score 10');
   renderAct(() =>
-    tree.root.findByProps({ 'aria-expanded': false }).props.onClick(),
+    tree.root.findByProps({ 'data-testid': 'alchemy-codex-mind-toggle' }).props.onClick(),
   );
   expect(body()).toContain('Sect alchemy hall only');
   expect(body()).toContain('Double yield chance 6%');

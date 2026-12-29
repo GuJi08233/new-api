@@ -48,6 +48,7 @@ import CaveAdvisorPanel from './CaveAdvisorPanel';
 import { caveAdvisorView, DEFAULT_CAVE_THEMES, MAX_ROOM } from './cave_advisor';
 import CaveIncenseCard from './CaveIncenseCard';
 import Forge from './Forge';
+import { forgeView } from './forge_codex';
 import Furnace from './Furnace';
 import GearSetCodexPanel from './GearSetCodexPanel';
 import { gearSetView } from './gear_set_codex';
@@ -614,6 +615,14 @@ const Cave = ({
     (hero.beasts?.length || 0) < (hero.beast_slots || 0) &&
     (hero.lure_ready || 0) <= now;
   const beastAlertCount = playableBeasts + (canLure ? 1 : 0);
+  // The set guide and the forge must see the same inventory and hero quotes.
+  const forge = useMemo(
+    () =>
+      view === 'forge'
+        ? forgeView({ hero, rules: info.equip, res, rare })
+        : null,
+    [view, hero, info.equip, res, rare],
+  );
 
   const views = [
     { key: 'rooms', label: t('屋子'), badge: 0 },
@@ -714,10 +723,13 @@ const Cave = ({
         />
       )}
       {view === 'forge' && info.equip && (
-        <GearSetCodexPanel {...gearSetView({ hero, rules: info.equip, res })} />
+        <GearSetCodexPanel
+          {...gearSetView({ hero, rules: info.equip, res, forge })}
+        />
       )}
       {view === 'forge' && (
         <Forge
+          view={forge}
           info={info}
           hero={hero}
           res={res}

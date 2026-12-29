@@ -1,0 +1,215 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-aca-panel {
+  --aca-accent: #24583e;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+body[theme-mode='dark'] .wd-aca-panel,
+html.dark .wd-aca-panel {
+  --aca-accent: #91d5af;
+}
+
+.wd-aca-panel,
+.wd-aca-panel * {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.wd-aca-panel button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper);
+  color: var(--aca-accent);
+  cursor: pointer;
+  font: 700 16px/1.4 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-aca-panel button:focus-visible {
+  outline: 2px solid var(--aca-accent);
+  outline-offset: 2px;
+}
+
+.wd-aca-panel button:disabled {
+  opacity: 1;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+  cursor: default;
+}
+
+.wd-aca-panel button strong {
+  min-width: 0;
+}
+
+.wd-aca-panel button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-aca-panel button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-aca-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px 12px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-aca-report :is(h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+
+.wd-aca-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.wd-aca-counts > div,
+.wd-aca-section {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+}
+
+.wd-aca-counts dt {
+  color: var(--wd-ink-2);
+  font-size: 11px;
+}
+
+.wd-aca-counts dd {
+  color: var(--wd-ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.wd-aca-report progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--aca-accent);
+}
+
+.wd-aca-section {
+  display: grid;
+  gap: 5px;
+  background: var(--wd-paper);
+}
+
+.wd-aca-section h3 {
+  color: var(--wd-ink);
+  font: 700 14px/1.4 var(--wd-serif);
+}
+
+.wd-aca-goal {
+  padding: 8px;
+  border-inline-start: 3px solid var(--aca-accent);
+  color: var(--wd-ink);
+  background: var(--wd-paper-2);
+}
+
+.wd-aca-list,
+.wd-aca-order {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+}
+
+.wd-aca-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+  color: var(--wd-ink);
+}
+
+.wd-aca-list li span {
+  color: var(--wd-ink-2);
+}
+
+.wd-aca-order {
+  counter-reset: alchemy-order;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.wd-aca-order li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink);
+}
+
+.wd-aca-order li span {
+  display: inline-grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--aca-accent);
+  color: var(--wd-paper);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wd-aca-muted {
+  color: var(--wd-ink-2);
+}
+
+[data-motion='lite'] .wd-aca-panel button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-aca-panel button svg {
+    transition: none;
+  }
+}

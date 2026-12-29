@@ -21,6 +21,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Flame, Pill, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { deriveAlchemyCodex, formatCodexBatches } from './alchemy_codex';
+import AlchemyCodexAdvisorPanel from './AlchemyCodexAdvisorPanel';
 import { getElixirText } from './text';
 import './alchemy_codex.css';
 
@@ -320,10 +321,18 @@ const AlchemyCodexPanel = React.memo(function AlchemyCodexPanel({
         )}
       </div>
 
+      <AlchemyCodexAdvisorPanel
+        rules={rules}
+        hero={hero}
+        res={res}
+        rare={rare}
+      />
+
       <div className='ac-mind'>
         <button
           type='button'
           className='ac-mind-toggle'
+          data-testid='alchemy-codex-mind-toggle'
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >

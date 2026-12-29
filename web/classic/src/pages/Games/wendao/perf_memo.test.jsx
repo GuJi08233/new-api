@@ -28,10 +28,14 @@ import RankingsAdvisorPanel from './RankingsAdvisorPanel';
 import * as rankingsAdvisor from './rankings_advisor';
 import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
 import AlchemyCodexPanel from './cave/AlchemyCodexPanel';
+import AlchemyCodexAdvisorPanel from './cave/AlchemyCodexAdvisorPanel';
+import * as alchemyCodexAdvisor from './cave/alchemy_codex_advisor';
 import FurnaceAdvisorPanel from './cave/FurnaceAdvisorPanel';
 import * as furnaceAdvisor from './cave/furnace_advisor';
 import BeastFormationCard from './cave/BeastFormationCard';
 import ForgeCodexPanel from './cave/ForgeCodexPanel';
+import ForgeCodexAdvisorPanel from './cave/ForgeCodexAdvisorPanel';
+import * as forgeCodexAdvisor from './cave/forge_codex_advisor';
 import ForgeAdvisorPanel from './cave/ForgeAdvisorPanel';
 import * as forgeAdvisor from './cave/forge_advisor';
 import { forgeView } from './cave/forge_codex';
@@ -87,6 +91,8 @@ import SectEconomyPanel from '../sect/SectEconomyPanel';
 import SectEconomyAdvisorPanel from '../sect/SectEconomyAdvisorPanel';
 import * as economyAdvisor from '../sect/sect_economy_advisor';
 import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
+import SectStewardAdvisorPanel from '../sect/SectStewardAdvisorPanel';
+import * as stewardAdvisor from '../sect/sect_steward_advisor';
 import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
@@ -6670,6 +6676,233 @@ test('R33-FL 榜单折叠零派生，普通心跳零重绘，仅周窗口边界�
     expect(clock.listeners.size).toBe(1);
     clock.tick();
     expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FA 丹方顾问折叠零派生，展开后普通一秒心跳零重绘', () => {
+  const clock = testClock();
+  const render = spyOn(AlchemyCodexAdvisorPanel, 'type');
+  const derive = spyOn(alchemyCodexAdvisor, 'deriveAlchemyCodexAdvisor');
+  const snapshot = {
+    rules: {
+      recipes: [
+        {
+          id: 'cuiti',
+          furnace: 1,
+          hours: 1,
+          cost: { stone: 80, herb: 160 },
+          yield: 2,
+          graded: true,
+        },
+      ],
+    },
+    hero: {
+      cave: { furnace: 1 },
+      furnace_slots: 1,
+      furnaces: [],
+      elixirs: {},
+      mastery: {},
+    },
+    res: { stone: 80, herb: 160 },
+    rare: {},
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <AlchemyCodexAdvisorPanel {...snapshot} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    const toggle = tree.root.findByProps({
+      'data-testid': 'alchemy-codex-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'alchemy-codex-advisor-report',
+    });
+    const before = report.props;
+    expect(derive).toHaveBeenCalledTimes(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FB 器谱顾问折叠零派生，心跳与无关库存变化不重绘，换药与入袋刷新', () => {
+  const clock = testClock();
+  const render = spyOn(ForgeCodexAdvisorPanel, 'type');
+  const derive = spyOn(forgeCodexAdvisor, 'deriveForgeCodexAdvisor');
+  const start = {
+    cave: { forge: 3 },
+    gear_bag: [{ id: 1, slot: 'robe', quality: 3 }],
+    forge_odds: { '': [35, 38, 20, 6, 1], lotus: [10, 18, 6, 45, 21] },
+  };
+  function Parent({ snapshot, stone, catalyst }) {
+    const now = useWendaoNow();
+    const view = forgeView({
+      hero: { ...snapshot, now },
+      res: { stone, ore: 300 },
+      rare: { lotus: 1 },
+    });
+    return (
+      <>
+        <time>{now}</time>
+        <ForgeCodexPanel {...view} catalyst={catalyst} />
+      </>
+    );
+  }
+  const page = (snapshot, stone = 600, catalyst = '') => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent snapshot={snapshot} stone={stone} catalyst={catalyst} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(start));
+    });
+    const find = (id) =>
+      tree.root.findByProps({ 'data-testid': 'forge-codex-' + id });
+    act(() => find('toggle').props.onClick());
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => find('advisor-toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const open = find('advisor-report').props;
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(start, 720)));
+    act(() => find('sets').props.onClick());
+    act(() => find('quality-4').props.onClick());
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(find('advisor-report').props).toBe(open);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(start, 720, 'lotus')));
+    expect(derive).toHaveBeenCalledTimes(2);
+    const gear_bag = [...start.gear_bag, { id: 2, slot: 'boots', quality: 0 }];
+    act(() => tree.update(page({ ...start, gear_bag }, 720, 'lotus')));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(find('advisor-report').findByType('progress').props.value).toBe(2);
+    act(() => find('advisor-toggle').props.onClick());
+    act(() => tree.update(page(start)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('执事简报优先级顾问折叠零派生，展开后只在截止边界重新计算', () => {
+  const clock = testClock(1700003600);
+  const render = spyOn(SectStewardAdvisorPanel, 'type');
+  const derive = spyOn(stewardAdvisor, 'deriveSectStewardAdvisor');
+  let reads = 0;
+  const snapshot = {
+    sect: {
+      founded: true,
+      now: 1700003600,
+      daily: { day: '2023-11-14', reset_at: 1700007200, tasks: [] },
+      dao_riddle: { day: '2023-11-14', key: 'q01', answered: false },
+      get missions() {
+        reads++;
+        return [{ id: 1, end: 1700003663 }];
+      },
+    },
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <SectStewardAdvisorPanel snapshot={snapshot} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-steward-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    expect(reads).toBe(0);
+    expect(render).toHaveBeenCalledTimes(1);
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-steward-advisor-report',
+    });
+    const before = report.props;
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700003602']);
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(report.findAllByType('ul')).toHaveLength(1);
+    clock.tick(60);
+    expect(report.findAllByType('ul')).toHaveLength(0);
+    expect(report.findByType('ol').findAllByType('li')).toHaveLength(2);
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(reads).toBe(1);
+    act(() => toggle.props.onClick());
+    expect(clock.listeners.size).toBe(1);
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(
+      tree.root.findAllByProps({
+        'data-testid': 'sect-steward-advisor-report',
+      }),
+    ).toHaveLength(0);
   } finally {
     act(() => tree?.unmount());
     render.mockRestore();
