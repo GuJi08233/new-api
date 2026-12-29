@@ -5583,6 +5583,14 @@ export const NurimazeIcon = createGameIcon('NurimazeIcon', () => (
     <circle cx='7' cy='6' r='3' fill='#ffc768' stroke='#153d3b' />
     <circle cx='25' cy='16' r='3' fill='#f3fff0' stroke='#25594f' strokeWidth='1.5' />
     <path d='M13 16l3 6h-6z' fill='#ffc768' stroke='#153d3b' />
+export const FivecellsIcon = createGameIcon('FivecellsIcon', () => (
+  <>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#143e45' />
+    <rect x='4' y='4' width='24' height='24' rx='3' fill='#fff1ce' />
+    <path d='M4 12h8V4h8v8h8v8h-8v8h-8v-8H4Z' fill='#78dfbc' />
+    <path d='M4 12h24M4 20h24M12 4v24M20 4v24' stroke='#23766e' opacity='.5' />
+    <path d='M4 12h8V4m8 0v8h8M4 20h8v8m8 0v-8h8' stroke='#143e45' strokeWidth='2.3' fill='none' />
+    <ellipse cx='16' cy='16' rx='1.7' ry='2.45' stroke='#143e45' strokeWidth='1.2' fill='none' />
   </>
 ));
 
@@ -5635,6 +5643,7 @@ export const BESPOKE_GAME_ICONS = {
   chocona: ChoconaIcon,
   aqre: AqreIcon,
   nurimaze: NurimazeIcon,
+  fivecells: FivecellsIcon,
   mochikoro: MochikoroIcon,
   chocobanana: ChocobananaIcon,
   galaxies: GalaxiesIcon,
