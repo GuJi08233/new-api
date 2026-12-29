@@ -15277,3 +15277,39 @@ test('Herugolf localizes every stroke, control and receipt in all seven language
     }
   }
 });
+
+test('Double Choco localizes its board, rules and controls in all seven locales', () => {
+  const prefix = 'games.dbchoco.';
+  const files = [
+    'constants/game.constants.js',
+    'pages/Games/dbchoco/index.jsx',
+    'pages/Games/dbchoco/DbchocoGame.jsx',
+    'pages/Games/dbchoco/Board.jsx',
+    'pages/Games/dbchoco/request.js',
+  ];
+  const used = new Set();
+  for (const file of files) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.dbchoco\.\w+)['"]/g)) used.add(key);
+  }
+  const expected = [...used].sort();
+  expect(expected.length).toBeGreaterThan(10);
+  for (const lang of LOCALES) {
+    const translation = readLocale(lang).data.translation;
+    expect(Object.keys(translation).filter((key) => key.startsWith(prefix)).sort()).toEqual(expected);
+    const keys = Object.keys(translation);
+    expect(keys.indexOf(expected[0])).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation)).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    for (const key of expected) {
+      const value = translation[key];
+      expect(value.trim().length, lang + ' · ' + key).toBeGreaterThan(0);
+      const slots = key === prefix + 'cell' ? ['{{col}}', '{{row}}'] : key === prefix + 'recover' ? ['{{id}}'] : [];
+      expect((value.match(/{{\w+}}/g) || []).sort()).toEqual(slots);
+      if (lang === 'zh-TW') expect(value).not.toMatch(/[简体游戏则画墙区连转数键盘边颜储页]/);
+    }
+    if (lang === 'ja') {
+      expect(translation[prefix + 'name']).toMatch(/\p{Script=Han}/u);
+      expect(translation[prefix + 'name']).toMatch(/[ぁ-んァ-ヶ]/u);
+    }
+  }
+});

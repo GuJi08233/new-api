@@ -423,6 +423,7 @@ export const getGameLevelNames = (t) => ({
     t('games.tracks.medium'),
     t('games.tracks.hard'),
   ],
+  dbchoco: [t('简单'), t('普通'), t('困难')],
   castlewall: [
     t('games.castlewall.easy'),
     t('games.castlewall.medium'),
@@ -629,6 +630,7 @@ export const GAME_ORDER = [
   'easyasabc',
   'tracks',
   'castlewall',
+  'dbchoco',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -795,6 +797,7 @@ export const GAME_SECTIONS = [
       'easyasabc',
       'tracks',
       'castlewall',
+      'dbchoco',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1645,6 +1648,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.castlewall.description'),
     score: 'level',
     scoreName: t('games.castlewall.score'),
+    isNew: true,
+  },
+  dbchoco: {
+    kind: 'skill',
+    name: t('games.dbchoco.name'),
+    description: t('games.dbchoco.rule'),
+    score: 'level',
+    scoreName: t('games.dbchoco.score'),
     isNew: true,
   },
   aquapelago: {

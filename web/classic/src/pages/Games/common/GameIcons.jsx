@@ -2177,6 +2177,15 @@ export const CastleWallIcon = createGameIcon('CastleWallIcon', (id) => (
   </>
 ));
 
+export const DbchocoIcon = createGameIcon('DbchocoIcon', () => (
+  <>
+    <rect x='2' y='2' width='28' height='28' rx='7' fill='#8a4f23' />
+    <rect x='6' y='6' width='9' height='20' rx='2' fill='#fff9e9' />
+    <rect x='17' y='6' width='9' height='20' rx='2' fill='#6e665e' />
+    <path d='M15 6v20' stroke='#e6bd83' strokeWidth='1.5' />
+  </>
+));
+
 export const AquapelagoIcon = createGameIcon('AquapelagoIcon', (id) => (
   <>
     <defs>
@@ -5911,6 +5920,7 @@ export const BESPOKE_GAME_ICONS = {
   corral: CorralIcon,
   easyasabc: EasyAsABCIcon,
   castlewall: CastleWallIcon,
+  dbchoco: DbchocoIcon,
   aquapelago: AquapelagoIcon,
   tetrominous: TetrominousIcon,
   kurotto: KurottoIcon,

@@ -74,6 +74,7 @@ export const strictPuzzle = (game) =>
   game === 'nurimaze' ||
   game === 'easyasabc' ||
   game === 'castlewall' ||
+  game === 'dbchoco' ||
   game === 'aquapelago' ||
   game === 'yajikazu' ||
   game === 'tetrominous' ||

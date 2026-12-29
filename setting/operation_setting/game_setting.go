@@ -164,6 +164,7 @@ type GameSetting struct {
 	Corral       SkillRule `json:"corral"`
 	EasyAsABC    SkillRule `json:"easyasabc"`
 	CastleWall   SkillRule `json:"castlewall"`
+	Dbchoco      SkillRule `json:"dbchoco"`
 	Aquapelago   SkillRule `json:"aquapelago"`
 	Tetrominous  SkillRule `json:"tetrominous"`
 	Kurotto      SkillRule `json:"kurotto"`
@@ -478,6 +479,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"corral":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"easyasabc":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"castlewall":   {Kind: GameKindSkill, MaxTierScore: 3},
+	"dbchoco":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"aquapelago":   {Kind: GameKindSkill, MaxTierScore: 3},
 	"tetrominous":  {Kind: GameKindSkill, MaxTierScore: 3},
 	"kurotto":      {Kind: GameKindSkill, MaxTierScore: 3},
@@ -977,6 +979,7 @@ func DefaultGameSetting() *GameSetting {
 		Corral:       dailyCoinRule(2, 180),
 		EasyAsABC:    dailyCoinRule(2, 180),
 		CastleWall:   dailyCoinRule(2, 180),
+		Dbchoco:      dailyCoinRule(2, 180),
 		Aquapelago:   dailyCoinRule(2, 180),
 		Tetrominous:  dailyCoinRule(2, 180),
 		Kurotto:      dailyCoinRule(2, 180),
@@ -1263,6 +1266,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.EasyAsABC, true
 	case "castlewall":
 		return s.CastleWall, true
+	case "dbchoco":
+		return s.Dbchoco, true
 	case "aquapelago":
 		return s.Aquapelago, true
 	case "tetrominous":

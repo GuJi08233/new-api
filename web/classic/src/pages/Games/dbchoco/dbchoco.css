@@ -1,0 +1,213 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.dbchoco-page {
+  --ink: #2d241f;
+  --paper: #fffaf0;
+  --surface: #f3eadb;
+  --line: #211915;
+  --bad: #a11c31;
+  --accent: #78400f;
+  min-width: 0;
+  min-height: 100%;
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: light;
+  overflow-wrap: anywhere;
+}
+html.dark .dbchoco-page,
+body[theme-mode='dark'] .dbchoco-page {
+  --ink: #fff3dc;
+  --paper: #211d1a;
+  --surface: #393029;
+  --line: #15100d;
+  --bad: #ff9aa5;
+  --accent: #f3c17b;
+  color-scheme: dark;
+}
+.is-game-viewport .dbchoco-page {
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.dbchoco-page *,
+.dbchoco-page *::before,
+.dbchoco-page *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.dbchoco-page :where(a, button) {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+}
+.dbchoco-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem max(12px, 3vw);
+  border-bottom: 1px solid var(--accent);
+  flex-wrap: wrap;
+}
+.dbchoco-bar a,
+.dbchoco-page button {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dbchoco-title {
+  margin: auto;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.dbchoco-content {
+  width: min(100%, 820px);
+  margin: auto;
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+  gap: 1rem;
+}
+.dbchoco-controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+}
+.dbchoco-page button {
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.dbchoco-page button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--paper);
+}
+.dbchoco-page button:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  opacity: 1;
+}
+.dbchoco-page :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.dbchoco-board-wrap {
+  width: min(100%, 520px);
+  margin: auto;
+  touch-action: none;
+}
+.dbchoco-board {
+  contain: layout style;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  user-select: none;
+  background: #efe6da;
+}
+.dbchoco-cell {
+  stroke: #746a60;
+  stroke-width: 0.018;
+}
+.dbchoco-cell.is-white {
+  fill: #fffdf6;
+}
+.dbchoco-cell.is-grey {
+  fill: #9e978f;
+}
+html.dark .dbchoco-cell.is-white,
+body[theme-mode='dark'] .dbchoco-cell.is-white {
+  fill: #eee6d8;
+}
+html.dark .dbchoco-cell.is-grey,
+body[theme-mode='dark'] .dbchoco-cell.is-grey {
+  fill: #908980;
+}
+.dbchoco-frame,
+.dbchoco-wall,
+.dbchoco-selected {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 0.085;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.dbchoco-wall.is-bad {
+  stroke: #340012;
+  stroke-dasharray: 0.11 0.06;
+}
+.dbchoco-selected {
+  stroke-width: 0.045;
+  stroke-dasharray: 0.12 0.06;
+}
+.dbchoco-hit {
+  stroke: transparent;
+  stroke-width: 0.36;
+  cursor: crosshair;
+}
+.dbchoco-clue {
+  text-anchor: middle;
+  font:
+    700 0.4px system-ui,
+    sans-serif;
+  fill: #150f0a;
+  pointer-events: none;
+}
+.dbchoco-directions {
+  justify-content: center;
+}
+.dbchoco-status {
+  min-height: 1.5rem;
+  color: var(--bad);
+}
+.dbchoco-side {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 0.8rem;
+  line-height: 1.5;
+  align-self: start;
+}
+.dbchoco-side h2 {
+  margin: 0.1rem 0 0.5rem;
+  font-size: 1rem;
+}
+.dbchoco-side p {
+  margin: 0.35rem 0;
+}
+@media (max-width: 650px) {
+  .dbchoco-content {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.65rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dbchoco-page button {
+    transition: none;
+  }
+}
