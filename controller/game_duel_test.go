@@ -103,11 +103,20 @@ func rigDuel(t *testing.T, player *gamePlayer, win bool) string {
 		active := save.Duels.Active
 		require.NotNil(t, active)
 		active.Setup.Room = "glade"
-		active.Setup.Waves = [][]doufa.Group{{{Foe: "slime", N: 1}}}
-		if !win {
-			active.Setup.Waves = [][]doufa.Group{{{Foe: "slime", N: 4}}}
+		if active.Kind == wendao.DuelKindSpar {
+			if win {
+				active.Setup.Scale = doufa.FoeScale{HP: 50, Dmg: 50}
+			}
+		} else {
+			active.Setup.Waves = [][]doufa.Group{{{Foe: "slime", N: 1}}}
+			if !win {
+				active.Setup.Waves = [][]doufa.Group{{{Foe: "slime", N: 4}}}
+			}
+			// 契约结算核对开战时的 foeScale，仅试炼沿用固定的基础倍率。
+			if active.Kind == wendao.DuelTrial {
+				active.Setup.Scale = doufa.FoeScale{HP: 100, Dmg: 100}
+			}
 		}
-		active.Setup.Scale = doufa.FoeScale{HP: 100, Dmg: 100}
 		active.Seed = 1
 		active.Issued -= 3600
 	})
