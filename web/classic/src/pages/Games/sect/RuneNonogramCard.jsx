@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, {
-  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -27,10 +26,12 @@ import React, {
 } from 'react';
 import { Check, ChevronDown, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../context/User';
-import { gameContextUserId } from '../common/gameStorage';
 import { dailyPuzzleTransport } from '../wendao/world/qi_slide';
-import { useDailySeal, sealFocusProps } from '../wendao/journey/useDailySeal';
+import {
+  useDailySeal,
+  sealFocusProps,
+  useSealUserId,
+} from '../wendao/journey/useDailySeal';
 import { runeNonogramProgress, runeNonogramPuzzle } from './rune_nonogram';
 import './rune_nonogram.css';
 
@@ -363,14 +364,13 @@ function RuneNonogramPanel(props) {
 }
 
 const RuneNonogramCard = React.memo(function RuneNonogramCard(props) {
-  const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
+  const userId = useSealUserId();
+  if (userId === null) return null;
   return (
     <RuneNonogramPanel
       key={userId}
       {...props}
-      userId={userId ?? undefined}
+      userId={userId}
       get={props.get || defaultGet}
       post={props.post || defaultPost}
     />

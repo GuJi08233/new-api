@@ -337,16 +337,41 @@ function mount(Card, props, createNodeMock, account) {
     );
   });
 }
-test.each(cards)('%s 不接受继承的登录标识或会抛错的用户字段', (_, Card) => {
+const allCards = [
+  ...cards,
+  [
+    'qi',
+    QiSlideCard,
+    { ...start, initial: [0, 1, 3, 4, 2, 6, 7, 5, 8], par: 4 },
+  ],
+  ['pill', PillBalanceCard, { ...start, probes: [] }],
+  [
+    'rune',
+    RuneNonogramCard,
+    {
+      ...start,
+      rowClues: [[1], [1], [1], [3]],
+      colClues: [[1], [1], [1, 1], [2]],
+    },
+  ],
+];
+
+test.each(allCards)('%s 不接受继承的登录标识或会抛错的用户字段', (_, Card) => {
   const trap = mock(() => {
     throw Error('account');
   });
-  mount(Card, {}, undefined, { user: Object.create({ id: 42 }) });
-  expect(tree.toJSON()).toBeNull();
-  act(() => tree.unmount());
-  mount(Card, {}, undefined, Object.defineProperty({}, 'user', { get: trap }));
-  expect(tree.toJSON()).toBeNull();
+  const get = mock();
+  for (const account of [
+    { user: Object.create({ id: 42 }) },
+    Object.defineProperty({}, 'user', { get: trap }),
+    Object.create({ user: { id: 42 } }),
+  ]) {
+    mount(Card, { get }, undefined, account);
+    expect(tree.toJSON()).toBeNull();
+    act(() => tree.unmount());
+  }
   expect(trap).not.toHaveBeenCalled();
+  expect(get).not.toHaveBeenCalled();
 });
 
 test.each(cards)(
@@ -530,24 +555,7 @@ test.each([true, false])(
   },
 );
 
-test.each([
-  ...cards.filter(([, Card]) => Card !== LanternHallCard),
-  [
-    'qi',
-    QiSlideCard,
-    { ...start, initial: [0, 1, 3, 4, 2, 6, 7, 5, 8], par: 4 },
-  ],
-  ['pill', PillBalanceCard, { ...start, probes: [] }],
-  [
-    'rune',
-    RuneNonogramCard,
-    {
-      ...start,
-      rowClues: [[1], [1], [1], [3]],
-      colClues: [[1], [1], [1, 1], [2]],
-    },
-  ],
-])(
+test.each(allCards.filter(([, Card]) => Card !== LanternHallCard))(
   '%s 点击卡外空白后换日，加载提示和新盘均不夺回焦点',
   async (_, Card, view) => {
     clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day));
