@@ -41,7 +41,7 @@ function record(value) {
 // The open codex and its advisor share one bounded copy of the wire fields.
 // The reader caches failed accessors and aliases, including array slots.
 // Only the original codex needs the cumulative effects and bonus tables.
-export function readMeridianCodexSnapshot(input, { effects = false } = {}) {
+export function readMeridianCodexSnapshot(input, options) {
   const read = gearSnapshotReader(null);
   const fields = (source, keys) => {
     if (!record(source)) return null;
@@ -55,6 +55,7 @@ export function readMeridianCodexSnapshot(input, { effects = false } = {}) {
   };
   try {
     if (!record(input)) return null;
+    const effects = read(options, 'effects') === true;
     const raw = read(input, 'resonanceRules');
     const rules = gearRows(raw, DEFAULT_RESONANCE_RULES.length, read)?.map(
       (rule) => {
@@ -99,6 +100,7 @@ export function readMeridianCodexSnapshot(input, { effects = false } = {}) {
       return row;
     });
     return {
+      __proto__: null,
       specs,
       resonanceRules: raw === undefined ? undefined : (rules ?? null),
       levels: fields(read(input, 'levels'), MERIDIAN_IDS),

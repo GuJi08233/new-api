@@ -30,8 +30,11 @@ import vi from '../../../../i18n/locales/vi.json';
 import zh from '../../../../i18n/locales/zh-CN.json';
 import tw from '../../../../i18n/locales/zh-TW.json';
 import info from './meridian_rules.fixture.json';
-import { meridianView } from './meridian_codex';
-import { deriveMeridianCodexAdvisor as advise } from './meridian_codex_advisor';
+import { deriveMeridianCodex, meridianView } from './meridian_codex';
+import {
+  deriveMeridianCodexAdvisor as advise,
+  readMeridianCodexSnapshot,
+} from './meridian_codex_advisor';
 import MeridianCodexPanel from './MeridianCodexPanel';
 import MeridianCodexAdvisorPanel from './MeridianCodexAdvisorPanel';
 
@@ -287,6 +290,37 @@ test('原型字段、数组继承槽位和自带迭代器都不能参与推演',
   expect(inherited).not.toHaveBeenCalled();
 });
 
+test('无原型快照可用，图鉴和顾问都不访问原型上的选项、旧数据或加成', () => {
+  const view = Object.assign(Object.create(null), base, {
+    levels: Object.assign(Object.create(null), { ren: 1, du: 1 }),
+  });
+  const expected = advise(view);
+  expect(expected.totalLevel).toBe(2);
+  const inherited = mock(() => {
+    throw new Error('inherited data');
+  });
+  const keys = ['effects', 'hero', 'rules', 'damage', 'cultivate_pct'];
+  let report;
+  let codex;
+  try {
+    for (const key of keys)
+      Object.defineProperty(Object.prototype, key, {
+        configurable: true,
+        get: inherited,
+      });
+    report = advise(view);
+    codex = deriveMeridianCodex(
+      readMeridianCodexSnapshot(view, { effects: true }),
+    );
+  } finally {
+    for (const key of keys) delete Object.prototype[key];
+  }
+  expect(inherited).not.toHaveBeenCalled();
+  expect(report).toEqual(expected);
+  expect(codex.resonanceSummary).toEqual({ cultivate_pct: 5 });
+  expect(codex.channels[1].next.gain.mods.damage).toBe(6);
+});
+
 test('抛错的规则表不能回退旧规则，重复引用的报价和失败的 getter 最多读取一次', () => {
   const fail = mock(() => {
     throw new Error('unreadable');
@@ -343,6 +377,57 @@ function render(child, lng = 'en') {
 const find = (name) =>
   tree.root.findByProps({ 'data-testid': 'meridian-codex-advisor-' + name });
 const toggle = () => act(() => find('toggle').props.onClick());
+
+test('折叠的图鉴和顾问不解构继承的参数，展开时也不采信原型库存', () => {
+  const inherited = mock(() => 120);
+  const props = { ...base };
+  delete props.stone;
+  try {
+    Object.defineProperty(Object.prototype, 'stone', {
+      configurable: true,
+      get: inherited,
+    });
+    render(<MeridianCodexAdvisorPanel {...props} />);
+    render(<MeridianCodexPanel {...props} />);
+    expect(inherited).not.toHaveBeenCalled();
+    const codex = tree.root.findByProps({
+      'data-testid': 'meridian-codex-toggle',
+    });
+    act(() => codex.props.onClick());
+    toggle();
+  } finally {
+    delete Object.prototype.stone;
+  }
+  expect(inherited).not.toHaveBeenCalled();
+  expect(JSON.stringify(tree.toJSON())).toContain(
+    en.translation[prefix + 'incomplete'],
+  );
+  expect(find('report').findAllByType('ol')).toHaveLength(0);
+});
+
+test('脉名和共鸣名称直接读取完整翻译键，忽略原型上的同名字段', () => {
+  const inherited = mock(() => 'wrong name');
+  const levels = Object.assign(Object.create(null), { ren: 1 });
+  try {
+    for (const key of ['ren', 'rendu'])
+      Object.defineProperty(Object.prototype, key, {
+        configurable: true,
+        get: inherited,
+      });
+    render(<MeridianCodexPanel {...base} levels={levels} />);
+    const codex = tree.root.findByProps({
+      'data-testid': 'meridian-codex-toggle',
+    });
+    act(() => codex.props.onClick());
+    toggle();
+  } finally {
+    delete Object.prototype.ren;
+    delete Object.prototype.rendu;
+  }
+  expect(inherited).not.toHaveBeenCalled();
+  expect(find('report').findAllByType('dt')[0].children).toEqual(['Ren']);
+  expect(JSON.stringify(tree.toJSON())).not.toContain('wrong name');
+});
 
 test('折叠和关闭时更新快照均不读取重数，原生按钮标记开合、控件和标题', () => {
   const read = mock(() => 1);
@@ -408,6 +493,9 @@ test('图鉴、顾问共用安全读取，失败时只显示提示，保留原�
     en.translation[prefix + 'incomplete'],
   );
   toggle();
+  toggle();
+  act(() => codex.props.onClick());
+  act(() => codex.props.onClick());
   toggle();
   expect(fail).toHaveBeenCalledTimes(1);
   expect(price).toHaveBeenCalledTimes(1);

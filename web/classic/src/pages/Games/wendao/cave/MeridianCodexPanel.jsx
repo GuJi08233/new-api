@@ -29,8 +29,8 @@ import MeridianCodexAdvisorPanel from './MeridianCodexAdvisorPanel';
 
 const materialLabel = (t, key) =>
   key === 'stone'
-    ? t('wendao.meridianCodex.stone')
-    : t('wendao.meridianCodex.essence');
+    ? t('wendao.meridianCodex.stone', { keySeparator: false })
+    : t('wendao.meridianCodex.essence', { keySeparator: false });
 
 const amountText = (n) => (Number.isFinite(n) ? String(n) : '0');
 
@@ -100,7 +100,14 @@ function Materials({ t, budget }) {
 }
 
 function MeridianName({ t, id }) {
-  return <>{t(`wendao.meridianResonance.node.${id}`, { defaultValue: id })}</>;
+  return (
+    <>
+      {t(`wendao.meridianResonance.node.${id}`, {
+        keySeparator: false,
+        defaultValue: id,
+      })}
+    </>
+  );
 }
 
 function RecommendationList({ t, codex }) {
@@ -172,6 +179,7 @@ function ResonancePlan({ t, plan, allMaxed }) {
       <p className='wd-mc-muted'>
         {t('wendao.meridianCodex.resonanceTarget', {
           id: t(`wendao.meridianResonance.set.${plan.id}`, {
+            keySeparator: false,
             defaultValue: plan.id,
           }),
           n: plan.next_target,
@@ -301,46 +309,19 @@ function ChannelCard({ t, channel, realms }) {
 
 // The panel receives decomposed primitive props from MeridianPanel. It never
 // subscribes to Wendao's clock. While collapsed, no codex calculation runs.
-const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
-  specs,
-  maxLevel,
-  resonanceRules,
-  levels,
-  inBattle,
-  realm,
-  stone,
-  essence,
-}) {
+const MeridianCodexPanel = React.memo(function MeridianCodexPanel(view) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const id = useId();
-  const snapshot = useMemo(() => {
-    if (!expanded) return null;
-    return readMeridianCodexSnapshot(
-      {
-        specs,
-        maxLevel,
-        resonanceRules,
-        levels,
-        inBattle,
-        realm,
-        stone,
-        essence,
-      },
-      { effects: true },
-    );
-  }, [
-    expanded,
-    specs,
-    maxLevel,
-    resonanceRules,
-    levels,
-    inBattle,
-    realm,
-    stone,
-    essence,
-  ]);
-
+  const getSnapshot = useMemo(() => {
+    let snapshot;
+    return () => {
+      if (snapshot === undefined)
+        snapshot = readMeridianCodexSnapshot(view, { effects: true });
+      return snapshot;
+    };
+  }, [view]);
+  const snapshot = expanded ? getSnapshot() : null;
   const codex = useMemo(
     () => snapshot && deriveMeridianCodex(snapshot),
     [snapshot],
@@ -389,7 +370,7 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
                 </span>
               </div>
               {codex.channels.length === MERIDIAN_IDS.length && (
-                <MeridianCodexAdvisorPanel {...snapshot} />
+                <MeridianCodexAdvisorPanel snapshot={snapshot} />
               )}
               {codex.allMaxed ? (
                 <strong className='wd-mc-good'>

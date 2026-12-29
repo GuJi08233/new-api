@@ -22,9 +22,11 @@ import { ChevronDown, Compass } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MAX_MERIDIAN_LEVEL } from './meridian_codex';
 import { deriveMeridianCodexAdvisor } from './meridian_codex_advisor';
+import { ownGearField } from './text';
 import './meridian_codex_advisor.css';
 
-const nodeName = (t, id) => t(`wendao.meridianResonance.node.${id}`);
+const nodeName = (t, id) =>
+  t(`wendao.meridianResonance.node.${id}`, { keySeparator: false });
 
 function Milestone({ plan, recommendation, t }) {
   const { id, target, gaps, cost, missing, locked, steps } = plan;
@@ -37,7 +39,9 @@ function Milestone({ plan, recommendation, t }) {
               target,
             })
           : t('games.wendao.meridianCodexAdvisor.resonance', {
-              name: t(`wendao.meridianResonance.set.${id}`),
+              name: t(`wendao.meridianResonance.set.${id}`, {
+                keySeparator: false,
+              }),
               stage:
                 target === 1
                   ? t('wendao.meridianResonance.state.nascent')
@@ -145,7 +149,13 @@ const MeridianCodexAdvisorPanel = React.memo(
     const getReport = useMemo(() => {
       let report;
       return () => {
-        if (report === undefined) report = deriveMeridianCodexAdvisor(view);
+        if (report === undefined) {
+          // Keep the codex copy intact instead of spreading wire keys into React props.
+          const snapshot = ownGearField(view, 'snapshot', null);
+          report = deriveMeridianCodexAdvisor(
+            snapshot === undefined ? view : snapshot,
+          );
+        }
         return report;
       };
     }, [view]);

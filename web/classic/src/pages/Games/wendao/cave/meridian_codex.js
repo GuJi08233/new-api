@@ -194,7 +194,7 @@ function materials(view, cost) {
 export function meridianEffects(source, index) {
   const row =
     index === undefined ? source?.mods : list(source?.level_mods)[index];
-  const effects = { mods: {} };
+  const effects = { __proto__: null, mods: Object.create(null) };
   for (const [key, cap] of MOD_CAPS) {
     const value = amount(row?.[key]);
     if (value) effects.mods[key] = Math.min(cap, value);
@@ -211,7 +211,12 @@ export function meridianEffects(source, index) {
 // E.g. Yangqiao grants one pierce on level 2 and no further pierce on level 3.
 function makeGain(spec, index) {
   const cumulative = meridianEffects(spec, index);
-  const gain = { mods: {}, score: 0, cumulative };
+  const gain = {
+    __proto__: null,
+    mods: Object.create(null),
+    score: 0,
+    cumulative,
+  };
   // Go omits zero-valued mods (e.g. pierce before Yangqiao 2). A corrupt
   // value or an absent row, however, cannot serve as a zero baseline.
   const previous = index ? list(spec.level_mods)[index - 1] : EMPTY_RECORD;
@@ -322,7 +327,7 @@ export function resonanceAt(rule, progress) {
     return { stage: 2, state: 'grand', bonus: resonanceBonus(rule.grand) };
   if (progress >= 1)
     return { stage: 1, state: 'nascent', bonus: resonanceBonus(rule.nascent) };
-  return { stage: 0, state: 'locked', bonus: {} };
+  return { stage: 0, state: 'locked', bonus: Object.create(null) };
 }
 
 // Each channel supplies its steps in level order. Only compare the next
@@ -344,7 +349,9 @@ function resonancePlans(view, channels, compareSteps) {
   const byId = new Map(channels.map((channel) => [channel.id, channel]));
   const raw = view.resonanceRules;
   const rules =
-    raw === undefined ? DEFAULT_RESONANCE_RULES : list(raw?.rules ?? raw);
+    raw === undefined
+      ? DEFAULT_RESONANCE_RULES
+      : list(raw && Object.hasOwn(raw, 'rules') ? raw.rules : raw);
   const plans = [];
   for (const definition of DEFAULT_RESONANCE_RULES) {
     const rule = rules.find((item) => item?.id === definition.id);
@@ -474,7 +481,7 @@ function recommendations(channels, nextResonance) {
 }
 
 export function totalResonanceBonus(sets) {
-  const resonanceSummary = {};
+  const resonanceSummary = Object.create(null);
   for (const { bonus } of sets) {
     for (const [key, value] of Object.entries(bonus)) {
       resonanceSummary[key] = (resonanceSummary[key] ?? 0) + value;
