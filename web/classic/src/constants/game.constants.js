@@ -413,6 +413,11 @@ export const getGameLevelNames = (t) => ({
     t('games.regionalyajilin.medium'),
     t('games.regionalyajilin.hard'),
   ],
+  killer: [
+    t('games.killer.easy'),
+    t('games.killer.medium'),
+    t('games.killer.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -649,6 +654,7 @@ export const GAME_ORDER = [
   'fillmat',
   'pentominous',
   'regionalyajilin',
+  'killer',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -819,6 +825,7 @@ export const GAME_SECTIONS = [
       'fillmat',
       'pentominous',
       'regionalyajilin',
+      'killer',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1645,6 +1652,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.regionalyajilin.description'),
     score: 'level',
     scoreName: t('games.regionalyajilin.score'),
+    isNew: true,
+  },
+  killer: {
+    kind: 'skill',
+    name: t('games.killer.name'),
+    description: t('games.killer.description'),
+    score: 'level',
+    scoreName: t('games.killer.score'),
     isNew: true,
   },
   moonsun: {

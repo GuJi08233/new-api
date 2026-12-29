@@ -5882,6 +5882,26 @@ export const RegionalyajilinIcon = createGameIcon('RegionalyajilinIcon', (id) =>
   </>
 ));
 
+export const KillerIcon = createGameIcon('KillerIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'indigo'} x2='0.85' y2='1'>
+        <stop stopColor='#5354a0' />
+        <stop offset='1' stopColor='#16254b' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill={`url(#${id}indigo)`} />
+    <rect x='4' y='4' width='24' height='24' rx='4' fill='#fffaf0' />
+    <path d='M16 4V28M4 16H28' stroke='#9aa4bf' strokeWidth='.7' />
+    <rect x='16.5' y='16.5' width='11.5' height='11.5' rx='3.5' fill='#ffcd6c' />
+    <path d='M8 6H24Q26 6 26 8V12Q26 14 24 14H14V24Q14 26 12 26H8Q6 26 6 24V8Q6 6 8 6Z' stroke='#3b4187' strokeWidth='1.05' strokeDasharray='1.8 1' />
+    <g strokeLinecap='round' strokeLinejoin='round'>
+      <path d='M11 8.6C7.7 8.4 7.6 13.5 10 13A1.4 1.4 0 1 0 8.6 11.4' stroke='#763e13' strokeWidth='1.1' />
+      <path d='M20 9.5L22 8V12.2M8.2 20C8.2 17.6 12.4 17.7 11.8 20.4L8.3 24H12M20.5 19.4H24L21.7 21.7C25.6 21.2 24.1 26.8 20.3 24.1' stroke='#252c68' strokeWidth='1.55' />
+    </g>
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -5975,6 +5995,7 @@ export const BESPOKE_GAME_ICONS = {
   fillmat: FillmatIcon,
   pentominous: PentominousIcon,
   regionalyajilin: RegionalyajilinIcon,
+  killer: KillerIcon,
   herugolf: HerugolfIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,

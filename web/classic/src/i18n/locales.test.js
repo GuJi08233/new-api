@@ -16793,3 +16793,74 @@ test('R33-FG 玉简归序七语键和插值齐全，位于受保护的 63 键之
     }
   }
 });
+
+test('Killer Sudoku localizes the grid, cage constraints and receipts in all seven languages', () => {
+  const prefix = 'games.killer.';
+  const used = new Set();
+  const files = [
+    'constants/game.constants.js',
+    'pages/Games/killer/index.jsx',
+    'pages/Games/killer/KillerGame.jsx',
+    'pages/Games/killer/Board.jsx',
+    'pages/Games/killer/request.js',
+  ];
+  for (const file of files) {
+    const code = fs.readFileSync(path.join(CLASSIC_ROOT, 'src', file), 'utf8');
+    for (const [, key] of code.matchAll(/\bt\(\s*['"](games\.killer\.\w+)['"]/g))
+      used.add(key);
+  }
+  const variables = {
+    board: ['size', 'size'],
+    cell: ['cage', 'col', 'length', 'row', 'state', 'sum', 'target'],
+    given: ['digit'],
+    progress: ['satisfied', 'total'],
+    recover: ['id'],
+    sum: ['sum', 'target'],
+  };
+  const expected = [...used].sort();
+  expect(expected).toHaveLength(57);
+  const names = {
+    'zh-CN': '杀手数独',
+    'zh-TW': '殺手數獨',
+    ja: 'キラー数独',
+    en: 'Killer Sudoku',
+    fr: 'Sudoku Killer',
+    ru: 'Судоку-киллер',
+    vi: 'Sudoku sát thủ',
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    expect(keys.filter((key) => key.startsWith(prefix)), lang).toEqual(expected);
+    expect(keys.indexOf(expected[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    expect(translation[prefix + 'name']).toBe(names[lang]);
+    for (const marker of ['1', '2', '3'])
+      expect(translation[prefix + 'example'], lang).toContain(marker);
+    for (const marker of ['4×4', '10', '6×6', '21'])
+      expect(translation[prefix + 'tip'], lang).toContain(marker);
+    for (const key of expected) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/);
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+        if (['name', 'sudoku', 'cages', 'description', 'tip'].includes(key.slice(prefix.length))) {
+          expect(text, label).toMatch(/\p{Script=Han}/u);
+          expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        }
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[杀独笼虚线内数总标选难盘键题进复开闭区规则这过认请码储奖额币游戏载继网试发账与仅间头输个单余长组侧对块读显页关弃确]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

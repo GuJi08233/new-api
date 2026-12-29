@@ -113,6 +113,7 @@ export const GAME_PAGES = {
   kuroshuto: lazy(() => import('./kuroshuto')),
   pentominous: lazy(() => import('./pentominous')),
   regionalyajilin: lazy(() => import('./regionalyajilin')),
+  killer: lazy(() => import('./killer')),
   herugolf: lazy(() => import('./herugolf')),
   dosunfuwari: lazy(() => import('./dosunfuwari')),
   hotaru: lazy(() => import('./hotaru')),
