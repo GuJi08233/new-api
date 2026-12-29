@@ -46,6 +46,7 @@ function examTiers(rows, score) {
   if (!Array.isArray(rows) || rows.length !== thresholds.length) return null;
   const tiers = [];
   const seen = new Set();
+  let lowerTierFull = false;
   for (const [index, threshold] of thresholds.entries()) {
     const row = own(rows, index);
     if (!record(row) || seen.has(row)) return null;
@@ -63,10 +64,14 @@ function examTiers(rows, score) {
       typeof claimed !== 'boolean' ||
       typeof full !== 'boolean' ||
       (claimed && (gap > 0 || full)) ||
+      // Each larger reward contains at least as much of every resource.
+      // WeeklyExamView skips the capacity check for already claimed tiers.
+      (lowerTierFull && !claimed && !full) ||
       claimable !== ready
     ) {
       return null;
     }
+    if (full) lowerTierFull = true;
     tiers.push(frozenRecord({ threshold, gap, claimed, full, ready }));
   }
   return Object.freeze(tiers);

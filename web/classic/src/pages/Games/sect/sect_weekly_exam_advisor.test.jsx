@@ -115,6 +115,19 @@ test('已领、仓满及尚未达到门槛的档位均不可领，满仓不阻�
   expect(report.actions).toBe(8);
 });
 
+test('低档已满仓时更大的未领奖励不能标为可领，已领档不参与仓位判断', () => {
+  const input = exam([20, 20, 20, 20, 20]);
+  Object.assign(input.tiers[0], { full: true, claimable: false });
+  Object.assign(input.tiers[1], { claimed: true, claimable: false });
+  expect(derive(input)).toBeNull();
+  Object.assign(input.tiers[2], { full: true, claimable: false });
+  expect(derive(input).tiers.map((tier) => tier.full)).toEqual([
+    true,
+    false,
+    true,
+  ]);
+});
+
 test('档位错位、门槛被改、标志冲突或缺失时整份建议失效', () => {
   for (const [index, patch] of [
     [0, { tier: 1 }],
@@ -379,14 +392,14 @@ test('顾问接入不接收领奖回调，同周更新进度和仓位，换到�
     reset_at: input.reset_at,
   };
   Object.assign(updated.tiers[0], { claimed: true, claimable: false });
-  Object.assign(updated.tiers[1], { full: true, claimable: false });
+  Object.assign(updated.tiers[2], { full: true, claimable: false });
   render(card(updated));
   expect(textOf(panel)).toContain('本周已满分');
   expect(panel.findAllByType('li')).toHaveLength(0);
   expect(panel.findAllByType('dd').map(textOf)).toEqual([
     '已领取',
-    '仓位不足',
     '可领取',
+    '仓位不足',
   ]);
   render(card(exam()));
   expect(panel.findByType('summary')).toBe(summary);
