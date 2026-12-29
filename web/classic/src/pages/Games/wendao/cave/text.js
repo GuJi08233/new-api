@@ -19,6 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 
 // 洞府的文案：屋子的名字与说明。标识与 pkg/wendao/cave.go 一致；文案写成字面量 t() 调用，i18n 工具才能找到。
 
+// 图鉴与顾问使用扁平键，禁止按点号逐级查找时读到原型上的同名字段。
+export const meridianCodexText = (translate) => (key, options) =>
+  translate(key, { ...options, keySeparator: false });
+
 export const getCaveThemeMeta = (t) => ({
   qinglan: { name: t('青岚幽谷'), desc: t('青山云岚，灵雾绕谷') },
   chixia: { name: t('赤霞丹峰'), desc: t('晚霞映峰，丹炉生辉') },

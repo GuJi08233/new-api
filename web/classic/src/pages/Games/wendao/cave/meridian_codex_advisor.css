@@ -1,0 +1,184 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-mca-panel {
+  --mca-accent: #24583e;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+body[theme-mode='dark'] .wd-mca-panel,
+html.dark .wd-mca-panel {
+  --mca-accent: #91d5af;
+}
+
+.wd-mca-panel button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--mca-accent);
+  background: var(--wd-paper);
+  font: 700 16px/1.4 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-mca-panel button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-mca-panel button:focus-visible {
+  outline: 2px solid var(--mca-accent);
+  outline-offset: -3px;
+}
+
+.wd-mca-panel button:disabled {
+  opacity: 1;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+  cursor: default;
+}
+
+.wd-mca-panel button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-mca-panel button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-mca-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-mca-report :is(p, dl, dd, ol, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-mca-report p {
+  color: var(--wd-ink-2);
+}
+
+.wd-mca-nodes,
+.wd-mca-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: 6px;
+}
+
+.wd-mca-nodes > div {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}
+
+.wd-mca-nodes dt {
+  font-weight: 700;
+}
+
+.wd-mca-nodes dd,
+.wd-mca-nodes span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wd-mca-nodes span {
+  flex: 1;
+  gap: 3px;
+}
+
+.wd-mca-nodes i {
+  flex: 1;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--wd-line-2);
+}
+
+.wd-mca-nodes i[data-filled='true'] {
+  background: var(--mca-accent);
+}
+
+.wd-mca-plans {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.wd-mca-plans > li {
+  padding: 9px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+}
+
+.wd-mca-plans > [data-priority='true'] {
+  border-color: var(--mca-accent);
+  background: var(--wd-paper-2);
+}
+
+.wd-mca-first {
+  display: block;
+  padding-top: 5px;
+  margin-top: 5px;
+  border-top: 1px solid var(--wd-line-2);
+  color: var(--mca-accent);
+}
+
+.wd-mca-gaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-weight: 600;
+}
+
+[data-motion='lite'] .wd-mca-panel button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-mca-panel button svg {
+    transition: none;
+  }
+}

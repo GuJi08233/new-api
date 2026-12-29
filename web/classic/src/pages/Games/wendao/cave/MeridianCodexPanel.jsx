@@ -17,13 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getRealmNames } from '../../sect/text';
 import { activeModsList } from '../doufa/text';
-import { deriveMeridianCodex } from './meridian_codex';
+import { deriveMeridianCodex, MERIDIAN_IDS } from './meridian_codex';
+import { readMeridianCodexSnapshot } from './meridian_codex_advisor';
+import { meridianCodexText } from './text';
 import './meridian_codex.css';
+import MeridianCodexAdvisorPanel, {
+  MeridianCodexContext,
+} from './MeridianCodexAdvisorPanel';
 
 const materialLabel = (t, key) =>
   key === 'stone'
@@ -299,43 +304,39 @@ function ChannelCard({ t, channel, realms }) {
 
 // The panel receives decomposed primitive props from MeridianPanel. It never
 // subscribes to Wendao's clock. While collapsed, no codex calculation runs.
-const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
-  specs,
-  maxLevel,
-  resonanceRules,
-  levels,
-  inBattle,
-  realm,
-  stone,
-  essence,
-}) {
-  const { t } = useTranslation();
+const MeridianCodexPanel = React.memo(function MeridianCodexPanel(view) {
+  const t = meridianCodexText(useTranslation().t);
   const [expanded, setExpanded] = useState(false);
   const id = useId();
-  const codex = useMemo(() => {
-    if (!expanded) return null;
-    return deriveMeridianCodex({
-      specs,
-      maxLevel,
-      resonanceRules,
-      levels,
-      inBattle,
-      realm,
-      stone,
-      essence,
-    });
-  }, [
-    expanded,
-    specs,
-    maxLevel,
-    resonanceRules,
-    levels,
-    inBattle,
-    realm,
-    stone,
-    essence,
-  ]);
-
+  const codexToggle = useRef(null);
+  const advisorToggle = useRef(null);
+  // A partial rules refresh can remove the focused disclosure button.
+  const trackAdvisorToggle = useCallback((button) => {
+    const previous = advisorToggle.current;
+    if (
+      !button &&
+      previous &&
+      previous.ownerDocument?.activeElement === previous
+    )
+      codexToggle.current?.focus();
+    advisorToggle.current = button;
+  }, []);
+  const advisor = useMemo(() => {
+    let snapshot;
+    return {
+      toggleRef: trackAdvisorToggle,
+      getSnapshot() {
+        if (snapshot === undefined)
+          snapshot = readMeridianCodexSnapshot(view, { effects: true });
+        return snapshot;
+      },
+    };
+  }, [view, trackAdvisorToggle]);
+  const snapshot = expanded ? advisor.getSnapshot() : null;
+  const codex = useMemo(
+    () => snapshot && deriveMeridianCodex(snapshot),
+    [snapshot],
+  );
   const realms = expanded ? getRealmNames(t) : null;
   return (
     <section
@@ -344,6 +345,7 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
       aria-labelledby={`${id}-title`}
     >
       <button
+        ref={codexToggle}
         type='button'
         className='wd-mc-toggle'
         data-testid='meridian-codex-toggle'
@@ -379,6 +381,11 @@ const MeridianCodexPanel = React.memo(function MeridianCodexPanel({
                   })}
                 </span>
               </div>
+              {codex.channels.length === MERIDIAN_IDS.length && (
+                <MeridianCodexContext.Provider value={advisor}>
+                  <MeridianCodexAdvisorPanel />
+                </MeridianCodexContext.Provider>
+              )}
               {codex.allMaxed ? (
                 <strong className='wd-mc-good'>
                   {t('wendao.meridianCodex.allMaxed')}

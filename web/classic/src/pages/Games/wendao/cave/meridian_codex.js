@@ -17,11 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { GEAR_MOD_CAPS, gearAffixWeight } from './text';
+import { GEAR_MOD_CAPS, gearAffixWeight, gearSnapshotReader } from './text';
 
 export const MAX_MERIDIAN_LEVEL = 3; // pkg/wendao/meridian.go MaxMeridianLevel
 const EMPTY_ARRAY = Object.freeze([]);
-const EMPTY_RECORD = Object.freeze({});
+const EMPTY_RECORD = Object.freeze(Object.create(null));
+const UNREADABLE = Symbol('unreadable meridian field');
 const PERCENTAGES = ['cultivate_pct', 'beast_pct', 'forge_luck_pct'];
 const MOD_CAPS = Object.entries(GEAR_MOD_CAPS);
 export const RESONANCE_BONUS_KEYS = [
@@ -93,39 +94,80 @@ export const DEFAULT_RESONANCE_RULES = [
   },
 ];
 
+// Array.isArray itself throws for a revoked proxy. Neither a record nor a
+// list can be inferred in that case.
+function arrayKind(value) {
+  try {
+    return Array.isArray(value);
+  } catch {
+    return null;
+  }
+}
+
 const isRecord = (v) =>
-  v !== null && typeof v === 'object' && !Array.isArray(v);
-const list = (v) => (Array.isArray(v) ? v : EMPTY_ARRAY);
+  v !== null && typeof v === 'object' && arrayKind(v) === false;
+const list = (v) => (arrayKind(v) ? v : EMPTY_ARRAY);
 const amount = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 const zeroCost = () => ({ stone: 0, essence: 0 });
 
 export const meridianLevel = (v, max = MAX_MERIDIAN_LEVEL) =>
   Number.isInteger(v) ? Math.min(max, Math.max(0, v)) : 0;
 
+// Both journey.meridian_resonance and its rules array occur in saved views.
+// Only an omitted table permits the legacy defaults.
+export function meridianResonanceRules(raw, read) {
+  if (raw === undefined || arrayKind(raw)) return raw;
+  const target = read(raw, 'target');
+  if (target !== undefined && target !== MAX_MERIDIAN_LEVEL) return EMPTY_ARRAY;
+  return list(read(raw, 'rules'));
+}
+
 // Keep the original arrays and level map so an unrelated hero or sect update
 // does not invalidate the memoized planner. Journey rules and HeroView are
 // separate responses. hero.meridian_resonance contains progress, not prices.
 export function meridianView(input) {
-  const source = input ?? EMPTY_RECORD;
-  const { hero, res } = source;
-  const info = source.info?.journey ?? source.info ?? source;
-  const rules = info.meridian ?? source.rules ?? source;
-  const levels = isRecord(hero?.meridians)
-    ? hero.meridians
-    : (hero?.meridian_summary?.levels ?? source.levels);
+  const read = gearSnapshotReader(UNREADABLE);
+  const hero = read(input, 'hero');
+  const res = read(input, 'res');
+  const outer = read(input, 'info');
+  const info = read(outer, 'journey') ?? outer ?? input;
+  const rules = read(info, 'meridian') ?? read(input, 'rules') ?? input;
+  const resonance = read(info, 'meridian_resonance');
+  const maxLevel = read(rules, 'max_level') ?? read(input, 'maxLevel');
+  let levels = read(hero, 'meridians');
+  if (levels === undefined)
+    levels =
+      read(read(hero, 'meridian_summary'), 'levels') ?? read(input, 'levels');
+  const hasLevels = isRecord(levels);
+  const battle = read(hero, 'battle');
+  const inBattle = isRecord(battle)
+    ? true
+    : (battle ?? read(input, 'inBattle'));
+  const realm = read(hero ?? input, 'realm');
+  const stone = read(res ?? input, 'stone');
+  const essence = read(hero ?? input, 'essence');
+  const canPlan = read(input, 'canPlan');
   return {
-    specs: list(rules.specs),
-    maxLevel:
-      meridianLevel(rules.max_level ?? source.maxLevel) || MAX_MERIDIAN_LEVEL,
-    resonanceRules:
-      info.meridian_resonance !== undefined
-        ? list(info.meridian_resonance?.rules)
-        : source.resonanceRules,
-    levels: isRecord(levels) ? levels : EMPTY_RECORD,
-    inBattle: Boolean(hero?.battle ?? source.inBattle),
-    realm: amount(hero?.realm ?? source.realm),
-    stone: amount(res?.stone ?? source.stone),
-    essence: amount(hero?.essence ?? source.essence),
+    specs: list(read(rules, 'specs')),
+    maxLevel: meridianLevel(maxLevel) || MAX_MERIDIAN_LEVEL,
+    resonanceRules: meridianResonanceRules(
+      resonance === undefined ? read(input, 'resonanceRules') : resonance,
+      read,
+    ),
+    levels: hasLevels ? levels : EMPTY_RECORD,
+    inBattle: Boolean(inBattle),
+    realm: amount(realm),
+    stone: amount(stone),
+    essence: amount(essence),
+    // Display defaults and clipped levels cannot certify a purchase estimate.
+    canPlan:
+      (canPlan === undefined || canPlan === true) &&
+      maxLevel === MAX_MERIDIAN_LEVEL &&
+      hasLevels &&
+      (inBattle === undefined || typeof inBattle === 'boolean') &&
+      amount(realm) === realm &&
+      amount(stone) === stone &&
+      amount(essence) === essence,
   };
 }
 
@@ -194,7 +236,7 @@ function materials(view, cost) {
 export function meridianEffects(source, index) {
   const row =
     index === undefined ? source?.mods : list(source?.level_mods)[index];
-  const effects = { mods: {} };
+  const effects = { __proto__: null, mods: Object.create(null) };
   for (const [key, cap] of MOD_CAPS) {
     const value = amount(row?.[key]);
     if (value) effects.mods[key] = Math.min(cap, value);
@@ -211,7 +253,12 @@ export function meridianEffects(source, index) {
 // E.g. Yangqiao grants one pierce on level 2 and no further pierce on level 3.
 function makeGain(spec, index) {
   const cumulative = meridianEffects(spec, index);
-  const gain = { mods: {}, score: 0, cumulative };
+  const gain = {
+    __proto__: null,
+    mods: Object.create(null),
+    score: 0,
+    cumulative,
+  };
   // Go omits zero-valued mods (e.g. pierce before Yangqiao 2). A corrupt
   // value or an absent row, however, cannot serve as a zero baseline.
   const previous = index ? list(spec.level_mods)[index - 1] : EMPTY_RECORD;
@@ -322,7 +369,7 @@ export function resonanceAt(rule, progress) {
     return { stage: 2, state: 'grand', bonus: resonanceBonus(rule.grand) };
   if (progress >= 1)
     return { stage: 1, state: 'nascent', bonus: resonanceBonus(rule.nascent) };
-  return { stage: 0, state: 'locked', bonus: {} };
+  return { stage: 0, state: 'locked', bonus: Object.create(null) };
 }
 
 // Each channel supplies its steps in level order. Only compare the next
@@ -342,9 +389,7 @@ function orderMeridianSteps(queues, compare) {
 
 function resonancePlans(view, channels, compareSteps) {
   const byId = new Map(channels.map((channel) => [channel.id, channel]));
-  const raw = view.resonanceRules;
-  const rules =
-    raw === undefined ? DEFAULT_RESONANCE_RULES : list(raw?.rules ?? raw);
+  const rules = view.resonanceRules ?? DEFAULT_RESONANCE_RULES;
   const plans = [];
   for (const definition of DEFAULT_RESONANCE_RULES) {
     const rule = rules.find((item) => item?.id === definition.id);
@@ -448,7 +493,7 @@ function recommendations(channels, nextResonance) {
       if (channel?.level === step.from) resonance.push(channel);
     }
   }
-  const groups = {};
+  const groups = Object.create(null);
   for (const [reason, entries] of Object.entries({
     immediate,
     value,
@@ -474,7 +519,7 @@ function recommendations(channels, nextResonance) {
 }
 
 export function totalResonanceBonus(sets) {
-  const resonanceSummary = {};
+  const resonanceSummary = Object.create(null);
   for (const { bonus } of sets) {
     for (const [key, value] of Object.entries(bonus)) {
       resonanceSummary[key] = (resonanceSummary[key] ?? 0) + value;
