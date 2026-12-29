@@ -606,3 +606,23 @@ test('当日提交 401 清空棋盘、阻止后续读回和主角刷新', async 
   expect(get).toHaveBeenCalledTimes(1);
   expect(onRefresh).not.toHaveBeenCalled();
 });
+
+test('连续编辑后只撤销最近 128 步，仍可重置到初盘', async () => {
+  renderCard({ get: async () => ({ data: start }) });
+  await toggle();
+  const toggleLamp = cells()[0].props.onClick;
+  act(() => {
+    for (let i = 0; i < 129; i++) toggleLamp();
+  });
+  const buttons = () => find('actions').findAllByType('button');
+  const undo = buttons()[0].props.onClick;
+  act(() => {
+    for (let i = 0; i < 128; i++) undo();
+  });
+  expect(cells()[0].props['aria-pressed']).toBe(true);
+  expect(buttons()[0].props.disabled).toBe(true);
+  expect(buttons()[1].props.disabled).toBe(false);
+  await click(buttons()[1]);
+  expect(cells()[0].props['aria-pressed']).toBe(false);
+  expect(buttons()[1].props.disabled).toBe(true);
+});

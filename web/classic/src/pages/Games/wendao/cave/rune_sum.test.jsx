@@ -851,3 +851,25 @@ test('相邻算笼角标相同时，读屏描述仍能区分同笼格子', async
   ]);
   expect(descriptions(2)).toBeUndefined();
 });
+
+test('账号改为访问器时释放旧会话，不重复读取账号', async () => {
+  override('localStorage', { getItem: () => JSON.stringify({ id: 41 }) });
+  const get = mock(async () => ({ data: start }));
+  renderCard({ get }, 41);
+  await toggle();
+  const { signal } = get.mock.calls[0][2];
+  const getter = mock(() => ({ user: { id: 41 } }));
+  const context = Object.defineProperty([], '0', { get: getter });
+  act(() => {
+    tree.update(
+      <I18nextProvider i18n={i18n}>
+        <UserContext.Provider value={context}>
+          <RuneSumCard get={get} />
+        </UserContext.Provider>
+      </I18nextProvider>,
+    );
+  });
+  expect(getter).not.toHaveBeenCalled();
+  expect(signal.aborted).toBe(true);
+  expect(all('toggle')).toHaveLength(0);
+});

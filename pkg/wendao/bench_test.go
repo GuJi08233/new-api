@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/stretchr/testify/require"
 )
 
@@ -133,5 +134,95 @@ func BenchmarkAdmitFullHistory(b *testing.B) {
 			b.Fatal(err)
 		}
 		next = id
+	}
+}
+
+// 固定同一玩家、日期和已知正确解。结算包含读写存档和签名，归档重放从满窗口淘汰第一张收据。
+func BenchmarkDailySeals(b *testing.B) {
+	for _, game := range []struct {
+		name    string
+		fixture func(testing.TB)
+		view    func(*Save) bool
+		apply   func(*Save) error
+	}{
+		{
+			"LanternHall", lanternHallFixture,
+			func(s *Save) bool { return s.LanternHallViewForDay(42, relicNow, relicDay) != nil },
+			func(s *Save) error {
+				a := LanternHallAction{"first", relicDay, lanternHallTestGrid(8340)}
+				_, _, err := s.ApplyLanternHall(a, 42, relicNow, relicDay)
+				return err
+			},
+		},
+		{
+			"LotusBalance", lotusBalanceFixture,
+			func(s *Save) bool { return s.LotusBalanceViewForDay(42, relicNow, relicDay) != nil },
+			func(s *Save) error {
+				a := LotusBalanceAction{"first", relicDay, lotusBalanceTestGrid(42300)}
+				_, _, err := s.ApplyLotusBalance(a, 42, relicNow, relicDay)
+				return err
+			},
+		},
+		{
+			"RuneSum", runeSumFixture,
+			func(s *Save) bool { return s.RuneSumViewForDay(42, relicNow, relicDay) != nil },
+			func(s *Save) error {
+				a := RuneSumAction{"first", relicDay, runeSumTestGrid("1243231434214132")}
+				_, _, err := s.ApplyRuneSum(a, 42, relicNow, relicDay)
+				return err
+			},
+		},
+		{
+			"PeakSight", peakSightFixture,
+			func(s *Save) bool { return s.PeakSightViewForDay(42, relicNow, relicDay) != nil },
+			func(s *Save) error {
+				a := PeakSightAction{"first", relicDay, peakSightToday}
+				_, _, err := s.ApplyPeakSight(a, 42, relicNow, relicDay)
+				return err
+			},
+		},
+	} {
+		b.Run(game.name, func(b *testing.B) {
+			game.fixture(b)
+			save := &Save{Sect: NewSect(5, relicNow)}
+			_, err := save.HeroApply(HeroAction{Type: "create", Class: dungeon.ClassWarrior}, relicNow, relicDay, 0)
+			require.NoError(b, err)
+			raw, err := save.Encode()
+			require.NoError(b, err)
+			b.Run("View", func(b *testing.B) {
+				for b.Loop() {
+					if !game.view(save) {
+						b.Fatal("missing daily board")
+					}
+				}
+			})
+			b.Run("Settle", func(b *testing.B) {
+				for b.Loop() {
+					if _, err := UpdateSave(raw, game.apply); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+			require.NoError(b, game.apply(save))
+			for i := range ReceiptKeep - 1 {
+				require.NoError(b, save.Admit(strconv.Itoa(i), "other", relicNow))
+			}
+			full, err := save.Encode()
+			require.NoError(b, err)
+			b.Run("ArchiveReplay", func(b *testing.B) {
+				for b.Loop() {
+					s, err := ParseSave(full)
+					if err != nil {
+						b.Fatal(err)
+					}
+					if err := s.Admit("next", "other", relicNow); err != nil {
+						b.Fatal(err)
+					}
+					if err := game.apply(s); err != ErrReplayed {
+						b.Fatalf("expected archived replay, got %v", err)
+					}
+				}
+			})
+		})
 	}
 }

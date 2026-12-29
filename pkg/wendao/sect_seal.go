@@ -24,6 +24,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -84,10 +85,35 @@ type sectSealLedger[A any, B [3]int | [5]int | [9]int | [16]int | FourPalaceGrid
 	payload      func(Receipt) (string, error)
 }
 
+// 每种每日玩法都有同名的收据和 _archive。启动时按 JSON 标签收集实际字段，
+// 包括旧档中拆开的主角、宗门进度和收据的 _events、_mac 等附属字段。
+var dailySealFields = func() map[string]string {
+	fields := make(map[string]string)
+	save := reflect.TypeFor[Save]()
+	for i := range save.NumField() {
+		key, _, _ := strings.Cut(save.Field(i).Tag.Get("json"), ",")
+		if name, ok := strings.CutSuffix(key, "_archive"); ok {
+			fields[key] = name
+			fields[name] = name
+		}
+	}
+	for _, typ := range []reflect.Type{reflect.TypeFor[Hero](), reflect.TypeFor[Sect](), reflect.TypeFor[Receipt]()} {
+		for i := range typ.NumField() {
+			key, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+			if end := strings.LastIndexByte(key, '_'); end > 0 && fields[key[:end]] != "" {
+				fields[key] = fields[key[:end]]
+			}
+		}
+	}
+	return fields
+}()
+
+// 解码失败时原文可能不完整，保守遮蔽含每日字段的错误。JSON 的简单折叠
+// 允许 ſ/S 和 K/K 等价，不能用 ASCII 字节长度截取这两种别名。
 func hasDailySealKey(data, name string) bool {
 	prefix, suffix, _ := strings.Cut(name, "_")
 	prefix = `"` + prefix
-	if strings.Contains(data, `\u`) || strings.Contains(data, "ſ") {
+	if strings.Contains(data, `\u`) || strings.Contains(data, "ſ") || strings.Contains(data, "K") {
 		return true
 	}
 	for {
@@ -101,6 +127,47 @@ func hasDailySealKey(data, name string) bool {
 		}
 		data = after
 	}
+}
+
+// 成功解码后只扫描一次实际键名，跳过文本值和无关子树。即使 null 已把
+// 解码后的指针清空，也要拒绝非规范拼写并按原始信封校验对应玩法。
+func collectDailySealKeys(data string, found map[string]bool) bool {
+	valid := true
+	check := func(key, value gjson.Result) bool {
+		if !strings.Contains(key.Str, "_") {
+			return true
+		}
+		if game := dailySealFields[key.Str]; game != "" {
+			// 每日字段未写入时由 omitempty 省略。显式 null 会被解码成缺省值，
+			// 早期玩法没有统一的信封校验，必须在这里区分这两种情况。
+			if value.Type == gjson.Null {
+				valid = false
+				return false
+			}
+			found[game] = true
+			return true
+		}
+		// ToLower 会折叠 K，另补长 s。再以 EqualFold 排除仅小写相同的无关字段。
+		name := strings.ToLower(strings.ReplaceAll(key.Str, "ſ", "s"))
+		valid = dailySealFields[name] == "" || !strings.EqualFold(key.Str, name)
+		return valid
+	}
+	gjson.Parse(data).ForEach(func(key, value gjson.Result) bool {
+		if !check(key, value) {
+			return false
+		}
+		switch {
+		case strings.EqualFold(key.Str, "hero"), strings.EqualFold(key.Str, "sect"):
+			value.ForEach(check)
+		case strings.EqualFold(key.Str, "receipts"), strings.HasSuffix(key.Str, "_archive"):
+			value.ForEach(func(_, item gjson.Result) bool {
+				item.ForEach(check)
+				return valid
+			})
+		}
+		return valid
+	})
+	return valid
 }
 
 func validSectSealMAC(value string) bool {

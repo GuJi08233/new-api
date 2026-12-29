@@ -849,3 +849,39 @@ test('GET 抛出的状态访问器不触发登录失效，真正的自有 401 �
     i18n.t('登录已过期，请重新登录'),
   );
 });
+
+test('展开时只读一次账号，折叠会取消未完成的读盘、换日定时器和监听', async () => {
+  const getItem = mock(() => '{"id":41}');
+  override('localStorage', { getItem });
+  const win = new EventTarget();
+  const doc = new EventTarget();
+  override('window', win);
+  override('document', doc);
+  const listeners = [win, doc].map((target) => ({
+    add: spyOn(target, 'addEventListener'),
+    remove: spyOn(target, 'removeEventListener'),
+  }));
+  const timers = new Set();
+  override('setTimeout', (callback) => {
+    timers.add(callback);
+    return callback;
+  });
+  override('clearTimeout', (callback) => timers.delete(callback));
+  const request = Promise.withResolvers();
+  const get = mock(() => request.promise);
+  mount(LanternHallCard, { get }, undefined, { user: { id: 41 } });
+  await click(toggle());
+  const { signal } = get.mock.calls[0][2];
+  expect(timers.size).toBe(1);
+  expect(signal.aborted).toBe(false);
+  await click(toggle());
+  expect(signal.aborted).toBe(true);
+  expect(timers.size).toBe(0);
+  for (const { add, remove } of listeners) {
+    expect(add).toHaveBeenCalled();
+    for (const [name, callback] of add.mock.calls)
+      expect(remove).toHaveBeenCalledWith(name, callback);
+  }
+  await act(async () => request.resolve({ data: lantern }));
+  expect(getItem.mock.calls).toEqual([['user']]);
+});

@@ -48,7 +48,18 @@ func TestSectGardenBrewStrictReplayAndNoTargetLeak(t *testing.T) {
 		require.Equal(t, true, response["success"])
 		first := response["data"].(map[string]any)
 		result := first["garden_brew_result"].(map[string]any)
-		assert.NotContains(t, result, "target")
+		// 首猜也可能正好命中，只有此时才应揭晓配比。
+		attempts := result["attempts"].([]any)
+		require.Len(t, attempts, 1)
+		attempt := attempts[0].(map[string]any)
+		hit := attempt["fit"] == float64(100)
+		assert.Equal(t, hit, result["solved"])
+		assert.Equal(t, hit, result["done"])
+		if hit {
+			assert.Equal(t, []any{float64(3), float64(3), float64(4)}, result["target"])
+		} else {
+			assert.NotContains(t, result, "target")
+		}
 		assert.NotContains(t, result, "seed")
 		replay := player.ok(http.MethodPost, gardenWardPath, request)
 		assert.Equal(t, true, replay["replayed"])

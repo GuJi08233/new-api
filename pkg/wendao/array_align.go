@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -211,22 +210,6 @@ func newArrayAlignView(day string, solves int, initial [3]int, opt int) *ArrayAl
 		v.Milestones[i] = ArrayMilestone{At: at, Lit: solves >= at}
 	}
 	return v
-}
-
-func hasArrayAlignKey(data string) bool {
-	if strings.Contains(data, `\u`) || strings.Contains(data, "ſ") {
-		return true
-	}
-	for {
-		before, after, ok := strings.Cut(data, "_")
-		if !ok {
-			return false
-		}
-		if len(before) >= 6 && len(after) >= 5 && strings.EqualFold(before[len(before)-6:], `"array`) && strings.EqualFold(after[:5], "align") {
-			return true
-		}
-		data = after
-	}
 }
 
 func (sv *Save) arrayAlignLedger() sectSealLedger[ArrayAlignAction, [3]int] {

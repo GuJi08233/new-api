@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, {
   useCallback,
-  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -36,9 +35,11 @@ import {
   Undo2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../context/User';
-import { gameContextUserId } from '../common/gameStorage';
-import { useDailySeal } from '../wendao/journey/useDailySeal';
+import {
+  useDailySeal,
+  useSealBoard,
+  useSealUserId,
+} from '../wendao/journey/useDailySeal';
 import { dailyPuzzleTransport } from '../wendao/world/qi_slide';
 import { lotusBalanceProgress, lotusBalancePuzzle } from './lotus_balance';
 import './lotus_balance.css';
@@ -67,15 +68,19 @@ const directions = {
 function LotusBalanceBoard({ view, locked, submit }) {
   const { t } = useTranslation();
   const { initial } = view;
-  const [boards, setBoards] = useState([initial]);
+  const {
+    board: grid,
+    canUndo,
+    canReset,
+    editBoard,
+    rewindBoard,
+  } = useSealBoard(initial, locked);
   const [focus, setFocus] = useState(() => initial.flat().indexOf(-1));
   const cells = useRef([]);
-  const grid = boards.at(-1);
   const { filled, conflicts, excess, duplicate, solved } = lotusBalanceProgress(
     initial,
     grid,
   );
-  const canUndo = !locked && boards.length > 1;
   const focusCell = (index) => {
     setFocus(index);
     cells.current[index]?.focus();
@@ -85,21 +90,20 @@ function LotusBalanceBoard({ view, locked, submit }) {
     const col = index % 4;
     if (locked || initial[row][col] !== -1) return;
     focusCell(index);
-    setBoards((prev) => {
-      const current = prev.at(-1);
+    editBoard((current) => {
       const old = current[row][col];
       const next = value ?? (old === 1 ? -1 : old + 1);
-      if (next === old) return prev;
+      if (next === old) return current;
       const changed = current.slice();
       changed[row] = current[row].slice();
       changed[row][col] = next;
-      return [...prev, changed];
+      return changed;
     });
   };
   const rewind = (reset) => {
-    if (!canUndo) return;
+    if (reset ? !canReset : !canUndo) return;
     focusCell(focus);
-    setBoards((prev) => (reset ? [initial] : prev.slice(0, -1)));
+    rewindBoard(reset);
   };
   const handleKey = (event, index) => {
     const key = event.key.toLowerCase();
@@ -205,7 +209,7 @@ function LotusBalanceBoard({ view, locked, submit }) {
           <Undo2 size={16} aria-hidden='true' />
           {t('games.wendao.lotusBalance.undo')}
         </button>
-        <button type='button' disabled={!canUndo} onClick={() => rewind(true)}>
+        <button type='button' disabled={!canReset} onClick={() => rewind(true)}>
           <RotateCcw size={16} aria-hidden='true' />
           {t('games.wendao.lotusBalance.reset')}
         </button>
@@ -382,14 +386,13 @@ function LotusBalancePanel(props) {
 }
 
 const LotusBalanceCard = React.memo(function LotusBalanceCard(props) {
-  const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
+  const userId = useSealUserId();
+  if (userId === null) return null;
   return (
     <LotusBalancePanel
       key={userId}
       {...props}
-      userId={userId ?? undefined}
+      userId={userId}
       get={props.get || defaultGet}
       post={props.post || defaultPost}
     />

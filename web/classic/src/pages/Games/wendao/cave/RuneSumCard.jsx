@@ -19,7 +19,6 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, {
   useCallback,
-  useContext,
   useId,
   useLayoutEffect,
   useMemo,
@@ -34,9 +33,11 @@ import {
   Undo2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { UserContext } from '../../../../context/User';
-import { gameContextUserId } from '../../common/gameStorage';
-import { useDailySeal } from '../journey/useDailySeal';
+import {
+  useDailySeal,
+  useSealBoard,
+  useSealUserId,
+} from '../journey/useDailySeal';
 import { dailyPuzzleTransport } from '../world/qi_slide';
 import { runeSumLayout, runeSumProgress, runeSumPuzzle } from './rune_sum';
 import './rune_sum.css';
@@ -66,25 +67,31 @@ function RuneSumBoard({ view, locked, submit }) {
   const { t } = useTranslation();
   const boardId = useId();
   const layout = useMemo(() => runeSumLayout(view.cages), [view.cages]);
-  const [boards, setBoards] = useState(() => [
-    Array.from({ length: 4 }, (_, row) =>
-      layout
-        .slice(4 * row, 4 * row + 4)
-        .map((cage) => (cage.op === '=' ? cage.target : 0)),
-    ),
-  ]);
+  const {
+    board: grid,
+    canUndo,
+    canReset,
+    editBoard,
+    rewindBoard,
+  } = useSealBoard(
+    () =>
+      Array.from({ length: 4 }, (_, row) =>
+        layout
+          .slice(4 * row, 4 * row + 4)
+          .map((cage) => (cage.op === '=' ? cage.target : 0)),
+      ),
+    locked,
+  );
   const [focus, setFocus] = useState(() =>
     layout.findIndex((cage) => cage.op !== '='),
   );
   const cells = useRef([]);
-  const grid = boards.at(-1);
   const { repeats, wrong, filled, matched, solved } = runeSumProgress(
     view.cages,
     grid,
   );
   const fixed = layout[focus].op === '=';
   const value = grid[focus >> 2][focus % 4];
-  const canUndo = !locked && boards.length > 1;
 
   const focusCell = (index) => {
     setFocus(index);
@@ -93,20 +100,18 @@ function RuneSumBoard({ view, locked, submit }) {
   const enter = (index, n) => {
     if (locked || layout[index].op === '=') return;
     focusCell(index);
-    setBoards((prev) => {
-      const current = prev.at(-1);
-      if (current[index >> 2][index % 4] === n) return prev;
-      const next = current.map((row) => [...row]);
+    editBoard((current) => {
+      if (current[index >> 2][index % 4] === n) return current;
+      const next = current.slice();
+      next[index >> 2] = current[index >> 2].slice();
       next[index >> 2][index % 4] = n;
-      return [...prev, next];
+      return next;
     });
   };
   const rewind = (reset) => {
-    if (!canUndo) return;
+    if (reset ? !canReset : !canUndo) return;
     focusCell(focus);
-    setBoards((prev) =>
-      reset || prev.length === 1 ? [prev[0]] : prev.slice(0, -1),
-    );
+    rewindBoard(reset);
   };
   const handleKey = (event, index) => {
     const key = event.key.toLowerCase();
@@ -230,7 +235,7 @@ function RuneSumBoard({ view, locked, submit }) {
           <Undo2 size={16} aria-hidden='true' />
           {t('games.wendao.runeSum.undo')}
         </button>
-        <button type='button' disabled={!canUndo} onClick={() => rewind(true)}>
+        <button type='button' disabled={!canReset} onClick={() => rewind(true)}>
           <RotateCcw size={16} aria-hidden='true' />
           {t('games.wendao.runeSum.reset')}
         </button>
@@ -410,14 +415,13 @@ function RuneSumPanel(props) {
 }
 
 const RuneSumCard = React.memo(function RuneSumCard(props) {
-  const context = useContext(UserContext);
-  const userId = gameContextUserId(context);
-  if (context?.[0] && !userId) return null;
+  const userId = useSealUserId();
+  if (userId === null) return null;
   return (
     <RuneSumPanel
       key={userId}
       {...props}
-      userId={userId ?? undefined}
+      userId={userId}
       get={props.get || defaultGet}
       post={props.post || defaultPost}
     />
