@@ -54,7 +54,7 @@ func (h *Hero) duelInsightForDay(userID int, now int64) (string, duelInsightQues
 	today := time.Unix(now, 0).UTC().Truncate(24 * time.Hour)
 	day := today.Format(time.DateOnly)
 	// 存档已在后一个 UTC 日结算或答题时，不再展示或补答回拨前的旧题。
-	if h == nil || h.Last > now || (h.DuelInsight != nil && h.DuelInsight.Day > day) {
+	if !h.validCultivation() || h.Last > now || (h.DuelInsight != nil && h.DuelInsight.Day > day) {
 		return "", duelInsightQuestion{}
 	}
 	days := today.Unix() / 86400

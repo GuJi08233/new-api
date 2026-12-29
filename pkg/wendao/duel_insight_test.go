@@ -214,3 +214,23 @@ func TestWorldInsightNoNegativeWinsOrViewAlias(t *testing.T) {
 	*v.Chosen = -1
 	assert.Equal(t, q.correct, h.DuelInsight.Chosen)
 }
+
+func TestInvalidCultivationCannotSpendInsightOrSparAttempt(t *testing.T) {
+	choice := 0
+	for _, a := range []HeroAction{
+		{Type: "duel_insight_answer", UserID: 1, Choice: &choice, ExpectedDay: "1970-01-01"},
+		{Type: "spar_bounty", UserID: 1, Moves: []int{0, 1, 2}, ExpectedDay: "1970-01-01"},
+	} {
+		t.Run(a.Type, func(t *testing.T) {
+			sv := newHearthSave(t, 100)
+			sv.Hero.Exp = math.NaN()
+			before := sv.Sect.Res
+			_, err := sv.HeroApply(a, 101, a.ExpectedDay, 0)
+			require.Error(t, err)
+			assert.Equal(t, int64(100), sv.Hero.Last)
+			assert.Equal(t, before, sv.Sect.Res)
+			assert.Nil(t, sv.Hero.DuelInsight)
+			assert.Nil(t, sv.Hero.SparBountyResult)
+		})
+	}
+}

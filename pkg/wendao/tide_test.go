@@ -338,3 +338,20 @@ func TestWorldTideFullRewardDoesNotTakeCost(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, math.MaxInt, h.TideCount)
 }
+
+func TestTideReportsActualCultivationAndRejectsInvalidExperience(t *testing.T) {
+	const day = "2024-01-01"
+	s := NewSect(1, 100)
+	h := &Hero{Layer: MaxLayer, Exp: math.NaN()}
+	a := HeroAction{Option: "a", Day: day, EncounterKey: "stargaze_terrace"}
+	_, err := h.resolveTideEncounter(s, a, day)
+	require.Error(t, err)
+	assert.False(t, h.TideDone)
+	assert.Zero(t, h.Essence)
+	h.Exp = ExpNeed(h.Realm, h.Layer) - 2.5
+	evs, err := h.resolveTideEncounter(s, a, day)
+	require.NoError(t, err)
+	assert.Equal(t, ExpNeed(h.Realm, h.Layer), h.Exp)
+	assert.Contains(t, evs, Ev{K: "hero_exp", N: 2, Exp: 2.5})
+	assert.Equal(t, 12, h.Essence)
+}

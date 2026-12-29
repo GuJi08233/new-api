@@ -256,3 +256,16 @@ func TestWorldMeditationCannotBackdateVeinBonus(t *testing.T) {
 	assert.Equal(t, int64(1000), h.Last)
 	assert.Zero(t, h.Exp)
 }
+
+func TestCorruptCultivationRatesDoNotSettleOrConsumeIncense(t *testing.T) {
+	for _, lv := range []int{-100, math.MaxInt} {
+		sv := looseSave(t)
+		h := sv.Hero
+		h.Cave[RoomQuiet] = lv
+		assert.Zero(t, h.IdleRate(sv.Sect))
+		assert.Nil(t, h.CaveIncenseView(sv.Sect, 1200))
+		assert.Error(t, sv.StartMeditation(0, 1200))
+		assert.Equal(t, int64(1000), h.Last)
+		assert.Zero(t, h.Exp)
+	}
+}

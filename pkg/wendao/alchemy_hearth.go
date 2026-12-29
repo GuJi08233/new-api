@@ -82,6 +82,7 @@ func (h *AlchemyHearth) valid(target int) bool {
 		return false
 	}
 	points := 0
+	var lastExp float64
 	for i, turn := range h.Turns {
 		feedback := hearthFeedback(turn.Flame, target)
 		if feedback == nil || turn.RequestId == "" {
@@ -93,8 +94,10 @@ func (h *AlchemyHearth) valid(target int) bool {
 			}
 		}
 		points += feedback.Points
+		lastExp = feedback.Exp
 	}
-	return points == h.Resonance
+	return points == h.Resonance && h.LastExp >= 0 && h.LastExp <= lastExp &&
+		h.GiftExp >= 0 && h.GiftExp <= hearthGiftExp && (points >= hearthGoal || h.GiftExp == 0)
 }
 
 // AlchemyHearthView 读档时只给线索和上次实收，跨日预览不会改写存档。

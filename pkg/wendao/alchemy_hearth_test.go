@@ -248,3 +248,12 @@ func TestWorldInvalidExpCannotConsumeDailyRewards(t *testing.T) {
 	assert.Nil(t, sv.SparBountyView(1, 101))
 	assert.Equal(t, int64(100), s.Last)
 }
+
+func TestDamagedDailyReceiptsCannotExposeNonFiniteExperience(t *testing.T) {
+	s := tomeSect(100, 3)
+	day, target := hearthForecast(1, 100)
+	s.AlchemyHearth = &AlchemyHearth{Day: day, Turns: []HearthTurn{{RequestId: "first", Flame: Fires[target].Key}}, Resonance: 2, LastExp: math.Inf(1)}
+	assert.Nil(t, s.AlchemyHearthView(1, 100))
+	s.TomeStudy = &TomeStudyRecord{Day: day, Days: 1, Exp: math.NaN()}
+	assert.Nil(t, s.TomeStudyView(100))
+}

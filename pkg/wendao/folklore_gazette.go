@@ -125,7 +125,7 @@ func (h *Hero) GazetteView(s *Sect, now int64) GazetteView {
 	v.Stone, v.Exp = h.gazetteGift(s)
 	for i := range v.Milestones {
 		v.Milestones[i] = h.gazetteMilestone(s, i+1)
-		if v.ClockSkew {
+		if v.ClockSkew || !h.validCultivation() {
 			v.Milestones[i].Claimable = false
 		}
 	}

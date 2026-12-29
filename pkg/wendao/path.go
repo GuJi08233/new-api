@@ -136,13 +136,21 @@ func (sv *Save) PathView(day string) PathView {
 			v.Path = &p
 		}
 	}
-	v.StipendReady = v.Identity == "disciple" && v.Path.stipendReady(day)
+	if v.Identity == "disciple" && v.Path.stipendReady(day) {
+		reward := RankStipend[v.Path.Rank]
+		v.StipendReady = reward.cappedByStock(sv.Sect.Res) == reward
+	}
 	return v
 }
 
 func (p *Path) stipendReady(day string) bool {
 	if p == nil || p.Stipend >= day || p.Rank < RankOuter || p.Rank > RankElder {
 		return false
+	}
+	if p.Stipend != "" {
+		if _, err := time.Parse(time.DateOnly, p.Stipend); err != nil {
+			return false
+		}
 	}
 	_, ok := NpcSectOf(p.Sect)
 	_, err := time.Parse(time.DateOnly, day)
@@ -198,6 +206,10 @@ func (sv *Save) JoinSect(id string, now int64) error {
 		return ErrAction
 	}
 	if sv.Identity() != "loose" || now < sv.Seen {
+		return ErrUnavailable
+	}
+	// 与退出时相同，兼容入门试炼早于储物处创建时刻的旧档。
+	if now >= sv.Sect.Created && sv.ActivityClockAhead(now) {
 		return ErrUnavailable
 	}
 	h := sv.Hero

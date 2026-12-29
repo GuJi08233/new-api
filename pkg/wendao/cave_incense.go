@@ -62,7 +62,7 @@ func incenseReward(kind int, rate, capacity float64, stock Cost) IncenseReward {
 }
 
 func (h *Hero) CaveIncenseView(s *Sect, now int64) *CaveIncenseView {
-	if !h.validCultivation() || s == nil || s.Last > now {
+	if !h.validCultivationRate(s) || s.Last > now {
 		return nil
 	}
 	day := h.incenseDay(now)
@@ -99,7 +99,7 @@ func (h *Hero) checkIncense(s *Sect, a HeroAction, now int64) error {
 		return ErrAction
 	}
 	day := h.incenseDay(now)
-	if a.ExpectedDay != day || h.IncenseDay == day || s.Last > now || !h.validCultivation() {
+	if a.ExpectedDay != day || h.IncenseDay == day || !h.validCultivationRate(s) || s.Last > now {
 		return ErrStaleState
 	}
 	if h.Battle != nil || h.IncenseDays == math.MaxInt {

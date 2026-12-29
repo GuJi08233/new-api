@@ -149,7 +149,8 @@ func sparBountyReward(outcome string) (Cost, float64) {
 
 // 心跳、储物处和主角的结算时间分别推进，同日回拨也不能开局。
 func (sv *Save) sparBountyClockAhead(now int64) bool {
-	return sv.Seen > now || sv.Sect.Last > now || sv.Hero.Last > now
+	// 预览和写入必须使用相同门槛，损坏的修为不能消耗本日挑战。
+	return sv.ActivityClockAhead(now) || !sv.Hero.validCultivation()
 }
 
 func (sv *Save) SparBountyView(userID int, now int64) *SparBountyView {

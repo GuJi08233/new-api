@@ -40,7 +40,7 @@ func MeditationBonus(region int) int {
 }
 
 func (h *Hero) cultivateWithTide(s *Sect, day string) float64 {
-	if h == nil || s == nil || h.Realm < 0 || h.Realm > MaxRealm {
+	if !h.validCultivationRate(s) {
 		return 0
 	}
 	rate := h.CultivateRate(s)
@@ -97,7 +97,7 @@ func (sv *Save) MeditationView(now int64) *MeditationView {
 func (sv *Save) StartMeditation(region int, now int64) error {
 	h := sv.Hero
 	if h == nil || sv.Sect == nil || h.Meditation != nil || h.Travel != nil || h.Battle != nil ||
-		(sv.Duels != nil && sv.Duels.Active != nil) || sv.ActivityClockAhead(now) || !h.validCultivation() {
+		(sv.Duels != nil && sv.Duels.Active != nil) || sv.ActivityClockAhead(now) || !h.validCultivationRate(sv.Sect) {
 		return ErrUnavailable
 	}
 	if region < 0 || region >= len(Regions) {
@@ -115,12 +115,17 @@ func (sv *Save) StartMeditation(region int, now int64) error {
 func (sv *Save) LeaveMeditation(token string, now int64) error {
 	h := sv.Hero
 	if h == nil || sv.Sect == nil || h.Meditation == nil || token == "" || token != h.Meditation.Token ||
-		h.Meditation.Started > h.Last || now < h.Meditation.Started || sv.ActivityClockAhead(now) || !h.validCultivation() {
+		h.Meditation.Started > h.Last || now < h.Meditation.Started || sv.ActivityClockAhead(now) || !h.validCultivationRate(sv.Sect) {
 		return ErrUnavailable
 	}
 	h.tick(sv.Sect, now)
 	h.Meditation = nil
 	return nil
+}
+
+func (h *Hero) validCultivationRate(s *Sect) bool {
+	return h.validCultivation() && s != nil && s.Buildings[BuildingArray] >= 0 && s.Buildings[BuildingArray] <= MaxBuildingLevel &&
+		h.Cave[RoomQuiet] >= 0 && h.Cave[RoomQuiet] <= MaxRoomLevel
 }
 
 func (h *Hero) validCultivation() bool {

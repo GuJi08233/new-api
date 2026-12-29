@@ -190,13 +190,16 @@ func (a sectAlchemy) newBrew() *Brew {
 
 // brew 在一座空丹炉里开炉：花资源与灵药，按火候定出炉时间。
 func (h *Hero) brew(s *Sect, id, fire string, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	recipe, ok := elixirRecipe(id)
 	spec, okFire := fireSpec(fire)
 	if !ok || !okFire {
 		return nil, ErrAction
 	}
 	level := h.Cave[RoomFurnace]
-	if level < recipe.Furnace || len(h.Furnaces) >= FurnaceSlots(level) {
+	if level < recipe.Furnace || level > MaxRoomLevel || len(h.Furnaces) >= FurnaceSlots(level) {
 		return nil, ErrUnavailable
 	}
 	if recipe.Rare != "" && s.Rare[recipe.Rare] < recipe.RareN {
@@ -231,6 +234,9 @@ func (b *Brew) valid() bool {
 
 // stoke 给一炉调火：只能在调火的时间段里调一次。
 func (h *Hero) stoke(index int, now int64) ([]Ev, error) {
+	if now < h.Last {
+		return nil, ErrStaleState
+	}
 	if index < 0 || index >= len(h.Furnaces) {
 		return nil, ErrAction
 	}
@@ -318,6 +324,9 @@ func elixirGrade(score int) int {
 
 // collect 收一炉炼好的丹：先确保整炉能入袋，再判定炸炉与品级。
 func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	if index < 0 || index >= len(h.Furnaces) {
 		return nil, ErrAction
 	}
@@ -369,11 +378,19 @@ func (h *Hero) collect(s *Sect, index int, now int64) ([]Ev, error) {
 
 // collectAll 逐炉按最新库存收丹，跳过未熟和放不下的炉子。只有全部已熟炉都放不下时才返回 ErrFull。
 func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	var evs []Ev
 	// 批量收丹可跳过满仓的炉次，坏档则在第一次掷点前拒绝整批。
 	for _, b := range h.Furnaces {
 		if !b.valid() {
 			return nil, ErrAction
+		}
+		for _, n := range h.Elixirs[b.Recipe] {
+			if n < 0 || n > MaxElixirStack {
+				return nil, ErrAction
+			}
 		}
 	}
 	emptyErr := ErrUnavailable
@@ -401,18 +418,24 @@ func (h *Hero) collectAll(s *Sect, now int64) ([]Ev, error) {
 
 // takeElixir 服一颗丹室炼的丹。
 func (h *Hero) takeElixir(s *Sect, id string, grade int, expected *Buff, now int64) ([]Ev, error) {
+	if now < max(h.Last, s.Last) {
+		return nil, ErrStaleState
+	}
 	recipe, ok := elixirRecipe(id)
 	if !ok || grade < 0 || grade >= Grades {
 		return nil, ErrAction
 	}
 	stock := h.Elixirs[id]
-	if stock[grade] < 1 {
+	if stock[grade] < 1 || stock[grade] > MaxElixirStack {
 		return nil, ErrCost
 	}
 	power := recipe.Effect[grade]
 	var evs []Ev
 	switch id {
 	case ElixirTemper:
+		if h.Tempered < 0 {
+			return nil, ErrUnavailable
+		}
 		room := TemperCap(h.Realm) - h.Tempered
 		if room <= 0 {
 			return nil, ErrUnavailable
@@ -435,10 +458,10 @@ func (h *Hero) takeElixir(s *Sect, id string, grade int, expected *Buff, now int
 		h.Buffs[id] = &Buff{Power: power, Left: recipe.Battles[grade]}
 		evs = append(evs, Ev{K: "hero_buff", S: id, N: recipe.Battles[grade]})
 	case ElixirInsight:
-		if h.Bottleneck() || h.QiReady > now {
+		if !h.validCultivationRate(s) || h.Bottleneck() || h.QiReady > now {
 			return nil, ErrUnavailable
 		}
-		if now > math.MaxInt64-qiPillCooldown || !h.validCultivation() {
+		if now > math.MaxInt64-qiPillCooldown {
 			return nil, ErrUnavailable
 		}
 		gain := min(h.CultivateRate(s)*float64(power), h.expCapacity())
@@ -449,7 +472,7 @@ func (h *Hero) takeElixir(s *Sect, id string, grade int, expected *Buff, now int
 		evs = append(evs, Ev{K: "hero_exp", N: int(math.Round(gain))})
 		evs = append(evs, h.addExp(gain)...)
 	case ElixirGolden:
-		if h.Golden >= GoldenMax {
+		if h.Golden < 0 || h.Golden >= GoldenMax {
 			return nil, ErrUnavailable
 		}
 		h.Golden++

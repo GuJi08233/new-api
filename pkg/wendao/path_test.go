@@ -413,3 +413,27 @@ func TestFoundSectChecksHeartbeatAndRecruitDeadlineBeforePayment(t *testing.T) {
 		assert.False(t, save.Sect.IsFounded())
 	}
 }
+
+func TestJoinSectDoesNotBackdateSettledHero(t *testing.T) {
+	sv := looseSave(t)
+	sv.Hero.Last = 2000
+	assert.ErrorIs(t, sv.JoinSect("taixu", 1500), ErrUnavailable)
+	assert.Equal(t, "loose", sv.Identity())
+	assert.Equal(t, int64(2000), sv.Hero.Last)
+}
+
+func TestPathStipendRejectsInvalidLedgerAndFullPreview(t *testing.T) {
+	sv := looseSave(t)
+	require.NoError(t, sv.JoinSect("taixu", 1000))
+	sv.Hero.Path.Stipend = "1"
+	const day = "2027-01-01"
+	assert.False(t, sv.PathView(day).StipendReady)
+	_, err := sv.ClaimStipend(day)
+	assert.Error(t, err)
+	sv.Hero.Path.Stipend = ""
+	sv.Sect.Res.Stone = math.MaxInt
+	assert.False(t, sv.PathView(day).StipendReady)
+	_, err = sv.ClaimStipend(day)
+	assert.ErrorIs(t, err, ErrItemLimit)
+	assert.Empty(t, sv.Hero.Path.Stipend)
+}

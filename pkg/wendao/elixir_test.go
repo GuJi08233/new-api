@@ -56,11 +56,12 @@ func TestBrewNeedsFurnaceAndTime(t *testing.T) {
 	assert.Equal(t, 1, h.Mastery[ElixirTemper])
 
 	h.Cave[RoomFurnace] = 4
-	_, err = save.HeroApply(HeroAction{Type: "brew", Item: ElixirTiger, Fire: FireSteady}, 0, "d1", 0)
+	start := h.Last
+	_, err = save.HeroApply(HeroAction{Type: "brew", Item: ElixirTiger, Fire: FireSteady}, start, "d1", 0)
 	assert.ErrorIs(t, err, ErrCost, "the tiger pill needs a vermilion fruit")
 	save.Sect.Rare[RareFruit] = 1
-	brewAct(t, save, HeroAction{Type: "brew", Item: ElixirTiger, Fire: FireFierce}, 0)
-	assert.Equal(t, int64(3600*3/2), h.Furnaces[0].End, "fierce fire takes half the time")
+	brewAct(t, save, HeroAction{Type: "brew", Item: ElixirTiger, Fire: FireFierce}, start)
+	assert.Equal(t, start+3600*3/2, h.Furnaces[0].End, "fierce fire takes half the time")
 	assert.Equal(t, 0, save.Sect.Rare[RareFruit])
 }
 
@@ -169,8 +170,15 @@ func TestStokeWindow(t *testing.T) {
 	before := h.QualityScore(b)
 	_, err := save.HeroApply(HeroAction{Type: "stoke", Index: 0}, 1000, "d1", 0)
 	assert.ErrorIs(t, err, ErrUnavailable, "too early")
-	_, err = save.HeroApply(HeroAction{Type: "stoke", Index: 0}, 2500, "d1", 0)
+	// 和控制器一样丢弃失败的事务，过晚的尝试不能把下一次调火的时钟推到 2500。
+	data, err := save.Encode()
+	require.NoError(t, err)
+	updated, err := UpdateSave(data, func(sv *Save) error {
+		_, err := sv.HeroApply(HeroAction{Type: "stoke", Index: 0}, 2500, "d1", 0)
+		return err
+	})
 	assert.ErrorIs(t, err, ErrUnavailable, "too late")
+	assert.Empty(t, updated)
 	brewAct(t, save, HeroAction{Type: "stoke", Index: 0}, 1800)
 	assert.Equal(t, before+stokeBonus, h.QualityScore(b))
 	_, err = save.HeroApply(HeroAction{Type: "stoke", Index: 0}, 1900, "d1", 0)
@@ -210,8 +218,9 @@ func TestFierceFireCanExplode(t *testing.T) {
 	assert.Equal(t, min(made, masteryMax), h.Mastery[ElixirTemper])
 
 	save.Sect.Rare[RareLotus] = 2
-	brewAct(t, save, HeroAction{Type: "brew", Item: ElixirGolden, Fire: FireSteady}, 0)
-	brewAct(t, save, HeroAction{Type: "collect", Index: 0}, 8*3600)
+	start := h.Last
+	brewAct(t, save, HeroAction{Type: "brew", Item: ElixirGolden, Fire: FireSteady}, start)
+	brewAct(t, save, HeroAction{Type: "collect", Index: 0}, start+8*3600)
 	assert.Equal(t, [3]int{0, 0, 1}, h.Elixirs[ElixirGolden])
 }
 
@@ -515,4 +524,39 @@ func TestWorldElixirMissingMapsAndBuff(t *testing.T) {
 	h.spendBuffs()
 	assert.NotContains(t, h.Buffs, ElixirTiger)
 	assert.Zero(t, h.QualityScoreWithTide(s, nil, 100, ""))
+}
+
+func TestElixirRollbackPreservesBrewAndInventory(t *testing.T) {
+	sv := newBrewSave(t, 9)
+	h, s := sv.Hero, sv.Sect
+	h.Last, s.Last = 200, 200
+	b := &Brew{Recipe: ElixirTemper, Fire: FireGentle, End: 150}
+	h.Furnaces = []*Brew{b}
+	rng := s.Rng
+	_, err := h.stoke(0, 75)
+	assert.Error(t, err)
+	assert.False(t, b.Stoked)
+	_, err = h.collectAll(s, 190)
+	assert.Error(t, err)
+	assert.Equal(t, rng, s.Rng)
+	assert.Len(t, h.Furnaces, 1)
+	h.Elixirs[ElixirTemper] = [3]int{1, 0, 0}
+	h.Tempered = -1
+	_, err = h.takeElixir(s, ElixirTemper, 0, nil, 200)
+	assert.Error(t, err)
+	assert.Equal(t, 1, h.Elixirs[ElixirTemper][0])
+}
+
+func TestElixirInvalidStackDoesNotPartiallyCollect(t *testing.T) {
+	sv := newBrewSave(t, 9)
+	h, s := sv.Hero, sv.Sect
+	h.Furnaces = []*Brew{{Recipe: ElixirTemper, Fire: FireGentle, End: 100}, {Recipe: ElixirGuard, Fire: FireGentle, End: 100}}
+	h.Elixirs[ElixirGuard] = [3]int{-1, -1, -1}
+	rng := s.Rng
+	_, err := h.collectAll(s, 100)
+	require.Error(t, err)
+	assert.Equal(t, rng, s.Rng)
+	assert.Len(t, h.Furnaces, 2)
+	assert.Empty(t, h.Mastery)
+	assert.Zero(t, h.Elixirs[ElixirTemper])
 }
