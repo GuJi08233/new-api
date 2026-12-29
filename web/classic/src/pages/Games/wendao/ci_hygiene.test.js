@@ -490,6 +490,13 @@ test.each([
   ],
   [
     'sect',
+    'SectWeeklyExamAdvisorPanel',
+    'sect_weekly_exam_advisor',
+    '.sc-exam-advisor',
+    'summary',
+  ],
+  [
+    'sect',
     'SectDailyGapAdvisorPanel',
     'sect_daily_gap_advisor',
     '.sc-daily-gap-advisor',
@@ -590,6 +597,7 @@ test.each([
         1,
       )[0] + '*/';
     const files = [component + '.jsx', companion, name + '.test.jsx'];
+    if (name === 'sect_weekly_exam_advisor') files.push(name + '.css');
     if (name === 'defeat_review_advisor') files.push('DefeatReview.jsx');
     if (name === 'dao_title_advisor') files.push('dao_titles.css');
     if (name === 'meridian_resonance_advisor')
@@ -621,6 +629,7 @@ test.each([
         if (
           name === 'divination_advisor' ||
           name === 'sect_daily_gap_advisor' ||
+          name === 'sect_weekly_exam_advisor' ||
           name === 'contracts_advisor' ||
           name === 'codex_overview_advisor' ||
           name === 'codex_hub_advisor' ||
@@ -716,6 +725,7 @@ test.each([
       name === 'meditation_advisor' ||
       name === 'rift_codex' ||
       name === 'rift_codex_advisor' ||
+      name === 'sect_weekly_exam_advisor' ||
       name === 'abyss_advisor' ||
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
@@ -1607,6 +1617,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/sect_path_advisor.test.jsx',
     'sect/MeritSteleCard.jsx',
     'sect/SectWeeklyExamCard.jsx',
+    'sect/SectWeeklyExamAdvisorPanel.jsx',
+    'sect/sect_weekly_exam_advisor.js',
+    'sect/sect_weekly_exam_advisor.test.jsx',
     'sect/SectEconomyPanel.jsx',
     'sect/sect_economy.js',
     'sect/DiscipleStudyCard.jsx',
@@ -1888,6 +1901,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'sect/SectWeeklyExamAdvisorPanel.jsx',
+    'sect/sect_weekly_exam_advisor.js',
     'sect/SectDailyGapAdvisorPanel.jsx',
     'sect/sect_daily_gap_advisor.js',
     'wendao/duel/Contracts.jsx',

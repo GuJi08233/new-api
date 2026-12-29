@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { getResourceNames } from './text';
+import SectWeeklyExamAdvisorPanel from './SectWeeklyExamAdvisorPanel';
 import './sect_weekly_exam.css';
 
 const subjects = ['garden', 'study', 'patrol', 'alchemy', 'affairs'];
@@ -216,6 +217,7 @@ const SectWeeklyExamCard = React.memo(function SectWeeklyExamCard({
           );
         })}
       </footer>
+      <SectWeeklyExamAdvisorPanel exam={exam} weekKey={week} />
     </section>
   );
 });
