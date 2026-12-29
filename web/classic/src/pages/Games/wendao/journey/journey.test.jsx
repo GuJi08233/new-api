@@ -1642,6 +1642,33 @@ describe('Journey 移动端单屏重构（M2 F11–F17, F19）', () => {
     expect(action).toHaveBeenCalledWith('equip_gear', { index: 42 });
   });
 
+  test('合并出战配置时不触发评分 getter，打开装备抽屉后只读一次', async () => {
+    const read = mock(() => {
+      throw Error('unavailable gear rating');
+    });
+    const hero = Object.freeze(
+      Object.defineProperty(makeHero(), 'gear_rating', {
+        enumerable: true,
+        get: read,
+      }),
+    );
+    const store = makeStore({ hero });
+    const byId = (id) => rendered.root.findByProps({ 'data-testid': id });
+    await act(async () => {
+      rendered = create(wrap(store, <Journey />));
+    });
+    expect(read).not.toHaveBeenCalled();
+    act(() => byId('journey-action-gear').props.onClick());
+    act(() => byId('gear-rating-advisor-toggle').props.onClick());
+    const report = byId('gear-rating-advisor-report');
+    expect(report.findAllByType('ol')).toHaveLength(0);
+    const arms = { ...store.worldState.duelBook.arms };
+    const worldState = { ...store.worldState, duelBook: { arms } };
+    act(() => rendered.update(wrap({ ...store, worldState }, <Journey />)));
+    act(() => rendered.update(wrap({ ...store, worldState: {} }, <Journey />)));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   test('装备页只读一次损坏的法器评分，顾问保持只读且不使用显示兜底值', () => {
     const store = makeStore();
     const action = mock();
