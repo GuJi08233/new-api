@@ -21866,6 +21866,25 @@
     "games.wendao.bellChime.full": "Освободите место для 36 камней, 12 единиц репутации и 30 опыта.",
     "games.wendao.bellChime.refresh": "Обновить тоны",
     "games.wendao.bellChime.marks": "Печати звона {{n}}",
-    "games.wendao.bellChime.history": "Вчерашний звон"
+    "games.wendao.bellChime.history": "Вчерашний звон",
+    "games.wendao.masteryAdvisor.title": "Советник по испытаниям мастерства",
+    "games.wendao.masteryAdvisor.progress": "Получено наград за первое прохождение {{done}} из {{total}}",
+    "games.wendao.masteryAdvisor.nextStep": "Следующий шаг",
+    "games.wendao.masteryAdvisor.claimable": "Можно получить",
+    "games.wendao.masteryAdvisor.claimed": "Получено",
+    "games.wendao.masteryAdvisor.pending": "Не пройдено",
+    "games.wendao.masteryAdvisor.claimTrial": "Заберите награду за «{{name}}»",
+    "games.wendao.masteryAdvisor.challenge": "Следующее испытание — «{{name}}»",
+    "games.wendao.masteryAdvisor.claimGraduation": "Забрать итоговый дар",
+    "games.wendao.masteryAdvisor.graduationUnlocked": "Печать мастерства открыта",
+    "games.wendao.masteryAdvisor.complete": "Все четыре награды и итоговый дар получены",
+    "games.wendao.masteryAdvisor.partial": "Данные неполные. Обновите страницу перед получением награды.",
+    "games.wendao.masteryAdvisor.unavailable": "Состояние испытаний недоступно. Обновите страницу.",
+    "games.wendao.masteryAdvisor.expired": "Это состояние устарело. Обновите страницу.",
+    "games.wendao.masteryAdvisor.rewardUnknown": "Сумма награды неизвестна",
+    "games.wendao.masteryAdvisor.stone": "Духовные камни +{{n}}",
+    "games.wendao.masteryAdvisor.essence": "Сущность артефакта +{{n}}",
+    "games.wendao.masteryAdvisor.herb": "Духовные травы +{{n}}",
+    "games.wendao.masteryAdvisor.permanent": "Полученные награды учитываются и на следующий день."
   }
 }

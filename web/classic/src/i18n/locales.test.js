@@ -13744,3 +13744,57 @@ test('R31-EM 宗门晨钟七语覆盖音阶、交互与战报，保留原游戏�
     }
   }
 });
+
+test('R31-EN 演武试炼顾问七语键、插值与安全提示一致', () => {
+  const prefix = 'games.wendao.masteryAdvisor.';
+  const source = readLocale('zh-CN').data.translation;
+  const expected = Object.keys(source)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  expect(expected).toHaveLength(19);
+  const used = new Set(
+    Array.from(
+      fs
+        .readFileSync(
+          path.join(
+            CLASSIC_ROOT,
+            'src/pages/Games/wendao/doufa/MasteryAdvisorPanel.jsx',
+          ),
+          'utf8',
+        )
+        .matchAll(/\bt\(\s*['"](games\.wendao\.masteryAdvisor\.[\w]+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  expect(used).toEqual(new Set(expected));
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation)
+      .filter((key) => key.startsWith(prefix))
+      .sort();
+    expect(keys, lang).toEqual(expected);
+    expect(Object.keys(translation).indexOf(expected[0]), lang).toBeGreaterThan(
+      Object.keys(translation).indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const label = `${lang} · ${key}`;
+      const value = translation[key];
+      expect(value.trim(), label).not.toBe('');
+      expect(value.replace(INTERPOLATION_RE, ''), label).not.toMatch(/[{}]/u);
+      expect(interpolationVariables(value), label).toEqual(
+        interpolationVariables(source[key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(
+          /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(/[剑炼进顾问优过领结业点奖数额计请]/u);
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});

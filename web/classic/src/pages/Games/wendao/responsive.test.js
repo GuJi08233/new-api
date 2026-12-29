@@ -363,3 +363,23 @@ test('晨钟按钮至少 44px，明暗两色的禁用文字及音阶符号对比
     }
   }
 });
+
+test('演武试炼与顾问的触控区域至少 44px，禁用时保留纸墨对比度', () => {
+  const trials = breakpointStyles('./doufa/mastery_trials.css');
+  const advisor = breakpointStyles('./doufa/mastery_advisor.css');
+  for (const button of [
+    trials['.df-mastery-btn'],
+    trials['.df-mastery-toggle'],
+    advisor['.wd-mastery-advisor button'],
+  ]) {
+    for (const dim of ['min-width', 'min-height']) {
+      expect(button[dim]).toMatch(/^\d+px$/);
+      expect(parseInt(button[dim], 10)).toBeGreaterThanOrEqual(44);
+    }
+  }
+  expect(trials['.df-mastery-btn:disabled']).toMatchObject({
+    opacity: '1',
+    color: 'var(--wd-ink-2)',
+    background: 'var(--wd-paper-2)',
+  });
+});

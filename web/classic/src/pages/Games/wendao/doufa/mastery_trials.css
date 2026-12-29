@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .df-mastery {
   margin-bottom: 10px;
   overflow: hidden;
@@ -29,7 +48,8 @@
 }
 .df-mastery-toggle {
   width: 100%;
-  min-height: 46px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 9px 12px;
   gap: 10px;
   border: 0;
@@ -39,7 +59,7 @@
     transparent 55%,
     var(--wd-gold-soft)
   );
-  color: var(--wd-red);
+  color: var(--wd-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -93,7 +113,7 @@
   height: 29px;
   place-items: center;
   border-radius: 50%;
-  color: var(--wd-red);
+  color: var(--wd-ink);
   background: var(--wd-red-soft);
 }
 .df-mastery-copy {
@@ -116,14 +136,18 @@
 }
 .df-mastery-copy .is-passed,
 .df-mastery-mark {
-  color: var(--wd-jade);
+  color: var(--wd-ink);
+  color: color-mix(in srgb, var(--wd-jade) 70%, var(--wd-ink));
   font-size: 12px;
   font-weight: 700;
   gap: 2px;
 }
 .df-mastery-btn {
   max-width: 100%;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin-left: auto;
   padding: 6px 10px;
   border: 1px solid var(--wd-red);
@@ -140,7 +164,11 @@
   color: var(--wd-on-red);
 }
 .df-mastery-btn:disabled {
-  opacity: 0.6;
+  opacity: 1;
+  border-color: var(--wd-line-2);
+  background: var(--wd-paper-2);
+  color: var(--wd-ink-2);
+  -webkit-text-fill-color: currentColor;
   cursor: wait;
 }
 .df-mastery button:focus-visible {
@@ -155,14 +183,11 @@
 .df-mastery-gift .df-mastery-emblem {
   border: 3px double currentColor;
   border-radius: 6px;
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   background: var(--wd-paper);
 }
 .df-mastery-gift.is-lit {
   background: linear-gradient(110deg, var(--wd-gold-soft), var(--wd-jade-soft));
-}
-.df-mastery-gift.is-lit .df-mastery-emblem {
-  color: var(--wd-gold);
 }
 [data-motion='lite'] .df-mastery-toggle svg:last-child {
   transition: none;

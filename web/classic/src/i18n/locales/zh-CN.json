@@ -21905,6 +21905,25 @@
     "games.wendao.bellChime.full": "请先为 36 灵石、12 声望和 30 修为留出空间。",
     "games.wendao.bellChime.refresh": "刷新钟音",
     "games.wendao.bellChime.marks": "累计钟印 {{n}} 枚",
-    "games.wendao.bellChime.history": "昨日钟声"
+    "games.wendao.bellChime.history": "昨日钟声",
+    "games.wendao.masteryAdvisor.title": "剑心试炼进度顾问",
+    "games.wendao.masteryAdvisor.progress": "首通奖励已领取 {{done}} / {{total}} 项",
+    "games.wendao.masteryAdvisor.nextStep": "下一步",
+    "games.wendao.masteryAdvisor.claimable": "可领取",
+    "games.wendao.masteryAdvisor.claimed": "已领取",
+    "games.wendao.masteryAdvisor.pending": "尚未通关",
+    "games.wendao.masteryAdvisor.claimTrial": "可领取「{{name}}」首通奖励",
+    "games.wendao.masteryAdvisor.challenge": "下一项挑战：{{name}}",
+    "games.wendao.masteryAdvisor.claimGraduation": "可领取结业礼",
+    "games.wendao.masteryAdvisor.graduationUnlocked": "结业印记已点亮",
+    "games.wendao.masteryAdvisor.complete": "四项首通奖励和结业礼均已领取",
+    "games.wendao.masteryAdvisor.partial": "试炼数据不完整，请刷新后再领取。",
+    "games.wendao.masteryAdvisor.unavailable": "试炼快照不可用，请刷新后再操作。",
+    "games.wendao.masteryAdvisor.expired": "这份试炼快照已过期，请刷新后再操作。",
+    "games.wendao.masteryAdvisor.rewardUnknown": "奖励数量不可确认",
+    "games.wendao.masteryAdvisor.stone": "灵石 +{{n}}",
+    "games.wendao.masteryAdvisor.essence": "器魂 +{{n}}",
+    "games.wendao.masteryAdvisor.herb": "灵草 +{{n}}",
+    "games.wendao.masteryAdvisor.permanent": "已领取的试炼进度跨日保留。"
   }
 }

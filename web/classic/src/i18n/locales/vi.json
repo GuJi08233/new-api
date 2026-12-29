@@ -22334,6 +22334,25 @@
     "games.wendao.bellChime.full": "Hãy chừa chỗ cho 36 linh thạch, 12 danh vọng và 30 tu vi.",
     "games.wendao.bellChime.refresh": "Làm mới âm chuông",
     "games.wendao.bellChime.marks": "Ấn chuông tích lũy {{n}}",
-    "games.wendao.bellChime.history": "Tiếng chuông hôm qua"
+    "games.wendao.bellChime.history": "Tiếng chuông hôm qua",
+    "games.wendao.masteryAdvisor.title": "Hướng dẫn thử thách kiếm tâm",
+    "games.wendao.masteryAdvisor.progress": "Đã nhận {{done}} / {{total}} phần thưởng lần đầu",
+    "games.wendao.masteryAdvisor.nextStep": "Bước tiếp theo",
+    "games.wendao.masteryAdvisor.claimable": "Có thể nhận",
+    "games.wendao.masteryAdvisor.claimed": "Đã nhận",
+    "games.wendao.masteryAdvisor.pending": "Chưa đạt",
+    "games.wendao.masteryAdvisor.claimTrial": "Nhận thưởng cho thử thách {{name}}",
+    "games.wendao.masteryAdvisor.challenge": "Thử thách tiếp theo — {{name}}",
+    "games.wendao.masteryAdvisor.claimGraduation": "Nhận quà tốt nghiệp",
+    "games.wendao.masteryAdvisor.graduationUnlocked": "Đã mở ấn tốt nghiệp",
+    "games.wendao.masteryAdvisor.complete": "Đã nhận cả bốn phần thưởng và quà tốt nghiệp",
+    "games.wendao.masteryAdvisor.partial": "Dữ liệu thử thách chưa đầy đủ. Hãy tải lại trước khi nhận thưởng.",
+    "games.wendao.masteryAdvisor.unavailable": "Không có trạng thái thử luyện. Hãy làm mới trước khi thao tác.",
+    "games.wendao.masteryAdvisor.expired": "Trạng thái này đã hết hạn. Hãy làm mới trước khi thao tác.",
+    "games.wendao.masteryAdvisor.rewardUnknown": "Không có số lượng phần thưởng",
+    "games.wendao.masteryAdvisor.stone": "Linh thạch +{{n}}",
+    "games.wendao.masteryAdvisor.essence": "Khí hồn +{{n}}",
+    "games.wendao.masteryAdvisor.herb": "Linh thảo +{{n}}",
+    "games.wendao.masteryAdvisor.permanent": "Tiến độ nhận thưởng được giữ lại qua ngày mới."
   }
 }

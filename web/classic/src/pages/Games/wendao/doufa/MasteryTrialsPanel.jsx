@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Award,
   Check,
@@ -29,52 +29,48 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { FPS } from './engine';
+import {
+  MASTERY_GRADUATION_INDEX,
+  MASTERY_TRIAL_RULES,
+  isMasteryMask,
+  masteryAdvisorView,
+  passesMasteryTrial,
+} from './mastery_advisor';
+import MasteryAdvisorPanel from './MasteryAdvisorPanel';
 import './mastery_trials.css';
 
 // 奖励与位序来自主角视图。这里只定义本地靶场、技巧和单局达标条件。
 export const MASTERY_TRIALS = {
   footwork: {
     Icon: Footprints,
-    target: 'armored',
-    goal: { seconds: 20, hits: 2 },
-    passed: (run, goal) =>
-      run.hp > 0 &&
-      run.tick >= goal.seconds * FPS &&
-      Number.isInteger(run.hitsTaken) &&
-      run.hitsTaken >= 0 &&
-      run.hitsTaken <= goal.hits,
+    ...MASTERY_TRIAL_RULES.footwork,
+    passed: (run) => passesMasteryTrial('footwork', 'armored', run),
   },
   combo: {
     Icon: Flame,
-    target: 'dummy',
-    goal: { n: 8 },
-    passed: (run, goal) => run.peakCombo >= goal.n,
+    ...MASTERY_TRIAL_RULES.combo,
+    passed: (run) => passesMasteryTrial('combo', 'dummy', run),
   },
   burst: {
     Icon: Zap,
-    target: 'dummy',
-    goal: { total: 350, hit: 40 },
-    passed: (run, goal) => run.dealt >= goal.total || run.maxHit >= goal.hit,
+    ...MASTERY_TRIAL_RULES.burst,
+    passed: (run) => passesMasteryTrial('burst', 'dummy', run),
   },
   cleave: {
     Icon: Users,
-    target: 'swarm',
-    goal: { n: 4 },
-    passed: (run, goal) => run.kills >= goal.n,
+    ...MASTERY_TRIAL_RULES.cleave,
+    passed: (run) => passesMasteryTrial('cleave', 'swarm', run),
   },
 };
 
 export function masteryTrialPassed(key, target, run) {
-  const trial = MASTERY_TRIALS[key];
-  return Boolean(
-    trial && trial.target === target && run && trial.passed(run, trial.goal),
-  );
+  return passesMasteryTrial(key, target, run);
 }
 
 function MasteryTrialsPanel({
   view,
-  qualifiedMask,
+  snapshot: saved,
+  qualifiedMask = 0,
   onStart,
   onClaim,
   busy,
@@ -83,16 +79,25 @@ function MasteryTrialsPanel({
   target,
 }) {
   const { t } = useTranslation();
-  const { mask, rewards, graduated, graduation_claimed: giftClaimed } = view;
-  const pending = qualifiedMask & ~mask;
+  const snapshot = useMemo(
+    () => saved ?? masteryAdvisorView({ view }),
+    [saved, view],
+  );
+  const { mask, rewards, graduated, graduationClaimed: giftClaimed } = snapshot;
   const [open, setOpen] = useState(
     Boolean(qualifiedMask || (graduated && !giftClaimed)),
   );
-  const trials = rewards.slice(0, 4);
-  const gift = rewards[4];
+  const advisor = (
+    <MasteryAdvisorPanel snapshot={snapshot} qualifiedMask={qualifiedMask} />
+  );
+  if (!snapshot.valid || !isMasteryMask(qualifiedMask)) return advisor;
+  const pending = qualifiedMask & ~mask;
+  const trials = rewards.slice(0, MASTERY_GRADUATION_INDEX);
+  const gift = rewards[MASTERY_GRADUATION_INDEX];
   const count = trials.filter((_, i) => mask & (1 << i)).length;
   return (
     <section className='df-mastery' data-testid='mastery-trials'>
+      {advisor}
       {!result && (
         <button
           type='button'
@@ -213,7 +218,7 @@ function MasteryTrialsPanel({
                     className='df-mastery-btn is-claim'
                     data-testid='mastery-claim-graduation'
                     disabled={busy}
-                    onClick={() => onClaim(4)}
+                    onClick={() => onClaim(MASTERY_GRADUATION_INDEX)}
                   >
                     {t('wendao.masteryTrials.claimGift')}
                   </button>

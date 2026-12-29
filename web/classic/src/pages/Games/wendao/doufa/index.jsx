@@ -49,6 +49,7 @@ import BeastSynergyGuide from './BeastSynergyGuide';
 import ClassPicker from './ClassPicker';
 import { FPS, content, trialSetup } from './engine';
 import Fight from './Fight';
+import { MASTERY_TRIAL_KEYS, masteryAdvisorView } from './mastery_advisor';
 import MasteryTrialsPanel, {
   MASTERY_TRIALS,
   masteryTrialPassed,
@@ -368,10 +369,27 @@ export default function DoufaPractice({
   const [phase, setPhase] = useState(trialMode ? 'brief' : 'pick');
   const [seed, setSeed] = useState(0);
   const [result, setResult] = useState(null);
-  const mastery = resolvedHero?.mastery_trials;
+  const { mastery, essence } = useMemo(() => {
+    if (trialMode) return {};
+    try {
+      return {
+        mastery: resolvedHero?.mastery_trials,
+        essence: resolvedHero?.essence,
+      };
+    } catch {
+      return {};
+    }
+  }, [resolvedHero, trialMode]);
+  // Keep the same copy while switching between picker, fight and results.
+  const res = shell?.heroState?.res ?? undefined;
+  const masterySnapshot = useMemo(
+    () =>
+      mastery ? masteryAdvisorView({ view: mastery, essence, res }) : null,
+    [mastery, essence, res],
+  );
   const [masteryIndex, setMasteryIndex] = useState(null);
   const [qualifiedMask, setQualifiedMask] = useState(0);
-  const masteryKey = mastery?.rewards?.[masteryIndex]?.key;
+  const masteryKey = MASTERY_TRIAL_KEYS[masteryIndex];
   const [records, setRecords] = useState({});
   const [comparisons, dispatchComparison] = useReducer(
     practiceHistoryReducer,
@@ -505,12 +523,12 @@ export default function DoufaPractice({
 
   const startMastery = useCallback(
     (index) => {
-      const trial = MASTERY_TRIALS[mastery.rewards[index].key];
+      const trial = MASTERY_TRIALS[MASTERY_TRIAL_KEYS[index]];
       pickEncounter(targets.find((item) => item.target === trial.target));
       setMasteryIndex(index);
       start();
     },
-    [mastery, pickEncounter, start, targets],
+    [pickEncounter, start, targets],
   );
   const claimMastery = useCallback(
     (index) => act('claim_mastery_trial', { index }),
@@ -794,9 +812,9 @@ export default function DoufaPractice({
     setPhase('pick');
   };
 
-  const masteryPanel = mastery?.rewards?.length === 5 && act && (
+  const masteryPanel = masterySnapshot && act && (
     <MasteryTrialsPanel
-      view={mastery}
+      snapshot={masterySnapshot}
       qualifiedMask={qualifiedMask}
       busy={busy}
       onStart={startMastery}

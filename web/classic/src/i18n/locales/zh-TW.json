@@ -21842,6 +21842,25 @@
     "games.wendao.bellChime.full": "請先為 36 靈石、12 聲望和 30 修為留出空間。",
     "games.wendao.bellChime.refresh": "重新整理鐘音",
     "games.wendao.bellChime.marks": "累計鐘印 {{n}} 枚",
-    "games.wendao.bellChime.history": "昨日鐘聲"
+    "games.wendao.bellChime.history": "昨日鐘聲",
+    "games.wendao.masteryAdvisor.title": "劍心試煉進度顧問",
+    "games.wendao.masteryAdvisor.progress": "首通獎勵已領取 {{done}} / {{total}} 項",
+    "games.wendao.masteryAdvisor.nextStep": "下一步",
+    "games.wendao.masteryAdvisor.claimable": "可領取",
+    "games.wendao.masteryAdvisor.claimed": "已領取",
+    "games.wendao.masteryAdvisor.pending": "尚未通關",
+    "games.wendao.masteryAdvisor.claimTrial": "可領取「{{name}}」首通獎勵",
+    "games.wendao.masteryAdvisor.challenge": "下一項挑戰：{{name}}",
+    "games.wendao.masteryAdvisor.claimGraduation": "可領取結業禮",
+    "games.wendao.masteryAdvisor.graduationUnlocked": "結業印記已點亮",
+    "games.wendao.masteryAdvisor.complete": "四項首通獎勵與結業禮均已領取",
+    "games.wendao.masteryAdvisor.partial": "試煉資料不完整，請重新整理後再領取。",
+    "games.wendao.masteryAdvisor.unavailable": "試煉快照不可用，請重新整理後再操作。",
+    "games.wendao.masteryAdvisor.expired": "這份試煉快照已過期，請重新整理後再操作。",
+    "games.wendao.masteryAdvisor.rewardUnknown": "獎勵數量不可確認",
+    "games.wendao.masteryAdvisor.stone": "靈石 +{{n}}",
+    "games.wendao.masteryAdvisor.essence": "器魂 +{{n}}",
+    "games.wendao.masteryAdvisor.herb": "靈草 +{{n}}",
+    "games.wendao.masteryAdvisor.permanent": "已領取的試煉進度跨日保留。"
   }
 }

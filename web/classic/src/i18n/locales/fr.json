@@ -21846,6 +21846,25 @@
     "games.wendao.bellChime.full": "Prévoyez assez de place pour 36 pierres, 12 points de réputation et 30 de cultivation.",
     "games.wendao.bellChime.refresh": "Actualiser les cloches",
     "games.wendao.bellChime.marks": "Sceaux de cloche {{n}}",
-    "games.wendao.bellChime.history": "Cloches d’hier"
+    "games.wendao.bellChime.history": "Cloches d’hier",
+    "games.wendao.masteryAdvisor.title": "Conseiller des épreuves de maîtrise",
+    "games.wendao.masteryAdvisor.progress": "Récompenses reçues {{done}} / {{total}}",
+    "games.wendao.masteryAdvisor.nextStep": "Prochaine étape",
+    "games.wendao.masteryAdvisor.claimable": "Récompense à réclamer",
+    "games.wendao.masteryAdvisor.claimed": "Réclamée",
+    "games.wendao.masteryAdvisor.pending": "Non validée",
+    "games.wendao.masteryAdvisor.claimTrial": "Réclamer la récompense de « {{name}} »",
+    "games.wendao.masteryAdvisor.challenge": "Tenter {{name}} ensuite",
+    "games.wendao.masteryAdvisor.claimGraduation": "Réclamer le cadeau de fin",
+    "games.wendao.masteryAdvisor.graduationUnlocked": "Sceau de fin débloqué",
+    "games.wendao.masteryAdvisor.complete": "Vous avez reçu les quatre récompenses et le cadeau final.",
+    "games.wendao.masteryAdvisor.partial": "Données incomplètes. Actualisez la page avant de réclamer une récompense.",
+    "games.wendao.masteryAdvisor.unavailable": "État des épreuves indisponible. Actualisez avant d’agir.",
+    "games.wendao.masteryAdvisor.expired": "Cet état a expiré. Actualisez avant d’agir.",
+    "games.wendao.masteryAdvisor.rewardUnknown": "Montant indisponible",
+    "games.wendao.masteryAdvisor.stone": "Pierres spirituelles +{{n}}",
+    "games.wendao.masteryAdvisor.essence": "Essence d’artefact +{{n}}",
+    "games.wendao.masteryAdvisor.herb": "Herbes spirituelles +{{n}}",
+    "games.wendao.masteryAdvisor.permanent": "Les récompenses reçues restent comptabilisées le lendemain."
   }
 }

@@ -274,3 +274,72 @@ test('an unclaimed graduation gift is available when returning with four saved c
   renderPractice(action, { mask: 15, gift: true });
   expect(find('mastery-claim-graduation')).toBeUndefined();
 });
+
+test('打开顾问、开始试炼、查看战果和返回选项共用同一份快照', () => {
+  const action = mock();
+  let reads = 0;
+  const saved = {
+    mask: 0,
+    graduated: false,
+    graduation_claimed: false,
+    get rewards() {
+      if (++reads > 1) throw new Error('rewards read twice');
+      return rewards;
+    },
+  };
+  renderPractice(action, { hero: { class: 'warrior', mastery_trials: saved } });
+  click('mastery-advisor-toggle');
+  expect(find('mastery-advisor-recommendation').children).toContain(
+    '下一项挑战：身法闪避试炼',
+  );
+  click('mastery-toggle');
+  click('mastery-start-combo');
+  act(() =>
+    view.root
+      .findByType(Fight)
+      .props.onFinish({ hp: 50, tick: 1800, peakCombo: 8 }),
+  );
+  click('mastery-advisor-toggle');
+  expect(find('mastery-advisor-recommendation').children).toContain(
+    '灵石 +200 · 器魂 +12',
+  );
+  clickText('wendao.masteryTrials.back');
+  expect(find('mastery-claim-combo')).toBeTruthy();
+  expect(reads).toBe(1);
+  expect(action).not.toHaveBeenCalled();
+});
+
+test('不完整或已失效的主角快照只能查看提示，不能操作或显示领取完成', () => {
+  const action = mock();
+  for (const mastery_trials of [
+    { mask: 15 },
+    { mask: 15, graduated: true, rewards },
+    {
+      mask: 15,
+      graduated: true,
+      graduation_claimed: false,
+      rewards,
+      expired: true,
+    },
+    {
+      mask: 0,
+      graduated: false,
+      graduation_claimed: false,
+      rewards: [null, ...rewards.slice(1)],
+    },
+  ]) {
+    renderPractice(action, { hero: { class: 'warrior', mastery_trials } });
+    if (!find('mastery-advisor-toggle').props['aria-expanded'])
+      click('mastery-advisor-toggle');
+    expect(find('mastery-advisor-report')).toBeTruthy();
+    expect(find('mastery-advisor-recommendation')).toBeUndefined();
+    expect(find('mastery-toggle')).toBeUndefined();
+    expect(find('mastery-claim-graduation')).toBeUndefined();
+    expect(
+      view.root.findAllByProps({
+        children: i18n.t('games.wendao.masteryAdvisor.complete'),
+      }),
+    ).toHaveLength(0);
+  }
+  expect(action).not.toHaveBeenCalled();
+});

@@ -1,0 +1,280 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-mastery-advisor {
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--wd-line-2, #b8b0a5);
+  border-radius: 10px;
+  background: var(--wd-paper, #fffaf2);
+  color: var(--wd-ink, #211d1a);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wd-mastery-advisor,
+.wd-mastery-advisor * {
+  box-sizing: border-box;
+}
+
+.wd-mastery-advisor button {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.wd-mastery-advisor-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  background: linear-gradient(
+    110deg,
+    var(--wd-red-soft, #f9e6e0),
+    transparent 65%
+  );
+  color: var(--wd-ink, #211d1a);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.wd-mastery-advisor-toggle strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--wd-ink, #211d1a);
+  font: 700 14px/1.35 var(--wd-serif, serif);
+}
+
+.wd-mastery-advisor-toggle svg:last-child {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wd-mastery-advisor-toggle svg:last-child {
+    transition: transform 150ms ease;
+  }
+}
+
+.wd-mastery-advisor-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-mastery-advisor-toggle:focus-visible {
+  outline: 2px solid var(--wd-red, #8d241c);
+  outline-offset: -3px;
+}
+
+.wd-mastery-advisor-report {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px 10px;
+  border-top: 1px solid var(--wd-line, #d5cec4);
+}
+
+.wd-mastery-advisor-summary,
+.wd-mastery-advisor-graduation,
+.wd-mastery-advisor-recommendation,
+.wd-mastery-advisor-trial {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.wd-mastery-advisor-summary {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.wd-mastery-advisor-summary strong,
+.wd-mastery-advisor-graduation strong {
+  color: var(--wd-ink, #211d1a);
+  font-weight: 700;
+}
+
+.wd-mastery-advisor-summary span,
+.wd-mastery-advisor-graduation span,
+.wd-mastery-advisor-note,
+.wd-mastery-advisor-trial small,
+.wd-mastery-advisor-graduation small {
+  color: var(--wd-ink-2, #5e574e);
+}
+
+.wd-mastery-advisor-recommendation {
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--wd-line-2, #b8b0a5);
+  border-radius: 7px;
+  color: var(--wd-ink, #211d1a);
+  background: var(--wd-paper-2, #f4eee5);
+}
+
+.wd-mastery-advisor-recommendation.is-ready {
+  border-color: var(--wd-jade, #286647);
+  color: var(--wd-ink, #211d1a);
+  background: var(--wd-jade-soft, #e2f1e8);
+}
+
+.wd-mastery-advisor-recommendation.is-complete {
+  border-color: var(--wd-jade, #286647);
+}
+
+.wd-mastery-advisor-list {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-mastery-advisor-trial {
+  align-items: flex-start;
+  min-width: 0;
+  padding: 6px 0;
+  border-top: 1px solid var(--wd-line, #d5cec4);
+}
+
+.wd-mastery-advisor-trial-mark {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--wd-line-2, #b8b0a5);
+  border-radius: 50%;
+  color: var(--wd-ink-2, #5e574e);
+  font-weight: 700;
+}
+
+.wd-mastery-advisor-trial.is-ready .wd-mastery-advisor-trial-mark {
+  border-color: var(--wd-gold, #7b5513);
+  color: var(--wd-ink, #211d1a);
+}
+
+.wd-mastery-advisor-trial.is-done .wd-mastery-advisor-trial-mark {
+  border-color: var(--wd-jade, #286647);
+  color: var(--wd-ink, #211d1a);
+  color: color-mix(in srgb, var(--wd-jade) 70%, var(--wd-ink));
+}
+
+.wd-mastery-advisor-trial-copy {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+  gap: 1px;
+}
+
+.wd-mastery-advisor-trial-copy strong {
+  color: var(--wd-ink, #211d1a);
+  font: 700 13px/1.35 var(--wd-serif, serif);
+}
+
+.wd-mastery-advisor-trial-copy small,
+.wd-mastery-advisor-graduation small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.wd-mastery-advisor-trial > b {
+  flex: none;
+  max-width: 32%;
+  color: var(--wd-red, #8d241c);
+  font-size: 11px;
+  text-align: end;
+}
+
+.wd-mastery-advisor-trial.is-ready > b,
+.wd-mastery-advisor-trial.is-done > b {
+  color: var(--wd-ink, #211d1a);
+  color: color-mix(in srgb, var(--wd-jade) 70%, var(--wd-ink));
+}
+
+.wd-mastery-advisor-graduation {
+  flex-wrap: wrap;
+  padding: 7px 8px;
+  border: 1px solid var(--wd-line-2, #b8b0a5);
+  border-radius: 7px;
+  background: var(--wd-paper-2, #f4eee5);
+}
+
+.wd-mastery-advisor-graduation span {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+
+.wd-mastery-advisor-graduation small {
+  flex-basis: 100%;
+}
+
+.wd-mastery-advisor-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wd-mastery-advisor-recommendation svg,
+.wd-mastery-advisor-note svg {
+  flex: none;
+  color: var(--wd-ink, #211d1a);
+}
+
+.wd-mastery-advisor > div > .wd-mastery-advisor-note {
+  padding: 9px 10px;
+}
+
+.wd-mastery-advisor > div[hidden] {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .wd-mastery-advisor {
+    font-size: 11px;
+  }
+
+  .wd-mastery-advisor-report {
+    padding-inline: 8px;
+  }
+
+  .wd-mastery-advisor-trial > b {
+    max-width: 27%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-mastery-advisor button svg {
+    transition: none;
+  }
+}
+
+[data-motion='lite'] .wd-mastery-advisor-toggle svg:last-child {
+  transition: none;
+}

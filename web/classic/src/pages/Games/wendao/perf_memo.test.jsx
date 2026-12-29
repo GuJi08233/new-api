@@ -191,6 +191,9 @@ import { marketAdvisorView } from '../sect/sect_market_advisor';
 import TravelAtlasPanel from './world/TravelAtlasPanel';
 import TravelAdvisorPanel from './world/TravelAdvisorPanel';
 import * as travelAdvisor from './world/travel_advisor';
+import MasteryAdvisorPanel from './doufa/MasteryAdvisorPanel';
+import MasteryTrialsPanel from './doufa/MasteryTrialsPanel';
+import * as masteryAdvisor from './doufa/mastery_advisor';
 
 const i18n = i18next.createInstance();
 
@@ -5498,6 +5501,76 @@ test('宗门晨钟折叠零派生与请求，展开后每秒心跳零重绘且�
       expect(board.props).toBe(before);
       expect(reads).toBe(1);
     }
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('演武试炼顾问折叠零派生，展开后每秒心跳零重绘', () => {
+  const clock = testClock();
+  const render = spyOn(MasteryAdvisorPanel, 'type');
+  const derive = spyOn(masteryAdvisor, 'masteryReport');
+  const view = {
+    mask: 1,
+    graduated: false,
+    graduation_claimed: false,
+    rewards: [
+      { key: 'footwork', stone: 150, essence: 8 },
+      { key: 'combo', stone: 200, essence: 12 },
+      { key: 'burst', stone: 250, essence: 15 },
+      { key: 'cleave', stone: 300, essence: 20 },
+      { key: 'graduation', stone: 500, essence: 30, herb: 120 },
+    ],
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <MasteryTrialsPanel
+          view={view}
+          qualifiedMask={2}
+          busy={now % 2 === 0}
+        />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'mastery-advisor-toggle',
+    });
+    const collapsed = toggle.props;
+    render.mockClear();
+    clock.tick();
+    expect(toggle.props).toBe(collapsed);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'mastery-advisor-report',
+    });
+    const before = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(before);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

@@ -21960,6 +21960,25 @@
     "games.wendao.bellChime.full": "Make room for 36 stones, 12 reputation and 30 cultivation.",
     "games.wendao.bellChime.refresh": "Refresh bells",
     "games.wendao.bellChime.marks": "Bell seals {{n}}",
-    "games.wendao.bellChime.history": "Yesterday’s bells"
+    "games.wendao.bellChime.history": "Yesterday’s bells",
+    "games.wendao.masteryAdvisor.title": "Mastery trials advisor",
+    "games.wendao.masteryAdvisor.progress": "First-clear rewards claimed {{done}} / {{total}}",
+    "games.wendao.masteryAdvisor.nextStep": "Next step",
+    "games.wendao.masteryAdvisor.claimable": "Ready to claim",
+    "games.wendao.masteryAdvisor.claimed": "Claimed",
+    "games.wendao.masteryAdvisor.pending": "Not cleared",
+    "games.wendao.masteryAdvisor.claimTrial": "Claim the reward for {{name}}",
+    "games.wendao.masteryAdvisor.challenge": "Challenge {{name}} next",
+    "games.wendao.masteryAdvisor.claimGraduation": "Claim the graduation gift",
+    "games.wendao.masteryAdvisor.graduationUnlocked": "Graduation seal unlocked",
+    "games.wendao.masteryAdvisor.complete": "All four rewards and the graduation gift claimed",
+    "games.wendao.masteryAdvisor.partial": "Trial data is incomplete. Refresh before claiming.",
+    "games.wendao.masteryAdvisor.unavailable": "The trial snapshot is unavailable. Refresh before acting.",
+    "games.wendao.masteryAdvisor.expired": "This snapshot is expired. Refresh before acting.",
+    "games.wendao.masteryAdvisor.rewardUnknown": "Reward amount unavailable",
+    "games.wendao.masteryAdvisor.stone": "Spirit Stones +{{n}}",
+    "games.wendao.masteryAdvisor.essence": "Artifact Essence +{{n}}",
+    "games.wendao.masteryAdvisor.herb": "Spirit Herbs +{{n}}",
+    "games.wendao.masteryAdvisor.permanent": "Claimed rewards count toward progress across days."
   }
 }

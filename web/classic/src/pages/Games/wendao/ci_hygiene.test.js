@@ -283,6 +283,13 @@ test.each([
   ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
+  [
+    'doufa',
+    'MasteryAdvisorPanel',
+    'mastery_advisor',
+    '.wd-mastery-advisor',
+    'button',
+  ],
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
   ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
   ['cave', 'CaveAdvisorPanel', 'cave_advisor', '.wd-ca-panel', 'button'],
@@ -504,7 +511,11 @@ test.each([
         }
       }
     }
-    if (name === 'array_advisor' || name === 'activity_advisor') {
+    if (
+      name === 'array_advisor' ||
+      name === 'activity_advisor' ||
+      name === 'mastery_advisor'
+    ) {
       expect(stylesheet).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -817,6 +828,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'sect/SpiritSpringCard.jsx',
     'sect/AlchemyHearthCard.jsx',
     'wendao/doufa/MasteryTrialsPanel.jsx',
+    'wendao/doufa/MasteryAdvisorPanel.jsx',
+    'wendao/doufa/mastery_advisor.js',
+    'wendao/doufa/mastery_advisor.test.jsx',
     'wendao/doufa/DuelInsightCard.jsx',
     'wendao/doufa/SparBountyCard.jsx',
     'sect/SectThemePanel.jsx',
@@ -1635,7 +1649,6 @@ test('灵蛇行径保留版权头、棋盘隔离、减弱动效和 44px 触控�
   });
   expect(reduced).toContain('none');
 });
-
 
 test.each([
   ['futoshiki', '.futo-page button'],

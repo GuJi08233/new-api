@@ -21806,6 +21806,25 @@
     "games.wendao.bellChime.full": "霊石 36、声望 12、修為 30 を受け取れるようにしてください。",
     "games.wendao.bellChime.refresh": "鐘の音を更新",
     "games.wendao.bellChime.marks": "集めた鐘印 {{n}} 個",
-    "games.wendao.bellChime.history": "昨日の鐘の音"
+    "games.wendao.bellChime.history": "昨日の鐘の音",
+    "games.wendao.masteryAdvisor.title": "剣心試練の攻略案内",
+    "games.wendao.masteryAdvisor.progress": "初回報酬を {{done}} / {{total}} 件受取済み",
+    "games.wendao.masteryAdvisor.nextStep": "次の一手",
+    "games.wendao.masteryAdvisor.claimable": "受取可能です",
+    "games.wendao.masteryAdvisor.claimed": "受取済みです",
+    "games.wendao.masteryAdvisor.pending": "未達成です",
+    "games.wendao.masteryAdvisor.claimTrial": "「{{name}}」の初回報酬を受け取る",
+    "games.wendao.masteryAdvisor.challenge": "次は{{name}}に挑戦",
+    "games.wendao.masteryAdvisor.claimGraduation": "修了の贈り物を受け取る",
+    "games.wendao.masteryAdvisor.graduationUnlocked": "修了の印が解放されました",
+    "games.wendao.masteryAdvisor.complete": "初回報酬4件と修了祝いをすべて受け取りました",
+    "games.wendao.masteryAdvisor.partial": "試練の情報が不足しています。更新してから受け取ってください。",
+    "games.wendao.masteryAdvisor.unavailable": "試練の状態を確認できません。更新してから操作してください。",
+    "games.wendao.masteryAdvisor.expired": "この状態は期限切れです。更新してから操作してください。",
+    "games.wendao.masteryAdvisor.rewardUnknown": "報酬額を確認できません",
+    "games.wendao.masteryAdvisor.stone": "霊石を{{n}}個",
+    "games.wendao.masteryAdvisor.essence": "器魂を{{n}}個",
+    "games.wendao.masteryAdvisor.herb": "霊草を{{n}}個",
+    "games.wendao.masteryAdvisor.permanent": "日付が変わっても受取記録は残ります。"
   }
 }
