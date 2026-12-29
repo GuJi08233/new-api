@@ -1,0 +1,629 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.fourwinds-page {
+  --gold: #7b4412;
+  --jade: #006561;
+  --ink: #102f3a;
+  --haze: #364f60;
+  --border: #24576330;
+  --rose: #9a1837;
+  --panel: #fcfffe;
+  --accent: #43759116;
+  --paper: #eef6f4;
+  color-scheme: light;
+  contain: layout style;
+  min-width: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(ellipse at 7% 0%, #63bca21e, transparent 55%),
+    radial-gradient(ellipse at 95% 82%, #52b3c124, transparent 48%),
+    var(--paper);
+  line-height: 1.55;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+:is(.dark, [theme-mode='dark']) .fourwinds-page {
+  --gold: #ffda90;
+  --jade: #81ead8;
+  --ink: #e2faf8;
+  --haze: #accad7;
+  --border: #a7b8ff38;
+  --rose: #ff9586;
+  --panel: #102b3b;
+  --paper: #06121e;
+  --accent: #65c5cc24;
+  color-scheme: dark;
+}
+.is-game-viewport .fourwinds-page {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fourwinds-page *,
+.fourwinds-page *::before,
+.fourwinds-page *::after {
+  box-sizing: border-box;
+}
+.fourwinds-page :is(p, h1, h2, h3) {
+  margin: 0;
+  color: inherit;
+}
+.fourwinds-page p {
+  color: var(--haze);
+  font-size: 14px;
+  line-height: 1.75;
+}
+.fourwinds-page :where(a, button) {
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  touch-action: manipulation;
+  color: inherit;
+}
+.fourwinds-page button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #829ab31a;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.fourwinds-page button:disabled {
+  color: var(--haze);
+  border-style: dashed;
+  cursor: default;
+}
+.fourwinds-page button[aria-pressed='true'] {
+  color: var(--jade);
+  background: var(--accent);
+  border-color: currentColor;
+  box-shadow: inset 0 0 20px #42f2c215;
+}
+.fourwinds-page :is(button, a):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.fourwinds-page button.fourwinds-primary {
+  min-height: 50px;
+  min-width: min(190px, 100%);
+  max-width: 100%;
+  padding-inline: 25px;
+  background: linear-gradient(110deg, #ffba69, #ffda90 54%, #ffc36d);
+  color: #092d31;
+  border-color: #edaa50;
+  box-shadow: 0 5px 20px #c5913c32;
+  font-weight: 750;
+  font-size: 16px;
+}
+.fourwinds-page svg {
+  flex-shrink: 0;
+}
+.fourwinds-page [role='alert'] {
+  color: var(--rose);
+  scroll-margin-block: 10px;
+}
+.fourwinds-page > p,
+.fourwinds-content main > p {
+  padding: 14px;
+  text-align: center;
+}
+.fourwinds-bar,
+.fourwinds-content {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 20px;
+}
+.fourwinds-bar,
+.fourwinds-brand,
+.fourwinds-bar span,
+.fourwinds-page h2,
+.fourwinds-tools,
+.fourwinds-actions,
+.fourwinds-round,
+.fourwinds-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.fourwinds-bar {
+  min-height: 72px;
+  font-size: 14px;
+  color: var(--haze);
+}
+.fourwinds-brand {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 17px;
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+.fourwinds-bar span {
+  margin-left: auto;
+  color: var(--gold);
+  font-weight: 650;
+}
+.fourwinds-bar button {
+  padding: 0;
+  background: transparent;
+  border-radius: 50%;
+}
+.fourwinds-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: start;
+  padding-block: 12px 36px;
+}
+.fourwinds-side {
+  display: grid;
+  gap: 14px;
+}
+.fourwinds-content :is(main, aside) {
+  min-width: 0;
+}
+.fourwinds-stage,
+.fourwinds-side section,
+.fourwinds-pending {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 #ffffff08,
+    0 15px 50px #03041822;
+}
+.fourwinds-side section,
+.fourwinds-pending {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 21px;
+}
+.fourwinds-side h2,
+.fourwinds-side strong {
+  color: var(--gold);
+  font-size: 17px;
+}
+.fourwinds-best {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.fourwinds-best b {
+  color: var(--jade);
+}
+.fourwinds-side h3 {
+  font-size: 15px;
+}
+.fourwinds-rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.fourwinds-rule svg {
+  width: 76px;
+  color: var(--jade);
+  stroke: currentColor;
+  fill: none;
+  stroke-linejoin: round;
+}
+.fourwinds-rule text {
+  fill: currentColor;
+  font:
+    bold 16px system-ui,
+    sans-serif;
+  stroke: none;
+}
+
+.fourwinds-tip {
+  border-left: 3px solid var(--jade);
+  padding-left: 12px;
+}
+.fourwinds-tip h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jade);
+}
+.fourwinds-stage {
+  padding: clamp(12px, 2vw, 24px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at top, #49bbaa1c, transparent 67%), var(--panel);
+}
+.fourwinds-intro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding-block: clamp(32px, 8vh, 90px);
+  background:
+    radial-gradient(ellipse at 50% 27%, #68ceb732, transparent 43%),
+    radial-gradient(circle, #28625928 0.8px, transparent 1px) center / 32px 32px,
+    var(--panel);
+}
+.fourwinds-intro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 176px);
+  aspect-ratio: 1;
+  border: 1px solid #13646473;
+  border-radius: 24%;
+  box-shadow:
+    0 0 0 6px #9ee8d311,
+    0 0 0 7px #2585703d,
+    0 0 60px #3a9d8838;
+  margin: 10px auto;
+}
+.fourwinds-intro-art::before,
+.fourwinds-intro-art::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  width: 7px;
+  height: 7px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -22px 3px #d9ae6e,
+    22px 3px #d9ae6e;
+}
+.fourwinds-intro-art::before {
+  top: 0;
+}
+.fourwinds-intro-art::after {
+  top: 100%;
+  rotate: 180deg;
+  transform-origin: 0 0;
+}
+.fourwinds-intro h1 {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: clamp(28px, 3.8vw, 42px);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+}
+.fourwinds-intro > p {
+  max-width: min(100%, 27em);
+  font-size: 15px;
+}
+.fourwinds-levels {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.fourwinds-levels button {
+  padding: 14px 4px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--haze);
+}
+.fourwinds-levels strong {
+  font-size: 22px;
+  font-family: Georgia, serif;
+}
+.fourwinds-actions,
+.fourwinds-tools,
+.fourwinds-win h2 {
+  justify-content: center;
+}
+.fourwinds-actions p {
+  width: 100%;
+}
+.fourwinds-round,
+.fourwinds-status {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.fourwinds-round strong {
+  color: var(--gold);
+}
+.fourwinds-round button {
+  padding: 0 6px;
+  background: none;
+  border-color: transparent;
+}
+.fourwinds-status {
+  margin: 8px auto 18px;
+  max-width: 640px;
+  color: var(--haze);
+}
+/* Reserve the tallest localized hint so a warning never moves the board
+   underneath a finger. Only the current hint is visible and announced. */
+.fourwinds-hints {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.fourwinds-hints span {
+  grid-area: 1 / 1;
+}
+.fourwinds-hints span[aria-hidden='true'] {
+  visibility: hidden;
+}
+.fourwinds-hints span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.fourwinds-status[data-state='good'],
+.fourwinds-win {
+  color: var(--jade);
+}
+.fourwinds-status[data-state='bad'] {
+  color: var(--rose);
+}
+.fourwinds-win {
+  margin-bottom: 18px;
+}
+.fourwinds-win h2 {
+  font-size: 21px;
+}
+.fourwinds-board {
+  --sheet: #fffcf4;
+  --line: #b8cbc7;
+  --guide: #ffebba;
+  --ray: #005f65;
+  --number: #123953;
+  --focus: #81410c;
+  --correct: #00634d;
+  --bad: #a31431;
+  contain: layout style;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: repeat(var(--n), 1fr);
+  width: min(100%, calc(var(--n) * 82px));
+  aspect-ratio: 1;
+  margin: auto;
+  container-type: inline-size;
+  border-radius: 5px;
+  background: var(--sheet);
+  box-shadow:
+    0 0 0 2px var(--ray),
+    0 6px 15px #143f4a1a;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:is(.dark, [theme-mode='dark']) .fourwinds-board {
+  --sheet: #102535;
+  --line: #3d5865;
+  --guide: #453518;
+  --ray: #75ece0;
+  --number: #c9e3f5;
+  --focus: #ffd381;
+  --correct: #77ecb1;
+  --bad: #ff92a2;
+}
+.fourwinds-board [role='row'] {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+}
+.fourwinds-cell {
+  display: grid;
+  place-items: center;
+  position: relative;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 0.5px var(--line);
+  color: var(--number);
+  font:
+    750 clamp(17px, calc(38cqw / var(--n)), 32px)/1 system-ui,
+    sans-serif;
+}
+.fourwinds-cell[data-target],
+.fourwinds-cell[aria-selected='true'] {
+  background: var(--guide);
+}
+.fourwinds-cell[data-target]::before {
+  content: '';
+  width: 12%;
+  aspect-ratio: 1;
+  background: var(--focus);
+  border-radius: 50%;
+}
+.fourwinds-cell > span {
+  border: 2px solid currentColor;
+  width: 72%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.fourwinds-cell[data-done] > span,
+.fourwinds-cell[aria-invalid='true'] > span {
+  color: var(--sheet);
+  border-color: transparent;
+  background: var(--correct);
+}
+.fourwinds-cell[aria-invalid='true'] > span {
+  background: var(--bad);
+}
+.fourwinds-cell[aria-invalid='true']::after {
+  position: absolute;
+  top: 0;
+  right: 1px;
+  content: '+';
+  color: var(--bad);
+  font-size: 0.75em;
+}
+.fourwinds-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.fourwinds-cell[aria-selected='true'],
+.fourwinds-cell:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.fourwinds-cell:focus-visible {
+  outline-style: dashed;
+}
+.fourwinds-board > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--ray);
+}
+.fourwinds-preview {
+  color: var(--focus);
+  stroke-dasharray: 0.16 0.08;
+}
+.fourwinds-excess {
+  color: var(--bad);
+}
+.fourwinds-measure {
+  min-height: 1.6em;
+  margin-top: 10px;
+  color: var(--jade);
+  font-weight: 650;
+  font-size: 14px;
+}
+.fourwinds-tools {
+  margin: 9px auto 10px;
+}
+.fourwinds-stage > .fourwinds-primary {
+  margin-top: 8px;
+  scroll-margin-block: 10px;
+}
+@media (hover: hover) {
+  .fourwinds-page button:enabled:hover,
+  .fourwinds-page a:hover {
+    border-color: var(--jade);
+    color: var(--jade);
+  }
+  .fourwinds-page button.fourwinds-primary:enabled:hover {
+    box-shadow: 0 0 22px #f3b3575e;
+    color: #181626;
+    border-color: #edaa50;
+  }
+  .fourwinds-cell[aria-disabled='false']:hover {
+    box-shadow: inset 0 0 0 2px var(--focus);
+  }
+}
+@media (max-width: 980px) {
+  .fourwinds-content {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 760px;
+  }
+  .fourwinds-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fourwinds-side section:first-child {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 620px) {
+  .fourwinds-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fourwinds-brand {
+    display: none;
+  }
+  .fourwinds-content,
+  .fourwinds-bar {
+    padding-inline: 10px;
+  }
+  .fourwinds-bar {
+    min-height: 56px;
+  }
+  .fourwinds-content {
+    padding-top: 4px;
+    gap: 12px;
+  }
+  .fourwinds-stage {
+    padding: 10px 12px 16px;
+  }
+  .fourwinds-intro {
+    padding-block: 32px;
+    gap: 12px;
+  }
+  .fourwinds-tools,
+  .fourwinds-levels {
+    gap: 6px;
+  }
+  .fourwinds-tools button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .fourwinds-levels strong {
+    font-size: 19px;
+  }
+  .fourwinds-status {
+    font-size: 13px;
+  }
+}
+/* Preserve 44px per cell for seven columns at a 320px viewport. */
+@media (max-width: 356px) {
+  .fourwinds-content {
+    padding-inline: 2px;
+  }
+  .fourwinds-stage:not(.fourwinds-intro) {
+    padding-inline: 3px;
+  }
+  .fourwinds-round,
+  .fourwinds-status {
+    padding-inline: 4px;
+  }
+}
+/* Fit the 300px verification widget within the narrowest intro panel. */
+@media (max-width: 346px) {
+  .fourwinds-intro .game-turnstile {
+    zoom: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fourwinds-page button {
+    transition: none;
+  }
+}

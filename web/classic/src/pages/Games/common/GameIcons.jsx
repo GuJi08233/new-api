@@ -5940,6 +5940,23 @@ export const AntiknightIcon = createGameIcon('AntiknightIcon', (id) => (
   </>
 ));
 
+export const FourwindsIcon = createGameIcon('FourwindsIcon', (id) => (
+  <>
+    <defs>
+      <linearGradient id={id + 'sea'} x2='0.85' y2='1'>
+        <stop stopColor='#107675' />
+        <stop offset='1' stopColor='#082b46' />
+      </linearGradient>
+    </defs>
+    <rect x='1' y='1' width='30' height='30' rx='8' fill={`url(#${id}sea)`} />
+    <circle cx='16' cy='16' r='11' fill='none' stroke='#94efe3' strokeDasharray='0.8 2.08' />
+    <path d='M16 3L20 12L29 16L20 20L16 29L12 20L3 16L12 12Z' fill='#fff6db' />
+    <path d='M16 3V16L12 12ZM29 16H16L20 12ZM16 29V16L20 20ZM3 16H16L12 20Z' fill='#ffbb57' />
+    <circle cx='16' cy='16' r='5.5' fill='#063647' />
+    <path d='M17.3 19.25V12.75L13 17.2H19' fill='none' stroke='#fff6db' strokeWidth='1.45' strokeLinecap='round' strokeLinejoin='round' />
+  </>
+));
+
 export const BESPOKE_GAME_ICONS = {
   tetris: TetrisIcon,
   2048: Game2048Icon,
@@ -6036,6 +6053,7 @@ export const BESPOKE_GAME_ICONS = {
   killer: KillerIcon,
   sandwich: SandwichIcon,
   antiknight: AntiknightIcon,
+  fourwinds: FourwindsIcon,
   herugolf: HerugolfIcon,
   moonsun: MoonsunIcon,
   nurimisaki: NurimisakiIcon,

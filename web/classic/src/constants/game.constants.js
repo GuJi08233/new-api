@@ -428,6 +428,11 @@ export const getGameLevelNames = (t) => ({
     t('games.antiknight.medium'),
     t('games.antiknight.hard'),
   ],
+  fourwinds: [
+    t('games.fourwinds.easy'),
+    t('games.fourwinds.medium'),
+    t('games.fourwinds.hard'),
+  ],
   moonsun: [
     t('games.moonsun.easy'),
     t('games.moonsun.medium'),
@@ -667,6 +672,7 @@ export const GAME_ORDER = [
   'killer',
   'sandwich',
   'antiknight',
+  'fourwinds',
   'aquapelago',
   'tetrominous',
   'kurotto',
@@ -840,6 +846,7 @@ export const GAME_SECTIONS = [
       'killer',
       'sandwich',
       'antiknight',
+      'fourwinds',
       'aquapelago',
       'tetrominous',
       'kurotto',
@@ -1690,6 +1697,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.antiknight.description'),
     score: 'level',
     scoreName: t('games.antiknight.score'),
+    isNew: true,
+  },
+  fourwinds: {
+    kind: 'skill',
+    name: t('games.fourwinds.name'),
+    description: t('games.fourwinds.description'),
+    score: 'level',
+    scoreName: t('games.fourwinds.score'),
     isNew: true,
   },
   moonsun: {
