@@ -2,11 +2,11 @@
 
 游戏中心默认关闭，管理员可在 root 游戏管理中逐个开放游戏。前端仅在 `web/classic/`。
 
-[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **99 个独立入口**，其中技巧游戏占 77 个，下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)也维护 **99 条游戏规则**，其中问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
+[首页玩法分区](../web/classic/src/constants/game.constants.js)与[前端注册表](../web/classic/src/pages/Games/registry.js)共列出 **138 个独立入口**，其中技巧游戏占 116 个，下注游戏占 13 个，对战游戏占 8 个，多人奖池占 1 个。[后端配置](../setting/operation_setting/game_setting.go)的 `gameRuleSpecs` 有 **139 条游戏规则**，与前端配置顺序 `GAME_ORDER` 中的 139 个标识一一对应。问道的九幽秘境 `wendao` 和宗门大比 `wendao_tournament` 分开结算，共用问道入口。
 
-按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**84 款免费游戏 = 77 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布不提供人机对战。
+按[免费领奖规则测试](../setting/operation_setting/game_setting_test.go)统计，**130 款免费游戏 = 123 款技巧游戏 + 7 款人机对战**。技巧游戏按领奖规则计数，问道的两项玩法各计一款。8 款对战游戏中，只有石头剪刀布（`rps`）不提供人机对战。
 
-本次文档同步与热点性能实测见[微审报告](perf-sync-w18.md)。
+第 77–84 款游戏的题目生成器和问道部分存档视图的性能实测见[微审报告](perf-sync-w18.md)。
 
 ## 首页、大厅与游玩体验
 
@@ -26,12 +26,12 @@
 
 技巧游戏由服务端核验成绩与奖励，并记录有效游玩时长。
 
-- **待结算录像与答案**覆盖 42 款游戏。除[卫生守卫清单](#小游戏卫生守卫)中支持恢复的 36 款外，还包括俄罗斯方块、2048、贪吃蛇、像素鸟、打砖块和[恐龙快跑](../controller/game_dino.go)。[本机存储](../web/classic/src/pages/Games/common/gameStorage.js)按账号、游戏、对局隔离，记录有效期为 2 小时。多数游戏使用 [usePendingReplay](../web/classic/src/pages/Games/common/usePendingReplay.js)，部分游戏直接管理提交记录。断网或遇到 503 时保留待提交内容，确认结算或明确拒绝后清理。
+- **待结算录像与答案**可在 100 款游戏中恢复。其中 94 款见[卫生守卫清单](#小游戏卫生守卫)，另 6 款为俄罗斯方块（`tetris`）、`2048`、贪吃蛇（`snake`）、像素鸟（`flappy`）、打砖块（`breakout`）和[恐龙快跑](../controller/game_dino.go)（`dino`）。[本机存储](../web/classic/src/pages/Games/common/gameStorage.js)按账号、游戏、对局隔离，记录有效期为 2 小时。多数游戏使用 [usePendingReplay](../web/classic/src/pages/Games/common/usePendingReplay.js) 或 [usePuzzleStorage](../web/classic/src/pages/Games/common/usePuzzleStorage.js)，部分游戏直接管理提交记录。断网或遇到 503 时保留待提交内容，确认结算或明确拒绝后清理。
 - **[熄灯谜题](../controller/game_lightsout.go)**（`lightsout`）沿用原有键名与领奖配置。开局与恢复只公开会话编号和初始灯盘（`grid`、`size`、`par`）。浏览器保存点击序列，通关时提交到 `/api/game/lightsout/finish`。服务端从初始灯盘回放，接受所有在步数和用时限制内将灯全部熄灭的解法。旧版按步保存的未完成对局需要重新开局。
 - **[汉诺塔](../controller/game_hanoi.go)**（`hanoi`）有 4、5、6 层，最少需要 15、31、63 步。默认关闭，启用后从 5 层起奖，每日累计有效时长达到 180 秒可领 1 币。最优解另得「最简步数大师」徽章。浏览器按账号保存步序，刷新后由 `GET /state` 核对对局。通关时 `POST /finish` 提交 `session_id`、`difficulty` 和最多 512 对从 0 开始编号的 `moves`（每对为 `[起点, 终点]`）。服务端回放整局，要求总耗时至少为步数乘以 250 毫秒，计奖时长最多为最优步数乘以 6 秒。重试须提交首次结算的相同步序。旧版 `/action` 已停用，升级前按步提交的旧对局需重新开局。
-- **逐步解谜类**：24 点（`twentyfour`）、猜数字（`bulls`）、数织（`nonogram`）、倒水排序（`watersort`）、一笔画（`onestroke`）、宝石消除（`match3`）、接水管（`pipes`）、[三国华容道](../controller/game_klotski.go)（`klotski`），以及扫雷、数独、记忆翻牌、数字华容道（`puzzle15`）、连连看、每日推箱子（8 套经可解校验的模板）。
+- **逐步解谜类**：24 点（`twentyfour`）、猜数字（`bulls`）、数织（`nonogram`）、倒水排序（`watersort`）、一笔画（`onestroke`）、宝石消除（`match3`）、接水管（`pipes`）、[华容道](../controller/game_klotski.go)（`klotski`），以及扫雷（`minesweeper`）、数独（`sudoku`）、记忆翻牌（`memory`）、数字华容道（`puzzle15`）、连连看（`pairlink`）、[每日推箱子](../pkg/sokoban/sokoban.go)（`sokoban`，8 套经可解校验的模板）。
 - **弱网连续操作反馈**：记忆翻牌点击后立即进入翻牌等待态并标注目标牌，失败时收起未确认牌面并重新同步；数织通过[逐步解谜队列](../web/classic/src/pages/Games/common/useStepPuzzle.js)支持拖动即时预览与按版本顺序提交，队列未清空前阻止撤销/重置越过待确认步，失败时停止后续队列并回滚到服务端局面。
-- **自然超时与存储降级**：扫雷、数独、数字华容道对浏览器存储异常安全降级；数独撤销同步恢复候选笔记；连连看自然超时由 `timeout` 交服务端核实，`finish` 仅用于主动放弃；色块漫染生成时校验贪心可解性。
+- **自然超时与存储降级**：扫雷、数独、数字华容道对浏览器存储异常安全降级；数独撤销同步恢复候选笔记；连连看自然超时由 `timeout` 交服务端核实，`finish` 仅用于主动放弃；色块漫染（`flood`）生成时校验贪心可解性。
 
 ### 逻辑谜题与多解判定
 
@@ -49,22 +49,91 @@
 | [摩天楼数独](../pkg/skyscrapers/skyscrapers.go) `skyscrapers` · 4/5/6 | 每行列楼高 1 至 N 各一次，保留给定楼高，从四边复算非零视野线索，高楼遮住后方矮楼 | 待填格数除以 2，向上取整到秒 |
 | [美术馆照明](../pkg/akari/akari.go) `akari` · 7/8/9 | 灯泡只能放在白格，光沿行列传播至墙，白格须全亮，灯泡不能互照，数字墙四邻灯数要吻合 | 全局 1 秒，计时最多 9 分钟 |
 
-### #77–#84 新增逻辑益智游戏
+[彩区皇后](../controller/game_queens.go)、[蓄水池](../controller/game_aquarium.go)、[帐篷与树](../controller/game_tents.go)、[星战](../controller/game_starbattle.go)、[美术馆照明](../controller/game_akari.go)也接受 `POST /submit`。例如彩区皇后与星战可提交二值矩阵或从 0 起算的坐标对，服务端检查数量、范围与重复坐标。重交同一对局不会再次发奖。
 
-以下八款均是免费技巧游戏，三档难度由服务端生成题面并在结算时按公开规则核验，任何满足约束的解都可以通关。生成器把题面与见证解分开返回，重交同一对局不会再次发奖。
+### 新增逻辑益智游戏
+
+下列 58 款均为三档难度的免费技巧游戏。编号沿用开发记录中的免费游戏序号，中英文名称取自首页使用的[简体中文](../web/classic/src/i18n/locales/zh-CN.json)和[英文](../web/classic/src/i18n/locales/en.json)词条。点击游戏名可查看服务端校验器。
+
+各款在 `/api/game/{游戏标识}` 下提供 `POST /start`、`GET /state`，结算可用 `POST /finish` 或 `POST /submit`。服务端按公开题面验证提交的解，重交同一对局不会重复发奖。按[默认规则](../setting/operation_setting/game_setting.go)启用后，从第 2 档难度起奖，当天在该游戏累计有效游玩 180 秒可领 1 币，每日限领一次。
+
+#### #73–#84
 
 | 编号 | 游戏与标识 | 核心玩法与服务端校验 |
 | --- | --- | --- |
-| #77 | [对称星系](../pkg/galaxies/galaxies.go) `galaxies` | 沿格边分隔棋盘，每个连通区域恰好包含一颗星，并且绕星心旋转 180° 后完全重合。 |
-| #78 | [分区填数](../pkg/fillomino/fillomino.go) `fillomino` | 上下左右相连的同数格组成区域，区域格数必须等于其中数字，同数区域不能共边。 |
-| #79 | [斜线网格](../pkg/slant/slant.go) `slant` | 每格放一条对角线，交汇点的斜线数量必须匹配线索，所有斜线还必须保持无闭环的森林。 |
-| #80 | [矩形划分](../pkg/shikaku/shikaku.go) `shikaku` | 用不重叠矩形铺满棋盘，每个矩形恰好包含一个数字，矩形面积必须等于该数字。 |
-| #81 | [折纸三角](../pkg/shakashaka/shakashaka.go) `shakashaka` | 在白格放置三角形，黑格数字匹配上下左右相邻三角形数量，每个白色区域都要成为正放或 45° 倾斜的矩形。 |
-| #82 | [房间分格](../pkg/heyawake/heyawake.go) `heyawake` | 房间数字匹配涂黑格数，黑格不能上下左右相邻，每行或每列不能连续穿过三个房间，白格必须连成一片。 |
-| #83 | [黑点视界](../pkg/kurodoko/kurodoko.go) `kurodoko` | 涂黑格不能共边，数字格沿四个方向看到的白格总数必须准确，所有白格必须连通。 |
-| #84 | [箭林回路](../pkg/yajilin/yajilin.go) `yajilin` | 箭头射线上的黑格数量匹配线索，黑格不能共边，剩余白格由一条不分叉的正交回路贯通。 |
+| #73 | [海战舰队谜题](../pkg/battleship/battleship.go) · Solitaire Battleships（`battleship`） | 按行列数量与已知舰段摆放整支舰队。不同舰船不能共边或碰角。 |
+| #74 | [多米诺骨牌谜题](../pkg/dominosa/dominosa.go) · Dominosa（`dominosa`） | 用骨牌覆盖所有数字，每种无序点数组合恰好出现一次。 |
+| #75 | [磁铁谜题](../pkg/magnets/magnets.go) · Magnets（`magnets`） | 每对格子放一块磁铁或留空。各行列的正负极数量须符合线索，同极不能共边。 |
+| #76 | [珍珠项链](../pkg/masyu/masyu.go) · Pearl Necklace（`masyu`） | 一条闭环穿过所有珍珠。白珠处直行，前后相邻格中至少一格转弯。黑珠处转弯，前后相邻格都直行。 |
+| #77 | [对称星系](../pkg/galaxies/galaxies.go) · Galaxies（`galaxies`） | 沿格边分隔棋盘，每个连通区域恰好包含一颗星，绕星心旋转 180° 后完全重合。 |
+| #78 | [填数分格](../pkg/fillomino/fillomino.go) · Fillomino（`fillomino`） | 上下左右相连的同数格组成区域，区域格数等于格内数字，同数区域不能共边。 |
+| #79 | [斜线网格](../pkg/slant/slant.go) · Slant（`slant`） | 每格放一条对角线，交点的斜线数须匹配线索，所有斜线不得形成闭环。 |
+| #80 | [矩形分割](../pkg/shikaku/shikaku.go) · Shikaku（`shikaku`） | 用不重叠的矩形铺满棋盘，每个矩形恰好包含一个数字，面积等于该数字。 |
+| #81 | [三角折纸](../pkg/shakashaka/shakashaka.go) · Origami Triangles（`shakashaka`） | 在白格放置三角形，黑格数字匹配上下左右相邻三角形数，每片白色区域都要成为正放或倾斜 45° 的矩形。 |
+| #82 | [房间分格](../pkg/heyawake/heyawake.go) · Heyawake（`heyawake`） | 按房间数字涂黑，黑格不能共边。白格须连通，横竖连续的白格不能跨越两道房间边界。 |
+| #83 | [黑点视界](../pkg/kurodoko/kurodoko.go) · Kurodoko（`kurodoko`） | 黑格不能共边，所有白格须连通。数字格沿四个方向看到的白格总数含自身，须与数字相符。 |
+| #84 | [箭林回路](../pkg/yajilin/yajilin.go) · Yajilin（`yajilin`） | 箭头射线上的黑格数须匹配线索，黑格不能共边。用一条正交回路贯通箭头和黑格以外的格子。 |
 
-[彩区皇后](../controller/game_queens.go)、[蓄水池](../controller/game_aquarium.go)、[帐篷与树](../controller/game_tents.go)、[星战](../controller/game_starbattle.go)、[美术馆照明](../controller/game_akari.go)也接受 `POST /submit`。例如彩区皇后与星战可提交二值矩阵或从 0 起算的坐标对，服务端检查数量、范围与重复坐标。重交同一对局不会再次发奖。
+#### #85–#98
+
+| 编号 | 游戏与标识 | 核心玩法与服务端校验 |
+| --- | --- | --- |
+| #85 | [温度计](../pkg/thermometers/thermometers.go) · Thermometers（`thermometers`） | 从每支温度计的球端连续充液，使每行每列的充液格数符合线索。 |
+| #86 | [连线成对](../pkg/numberlink/numberlink.go) · Numberlink（`numberlink`） | 用互不交叉的路径连接相同数字，所有路径恰好覆盖全盘。 |
+| #87 | [黑壁线索](../pkg/tapa/tapa.go) · Black Wall Clues（`tapa`） | 数字表示周围八格中各段连续黑格的长度。黑格须连通，不能出现全黑的 2×2 方块。 |
+| #88 | [蛇形连数](../pkg/hidato/hidato.go) · Hidato（`hidato`） | 保留已知数字，按顺序填满棋盘。相邻两数可横、竖或斜向相接。 |
+| #89 | [双格骨牌](../pkg/norinori/norinori.go) · Norinori（`norinori`） | 每区恰好涂黑两格。每个黑格只与一个黑格共边，两格可以分属不同区域。 |
+| #90 | [四连方阵](../pkg/lits/lits.go) · LITS（`lits`） | 每区涂出一个 L、I、T 或 S 形四连块。黑格须连通，同形块不能共边，也不能出现全黑的 2×2 方块。 |
+| #91 | [缝线配对](../pkg/stitches/stitches.go) · Stitches（`stitches`） | 每对共边布片之间恰好缝一针，每格至多一个针孔，行列针孔数须符合线索。 |
+| #92 | [加权和谜](../pkg/kakurasu/kakurasu.go) · Kakurasu（`kakurasu`） | 每个黑格把列号计入行总和、行号计入列总和。所有加权和须达到目标。 |
+| #93 | [黑白点数独](../pkg/kropki/kropki.go) · Kropki Sudoku（`kropki`） | 行列填数不重复。白点两侧相差 1，黑点两侧成两倍关系，无点处两种关系都不成立。 |
+| #94 | [溪流连白](../pkg/creek/creek.go) · Creek（`creek`） | 交点数字等于相邻黑格数，所有白格须上下左右连通。 |
+| #95 | [涟漪效应](../pkg/ripple/ripple.go) · Ripple Effect（`ripple`） | 每区从 1 填到区域格数。同一行或列中，两个相同的数之间至少隔开该数指定的格数。 |
+| #96 | [阴阳太极](../pkg/yinyang/yinyang.go) · Yin-Yang（`yinyang`） | 黑白两色各自连成一片，不能出现同色的 2×2 方块。 |
+| #97 | [信号环路](../pkg/shingoki/shingoki.go) · Shingoki（`shingoki`） | 画一条经过所有信号珠的闭环。白珠直行，黑珠转弯，两侧到首次转弯的长度之和等于珠上数字。 |
+| #98 | [涂岬](../pkg/nurimisaki/nurimisaki.go) · Nurimisaki（`nurimisaki`） | 白格须连通，只有圆圈格恰好有一个白邻格。带数字的白岬沿开口直数白格，计入自身。 |
+
+#### #99–#112
+
+| 编号 | 游戏与标识 | 核心玩法与服务端校验 |
+| --- | --- | --- |
+| #99 | [乡间小路](../pkg/countryroad/countryroad.go) · Country Road（`countryroad`） | 一条闭环在每个村庄各进出一次，经过的格数须符合村内数字。村界两侧共边的格子至少有一格在路上。 |
+| #100 | [围栏视线](../pkg/corral/corral.go) · Corral（`corral`） | 用一道闭合围栏圈住所有数字，从每个数字沿四向数到围栏，含自身的可见格数须与数字相符。 |
+| #101 | [字母视线](../pkg/easyasabc/easyasabc.go) · Easy As ABC（`easyasabc`） | 每行每列各用一次所有字母，另留两格空白。从边缘看到的首个字母须匹配线索。 |
+| #102 | [城堡围墙](../pkg/castlewall/castlewall.go) · Castle Wall（`castlewall`） | 画一条闭环，白堡在内、黑堡在外。沿箭头方向数到边界，只计与箭头平行的单位线段。 |
+| #103 | [群岛连珠](../pkg/aquapelago/aquapelago.go) · Aquapelago（`aquapelago`） | 黑岛不能共边，沿斜角相连的群岛大小须符合数字。白格须连通，不能有全白的 2×2 方块。 |
+| #104 | [箭数消格](../pkg/yajikazu/yajikazu.go) · Yajikazu（`yajikazu`） | 黑格不能共边，白格须连通。只检查留白箭头指向的黑格数。 |
+| #105 | [数块邻避](../pkg/suguru/suguru.go) · Suguru（`suguru`） | 每区从 1 填到区域格数。相同数字不能共边或碰角。 |
+| #106 | [四联骨牌分区](../pkg/tetrominous/tetrominous.go) · Tetrominous（`tetrominous`） | 用四格骨牌铺满棋盘。字母标明五种可用形状，同形骨牌不能共边。 |
+| #107 | [黑连数](../pkg/kurotto/kurotto.go) · Kurotto（`kurotto`） | 圆圈数字等于与它共边的各片黑岛的面积之和，同一片黑岛只计一次。 |
+| #108 | [罗盘分区](../pkg/compass/compass.go) · Compass（`compass`） | 划出各含一个罗盘的连通区域，核对区内位于罗盘上、下、左、右各方向的格数。 |
+| #109 | [轨道拼图](../pkg/tracks/tracks.go) · Train Tracks（`tracks`） | 从 A 到 B 铺一条不分叉的铁路，保留已知轨道，沿途行列格数须符合线索。 |
+| #110 | [镜影迷宫](../pkg/undead/undead.go) · Undead（`undead`） | 按总数放置三种生物。沿每扇窗的直视和镜面反射路径核对可见数量。 |
+| #111 | [雕像公园](../pkg/statuepark/statuepark.go) · Statue Park（`statuepark`） | 摆齐指定形状，雕像不能共边。覆盖所有黑点，避开白点，剩余步道须连通。 |
+| #112 | [巧克方阵](../pkg/chocona/chocona.go) · Chocona（`chocona`） | 按区域数字涂黑，每片连通黑格都须填满一个矩形。 |
+
+#### #113–#130
+
+| 编号 | 游戏与标识 | 核心玩法与服务端校验 |
+| --- | --- | --- |
+| #113 | [灵蛇行径](../pkg/snakegrid/snakegrid.go) · Serpent Path（`snakegrid`） | 连接指定蛇头与蛇尾，满足行列计数。蛇身不能分叉、成环或在转角以外斜向自触。 |
+| #114 | [岛国双拼](../pkg/shimaguni/shimaguni.go) · Shimaguni（`shimaguni`） | 每国恰有一座连通岛，面积符合已知数字。隔着国界共边的岛屿面积必须不同。 |
+| #115 | [榻榻米分格](../pkg/tatamibari/tatamibari.go) · Tatamibari（`tatamibari`） | 用矩形铺满棋盘，每块恰含一个与长宽形状相符的符号，四块不能在同一点相交。 |
+| #116 | [平衡环路](../pkg/balanceloop/balanceloop.go) · Balance Loop（`balanceloop`） | 单环穿过所有珍珠。白珠两臂等长，黑珠两臂不等长，有数字时还须核对臂长之和。 |
+| #117 | [麻糬连方](../pkg/mochikoro/mochikoro.go) · Mochikoro（`mochikoro`） | 白岛均为矩形，沿对角线相接成片。每岛至多一个面积数字，不能出现全黑的 2×2 方块。 |
+| #118 | [中点环路](../pkg/midloop/midloop.go) · Mid-loop（`midloop`） | 画一条闭环，让每个星点都处于所在直线段的正中间，星点可在顶点或边上。 |
+| #119 | [黑条岛](../pkg/nuribou/nuribou.go) · Nuribou（`nuribou`） | 用笔直的黑条分隔白岛，斜角相接的黑条长度不同。每座白岛的面积须与岛上数字相符。 |
+| #120 | [连通三限](../pkg/aqre/aqre.go) · Aqre（`aqre`） | 按区域线索涂黑。黑格须连通，行列中同色格最多连续三格。 |
+| #121 | [巧克香蕉](../pkg/chocobanana/chocobanana.go) · Choco Banana（`chocobanana`） | 每片黑格均为实心矩形，每片白格均不能是矩形。数字给出所在同色连通块的面积。 |
+| #122 | [涂黑迷宫](../pkg/nurimaze/nurimaze.go) · Nurimaze（`nurimaze`） | 按宫区整体涂色，不能出现同色的 2×2 方块。白道连通且无环，从 S 到 G 的路径经过所有圆圈、避开三角。 |
+| #123 | [双进双出](../pkg/doubleback/doubleback.go) · Double Back（`doubleback`） | 用一条闭环恰好走过每格一次，每个宫区恰好进入两次、离开两次。 |
+| #124 | [异区同数](../pkg/nanro/nanro.go) · Nanro（`nanro`） | 每区只填一种数，出现次数等于该数。跨区共边的数字须不同，数字格须连通且不能填满 2×2 方块。 |
+| #125 | [日月同辉](../pkg/moonsun/moonsun.go) · Moon or Sun（`moonsun`） | 用一条闭环穿过所有宫区。每宫选月或日，跨宫时日月交替。 |
+| #126 | [五格分域](../pkg/fivecells/fivecells.go) · Five Cells（`fivecells`） | 沿格边画墙，每区恰好五格。数字告诉你这一格有几条边是边界。 |
+| #127 | [曲尺折域](../pkg/sashigane/sashigane.go) · Sashigane（`sashigane`） | 沿格边画墙，把棋盘分成一个个 L 形。让圆点落在拐角，让箭头指向拐角。 |
+| #128 | [直弯等距](../pkg/geradeweg/geradeweg.go) · Geradeweg（`geradeweg`） | 画一条经过所有数字的闭环，让直段长度和拐角两臂的长度符合数字。 |
+| #129 | [沉浮气球](../pkg/dosunfuwari/dosunfuwari.go) · Dosun-Fuwari（`dosunfuwari`） | 白气球上浮，黑铁球下沉。让每个宫区各有一对。 |
+| #130 | [萤火连束](../pkg/hotaru/hotaru.go) · Hotaru Beam（`hotaru`） | 从每盏萤火灯的箭头出发，按数字转弯，让所有灯连成一张光网。 |
 
 ### 纸牌、棋盘与骰子
 
@@ -75,19 +144,19 @@
 
 ### 小游戏卫生守卫
 
-[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)覆盖 **42 款小游戏**，要求每款都有测试与样式文件，无 DOM 测试的静态依赖链不能引入 Semi UI，无限动画须响应系统减弱动效设置。其中 `lightweightGames` 的 **36 款**还禁止非测试 JS/JSX 直接引入 Semi UI。另六款为 `suika`、`blockblast`、`ballz`、`triplematch`、`solitaire`、`wordle`。下表按首页分区列出全部检查对象，能否恢复待结算内容单独标注。
+[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)的 `gamesToCheck` 覆盖 **100 款小游戏**，要求每款都有测试与样式文件，无 DOM 测试的静态依赖链不能引入 Semi UI，无限动画须响应系统减弱动效设置。其中 `lightweightGames` 的 **94 款**还禁止非测试 JS/JSX 直接引入 Semi UI。另 6 款为 `suika`、`blockblast`、`ballz`、`triplematch`、`solitaire`、`wordle`。守卫和待结算恢复各覆盖 100 款，两份清单有 94 款重合。下表按首页分区列出守卫检查的全部游戏。
 
 | 分区 | 支持恢复待结算内容 | 其他检查对象 |
 | --- | --- | --- |
-| 街机挑战（6 款） | 合成大西瓜（`suika`）、弹珠消块（`ballz`）、星轨弹珠台（`pegball`）、灵阵塔防（`towerdefense`）、星海割草（`survivor`）、泡泡龙（`bubble`） | — |
-| 益智解谜（28 款） | [九款逻辑谜题](#逻辑谜题与多解判定)、六边形 2048（`hex2048`）、方块大作战（`blockblast`）、五子连珠（`colorlines`）、熄灯谜题、汉诺塔、数回（`slitherlink`）、数和（`kakuro`）、海岛谜题（`nurikabe`）、不等号数独（`futoshiki`）、三消叠叠乐（`triplematch`）、数桥（`bridges`）、四川省麻将连连看（`shisen`）、孔明棋（`pegsolitaire`）、骑士周游 | 算独（`kenken`）、猜词达人（`wordle`）、蜂巢组词（`spellingbee`）、上海麻将叠牌（`mahjong`）、快艇骰子 |
-| 卡牌与手势（8 款） | 空当接龙（`freecell`）、蜘蛛纸牌（`spider`）、秘境尖塔（`spire`）、金字塔纸牌（`pyramid`）、三峰纸牌（`tripeaks`）、高尔夫纸牌、四A消牌 | 纸牌接龙（`solitaire`） |
+| 街机挑战（6 款） | 合成大西瓜 · 仙果合成（`suika`）、弹珠消块（`ballz`）、星轨弹珠台（`pegball`）、灵阵塔防（`towerdefense`）、星海割草（`survivor`）、泡泡龙（`bubble`） | — |
+| 益智解谜（86 款） | [九款逻辑谜题](#逻辑谜题与多解判定)、[第 73–130 款逻辑益智游戏](#新增逻辑益智游戏)、六边形 2048（`hex2048`）、方块大作战 · Block Blast（`blockblast`）、五子连珠（`colorlines`）、熄灯谜题（`lightsout`）、汉诺塔（`hanoi`）、数回（`slitherlink`）、数和（`kakuro`）、海岛谜题（`nurikabe`）、不等号数独（`futoshiki`）、三消叠叠乐（`triplematch`）、数桥（`bridges`）、四川省麻将连连看（`shisen`）、孔明棋（`pegsolitaire`）、骑士周游（`knightstour`） | 算独（`kenken`）、猜词达人 · Wordle（`wordle`）、蜂巢组词 · Spelling Bee（`spellingbee`）、上海麻将叠牌（`mahjong`）、快艇骰子（`yahtzee`） |
+| 卡牌与手势（8 款） | 空当接龙（`freecell`）、蜘蛛纸牌（`spider`）、秘境尖塔（`spire`）、金字塔纸牌（`pyramid`）、三峰纸牌（`tripeaks`）、高尔夫纸牌（`golf`）、四A消牌（`acesup`） | 纸牌接龙（`solitaire`） |
 
 ## 下注游戏、奖池与幂等重放
 
-- **即开即结幂等（9 款）**：老虎机、大转盘、Plinko、骰子、轮盘、刮刮乐、百家乐、基诺、赛马与 `SettleGameWager`/`SettleGameFreePlay` 均支持可选 `request_id` 唯一键与请求哈希校验。前端通过 `gamePostOnce` 在网络异常时以相同 `request_id` 安全重试，同参数原样重放结果、换参拒绝而不重复扣币或开奖。
-- **状态化下注（4 款）**：21 点、挖宝、高低牌、火箭按局保存服务端版本与暗牌/雷位，支持关闭续局、上限封顶展示与断线恢复；Plinko 锁住恢复中的操作并尊重减少动态效果。
-- **夺宝奖池与大转盘边界**：奖池投入必须携带 `round_id`（`0` 仅允许尚无开放轮时的首笔投入），扣币事务内核对轮次，已开奖或被抢建时拒绝且不转投下一轮，轮询与投入按请求代次隔离；大转盘按服务端 `day`/`server_time`/`day_ends_at` 切日刷新免费次数，过期日请求在扣费前拒绝，免费失败不自动改为付费。
+- **即开即结幂等（9 款）**：老虎机（`slots`）、大转盘（`wheel`）、Plinko（`plinko`）、骰子（`dice`）、轮盘（`roulette`）、刮刮乐（`scratch`）、百家乐（`baccarat`）、基诺（`keno`）、赛马（`horserace`）与 `SettleGameWager`/`SettleGameFreePlay` 均支持可选 `request_id` 唯一键与请求哈希校验。前端通过 `gamePostOnce` 在网络异常时以相同 `request_id` 安全重试，同参数原样重放结果、换参拒绝而不重复扣币或开奖。
+- **状态化下注（4 款）**：21 点（`blackjack`）、挖宝（`mines`）、高低牌（`hilo`）、火箭（`crash`）按局保存服务端版本与暗牌/雷位，支持关闭续局、上限封顶展示与断线恢复；Plinko 锁住恢复中的操作并尊重减少动态效果。
+- **夺宝奖池与大转盘边界**：夺宝奖池（`jackpot`）投入必须携带 `round_id`（`0` 仅允许尚无开放轮时的首笔投入），扣币事务内核对轮次，已开奖或被抢建时拒绝且不转投下一轮，轮询与投入按请求代次隔离；大转盘按服务端 `day`/`server_time`/`day_ends_at` 切日刷新免费次数，过期日请求在扣费前拒绝，免费失败不自动改为付费。
 
 ## 免费奖励的游玩时长
 
@@ -105,7 +174,7 @@
 
 ## 对战房间、确认与续局
 
-框架支持 2～8 座。五子棋、四子棋、黑白棋、中国象棋、石头剪刀布、点格棋（`dots`）、播棋（`mancala`）为双人桌，斗地主为三人桌。
+框架支持 2～8 座。五子棋（`gomoku`）、四子棋（`connect4`）、黑白棋（`reversi`）、中国象棋（`xiangqi`）、石头剪刀布（`rps`）、点格棋（`dots`）、播棋（`mancala`）为双人桌，斗地主（`landlord`）为三人桌。
 
 - **统一入座与预扣确认**：无密码零押注友谊赛保留一键加入；密码房与涉及游戏币的房间在建房、快速匹配、大厅加入、邀请加入四个入口统一通过确认弹窗展示游戏、人数、押注/底注、本人预扣（双人 1 倍、斗地主 2 倍）、最大损失、抽成规则与余额差额（快速匹配另说明无匹配时将公开建房并预扣）。请求携带 `expected` 条款，条款变动时返回 `room_terms_changed` 及最新 `details` 要求重新确认；确认后网络无响应时先核对 `active_rooms`，结果未明时给出「核对入座状态」防止重复提交。
 - **五子棋友谊赛满员准备**：零押注五子棋满员后进入 15 秒准备窗口，服务端记录 `ready_seats` 与截止时间，成员通过 `POST /api/game/rooms/:id/ready` 幂等确认，刷新可恢复；任一成员离开或超时将干净关闭未开局房间并提示原因与重新匹配，不影响已有房间或押注局。
@@ -143,21 +212,134 @@
 - **Round 15–16** 将药园节气与灵植图鉴、仙盟同心祈愿、周天经脉共鸣、灵树晨露和器魂共鸣纳入日常修行。心魔镜、仙途手札、藏经楼焚香温书、星渊塔锦囊与周箱、灵兽抚灵、青云奇匣和仙盟周天星盘分别提供挑战、回顾和周期奖励。
 - **Round 17–18** 在世界与洞府新增九州奇闻志、灵脉聚宝树、论道名局拆解、静心香炉、五行校阵和灵兽嗅踪寻宝。宗门新增功德碑、弟子结伴游学、每日巡山悬赏令和仙盟互赠礼盒。法器构筑评分、同槽装备对比与五行共鸣预览、问道博物总览均可直接查看。
 - **Round 19BF 渡劫预演**按硬抗成功率给出评级与备战建议，只读且不消耗资源。**19BG 药园护园**每天选一块畦田驱虫，选对克制手段可多得资源。**19BH 演武三招悬赏**先展示征兆，玩家一次提交三招后揭晓战报。护园与演武每个 UTC 日各限一次，以 `expected_day` 核对日期，按 `request_id` 防止重复结算。
-- **Round 19BI** 通过 `WendaoClockContext` 独立发布 1 秒本地心跳，`React.memo` 让未订阅时钟且属性不变的面板跳过重绘。卡片用 `contain: layout style` 隔离布局。[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)检查问道与宗门的轻量组件、无 DOM 测试和减弱动效，并覆盖[42 款小游戏](#小游戏卫生守卫)。
+- **Round 19BI** 通过 `WendaoClockContext` 独立发布 1 秒本地心跳，`React.memo` 让未订阅时钟且属性不变的面板跳过重绘。卡片用 `contain: layout style` 隔离布局。[CI 卫生守卫](../web/classic/src/pages/Games/wendao/ci_hygiene.test.js)检查问道与宗门的轻量组件、无 DOM 测试和减弱动效，并覆盖[100 款小游戏](#小游戏卫生守卫)。
 
 ### 问道近期玩法与顾问
 
-以下系统沿用 23 版存档。每日挑战和周考只发修仙资源，图鉴和顾问可免费预览。各动作的请求字段、次数、结算与重试规则见[每日玩法与周考](../pkg/wendao/world.md#每日玩法与周考)，各面板的计算依据见[图鉴与策略顾问](../pkg/wendao/world.md#图鉴与策略顾问)。
+以下系统沿用 23 版存档。每日挑战和周考只发修仙资源，图鉴和顾问可免费预览。下表概述 Round 20–24 的日课、周考与图鉴，详细规则见[每日玩法与周考](../pkg/wendao/world.md#每日玩法与周考)和[图鉴与策略顾问](../pkg/wendao/world.md#图鉴与策略顾问)。查找具体玩法或面板可直接跳到[每日小玩法收据归档](#每日小玩法收据归档)与[问道顾问面板](#问道顾问面板)。
 
 | 轮次 | 每日与每周玩法 | 图鉴、策略与导航 |
 | --- | --- | --- |
-| Round 20 | 世界「灵脉共鸣采集」从五个节点依次选三个，兼顾丰度和相生连段。宗门周考按五项事务计分，30/60/100 分分档领奖 | 丹室预览丹方、火候、品质概率和材料缺口。试剑台的灵兽协同战技顾问按登塔、爆发、续航推荐出战灵兽 |
+| Round 20 | 世界「灵脉共鸣采集」从五个节点依次选三个，兼顾丰度和相生连段。宗门周考按五项事务计分，30/60/100 分分档领奖 | 丹室预览丹方、火候、品质概率和材料缺口。试剑台的[灵兽协同战技顾问](../web/classic/src/pages/Games/wendao/doufa/BeastSynergyGuide.jsx)按登塔、爆发、续航推荐出战灵兽 |
 | Round 21 | 洞府「灵兽三路五行演阵」逐路克制。仙盟同门传功每日可发帖、参悟各一次，五行相生时加成 35% | 顶栏和历练的仙途日程罗盘汇总日课、周课并支持跳转。器室淬灵图录预览催化和保底，弟子堂顾问比较执事、派遣和师承人选 |
-| Round 22 | 世界古碑铭文破译从五行中选四个排序，最多四次，根据元素与位置命中数缩小范围 | 世界法宝图鉴比较祭炼、神兵与绝学参悟条件。宗门经济总览拆解产率和升级瓶颈，仙盟藏宝库规划周限兑，星渊塔顾问对照下一层敌人与配装 |
+| Round 22 | 世界古碑铭文破译从五行中选四个排序，最多四次，根据元素与位置命中数缩小范围 | 世界法宝图鉴比较祭炼、神兵与绝学参悟条件。宗门经济总览拆解产率和升级瓶颈，仙盟[藏宝库周限兑顾问](../web/classic/src/pages/Games/sect/AllianceVaultGuide.jsx)核对贡献缺口，星渊塔顾问对照下一层敌人与配装 |
 | Round 23 | 历练「探幽罗盘」在 4×4 盘上根据方向和距离找主秘宝，途中可发现两处灵泉 | 洞府法器套装图鉴预览五行两件、四件效果与锁词条重铸区间。宗门大总管晨报「宗门执事巡检」按即时、今日、长期整理待办 |
-| Round 24 | 药园五行灵酿按三味合计十份试配，器室控火淬炼用三步调节温度、杂质和纯度，世界观星阁星象拼图在 3×3 盘面找三颗主星 | 奇经八脉星图与共鸣顾问列出冲关增益和下一套共鸣的成本。异地下院调度顾问结合主宗减产与驻守收益，最多推荐三项调防 |
+| Round 24 | 宗门药圃调和五行灵丹，坊市开放灵石鉴宝。洞府器室可控火淬锋，世界天机观星台可寻星 | 奇经八脉星图与[经脉冲关规划](../web/classic/src/pages/Games/wendao/cave/MeridianCodexPanel.jsx)列出冲关增益和共鸣成本。下院顾问最多推荐三项调防，兽苑可比较灵兽养成与羁绊 |
 
-[控火淬炼](../controller/game_wendao_cave.go)和[观星](../controller/game_wendao_world.go)分别使用 `POST /api/game/wendao/cave/forge/temper` 与 `POST /api/game/wendao/world/star-observatory`。灵酿走宗门动作 `garden_brew`，同门传功走 `POST /api/game/wendao/alliance/action`。未完成的谜题只返回当前步骤的公开线索，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
+仙盟同门传功走 `POST /api/game/wendao/alliance/action`。它与灵脉共鸣采集、灵兽演阵等日常玩法各自记录进度，均不占用下表的每日收据归档。
+
+#### 每日小玩法收据归档
+
+[收据目录](../pkg/wendao/receipt.go)的 `dailyReceiptArchives()` 与 `archiveDailyReceipt` 覆盖 **19 项每日小玩法**。通用窗口保留最近 32 张、未满 24 小时的收据。因容量或时限移出窗口的这 19 类收据，仍按 UTC 保留当日和前一日的记录。重试沿用原 `request_id`、`expected_day` 和操作参数，同号换参会被拒绝。逐步重放的反馈与当前盘面分开，详见[零泄密视图与均匀容量检查](../pkg/wendao/world.md#零泄密视图与均匀容量检查)。
+
+下表按轮次排列。[存档](../pkg/wendao/save.go)中的归档字段在收据字段后加 `_archive`，例如八卦轮转的 `array_align_archive`。提交均用 `POST`，路径省略 [`/api/game/wendao`](../controller/game_wendao.go) 前缀。走[主角动作](../controller/game_wendao_hero.go)或[宗门动作](../controller/game_sect.go)时，`action` 填表中的收据字段名。
+
+| 轮次 | 玩法与收据字段 | 提交路径 | 操作要点 |
+| --- | --- | --- | --- |
+| R22-BS | 世界 · [沧澜古碑 · 铭文破译](../pkg/wendao/stele_cipher.go)（`stele_cipher`） | `/hero/action` | 从五行中选出四个排序，按元素和位置命中数推断铭文，最多猜四次。 |
+| R23-BX | 历练 · [秘境灵脉 · 探幽罗盘](../pkg/wendao/realm_compass.go)（`realm_compass`） | `/hero/action` | 在 4×4 盘上根据方向与距离找主秘宝，途中可发现两处灵泉。 |
+| R24-CA | 宗门药圃 · [五行灵丹调和](../pkg/wendao/garden_brew.go)（`garden_brew`） | `/sect/action` | 将十份材料分给三味，按火候反馈调整比例。 |
+| R24-CC | 洞府器室 · [灵火淬锋试炼](../pkg/wendao/forge_temper.go)（`forge_temper`） | `/cave/forge/temper` | 用三步调节温度、杂质和纯度。 |
+| R24-CD | 世界 · [天机观星台](../pkg/wendao/star_observatory.go)（`star_observatory`） | `/world/star-observatory` | 根据行列线索，在九宫中寻找三颗主星。 |
+| R24-CF | 宗门坊市 · [灵石鉴宝](../pkg/wendao/market_appraise.go)（`market_appraise`） | `/sect/market/appraise` | 从三枚原石中选一枚切开，可先探查两次。 |
+| R25-CH | 宗门论剑 · [演武破招阵](../pkg/wendao/arena_drill.go)（`arena_drill`） | `/arena-drill/probe`、`/arena-drill/settle` | 最多试招两次，按三式的正克数结算。 |
+| R25-CI | 历练 · [古修遗府 · 九宫灵脉探宝](../pkg/wendao/relic_dig.go)（`relic_dig`） | `/relic-dig/probe`、`/relic-dig/settle` | 最多探查三次，根据核心距离和相邻暗雷数选一室启宝。 |
+| R25-CJ | 洞府丹室 · [九转丹诀 · 阴阳火候配伍](../pkg/wendao/pill_refine.go)（`pill_refine`） | `/pill-refine/probe`、`/pill-refine/settle` | 选三味不同灵药，可试丹两次，再选火候开炉。 |
+| R25-CK | 世界 · [灵符连印 · 九宫破阵](../pkg/wendao/talisman_seal.go)（`talisman_seal`） | `/talisman-seal/settle` | 点击灵符翻转自身及上下左右相邻符，目标是九符全亮。 |
+| R26-CO | 世界 · [周天引气 · 五行灵脉调和](../pkg/wendao/vein_breath.go)（`vein_breath`） | `/vein-breath/settle` | 沿五行环联动调节窍位，使五窍归衡。 |
+| R27-CT | 洞府经脉 · [周天贯脉 · 奇经一笔画](../pkg/wendao/meridian_flow.go)（`meridian_flow`） | `/meridian-flow/settle` | 从指定起点走遍八脉，各经过一次，途经灵潮通道增加灵韵。 |
+| R27-CV | 洞府灵树 · [灵树接枝 · 九格灵脉导流](../pkg/wendao/spirit_graft.go)（`spirit_graft`） | `/spirit-graft/settle` | 顺时针旋转枝节，让灵泉流经九格并接通三枚灵果。 |
+| R28-DD | 世界 · [心灯破障](../pkg/wendao/heart_lamp.go)（`heart_lamp`） | `/heart-lamp/probe`、`/heart-lamp/settle` | 十字翻灯使九灯全亮，最多照影三次获取提示。 |
+| R28-DH | 洞府灵兽 · [御兽引契](../pkg/wendao/beast_lure.go)（`beast_lure`） | `/beast-lure/probe`、`/beast-lure/settle` | 从五味中选四味排序，定契前可试投至多三次。 |
+| R29-DM | 历练渡劫 · [四象护阵](../pkg/wendao/tribulation_ward.go)（`tribulation_ward`） | `/tribulation-ward/settle` | 催动镇印，使相连雷门的相位按四档轮转，目标是四门归零。 |
+| R29-DV | 历练星渊塔 · [锁妖塔 · 九宫封印](../pkg/wendao/tower_seal.go)（`tower_seal`） | `/tower-seal/settle` | 对调符牌，使三行、三列及两条对角线的和均为 15。 |
+| R30-EE | 宗门概览 · [宗门护山大阵·八卦轮转](../pkg/wendao/array_align.go)（`array_align`） | `/array-align/solve`、`/array-align` | 操纵三个阵眼联动旋转三环，让三个乾卦同时对准顶部。 |
+| R31-EM | 宗门概览 · [宗门晨钟·五音调律](../pkg/wendao/bell_chime.go)（`bell_chime`） | `/bell-chime/solve` | 按三元五音联动调钟，使五口晨钟归于宫音。 |
+
+[器室淬锋](../controller/game_wendao_cave.go)与[观星](../controller/game_wendao_world.go)各有独立路径。主角动作 `forge_temper` 仍用于[温炉共鸣](../pkg/wendao/forge_pity.go)。[八卦轮转](../web/classic/src/pages/Games/sect/ArrayAlignCard.jsx)使用 `/array-align/solve`，服务端也接受 `/array-align`。
+
+#### 问道顾问面板
+
+[问道与宗门](../web/classic/src/pages/Games/)共有 **52 个文件名含 `Advisor` 的面板**，包括 51 个 `*AdvisorPanel.jsx` 和星渊塔的 `TowerClimbAdvisor.jsx`。其中 [Round 29](#round-29-顾问) 新增 15 个，[Round 30](#round-30-顾问) 新增 7 个，[Round 31](#round-31-顾问) 新增 5 个。顾问使用现有快照提供建议和试算，实际派遣、兑换或领奖仍需另行操作。
+
+上面的灵兽协同、藏宝库周限兑和经脉冲关规划属于 `Guide` 或 `Codex` 面板，单独列在 Round 20–24 表中。试剑台的[剑诀秘录](../web/classic/src/pages/Games/wendao/doufa/BuildGuidePanel.jsx)可检查流派构筑，R25-CM 九幽秘境的[九幽灾劫推演与祝福图鉴](../web/classic/src/pages/Games/wendao/doufa/RiftCodexPanel.jsx)可试算劫数收益、比较祝福搭配。
+
+##### Round 21–27 顾问
+
+| 轮次 | 查看位置 | 面板 | 可查看的内容 |
+| --- | --- | --- | --- |
+| R21-BR | 宗门弟子堂 | [弟子养成与传承顾问](../web/classic/src/pages/Games/sect/DiscipleAdvisorPanel.jsx) | 比较执事、派遣和师承人选 |
+| R22-BW | 历练星渊塔 | [冲层复盘与配装对照](../web/classic/src/pages/Games/wendao/journey/TowerClimbAdvisor.jsx) | 对照下一层敌人与随行阵容 |
+| R24-CE | 宗门下院 | [下院调防与收成顾问](../web/classic/src/pages/Games/sect/OutpostAdvisorPanel.jsx) | 比较驻守增收与主宗减产 |
+| R24-CG | 洞府灵兽 | [灵兽养成与羁绊顾问](../web/classic/src/pages/Games/wendao/cave/BeastAdvisorPanel.jsx) | 对照养成消耗与羁绊进度 |
+| R25-CL | 仙盟战备 | [仙盟星阵与周首领战备顾问](../web/classic/src/pages/Games/sect/AllianceAdvisorPanel.jsx) | 汇总绘阵、首领机制与阶段奖励 |
+| R25-CN | 洞府概览 | [仙府洞天与灵脉聚宝盆扩建统筹顾问](../web/classic/src/pages/Games/wendao/cave/CaveAdvisorPanel.jsx) | 比较扩建顺序、资源缺口与聚宝盆产率 |
+| R26-CP | 历练周天试炼 | [周天试炼 · 天象克制与三关备战](../web/classic/src/pages/Games/wendao/journey/TrialsAdvisorPanel.jsx) | 比较三关风险与助战人选 |
+| R26-CQ | 历练问心阶 | [问心阶 · 心魔路线与收益](../web/classic/src/pages/Games/wendao/journey/StepsAdvisorPanel.jsx) | 估算到首领或登顶的首通收益 |
+| R26-CR | 宗门大比 | [宗门大比排阵与五行克制推演顾问](../web/classic/src/pages/Games/sect/TournamentAdvisorPanel.jsx) | 对照对手推演阵序与出招 |
+| R26-CS | 宗门悬赏 | [宗门悬赏 · 派遣与编队顾问](../web/classic/src/pages/Games/sect/MissionAdvisorPanel.jsx) | 比较派遣成功率与每小时期望收益 |
+| R27-CU | 历练地图 | [突破材料与节点掉落速查](../web/classic/src/pages/Games/wendao/journey/MapAdvisorPanel.jsx) | 按突破材料查找掉落节点 |
+| R27-CW | 宗门执事 | [宗门长老任免收益与最优人选顾问](../web/classic/src/pages/Games/sect/OfficersAdvisorPanel.jsx) | 比较四席人选与换任增益 |
+| R27-CX | 历练图鉴 | [图鉴收集进度与套装加成速查](../web/classic/src/pages/Games/wendao/journey/CollectionAdvisorPanel.jsx) | 查找未收集项与斗法加成来源 |
+| R27-CY | 神兵与神通 | [神兵与神通流派搭配与解锁优先级顾问](../web/classic/src/pages/Games/wendao/world/ArmsAdvisorPanel.jsx) | 比较流派搭配与参悟条件 |
+| R27-CZ | 宗门护山大阵 | [护山大阵 · 五行阵势与升阶收益顾问](../web/classic/src/pages/Games/sect/SectArrayAdvisorPanel.jsx) | 比较阵势加成和升阶成本 |
+
+##### Round 28 顾问
+
+| 轮次 | 查看位置 | 面板 | 可查看的内容 |
+| --- | --- | --- | --- |
+| R28-DA | 宗门丹房 | [宗门丹房折扣构成与满炼收益规划顾问](../web/classic/src/pages/Games/sect/SectAlchemyAdvisorPanel.jsx) | 核对折扣来源与批量炼丹收益 |
+| R28-DB | 宗门药圃 | [宗门药圃 · 种植收益与轮作规划](../web/classic/src/pages/Games/sect/SectGardenAdvisorPanel.jsx) | 比较作物收益与轮作方案 |
+| R28-DC | 宗门论剑 | [宗门论剑擂台克制与出战阵容顾问](../web/classic/src/pages/Games/sect/SectArenaAdvisorPanel.jsx) | 按对手和五行选择出战人选 |
+| R28-DE | 宗门坊市 | [宗门坊市·奇货行情、税率与买卖收益顾问](../web/classic/src/pages/Games/sect/SectMarketAdvisorPanel.jsx) | 估算报价、税费与成交收益 |
+| R28-DF | 历练法器 | [装备提升顾问](../web/classic/src/pages/Games/wendao/journey/GearAdvisorPanel.jsx) | 排列强化与升阶优先级 |
+| R28-DG | 宗门藏经楼 | [宗门功法藏经研习顾问](../web/classic/src/pages/Games/sect/SectManualAdvisorPanel.jsx) | 对照功法研习路线与被动加成 |
+| R28-DI | 世界打坐 | [灵气潮汐、打坐吐纳效率与破境时长顾问](../web/classic/src/pages/Games/wendao/world/MeditationAdvisorPanel.jsx) | 比较修炼效率与预计破境时间 |
+| R28-DJ | 洞府灵树 | [灵树培养与收益顾问](../web/classic/src/pages/Games/wendao/cave/SpiritTreeAdvisorPanel.jsx) | 估算摇树收益、保底与升级进度 |
+| R28-DK | 世界游历 | [游历路线与风物顾问](../web/classic/src/pages/Games/wendao/world/TravelAdvisorPanel.jsx) | 比较路线产出与集齐风物所需次数 |
+| R28-DL | 宗门商店 | [珍宝阁 · 兑换优先级与预算](../web/classic/src/pages/Games/sect/SectShopAdvisorPanel.jsx) | 核对可兑换目标与各类资源缺口 |
+
+##### Round 29 顾问
+
+| 轮次 | 查看位置 | 面板 | 可查看的内容 |
+| --- | --- | --- | --- |
+| R29-DN | 宗门远征 | [远征路线与编队顾问](../web/classic/src/pages/Games/sect/ExpeditionAdvisorPanel.jsx) | 比较路线、队伍与单次期望收益 |
+| R29-DO | 宗门身份 | [道途顾问 · 契约与切磋](../web/classic/src/pages/Games/sect/SectPathAdvisorPanel.jsx) | 核对晋升贡献缺口与契约奖励 |
+| R29-DQ | 洞府丹室 | [丹炉筹策](../web/classic/src/pages/Games/wendao/cave/FurnaceAdvisorPanel.jsx) | 比较丹方、备料与单炉期望收益 |
+| R29-DR | 世界聚宝奇珍阁 | [珍宝阁奇珍顾问](../web/classic/src/pages/Games/wendao/world/TreasurePavilionAdvisorPanel.jsx) | 核对法宝收藏目标与佩戴加成 |
+| R29-DS | 洞府器室 | [炼器顾问 · 保底与备料](../web/classic/src/pages/Games/wendao/cave/ForgeAdvisorPanel.jsx) | 比较直接锻造和升级器室后的可锻炉数 |
+| R29-DT | 洞府经脉 | [冲穴问策 · 周天路线](../web/classic/src/pages/Games/wendao/cave/MeridianAdvisorPanel.jsx) | 按现有库存安排冲穴顺序 |
+| R29-DU | 宗门概览 | [营造司 · 建筑升级与回本](../web/classic/src/pages/Games/sect/SectBuildAdvisorPanel.jsx) | 比较升级材料缺口与回本时间 |
+| R29-DW | 历练角色属性 | [战力拆解与突破诊断](../web/classic/src/pages/Games/wendao/journey/StatAdvisorPanel.jsx) | 拆分战力来源，提示属性上限与突破条件 |
+| R29-DX | 宗门每日功课 | [功课顾问 · 今日收益与顺序](../web/classic/src/pages/Games/sect/SectDailyAdvisorPanel.jsx) | 安排功课、贡献与俸禄领取顺序 |
+| R29-DY | 仙盟周首领 | [镇魔出击顾问](../web/classic/src/pages/Games/sect/AllianceBossAdvisorPanel.jsx) | 试算阵容伤害与阶段奖进度 |
+| R29-DZ | 宗门坊市 | [游商议价参谋](../web/classic/src/pages/Games/sect/HaggleAdvisorPanel.jsx) | 比较各摊再议一轮的成交价与期望节省 |
+| R29-EA | 宗门弟子堂 | [每日授业顾问](../web/classic/src/pages/Games/sect/MentorAdvisorPanel.jsx) | 按实得修为与悟性推荐传功对象和课程 |
+| R29-EB | 宗门日课活跃宝箱 | [活跃宝箱顾问](../web/classic/src/pages/Games/wendao/journey/ActivityAdvisorPanel.jsx) | 对照各档活跃缺口与未领宝箱收益 |
+| R29-EC | 历练流派构筑工作台 | [流派配装顾问](../web/classic/src/pages/Games/wendao/journey/BuildAdvisorPanel.jsx) | 比较属性分、流派契合度与套装效果 |
+| R29-ED | 仙盟周天星盘 | [星盘顾问 · 本周星辉](../web/classic/src/pages/Games/sect/AstrolabeAdvisorPanel.jsx) | 核对注灵余次、星辉档位与待领奖励 |
+
+##### Round 30 顾问
+
+| 轮次 | 查看位置 | 面板 | 可查看的内容 |
+| --- | --- | --- | --- |
+| R30-EF | 仙门论道宴 | [仙盟灵宴收益顾问](../web/classic/src/pages/Games/sect/BanquetAdvisorPanel.jsx) | 查看举杯状态、人数门槛与可补领的祥瑞 |
+| R30-EG | 仙盟周悬赏 | [仙盟悬赏顾问](../web/classic/src/pages/Games/sect/BountyAdvisorPanel.jsx) | 比较捐献、互助和讨伐的进度与成本 |
+| R30-EH | 仙盟同心祈愿 | [仙盟祈愿池顾问](../web/classic/src/pages/Games/sect/WishAdvisorPanel.jsx) | 按库存比较祈愿礼，查看助力回报 |
+| R30-EI | 仙盟同门灵礼匣 | [灵礼互助与捐献顾问](../web/classic/src/pages/Games/sect/GiftAdvisorPanel.jsx) | 核对投赠与领取余次，估算资源和盟贡 |
+| R30-EJ | 仙盟同门传功演武台 | [仙盟传道顾问](../web/classic/src/pages/Games/sect/AllianceMentorAdvisorPanel.jsx) | 查看发帖和参悟机会，比较五行相生加成 |
+| R30-EK | 宗门药圃黄历 | [药圃黄历 · 播种吉时与收成倍率](../web/classic/src/pages/Games/sect/AlmanacAdvisorPanel.jsx) | 比较不同时段的节气加成与预计收成 |
+| R30-EL | 宗门藏经楼温书 | [藏经楼 · 典籍研读与补全顾问](../web/classic/src/pages/Games/sect/TomeAdvisorPanel.jsx) | 对照各卷进度、温书收益与藏经印缺口 |
+
+##### Round 31 顾问
+
+| 轮次 | 查看位置 | 面板 | 可查看的内容 |
+| --- | --- | --- | --- |
+| R31-EN | 斗法剑心试炼 | [剑心试炼进度顾问](../web/classic/src/pages/Games/wendao/doufa/MasteryAdvisorPanel.jsx) | 查看四阶试炼进度、待领毕业礼与差额 |
+| R31-EO | 历练法宝幻化衣橱 | [幻形收集与解锁顾问](../web/classic/src/pages/Games/wendao/journey/TransmogAdvisorPanel.jsx) | 统计已解锁幻形、可领取里程碑与缺口 |
+| R31-EP | 世界九州风物图鉴 | [图鉴探索与里程碑顾问](../web/classic/src/pages/Games/wendao/world/TravelAtlasAdvisorPanel.jsx) | 查看风物收录进度与下一里程碑奖励 |
+| R31-EQ | 宗门概览纪年 | [宗门纪年 · 事件回顾与里程碑顾问](../web/classic/src/pages/Games/sect/ChronicleAdvisorPanel.jsx) | 按日期梳理宗门大事件与成长里程碑 |
+| R31-ES | 世界每日问卦 | [卦象宜忌与收益顾问](../web/classic/src/pages/Games/wendao/world/DivinationAdvisorPanel.jsx) | 按服务器记账日校验签礼到期并比较改运收益 |
 
 ### 问道恢复与性能
 
