@@ -83,6 +83,7 @@ type Receipt struct {
 	FourPalace      *FourPalaceReport      `json:"four_palace,omitempty"`
 	SwordStance     *SwordStanceReport     `json:"sword_stance,omitempty"`
 	YinYangFlip     *YinYangFlipReport     `json:"yin_yang_flip,omitempty"`
+	JadeSort        *JadeSortReport        `json:"jade_sort,omitempty"`
 	// 断网重发摇树时，返回原来的逐摇明细。
 	SpiritTree []Ev `json:"spirit_tree,omitempty"`
 	// 断网重发晨露润根时，返回原来的奖励与吉签。
@@ -181,6 +182,8 @@ func (s *Save) archiveDailyReceipt(r *Receipt) {
 		s.SwordStanceArchive = append(s.SwordStanceArchive, *r)
 	case r.YinYangFlip != nil:
 		s.YinYangFlipArchive = append(s.YinYangFlipArchive, *r)
+	case r.JadeSort != nil:
+		s.JadeSortArchive = append(s.JadeSortArchive, *r)
 	case r.TalismanSeal != nil:
 		s.TalismanSealArchive = append(s.TalismanSealArchive, *r)
 	case r.StarObservatory != nil:
@@ -206,6 +209,7 @@ func (s *Save) dailyReceiptArchives() []*[]Receipt {
 		&s.TowerSealArchive, &s.ArrayAlignArchive, &s.BellChimeArchive, &s.SwordStanceArchive,
 		&s.FourPalaceArchive,
 		&s.YinYangFlipArchive,
+		&s.JadeSortArchive,
 	}
 }
 

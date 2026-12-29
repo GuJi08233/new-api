@@ -104,6 +104,8 @@ import SwordStanceCard from './doufa/SwordStanceCard';
 import { swordStancePuzzle } from './doufa/sword_stance';
 import YinYangFlipCard from './cave/YinYangFlipCard';
 import { yinYangFlipPuzzle } from './cave/yin_yang_flip';
+import JadeSortCard from './cave/JadeSortCard';
+import { jadeSortPuzzle } from './cave/jade_sort';
 import FourPalaceCard from './journey/FourPalaceCard';
 import { fourPalacePuzzle } from './journey/four_palace';
 import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
@@ -8071,3 +8073,14 @@ async function verifyYinYangFlipMemo(
   }
   expect(clock.listeners.size).toBe(0);
 }
+
+test('R33-FG 玉简归序折叠零读盘与校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '玉简归序',
+    JadeSortCard,
+    jadeSortPuzzle,
+    { initial: [3, 2, 1, 5, 4], par: 4 },
+    'cv-jade',
+    'cv-jade-swaps',
+  );
+});

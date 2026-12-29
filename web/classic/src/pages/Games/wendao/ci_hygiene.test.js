@@ -1587,6 +1587,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/YinYangFlipCard.jsx',
     'wendao/cave/yin_yang_flip.js',
     'wendao/cave/yin_yang_flip.test.jsx',
+    'wendao/cave/JadeSortCard.jsx',
+    'wendao/cave/jade_sort.js',
+    'wendao/cave/jade_sort.test.jsx',
     'sect/BellChimeCard.jsx',
     'sect/bell_chime.js',
     'sect/bell_chime.test.jsx',
@@ -1687,6 +1690,7 @@ test.each([
   ['sect', 'BellChimeCard', 'bell_chime', '.sc-bell-chime'],
   ['wendao/doufa', 'SwordStanceCard', 'sword_stance', '.df-sword'],
   ['wendao/cave', 'YinYangFlipCard', 'yin_yang_flip', '.cv-flip'],
+  ['wendao/cave', 'JadeSortCard', 'jade_sort', '.cv-jade'],
   ['wendao/journey', 'FourPalaceCard', 'four_palace', '.jn-palace'],
 ])(
   '%s/%s 组件和测试保留版权头，卡片隔离布局且按钮至少 44px',
@@ -1706,10 +1710,11 @@ test.each([
       'bell_chime',
       'sword_stance',
       'yin_yang_flip',
+      'jade_sort',
       'four_palace',
     ].includes(name);
     if (strict) files.push(name + '.css');
-    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip'].includes(name))
+    if (['array_align', 'bell_chime', 'sword_stance', 'four_palace', 'yin_yang_flip', 'jade_sort'].includes(name))
       files.push(name + '.js');
     if (name === 'tribulation_ward' || name === 'tower_seal') {
       files.push(name + '.js', 'seal_view.js', 'useDailySeal.js');
@@ -1914,6 +1919,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/YinYangFlipCard.jsx',
     'wendao/cave/yin_yang_flip.js',
     'wendao/cave/yin_yang_flip.test.jsx',
+    'wendao/cave/JadeSortCard.jsx',
+    'wendao/cave/jade_sort.js',
     'sect/BellChimeCard.jsx',
     'sect/bell_chime.js',
     'sect/bell_chime.test.jsx',
@@ -2156,6 +2163,7 @@ test.each([
   ['wendao/doufa/spar_bounty', '.df-spar'],
   ['wendao/doufa/sword_stance', '.df-sword', ['.df-sword button']],
   ['wendao/cave/yin_yang_flip', '.cv-flip', ['.cv-flip button']],
+  ['wendao/cave/jade_sort', '.cv-jade', ['.cv-jade-toggle svg:last-child']],
   ['wendao/journey/four_palace', '.jn-palace', ['.jn-palace button']],
   ['wendao/doufa/build_guide', '.wd-build-guide'],
   ['wendao/doufa/beast_synergy', '.df-synergy'],

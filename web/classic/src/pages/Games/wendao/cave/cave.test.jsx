@@ -2327,4 +2327,38 @@ describe('Cave 洞府一级标签（M2 F18）', () => {
         .disabled,
     ).toBe(true);
   });
+
+  test('玉简归序仅在洞府屋子页展示，默认折叠', () => {
+    act(() => {
+      rendered = create(
+        wrap(
+          <Cave
+            info={makeCaveInfo()}
+            hero={makeHero()}
+            res={{}}
+            pills={{}}
+            rare={{}}
+            now={250}
+            busy={false}
+            act={mock()}
+          />,
+        ),
+      );
+    });
+    const toggle = { className: 'cv-jade-toggle' };
+    expect(rendered.root.findByProps(toggle).props['aria-expanded']).toBe(false);
+    act(() => {
+      rendered.root
+        .findByProps({ 'data-testid': 'cave-view-beasts' })
+        .props.onClick();
+    });
+    expect(rendered.root.findAllByProps(toggle)).toHaveLength(0);
+    act(() => {
+      rendered.root
+        .findByProps({ 'data-testid': 'cave-view-rooms' })
+        .props.onClick();
+    });
+    expect(rendered.root.findByProps(toggle).props['aria-expanded']).toBe(false);
+  });
+
 });

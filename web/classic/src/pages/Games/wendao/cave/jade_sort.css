@@ -1,0 +1,232 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.cv-jade {
+  --jade-paper: #fffdf6;
+  --jade-wash: #e1f2e9;
+  --jade-ink: #243530;
+  --jade-muted: #465d56;
+  --jade-accent: #105f51;
+  --jade-warning: #963c20;
+  --jade-line: #69837b;
+  container: jade / inline-size;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 12px 0;
+  border: 1px solid var(--jade-line);
+  border-radius: 12px;
+  background: var(--jade-paper);
+  color: var(--jade-ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+:is(html.dark, body.dark, body[theme-mode='dark']) .cv-jade {
+  --jade-paper: #152724;
+  --jade-wash: #203c36;
+  --jade-ink: #fffaea;
+  --jade-muted: #c4d8d1;
+  --jade-accent: #91efd2;
+  --jade-warning: #ffbaa3;
+  --jade-line: #87aba0;
+}
+
+.cv-jade button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--jade-line);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--jade-ink);
+  background: var(--jade-paper);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: none;
+}
+
+.cv-jade button:enabled:hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.cv-jade button:focus-visible,
+.cv-jade [tabindex='-1']:focus-visible {
+  outline: 3px solid var(--jade-accent);
+  outline-offset: 2px;
+}
+
+.cv-jade button:disabled {
+  border-style: dashed;
+  color: var(--jade-muted);
+  background: var(--jade-wash);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.cv-jade .cv-jade-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+}
+
+.cv-jade-toggle svg {
+  grid-row: 1 / 3;
+  color: var(--jade-accent);
+}
+
+.cv-jade-toggle svg:last-child {
+  grid-column: 3;
+  transition: transform 150ms ease;
+}
+
+.cv-jade-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.cv-jade-toggle span {
+  font-size: 0.875rem;
+  color: var(--jade-muted);
+}
+
+.cv-jade-session,
+.cv-jade-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.cv-jade-session {
+  max-width: 420px;
+  margin: auto;
+  padding: 10px 12px 14px;
+  text-align: center;
+}
+
+.cv-jade p {
+  margin: 0;
+}
+
+.cv-jade-progress {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-jade-slips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cv-jade-slips li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-inline: 5%;
+  padding: 6px 0 10px;
+  background: var(--jade-wash);
+  color: var(--jade-accent);
+  border: 1px solid var(--jade-line);
+  border-radius: 10px 10px 5px 5px;
+  box-shadow: inset 0 -4px 0 var(--jade-line);
+  font: bold 1.5rem/1.25 serif;
+}
+
+.cv-jade-slips li::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  background: var(--jade-paper);
+}
+
+.cv-jade-swaps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-inline: 10%;
+  justify-items: center;
+}
+
+.cv-jade-swaps button {
+  display: grid;
+  place-items: center;
+  width: 88%;
+}
+
+.cv-jade-hint,
+.cv-jade-receipt {
+  color: var(--jade-accent);
+}
+
+.cv-jade-warning,
+.cv-jade [role='alert'] {
+  color: var(--jade-warning);
+}
+
+.cv-jade-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cv-jade .cv-jade-submit:enabled {
+  background: var(--jade-accent);
+  color: var(--jade-paper);
+  border-color: var(--jade-accent);
+  font-weight: bold;
+}
+
+@container jade (max-width: 264px) {
+  .cv-jade-swaps {
+    margin-inline: 0;
+  }
+
+  .cv-jade-session {
+    padding-inline: 6px;
+  }
+}
+
+@container jade (max-width: 202px) {
+  .cv-jade-swaps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-jade-toggle svg:last-child {
+    transition: none;
+  }
+}

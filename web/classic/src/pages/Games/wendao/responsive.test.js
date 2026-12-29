@@ -1633,3 +1633,47 @@ test('阴阳斜翻的按钮从首帧起保持对比度，翻格和领奖时不�
     expectTextContrast(rgbChannels(palette['--flip-soft']), rgbChannels(palette['--flip-tint']));
   }
 });
+
+test('玉简归序在窄屏保留四个触控区和换行，启用、禁用及提交首帧文字均达标', () => {
+  const css = breakpointStyles('./cave/jade_sort.css');
+  expect(css['.cv-jade']).toMatchObject({
+    'overflow-wrap': 'anywhere',
+    'min-width': '0',
+    container: 'jade / inline-size',
+  });
+  expect(css['.cv-jade-slips']['grid-template-columns']).toBe(
+    'repeat(5, minmax(0, 1fr))',
+  );
+  expect(css['.cv-jade-swaps']['grid-template-columns']).toBe(
+    'repeat(4, minmax(0, 1fr))',
+  );
+  expect(css['.cv-jade button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    transition: 'none',
+    color: 'var(--jade-ink)',
+    background: 'var(--jade-paper)',
+  });
+  expect(css['.cv-jade button:focus-visible'].outline).toContain('solid');
+  expect(css['.cv-jade button:disabled']).toMatchObject({
+    opacity: '1',
+    color: 'var(--jade-muted)',
+    background: 'var(--jade-wash)',
+  });
+  expect(css['.cv-jade .cv-jade-submit:enabled']).toMatchObject({
+    color: 'var(--jade-paper)',
+    background: 'var(--jade-accent)',
+  });
+  const palettes = Object.values(css).filter((style) => style['--jade-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    for (const fg of ['--jade-ink', '--jade-accent', '--jade-warning', '--jade-muted']) {
+      for (const bg of ['--jade-paper', '--jade-wash']) {
+        expectTextContrast(rgbChannels(palette[fg]), rgbChannels(palette[bg]));
+      }
+    }
+    expectTextContrast(rgbChannels(palette['--jade-paper']), rgbChannels(palette['--jade-accent']));
+  }
+});

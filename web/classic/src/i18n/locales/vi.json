@@ -24090,6 +24090,25 @@
     "games.regionalyajilin.vertical": "Cạnh dọc {{label}}",
     "games.regionalyajilin.violation": "Số ô không khớp gợi ý",
     "games.regionalyajilin.white": "trắng",
-    "games.regionalyajilin.won": "Đã giải Yajilin theo vùng!"
+    "games.regionalyajilin.won": "Đã giải Yajilin theo vùng!",
+    "games.wendao.jadeSort.title": "Xếp ngọc giản",
+    "games.wendao.jadeSort.daily": "Mỗi ngày một lần · Tu vi +10",
+    "games.wendao.jadeSort.rules": "Chạm vào mũi tên để đổi chỗ hai thẻ kề nhau. Xếp từ 1 đến 5 theo chiều từ trái sang phải với ít bước nhất.",
+    "games.wendao.jadeSort.steps": "Số bước {{used}} / {{par}}",
+    "games.wendao.jadeSort.remaining": "Còn {{n}} bước",
+    "games.wendao.jadeSort.order": "Thứ tự ngọc giản hiện tại",
+    "games.wendao.jadeSort.swap": "Đổi chỗ {{left}} và {{right}}",
+    "games.wendao.jadeSort.hint": "Tìm cặp có số bên trái lớn hơn.",
+    "games.wendao.jadeSort.over": "Không còn đủ bước. Hãy hoàn tác hoặc chơi lại.",
+    "games.wendao.jadeSort.ready": "Đã xếp đúng thứ tự! Bạn có thể gửi kết quả.",
+    "games.wendao.jadeSort.undo": "Hoàn tác",
+    "games.wendao.jadeSort.reset": "Làm lại",
+    "games.wendao.jadeSort.submit": "Gửi kết quả",
+    "games.wendao.jadeSort.loading": "Đang kiểm tra ngọc giản…",
+    "games.wendao.jadeSort.retry": "Chưa xác nhận được kết quả. Hãy tải lại để kiểm tra.",
+    "games.wendao.jadeSort.refresh": "Tải lại",
+    "games.wendao.jadeSort.full": "Không đủ chỗ nhận 10 điểm tu vi. Hãy đột phá rồi tải lại.",
+    "games.wendao.jadeSort.won": "{{day}} UTC · Hoàn thành sau {{steps}} bước · Tu vi +{{exp}}",
+    "games.wendao.jadeSort.total": "Số lần hoàn thành · {{n}}"
   }
 }

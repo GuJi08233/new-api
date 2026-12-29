@@ -23602,6 +23602,25 @@
     "games.regionalyajilin.vertical": "Côté vertical {{label}}",
     "games.regionalyajilin.violation": "Nombre d’indices incorrect",
     "games.regionalyajilin.white": "blanche",
-    "games.regionalyajilin.won": "Yajilin régional résolu !"
+    "games.regionalyajilin.won": "Yajilin régional résolu !",
+    "games.wendao.jadeSort.title": "Tablettes de jade",
+    "games.wendao.jadeSort.daily": "Défi du jour · +10 en cultivation",
+    "games.wendao.jadeSort.rules": "Touchez une flèche pour échanger deux tablettes voisines. Alignez-les de 1 à 5 de gauche à droite en un minimum de coups.",
+    "games.wendao.jadeSort.steps": "Coups {{used}} / {{par}}",
+    "games.wendao.jadeSort.remaining": "Reste {{n}}",
+    "games.wendao.jadeSort.order": "Ordre actuel des tablettes",
+    "games.wendao.jadeSort.swap": "Échanger {{left}} et {{right}}",
+    "games.wendao.jadeSort.hint": "Cherchez une paire où le nombre de gauche est le plus grand.",
+    "games.wendao.jadeSort.over": "Il ne reste pas assez de coups. Annulez un échange ou recommencez.",
+    "games.wendao.jadeSort.ready": "Tout est en ordre ! Envoyez la solution.",
+    "games.wendao.jadeSort.undo": "Annuler",
+    "games.wendao.jadeSort.reset": "Recommencer",
+    "games.wendao.jadeSort.submit": "Envoyer la solution",
+    "games.wendao.jadeSort.loading": "Vérification des tablettes…",
+    "games.wendao.jadeSort.retry": "Résultat non confirmé. Actualisez pour vérifier.",
+    "games.wendao.jadeSort.refresh": "Actualiser",
+    "games.wendao.jadeSort.full": "Il manque de la place pour 10 points de cultivation. Franchissez un palier, puis actualisez.",
+    "games.wendao.jadeSort.won": "{{day}} UTC · Résolu en {{steps}} coups · +{{exp}} en cultivation",
+    "games.wendao.jadeSort.total": "Défis réussis · {{n}}"
   }
 }

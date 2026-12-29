@@ -53,6 +53,7 @@ import Furnace from './Furnace';
 import GearSetCodexPanel from './GearSetCodexPanel';
 import { gearSetView } from './gear_set_codex';
 import HeartMirrorCard from './HeartMirrorCard';
+import JadeSortCard from './JadeSortCard';
 import YinYangFlipCard from './YinYangFlipCard';
 import MeridianPanel from './MeridianPanel';
 import MeridianResonancePanel from './MeridianResonancePanel';
@@ -673,6 +674,10 @@ const Cave = ({
       </div>
       {view === 'rooms' && (
         <>
+          <JadeSortCard
+            busy={Boolean(busy || hero.battle)}
+            onRefresh={graft?.onRefresh}
+          />
           <p className='jn-muted'>
             {t(
               '洞府的屋子花宗门库房的资源扩建，境界越高能建得越高；洞府给的加成只在历练里生效，带不进九幽秘境',

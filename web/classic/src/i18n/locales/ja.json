@@ -23562,6 +23562,25 @@
     "games.regionalyajilin.vertical": "縦辺 {{label}}",
     "games.regionalyajilin.violation": "ヒント数が一致しません",
     "games.regionalyajilin.white": "白",
-    "games.regionalyajilin.won": "リージョナル・ヤジリン クリア！"
+    "games.regionalyajilin.won": "リージョナル・ヤジリン クリア！",
+    "games.wendao.jadeSort.title": "玉簡の並べ替え",
+    "games.wendao.jadeSort.daily": "一日一回の挑戦 · 修為 +10",
+    "games.wendao.jadeSort.rules": "矢印を押して隣り合う玉簡を入れ替え、最少の手数で左から 1〜5 の順に並べましょう。",
+    "games.wendao.jadeSort.steps": "使った手数 {{used}} / {{par}}",
+    "games.wendao.jadeSort.remaining": "残り {{n}} 手",
+    "games.wendao.jadeSort.order": "現在の玉簡の順番",
+    "games.wendao.jadeSort.swap": "{{left}} と {{right}} を入れ替える",
+    "games.wendao.jadeSort.hint": "左の数のほうが大きい組を探しましょう。",
+    "games.wendao.jadeSort.over": "手数が足りません。一手戻すか、やり直してください。",
+    "games.wendao.jadeSort.ready": "玉簡が並びました。結果を送信できます。",
+    "games.wendao.jadeSort.undo": "一手戻す",
+    "games.wendao.jadeSort.reset": "最初から",
+    "games.wendao.jadeSort.submit": "結果を送信",
+    "games.wendao.jadeSort.loading": "玉簡を確認中…",
+    "games.wendao.jadeSort.retry": "結果を確認できませんでした。再読み込みしてください。",
+    "games.wendao.jadeSort.refresh": "再読み込み",
+    "games.wendao.jadeSort.full": "修為を 10 点受け取れません。突破してから再読み込みしてください。",
+    "games.wendao.jadeSort.won": "{{day}} UTC · {{steps}} 手で達成、修為 +{{exp}} を獲得",
+    "games.wendao.jadeSort.total": "これまでに {{n}} 回達成"
   }
 }

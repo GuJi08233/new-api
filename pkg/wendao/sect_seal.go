@@ -159,6 +159,8 @@ func (ledger sectSealLedger[A, B]) validReceipts(raw gjson.Result, list []Receip
 		choices = "picks"
 	case "four_palace":
 		choices = "grid"
+	case "jade_sort":
+		choices = "swaps"
 	}
 	for i, item := range items {
 		r := &list[i]

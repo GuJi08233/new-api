@@ -865,3 +865,6 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 
 | `GET /yin-yang-flip`、`POST /yin-yang-flip/solve`（也接受 `POST /yin-yang-flip`） | [洞府·阴阳斜翻](yin_yang_flip.go)创角后可玩。`initial` 按行排列 16 格（阴 0、阳 1）。提交 `request_id`、`expected_day` 和 `moves`（1–16 对不重复的零基行列坐标），全阳后返回 `yin_yang_flip_result`。 |
 - **阴阳斜翻（R33-FF）**点击一格会翻转自身与盘内的斜邻格，再次点击可抵消该步。从全阳逆向广搜，按账号和 UTC 日选取最短解为 3–5 步的 4×4 初盘。服务端重放全部点击，任一全阳解均可每日领取修为 10 点。闭关结算后余量不足时不消耗次数，回执保留至次日结束。道印和收据沿用晨钟的校验规则，独立配置 `WENDAO_YIN_YANG_FLIP_PREVIOUS_KEYS`。
+
+| `GET /jade-sort`、`POST /jade-sort/solve`（也接受 `POST /jade-sort`） | [洞府·玉简归序](jade_sort.go)创角后可玩。读取当日 `initial` 与 `par`，提交 `request_id`、`expected_day` 和相邻交换左下标数组 `swaps`（整数 0–3）。成功返回 `jade_sort_result`，同号同手顺可重放至次日 UTC 结束。 |
+- **玉简归序（R33-FG）**按账号与 UTC 日抽取 1–5 的排列，初始逆序数 `par` 为 4–10。每次交换相邻两枚玉简，须在 `par` 步内排成升序。最少交换次数恰等于逆序数。每日仅奖励修为 10 点，闭关后容量不足或未达标均不记收据。沿用剑意辨势的签名轮换规则，独立配置 `WENDAO_JADE_SORT_PREVIOUS_KEYS`。

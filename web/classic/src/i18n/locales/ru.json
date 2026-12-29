@@ -23622,6 +23622,25 @@
     "games.regionalyajilin.vertical": "Вертикальное ребро {{label}}",
     "games.regionalyajilin.violation": "Число клеток не совпадает",
     "games.regionalyajilin.white": "белая",
-    "games.regionalyajilin.won": "Региональный Ядзилин решён!"
+    "games.regionalyajilin.won": "Региональный Ядзилин решён!",
+    "games.wendao.jadeSort.title": "Нефритовые таблички",
+    "games.wendao.jadeSort.daily": "Раз в день · +10 к развитию",
+    "games.wendao.jadeSort.rules": "Нажимайте на стрелки, чтобы менять местами соседние таблички. Расставьте их от 1 до 5 слева направо за минимум ходов.",
+    "games.wendao.jadeSort.steps": "Ходы {{used}} / {{par}}",
+    "games.wendao.jadeSort.remaining": "Осталось {{n}}",
+    "games.wendao.jadeSort.order": "Текущий порядок табличек",
+    "games.wendao.jadeSort.swap": "Поменять местами {{left}} и {{right}}",
+    "games.wendao.jadeSort.hint": "Найдите пару, в которой число слева больше.",
+    "games.wendao.jadeSort.over": "Ходов не хватит. Отмените обмен или начните заново.",
+    "games.wendao.jadeSort.ready": "Всё по порядку! Отправьте решение.",
+    "games.wendao.jadeSort.undo": "Отменить ход",
+    "games.wendao.jadeSort.reset": "Начать заново",
+    "games.wendao.jadeSort.submit": "Отправить решение",
+    "games.wendao.jadeSort.loading": "Проверяем таблички…",
+    "games.wendao.jadeSort.retry": "Не удалось подтвердить результат. Обновите данные.",
+    "games.wendao.jadeSort.refresh": "Обновить",
+    "games.wendao.jadeSort.full": "Нет места для 10 очков развития. Совершите прорыв и обновите данные.",
+    "games.wendao.jadeSort.won": "{{day}} UTC · Решено за {{steps}} ходов · Развитие +{{exp}}",
+    "games.wendao.jadeSort.total": "Всего решено · {{n}}"
   }
 }

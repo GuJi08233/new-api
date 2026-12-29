@@ -23716,6 +23716,25 @@
     "games.regionalyajilin.vertical": "Vertical edge {{label}}",
     "games.regionalyajilin.violation": "Clue count mismatch",
     "games.regionalyajilin.white": "white",
-    "games.regionalyajilin.won": "Regional Yajilin solved!"
+    "games.regionalyajilin.won": "Regional Yajilin solved!",
+    "games.wendao.jadeSort.title": "Jade Slips",
+    "games.wendao.jadeSort.daily": "Daily puzzle · +10 cultivation",
+    "games.wendao.jadeSort.rules": "Tap an arrow to swap two neighbors. Line up 1 to 5 from left to right in the fewest moves.",
+    "games.wendao.jadeSort.steps": "Moves {{used}} / {{par}}",
+    "games.wendao.jadeSort.remaining": "{{n}} left",
+    "games.wendao.jadeSort.order": "Current order of jade slips",
+    "games.wendao.jadeSort.swap": "Swap {{left}} and {{right}}",
+    "games.wendao.jadeSort.hint": "Look for a pair with the larger number on the left.",
+    "games.wendao.jadeSort.over": "Too few moves left. Undo a swap or start over.",
+    "games.wendao.jadeSort.ready": "In order! Submit your solution.",
+    "games.wendao.jadeSort.undo": "Undo",
+    "games.wendao.jadeSort.reset": "Reset",
+    "games.wendao.jadeSort.submit": "Submit solution",
+    "games.wendao.jadeSort.loading": "Checking jade slips…",
+    "games.wendao.jadeSort.retry": "Couldn’t confirm the result. Refresh to check.",
+    "games.wendao.jadeSort.refresh": "Refresh",
+    "games.wendao.jadeSort.full": "No room for 10 cultivation. Break through, then refresh.",
+    "games.wendao.jadeSort.won": "{{day}} UTC · Solved in {{steps}} moves · +{{exp}} cultivation earned",
+    "games.wendao.jadeSort.total": "Total solved · {{n}}"
   }
 }

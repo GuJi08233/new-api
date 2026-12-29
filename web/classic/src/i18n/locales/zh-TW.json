@@ -23598,6 +23598,25 @@
     "games.regionalyajilin.vertical": "豎邊 {{label}}",
     "games.regionalyajilin.violation": "提示數量不符",
     "games.regionalyajilin.white": "白格",
-    "games.regionalyajilin.won": "區域箭頭過關！"
+    "games.regionalyajilin.won": "區域箭頭過關！",
+    "games.wendao.jadeSort.title": "玉簡歸序",
+    "games.wendao.jadeSort.daily": "每日一局 · 修為 +10",
+    "games.wendao.jadeSort.rules": "輕點箭頭交換相鄰玉簡，用最少的步數從左到右排成 1 至 5。",
+    "games.wendao.jadeSort.steps": "步數 {{used}} / {{par}}",
+    "games.wendao.jadeSort.remaining": "還剩 {{n}} 步",
+    "games.wendao.jadeSort.order": "目前的玉簡順序",
+    "games.wendao.jadeSort.swap": "交換 {{left}} 和 {{right}}",
+    "games.wendao.jadeSort.hint": "找一對左大右小的玉簡。",
+    "games.wendao.jadeSort.over": "剩餘步數不夠了，請復原或重來。",
+    "games.wendao.jadeSort.ready": "玉簡已歸序，可以送出了。",
+    "games.wendao.jadeSort.undo": "復原一步",
+    "games.wendao.jadeSort.reset": "重來",
+    "games.wendao.jadeSort.submit": "送出結果",
+    "games.wendao.jadeSort.loading": "正在核對玉簡…",
+    "games.wendao.jadeSort.retry": "未能確認結果，請重新整理以核對。",
+    "games.wendao.jadeSort.refresh": "重新整理",
+    "games.wendao.jadeSort.full": "修為剩餘空間不足 10 點，請先突破再重新整理。",
+    "games.wendao.jadeSort.won": "{{day}} UTC · {{steps}} 步歸序，已獲修為 +{{exp}}",
+    "games.wendao.jadeSort.total": "累計歸序 {{n}} 次"
   }
 }

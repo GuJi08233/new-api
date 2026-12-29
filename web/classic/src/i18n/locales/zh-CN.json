@@ -23661,6 +23661,25 @@
     "games.regionalyajilin.vertical": "竖边 {{label}}",
     "games.regionalyajilin.violation": "提示数量不符",
     "games.regionalyajilin.white": "白格",
-    "games.regionalyajilin.won": "区域矢印通关！"
+    "games.regionalyajilin.won": "区域矢印通关！",
+    "games.wendao.jadeSort.title": "玉简归序",
+    "games.wendao.jadeSort.daily": "每日一局 · 修为 +10",
+    "games.wendao.jadeSort.rules": "轻点箭头交换相邻玉简，用最少的步数从左到右排成 1 至 5。",
+    "games.wendao.jadeSort.steps": "步数 {{used}} / {{par}}",
+    "games.wendao.jadeSort.remaining": "还剩 {{n}} 步",
+    "games.wendao.jadeSort.order": "当前玉简顺序",
+    "games.wendao.jadeSort.swap": "交换 {{left}} 和 {{right}}",
+    "games.wendao.jadeSort.hint": "找一对左大右小的玉简。",
+    "games.wendao.jadeSort.over": "剩余步数不够了，请撤销或重来。",
+    "games.wendao.jadeSort.ready": "玉简已归序，可以提交了。",
+    "games.wendao.jadeSort.undo": "撤销一步",
+    "games.wendao.jadeSort.reset": "重来",
+    "games.wendao.jadeSort.submit": "提交归序",
+    "games.wendao.jadeSort.loading": "正在核对玉简…",
+    "games.wendao.jadeSort.retry": "未能确认结果，请刷新核对。",
+    "games.wendao.jadeSort.refresh": "刷新",
+    "games.wendao.jadeSort.full": "修为余量不足 10 点，请先突破再刷新。",
+    "games.wendao.jadeSort.won": "{{day}} UTC · {{steps}} 步归序，已获修为 +{{exp}}",
+    "games.wendao.jadeSort.total": "累计归序 {{n}} 次"
   }
 }
