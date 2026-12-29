@@ -53,6 +53,7 @@ import Furnace from './Furnace';
 import GearSetCodexPanel from './GearSetCodexPanel';
 import { gearSetView } from './gear_set_codex';
 import HeartMirrorCard from './HeartMirrorCard';
+import YinYangFlipCard from './YinYangFlipCard';
 import MeridianPanel from './MeridianPanel';
 import MeridianResonancePanel from './MeridianResonancePanel';
 import SpiritTree from './SpiritTree';
@@ -491,6 +492,7 @@ const SpiritBasinCard = ({ basin, now: nowProp, busy, act }) => {
 
 const CaveHeader = React.memo(function CaveHeader({
   graft,
+  sealApi,
   hero,
   info,
   res,
@@ -526,6 +528,12 @@ const CaveHeader = React.memo(function CaveHeader({
           act={act}
         />
       )}
+      <YinYangFlipCard
+        get={sealApi?.get}
+        post={sealApi?.post}
+        onRefresh={graft?.onRefresh}
+        busy={busy || Boolean(hero.battle)}
+      />
       {hero.fortune_tree && (
         <FortuneTreeCard
           key={hero.fortune_tree.day}
@@ -571,6 +579,7 @@ const CaveHeader = React.memo(function CaveHeader({
 // 待办或落败复盘点过来时要打开的那一块。
 const Cave = ({
   graft,
+  sealApi,
   info,
   hero,
   res,
@@ -636,6 +645,7 @@ const Cave = ({
     <div className='cv-cave'>
       <CaveHeader
         graft={graft}
+        sealApi={sealApi}
         hero={hero}
         info={info}
         res={res}

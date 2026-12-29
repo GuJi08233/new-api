@@ -399,6 +399,7 @@ export const CaveStage = () => {
         <WendaoSuspense>
           <Cave
             graft={graft}
+            sealApi={dailyPuzzleApi}
             info={info}
             hero={heroState.hero}
             res={heroState.res}

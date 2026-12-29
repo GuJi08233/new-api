@@ -1588,3 +1588,48 @@ test('R33-FK 总图鉴收集统筹顾问可在窄屏折行，双主题正文对�
   expect(styles['.wd-coa-goal small'].color).toBe('var(--wd-ink-2)');
   expectPaperContrast(() => []);
 });
+
+test('阴阳斜翻在窄屏保留四列、触控尺寸、焦点和长译文换行', () => {
+  const file = './cave/yin_yang_flip.css';
+  const css = breakpointStyles(file);
+  expect(css['.cv-flip']).toMatchObject({
+    container: 'flip / inline-size',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.cv-flip button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.cv-flip button:focus-visible'].outline).toContain('solid');
+  expect(css['.cv-flip button:disabled'].opacity).toBe('1');
+  expect(css['.cv-flip-grid']['grid-template-columns']).toBe(
+    'repeat(4, minmax(0, 1fr))',
+  );
+  expect(css['.cv-flip-grid button']['aspect-ratio']).toBe('1');
+  const small = breakpointStyles(file, 'container', 'flip (max-width: 320px)');
+  expect(small['.cv-flip-actions .cv-flip-submit']['flex-basis']).toBe('100%');
+  expect(small['.cv-flip-grid'].gap).toBe('6px');
+  expect(css['.cv-flip-actions']['flex-wrap']).toBe('wrap');
+});
+
+test('阴阳斜翻的按钮从首帧起保持对比度，翻格和领奖时不插值反色', () => {
+  const css = breakpointStyles('./cave/yin_yang_flip.css');
+  expect(css['.cv-flip button'].transition).toBe('none');
+  for (const value of [0, 1]) {
+    const cell = css[`.cv-flip-grid button[data-yang='${value}']`];
+    expectTextContrast(rgbChannels(cell.color), rgbChannels(cell.background));
+  }
+  for (const palette of [
+    css['.cv-flip'],
+    css[":is(html.dark, body.dark, body[theme-mode='dark']) .cv-flip"],
+  ]) {
+    for (const ink of ['--flip-ink', '--flip-soft', '--flip-accent']) {
+      expectTextContrast(rgbChannels(palette[ink]), rgbChannels(palette['--flip-paper']));
+    }
+    expectTextContrast(rgbChannels(palette['--flip-accent']), rgbChannels(palette['--flip-tint']));
+    expectTextContrast(rgbChannels(palette['--flip-soft']), rgbChannels(palette['--flip-tint']));
+  }
+});

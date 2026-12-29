@@ -23940,6 +23940,20 @@
     "games.fillmat.today": "Thưởng hôm nay",
     "games.fillmat.touch": "Các hình chữ nhật cùng số không được chung cạnh vì chúng sẽ nhập thành một khối. Chúng có thể chạm nhau theo đường chéo.",
     "games.fillmat.undo": "Hoàn tác",
-    "games.fillmat.won": "Đã giải xong Fillmat!"
+    "games.fillmat.won": "Đã giải xong Fillmat!",
+    "阴阳斜翻": "Lật chéo âm dương",
+    "每日一局 · 全阳得 10 点修为": "Mỗi ngày một ván · Chuyển tất cả ô sang dương để nhận 10 điểm tu vi",
+    "点击一格，翻转自身和斜邻格。再次点击可抵消，让所有格子都变成阳格。": "Chạm vào một ô để lật ô đó và các ô kề theo đường chéo. Chạm lại để hủy nước đi đó. Hãy chuyển tất cả các ô sang dương.",
+    "阴阳棋盘": "Bàn cờ âm dương",
+    "阴格": "Ô âm",
+    "阳格": "Ô dương",
+    "已选 {{n}} 格": "Đã chọn {{n}} ô",
+    "全阳领奖": "Nhận thưởng",
+    "未能确认阴阳棋盘，请刷新后重试。": "Không thể xác minh bàn cờ. Hãy tải lại và thử lại.",
+    "正在核对阴阳棋盘…": "Đang kiểm tra bàn cờ…",
+    "修为余量不足 10 点，请先突破再刷新。": "Cần đủ chỗ cho 10 điểm tu vi. Hãy đột phá rồi tải lại.",
+    "全盘归阳！{{steps}} 步完成，修为 +{{exp}}": "Toàn dương sau {{steps}} nước! +{{exp}} tu vi",
+    "昨日 {{steps}} 步归阳，修为 +{{exp}}": "Hôm qua · {{steps}} nước · +{{exp}} tu vi",
+    "累计归阳 {{n}} 次": "Tổng số ván đã giải · {{n}}"
   }
 }

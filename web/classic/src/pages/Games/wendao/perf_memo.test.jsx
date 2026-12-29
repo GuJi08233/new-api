@@ -21,7 +21,7 @@ import React from 'react';
 import { act, create } from 'react-test-renderer';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
-import { beforeAll, expect, spyOn, test } from 'bun:test';
+import { beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
 import { WendaoClockContext, useWendaoNow } from './context';
 import RankingsAdvisorPanel from './RankingsAdvisorPanel';
@@ -102,6 +102,8 @@ import TalismanCodexAdvisorPanel from './world/TalismanCodexAdvisorPanel';
 import * as talismanAdvisor from './world/talisman_codex_advisor';
 import SwordStanceCard from './doufa/SwordStanceCard';
 import { swordStancePuzzle } from './doufa/sword_stance';
+import YinYangFlipCard from './cave/YinYangFlipCard';
+import { yinYangFlipPuzzle } from './cave/yin_yang_flip';
 import FourPalaceCard from './journey/FourPalaceCard';
 import { fourPalacePuzzle } from './journey/four_palace';
 import DivinationAdvisorPanel from './world/DivinationAdvisorPanel';
@@ -7978,3 +7980,94 @@ test('R33-FK 总图鉴顾问折叠零派生，展开后心跳不重绘，快照�
   }
   expect(clock.listeners.size).toBe(0);
 });
+
+test('R33-FF 阴阳斜翻折叠零读盘与校验，展开后每秒心跳零重绘', async () => {
+  await verifyYinYangFlipMemo(
+    '阴阳斜翻',
+    YinYangFlipCard,
+    yinYangFlipPuzzle,
+    { initial: [0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 0] },
+    'cv-flip',
+    'cv-flip-grid',
+  );
+});
+
+async function verifyYinYangFlipMemo(
+  _,
+  Card,
+  puzzle,
+  challenge,
+  prefix,
+  controls,
+) {
+  const clock = testClock();
+  const render = spyOn(Card, 'type');
+  const validate = spyOn(puzzle, 'validate');
+  const post = mock();
+  let reads = 0;
+  const get = async () => {
+    reads++;
+    return {
+      data: {
+        day: '2026-12-25',
+        ...challenge,
+        done: false,
+        solves: 0,
+      },
+    };
+  };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <Card get={get} post={post} busy={false} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <UserContext.Provider value={[]}>
+              <Parent />
+            </UserContext.Provider>
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(validate).not.toHaveBeenCalled();
+    expect(reads).toBe(0);
+    expect(
+      tree.root.findAllByProps({ className: prefix + '-board' }),
+    ).toHaveLength(0);
+    const toggle = tree.root.findByProps({ className: prefix + '-toggle' });
+    await act(async () => toggle.props.onClick());
+    expect(reads).toBe(1);
+    expect(validate).toHaveBeenCalledTimes(1);
+    const board = tree.root.findByProps({ className: controls });
+    const before = board.props;
+    validate.mockClear();
+    for (let i = 0; i < 3; i++) {
+      clock.tick();
+      expect(tree.root.findByType('time').children).toEqual([
+        String(1700000002 + i),
+      ]);
+      expect(render).not.toHaveBeenCalled();
+      expect(validate).not.toHaveBeenCalled();
+      expect(board.props).toBe(before);
+      expect(reads).toBe(1);
+      expect(post).not.toHaveBeenCalled();
+    }
+  } finally {
+    act(() => tree?.unmount());
+    validate.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+}

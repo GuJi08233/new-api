@@ -190,10 +190,12 @@ export function useDailySeal(
       if (event.key === null) return expire();
       if (event.key !== 'user') return;
       // 跨标签页 A→B→A 时，通知送达前存储可能已恢复为 A。中途切号也要作废旧请求。
-      try {
-        if (JSON.parse(event.newValue)?.id !== userId) return expire();
-      } catch {
-        return expire();
+      for (const raw of [event.oldValue, event.newValue]) {
+        if (raw === undefined) continue;
+        const { value } = readGameStorage('user', () => ({
+          getItem: () => raw,
+        }));
+        if (value?.id !== userId) return expire();
       }
       active();
     };

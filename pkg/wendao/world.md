@@ -862,3 +862,6 @@ Round 20–27 沿用 `SaveSchema = 23`，以下玩法只结算修仙资源和进
 - 服务端斗法重放减少了临时内存分配（`e7746f7` 记录分配量下降 69.7%），同轮优化还覆盖主角与宗门视图、请求收据历史和数据库索引。可用[斗法基准](../doufa/bench_test.go)和[问道基准](bench_test.go)复测。
 - [仙盟 Boss 阶段奖](../../model/sect_alliance.go)按成员 O(1) 惰性结算。达标时按周记录阶段位图、首领等级和奖励快照，无需批量改写成员行。查看时在副本上补算，个人讨伐或领奖时按参战周和已得位图补齐，跨周沿用当时的奖励。
 - [存档监控](../../model/game_save.go)通过 `GameSaveMetricsSnapshot()` 汇总本进程成功提交的事务数、写入份数、总耗时、最长耗时、最大 JSON 字节数与超限次数。双人写档计一次事务、两份存档。单份超过 **64 KiB** 时记录 `game_save_size_exceeded` 告警，写入仍然有效。
+
+| `GET /yin-yang-flip`、`POST /yin-yang-flip/solve`（也接受 `POST /yin-yang-flip`） | [洞府·阴阳斜翻](yin_yang_flip.go)创角后可玩。`initial` 按行排列 16 格（阴 0、阳 1）。提交 `request_id`、`expected_day` 和 `moves`（1–16 对不重复的零基行列坐标），全阳后返回 `yin_yang_flip_result`。 |
+- **阴阳斜翻（R33-FF）**点击一格会翻转自身与盘内的斜邻格，再次点击可抵消该步。从全阳逆向广搜，按账号和 UTC 日选取最短解为 3–5 步的 4×4 初盘。服务端重放全部点击，任一全阳解均可每日领取修为 10 点。闭关结算后余量不足时不消耗次数，回执保留至次日结束。道印和收据沿用晨钟的校验规则，独立配置 `WENDAO_YIN_YANG_FLIP_PREVIOUS_KEYS`。

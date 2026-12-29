@@ -23452,6 +23452,20 @@
     "games.fillmat.today": "Gains du jour",
     "games.fillmat.touch": "Deux rectangles de même chiffre ne peuvent pas partager un côté car ils fusionneraient. Ils peuvent se toucher en diagonale.",
     "games.fillmat.undo": "Annuler",
-    "games.fillmat.won": "Fillmat résolu !"
+    "games.fillmat.won": "Fillmat résolu !",
+    "阴阳斜翻": "Bascule du yin et du yang",
+    "每日一局 · 全阳得 10 点修为": "Chaque jour, passez toutes les cases au yang pour gagner 10 points de cultivation",
+    "点击一格，翻转自身和斜邻格。再次点击可抵消，让所有格子都变成阳格。": "Touchez une case pour l’inverser ainsi que ses voisines en diagonale. Touchez-la à nouveau pour annuler ce coup. Passez toutes les cases au yang.",
+    "阴阳棋盘": "Grille du yin et du yang",
+    "阴格": "Yin",
+    "阳格": "Yang",
+    "已选 {{n}} 格": "Cases sélectionnées · {{n}}",
+    "全阳领奖": "Récupérer la récompense",
+    "未能确认阴阳棋盘，请刷新后重试。": "Impossible de vérifier la grille. Actualisez et réessayez.",
+    "正在核对阴阳棋盘…": "Vérification de la grille…",
+    "修为余量不足 10 点，请先突破再刷新。": "Il faut de la place pour 10 points de cultivation. Passez au palier suivant, puis actualisez.",
+    "全盘归阳！{{steps}} 步完成，修为 +{{exp}}": "Tout est yang en {{steps}} coups ! +{{exp}} points de cultivation",
+    "昨日 {{steps}} 步归阳，修为 +{{exp}}": "Hier · {{steps}} coups · +{{exp}} points de cultivation",
+    "累计归阳 {{n}} 次": "Grilles résolues · {{n}}"
   }
 }

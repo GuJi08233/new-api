@@ -16590,3 +16590,46 @@ test('Fillmat localizes rectangle rules, controls and receipts in all seven lang
     }
   }
 });
+
+test('R33-FF 阴阳斜翻七语覆盖规则、格位、昨日战报及实收，保留游戏区块', () => {
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/cave/YinYangFlipCard.jsx'),
+    'utf8',
+  );
+  const keys = new Set(
+    [...source.matchAll(/\bt\(\s*'([^']+)'/g)].map((match) => match[1]),
+  );
+  expect(keys).toContain('阴阳斜翻');
+  expect(keys).toContain('第 {{row}} 行第 {{col}} 列，{{state}}');
+  expect(keys).toContain('全盘归阳！{{steps}} 步完成，修为 +{{exp}}');
+  const shared = new Set([
+    '撤销',
+    '重置棋盘',
+    '刷新',
+    '登录已过期，请重新登录',
+    '第 {{row}} 行第 {{col}} 列，{{state}}',
+  ]);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const end = all.indexOf(GAME_END_KEY);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(value, label).toBeTruthy();
+      expect(interpolationMultiset(value), label).toEqual(
+        interpolationMultiset(key),
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).toBeTruthy();
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (shared.has(key)) continue;
+      expect(all.indexOf(key), label).toBeGreaterThan(end);
+      if (lang === 'zh-CN') expect(value, label).toBe(key);
+      else if (lang === 'zh-TW')
+        expect(text, label).not.toMatch(/[阴阳选领奖盘计归点为请]/u);
+      else if (lang === 'ja') expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+      else expect(text, label).not.toMatch(/\p{Script=Han}/u);
+    }
+  }
+});

@@ -108,6 +108,9 @@ type Save struct {
 	// 四宫道阵首次解阵后才写入，旧版 23 存档缺省为空。
 	FourPalace        *FourPalaceState `json:"four_palace,omitempty"`
 	FourPalaceArchive []Receipt        `json:"four_palace_archive,omitempty"`
+	// 阴阳斜翻首次全阳后才写入，兼容旧版 23 存档。
+	YinYangFlip        *YinYangFlipState `json:"yin_yang_flip,omitempty"`
+	YinYangFlipArchive []Receipt         `json:"yin_yang_flip_archive,omitempty"`
 	// 遗府只在首次行动时固定当日种子，旧版 23 存档缺省为空。
 	RelicDig *RelicDigState `json:"relic_dig,omitempty"`
 	// 通用窗口淘汰的古碑、观星、罗盘、遗府与淬锋收据保留至次日 UTC 结束，每种玩法每天最多四张。
@@ -183,7 +186,7 @@ func ParseSave(data string) (*Save, error) {
 		if err := common.UnmarshalJsonStr(data, save); err != nil {
 			// 数值越界时解码器会把原值和字段路径带进错误，不能把私有盘面回传给客户端。
 			if strings.Contains(data, "tribulation_ward") || hasTowerSealKey(data) || hasArrayAlignKey(data) ||
-				hasDailySealKey(data, "bell_chime") || hasDailySealKey(data, "sword_stance") || hasDailySealKey(data, "four_palace") {
+				hasDailySealKey(data, "bell_chime") || hasDailySealKey(data, "sword_stance") || hasDailySealKey(data, "four_palace") || hasDailySealKey(data, "yin_yang_flip") {
 				return nil, ErrStaleState
 			}
 			var fieldErr *json.UnmarshalTypeError
@@ -209,6 +212,7 @@ func ParseSave(data string) (*Save, error) {
 				strings.Contains(fieldErr.Field, "bell_chime") ||
 				strings.Contains(fieldErr.Field, "sword_stance") ||
 				strings.Contains(fieldErr.Field, "four_palace") ||
+				strings.Contains(fieldErr.Field, "yin_yang_flip") ||
 				strings.Contains(fieldErr.Field, "pill_refine")) {
 				return nil, ErrStaleState
 			}
@@ -250,6 +254,9 @@ func ParseSave(data string) (*Save, error) {
 		return nil, ErrStaleState
 	}
 	if (save.FourPalace != nil || save.FourPalaceArchive != nil || hasDailySealKey(data, "four_palace")) && !save.fourPalaceLedger().validEnvelope(data) {
+		return nil, ErrStaleState
+	}
+	if (save.YinYangFlip != nil || save.YinYangFlipArchive != nil || hasDailySealKey(data, "yin_yang_flip")) && !save.yinYangFlipLedger().validEnvelope(data) {
 		return nil, ErrStaleState
 	}
 	oldSchema := save.Schema

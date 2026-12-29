@@ -1,0 +1,222 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.cv-flip {
+  --flip-paper: #fffcf4;
+  --flip-ink: #233549;
+  --flip-soft: #525f69;
+  --flip-accent: #106051;
+  --flip-line: #798780;
+  --flip-tint: #e5f3ea;
+  container: flip / inline-size;
+  contain: layout style;
+  min-width: 0;
+  margin-block: 12px;
+  border: 1px solid var(--flip-line);
+  border-radius: 14px;
+  background: var(--flip-paper);
+  color: var(--flip-ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:is(html.dark, body.dark, body[theme-mode='dark']) .cv-flip {
+  --flip-paper: #17252b;
+  --flip-ink: #fff5db;
+  --flip-soft: #c5d3d6;
+  --flip-accent: #93e8ce;
+  --flip-line: #90a6a6;
+  --flip-tint: #203b38;
+}
+.cv-flip button {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--flip-line);
+  border-radius: 9px;
+  background: var(--flip-paper);
+  color: var(--flip-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  /* 阴阳互换、领奖启用时前景和背景深浅反转，插值会让中间帧失去对比。 */
+  transition: none;
+}
+.cv-flip svg {
+  flex: none;
+}
+.cv-flip button:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--flip-accent);
+  outline-offset: 2px;
+}
+.cv-flip button:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  color: var(--flip-soft);
+  border-style: dashed;
+}
+.cv-flip .cv-flip-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  text-align: start;
+}
+.cv-flip-symbol,
+.cv-flip-toggle > svg {
+  grid-row: 1 / 3;
+  color: var(--flip-accent);
+}
+.cv-flip-symbol {
+  font-size: 2rem;
+  line-height: 1;
+}
+.cv-flip-toggle > svg {
+  grid-column: 3;
+}
+.cv-flip-toggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.cv-flip-toggle strong + span,
+.cv-flip-session > p {
+  font-size: 0.875rem;
+  color: var(--flip-soft);
+}
+.cv-flip-session {
+  padding: 0 14px 12px;
+  text-align: center;
+}
+.cv-flip-session p {
+  margin: 6px auto;
+  max-width: 44ch;
+}
+.cv-flip-session > button {
+  margin-inline: auto;
+}
+.cv-flip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 304px;
+  margin: 14px auto;
+}
+.cv-flip-grid button {
+  position: relative;
+  padding: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 21%;
+}
+.cv-flip-grid button[data-yang='0'] {
+  color: #d4e7ff;
+  background: #203758;
+  border-color: #849ab9;
+}
+.cv-flip-grid button[data-yang='1'] {
+  color: #754006;
+  background: #ffe7a6;
+  border-color: #ae7725;
+}
+.cv-flip-grid button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.cv-flip-mark {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  stroke-width: 3;
+}
+.cv-flip-progress,
+.cv-flip-progress span,
+.cv-flip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+}
+.cv-flip-progress span {
+  gap: 4px;
+}
+.cv-flip-progress {
+  font-variant-numeric: tabular-nums;
+}
+.cv-flip-progress strong,
+.cv-flip-won {
+  color: var(--flip-accent);
+}
+.cv-flip-actions {
+  margin: 12px auto;
+  align-items: stretch;
+}
+.cv-flip-actions .cv-flip-submit:enabled {
+  background: var(--flip-accent);
+  color: var(--flip-paper);
+  border-color: var(--flip-accent);
+}
+@media (hover: hover) {
+  .cv-flip .cv-flip-toggle:hover,
+  .cv-flip-actions button:enabled:hover {
+    background: var(--flip-tint);
+    color: var(--flip-accent);
+  }
+  .cv-flip-grid button:enabled:hover {
+    outline: 2px solid var(--flip-accent);
+    outline-offset: 2px;
+  }
+}
+@container flip (max-width: 320px) {
+  .cv-flip-session {
+    padding-inline: 6px;
+  }
+  .cv-flip-grid {
+    gap: 6px;
+    max-width: 246px;
+  }
+  .cv-flip-grid button > svg:first-child {
+    width: 20px;
+  }
+  .cv-flip-actions {
+    gap: 6px;
+  }
+  .cv-flip-actions button {
+    flex: 1 1 44%;
+  }
+  .cv-flip-actions .cv-flip-submit {
+    flex-basis: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-flip button,
+  .cv-flip svg {
+    animation: none;
+    transition: none;
+  }
+}
