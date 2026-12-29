@@ -446,6 +446,27 @@ test.each([
     '.wd-defeat-review-advisor',
     'button',
   ],
+  [
+    'sect',
+    'SectThemeAdvisorPanel',
+    'sect_theme_advisor',
+    '.sc-theme-advisor',
+    'button',
+  ],
+  [
+    'sect',
+    'AllianceVaultAdvisorPanel',
+    'alliance_vault_advisor',
+    '.sc-alliance-vault-advisor',
+    'button',
+  ],
+  [
+    'sect',
+    'LineageAdvisorPanel',
+    'lineage_advisor',
+    '.sc-lineage-advisor',
+    'button',
+  ],
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
   ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
   [
@@ -549,6 +570,8 @@ test.each([
       } else {
         if (
           name === 'divination_advisor' ||
+          name === 'sect_theme_advisor' ||
+          name === 'alliance_vault_advisor' ||
           name === 'weekly_digest_advisor' ||
           name === 'journey_memoir_advisor' ||
           name === 'abyss_advisor' ||
@@ -602,7 +625,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
         }
-        if (name === 'beast_patrol_advisor' || name === 'artifact_compare_advisor' || name === 'road_advisor' || name === 'gear_set_advisor')
+        if (name === 'beast_patrol_advisor' || name === 'lineage_advisor' || name === 'artifact_compare_advisor' || name === 'road_advisor' || name === 'gear_set_advisor')
           expect(source, file).not.toMatch(
             /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
           );
@@ -710,7 +733,7 @@ test.each([
           controls[prop] = value;
         });
     });
-    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'chronicle_advisor', 'sect_economy_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
+    if (['almanac_advisor', 'astrolabe_advisor', 'mentor_advisor', 'alliance_boss_advisor', 'banquet_advisor', 'bounty_advisor', 'alliance_mentor_advisor', 'wish_advisor', 'gift_advisor', 'expedition_advisor', 'tournament_advisor', 'officers_advisor', 'arms_advisor', 'sect_alchemy_advisor', 'sect_garden_advisor', 'sect_arena_advisor', 'gear_advisor', 'transmog_advisor', 'build_advisor', 'sect_manual_advisor', 'chronicle_advisor', 'sect_theme_advisor', 'sect_economy_advisor', 'tome_advisor', 'travel_advisor', 'atlas_advisor', 'sect_shop_advisor', 'spirit_tree_advisor', 'sect_path_advisor', 'furnace_advisor', 'meridian_advisor', 'forge_advisor', 'sect_build_advisor', 'stat_advisor'].includes(name)) {
       expect(css.toString()).toStartWith(header);
       expect(unguardedAnimations(css)).toEqual([]);
       const reduced = [];
@@ -757,6 +780,8 @@ test.each([
       name === 'weekly_digest_advisor' ||
       name === 'journey_memoir_advisor' ||
       name === 'defeat_review_advisor' ||
+      name === 'alliance_vault_advisor' ||
+      name === 'lineage_advisor' ||
       name === 'tribulation_advisor' ||
       name === 'divination_advisor'
     ) {
@@ -973,6 +998,54 @@ test('R33-FX 深渊顾问两套主题的正文、辅助文字和威胁提示满�
     }
   });
   expect(themes).toBe(2);
+});
+
+test('宗门风物顾问在两套主题的纸面与景致底色上保持 4.5:1 文字对比度', () => {
+  const css = parse(
+    readFileSync(join(games, 'sect/sect_theme_advisor.css'), 'utf8'),
+  );
+  const themes = [];
+  css.walkRules((rule) => {
+    const palette = {};
+    rule.walkDecls(/^--sta-(paper|tint|ink|jade)$/, ({ prop, value }) => {
+      palette[prop] = relativeLuminance(value);
+    });
+    if (palette['--sta-paper'] != null) themes.push(palette);
+  });
+  expect(themes).toHaveLength(2);
+  for (const palette of themes) {
+    for (const fg of ['--sta-ink', '--sta-jade']) {
+      for (const bg of ['--sta-paper', '--sta-tint']) {
+        const [low, high] = [palette[fg], palette[bg]].sort((a, b) => a - b);
+        expect((high + 0.05) / (low + 0.05)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+});
+
+test('传承谱系的正文、师承和断层提示在双主题纸面和高亮底色上达到 4.5:1', () => {
+  const css = parse(
+    readFileSync(join(games, 'sect/lineage_advisor.css'), 'utf8'),
+  );
+  const themes = [];
+  css.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--la-(paper|tint|ink|jade|seal)$/, ({ prop, value }) => {
+      colors[prop] = relativeLuminance(value);
+    });
+    if (colors['--la-paper'] != null) themes.push(colors);
+  });
+  expect(themes).toHaveLength(2);
+  for (const colors of themes) {
+    for (const fg of ['--la-ink', '--la-jade', '--la-seal']) {
+      for (const bg of ['--la-paper', '--la-tint']) {
+        const a = colors[fg];
+        const b = colors[bg];
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        expect(ratio, fg + ' / ' + bg).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
 });
 
 test('灵兽巡游两种主题的正文、禁用项与高亮文字满足 4.5:1', () => {
@@ -1711,6 +1784,14 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'sect/SectThemeAdvisorPanel.jsx',
+    'sect/sect_theme_advisor.js',
+    'sect/sect_theme_advisor.test.jsx',
+    'sect/AllianceVaultAdvisorPanel.jsx',
+    'sect/alliance_vault_advisor.js',
+    'sect/LineageDetails.jsx',
+    'sect/LineageAdvisorPanel.jsx',
+    'sect/lineage_advisor.js',
     'wendao/WeeklyDigestModal.jsx',
     'wendao/WeeklyDigestAdvisorPanel.jsx',
     'wendao/weekly_digest_advisor.js',
@@ -1803,6 +1884,16 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'sect/banquet_advisor.js',
     'sect/BountyAdvisorPanel.jsx',
     'sect/bounty_advisor.js',
+    'sect/SectThemeAdvisorPanel.jsx',
+    'sect/sect_theme_advisor.js',
+    'sect/sect_theme_advisor.test.jsx',
+    'sect/AllianceVaultAdvisorPanel.jsx',
+    'sect/alliance_vault_advisor.js',
+    'sect/alliance_vault_advisor.test.jsx',
+    'sect/LineageDetails.jsx',
+    'sect/LineageAdvisorPanel.jsx',
+    'sect/lineage_advisor.js',
+    'sect/lineage_advisor.test.jsx',
     'sect/AllianceGiftPanel.jsx',
     'sect/GiftAdvisorPanel.jsx',
     'sect/gift_advisor.js',

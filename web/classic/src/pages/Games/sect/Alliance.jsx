@@ -792,11 +792,16 @@ const AllianceHome = ({
         allianceLevel={alliance.level}
         contribution={member.contribution}
         vault={view.vault}
+        vaultBought={view.vault_bought}
+        week={view.week}
+        gameDay={sect?.daily?.day}
+        gameDayExpired={gameDayExpired}
+        refreshRequired={Boolean(refreshVault)}
         sectRes={sect?.res}
         sectPills={sect?.pills}
         sectRare={sect?.rare}
         heroEssence={heroEssence}
-        hasHero={view.has_hero !== false}
+        hasHero={view.has_hero}
         assistUsed={view.assist_used ?? 0}
         assistLimit={view.assist_limit ?? view.rules?.assist_limit ?? 3}
         assistedIds={view.assisted_ids}

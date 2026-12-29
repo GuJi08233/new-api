@@ -25,7 +25,9 @@ import { JOBS } from './text';
 import { useWendaoConfirm } from '../wendao/confirm';
 import { useWendaoShell } from '../wendao/shell';
 import { REGION_IDS } from '../wendao/duel/text';
-import LineageDetails from './LineageDetails';
+import LineageDetails, { LineageOverview } from './LineageDetails';
+import { LINEAGE_SLOTS } from './lineage_advisor';
+import { MAX_DISCIPLES } from './mentor_advisor';
 import MentorTeachingPanel from './MentorTeachingPanel';
 import DiscipleStudyCard from './DiscipleStudyCard';
 import OfficersPanel from './OfficersPanel';
@@ -358,23 +360,33 @@ const CandidateCard = ({
   const { t } = useTranslation();
   const text = useSectText();
   const [teacherId, setTeacherId] = useState(null);
-  const disciples = sect.disciples || [];
-  const teachers = (Array.isArray(lineage?.teachers) ? lineage.teachers : [])
-    .filter(
-      (teacher) =>
-        Array.isArray(teacher?.students) &&
-        teacher.students.length < lineage.slots,
-    )
-    .map((teacher) => disciples.find((d) => d.id === teacher.id))
-    .filter(
-      (d) =>
-        d &&
-        !d.mission &&
-        !d.outpost &&
-        d.injured <= now &&
-        d.realm >= lineage.min_realm &&
-        !lineage.busy?.includes(d.id),
-    );
+  const { disciples } = sect;
+  const openTeachers = useMemo(() => {
+    if (lineage?.slots !== LINEAGE_SLOTS || !Array.isArray(lineage.teachers))
+      return [];
+    // A sect-only refresh can add a student before the teacher list catches up.
+    return lineage.teachers
+      .filter((teacher) => {
+        const listed = teacher?.students;
+        if (!Array.isArray(listed) || listed.length >= LINEAGE_SLOTS)
+          return false;
+        const students = disciples.filter((d) => d.teacher_id === teacher.id);
+        return (
+          students.length < LINEAGE_SLOTS &&
+          listed.every((id) => students.some((d) => d.id === id))
+        );
+      })
+      .map((teacher) => disciples.find((d) => d.id === teacher.id));
+  }, [disciples, lineage]);
+  const teachers = openTeachers.filter(
+    (d) =>
+      d &&
+      !d.mission &&
+      !d.outpost &&
+      d.injured <= now &&
+      d.realm >= lineage.min_realm &&
+      !lineage.busy?.includes(d.id),
+  );
   const teacher = teachers.find((d) => d.id === teacherId);
   const full = disciples.length >= sect.cap;
   const affordable = canAfford(candidate.cost, sect.res);
@@ -517,6 +529,7 @@ const Disciples = ({
         recruitAt={snapshot.recruit_at}
         now={advisorTime(snapshot, now)}
       />
+      <LineageOverview sect={snapshot} lineage={lineageView} />
       <h4 className='sc-heading'>
         <Users size={16} />
         {t('弟子 {{n}} / {{cap}}', { n: disciples.length, cap: sect.cap })}
@@ -560,7 +573,9 @@ const Disciples = ({
       </h4>
       {full && (
         <p className='sc-hint'>
-          {t('弟子已满，升级主殿可以多收弟子，或者让一名弟子下山')}
+          {sect.cap === MAX_DISCIPLES
+            ? t('games.wendao.mentorAdvisor.rosterFull')
+            : t('弟子已满，升级主殿可以多收弟子，或者让一名弟子下山')}
         </p>
       )}
       {lineage && (

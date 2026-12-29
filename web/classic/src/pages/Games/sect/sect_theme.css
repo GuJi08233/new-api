@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 /* 庭院与色卡共用同一套颜料，色卡只在自身范围内预览。 */
 /* 预览卡不继承已启用的紫霄星空。 */
 .sc-theme-option {
@@ -111,11 +130,21 @@
 }
 
 .sc-theme-panel button {
-  font: inherit;
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.sc-theme-panel button:focus-visible {
+.sc-theme-toggle,
+.sc-theme-action {
+  font: inherit;
+}
+
+.sc-theme-toggle:focus-visible,
+.sc-theme-action:focus-visible {
   outline: 2px solid var(--sc-accent);
   outline-offset: 2px;
 }
@@ -320,13 +349,13 @@
 }
 
 .sc-theme-details .is-short {
-  color: var(--wd-red);
+  color: color-mix(in srgb, var(--wd-red) 80%, var(--wd-ink));
   font-weight: 700;
 }
 
 .sc-theme-panel .sc-theme-action {
   justify-content: center;
-  min-height: 40px;
+  min-height: 44px;
   padding: 5px;
   border: 0;
   border-radius: 6px;

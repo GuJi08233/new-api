@@ -18,6 +18,25 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import LineageAdvisorPanel from './LineageAdvisorPanel';
+
+// 只比较结算快照中相关的数据字段。访问器留给展开后的快照读取器处理。
+const lineageFields = ['disciples', 'cap', 'now', 'recruits', 'recruit_at'];
+export const LineageOverview = React.memo(LineageAdvisorPanel, (prev, next) => {
+  if (prev.lineage !== next.lineage) return false;
+  if (prev.sect === next.sect) return true;
+  if (!prev.sect || !next.sect) return false;
+  try {
+    for (const key of lineageFields) {
+      const a = Object.getOwnPropertyDescriptor(prev.sect, key);
+      const b = Object.getOwnPropertyDescriptor(next.sect, key);
+      if (a?.get || b?.get || !Object.is(a?.value, b?.value)) return false;
+    }
+  } catch {
+    return false;
+  }
+  return true;
+});
 
 // 师承记录永久保留，授业是否生效则采用服务端当前自然修为的结果。
 export default function LineageDetails({ disciple, disciples, name, t }) {

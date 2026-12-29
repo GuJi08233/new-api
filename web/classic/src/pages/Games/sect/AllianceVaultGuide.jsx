@@ -25,6 +25,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import AllianceVaultAdvisorPanel from './AllianceVaultAdvisorPanel';
 import { buildAllianceVaultGuide } from './alliance_vault_guide';
 import './alliance_vault_guide.css';
 
@@ -94,7 +95,7 @@ function sourceDetail(source, t) {
   });
 }
 
-function AllianceVaultGuide({
+function VaultDetails({
   allianceLevel = 0,
   contribution = 0,
   vault,
@@ -382,4 +383,27 @@ function AllianceVaultGuide({
   );
 }
 
-export default React.memo(AllianceVaultGuide);
+const AllianceVaultGuide = React.memo(function AllianceVaultGuide(props) {
+  return (
+    <>
+      <AllianceVaultAdvisorPanel
+        allianceLevel={props.allianceLevel}
+        contribution={props.contribution}
+        vault={props.vault}
+        vaultBought={props.vaultBought}
+        week={props.week}
+        day={props.day}
+        gameDay={props.gameDay}
+        gameDayExpired={props.gameDayExpired}
+        refreshRequired={props.refreshRequired}
+        sectPills={props.sectPills}
+        sectRare={props.sectRare}
+        heroEssence={props.heroEssence}
+        hasHero={props.hasHero}
+      />
+      <VaultDetails {...props} />
+    </>
+  );
+});
+
+export default AllianceVaultGuide;

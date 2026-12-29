@@ -1,0 +1,164 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-alliance-vault-advisor {
+  --ava-jade: #24583e;
+  --ava-rust: #903c24;
+  contain: layout style;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-block: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html.dark .sc-alliance-vault-advisor,
+body[theme-mode='dark'] .sc-alliance-vault-advisor {
+  --ava-jade: #91d5af;
+  --ava-rust: #ffb69e;
+}
+
+.sc-alliance-vault-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 11px;
+  padding: 9px 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-alliance-vault-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.sc-alliance-vault-advisor button:hover {
+  background: var(--wd-paper-2);
+}
+
+.sc-alliance-vault-advisor button:focus-visible,
+.sc-alliance .sc-alliance-vault-advisor button:focus-visible {
+  outline: 2px solid var(--ava-jade);
+  outline-offset: -3px;
+}
+
+.sc-alliance-vault-advisor svg {
+  flex: none;
+  color: var(--ava-jade);
+}
+
+.sc-alliance-vault-advisor button svg {
+  transition: transform 160ms ease;
+}
+
+.sc-alliance-vault-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-alliance-vault-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-ava-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 2px 12px 12px;
+}
+
+.sc-ava-report p {
+  margin: 0;
+}
+
+.sc-ava-summary strong,
+.sc-ava-grid .is-planned b {
+  color: var(--ava-jade);
+}
+
+.sc-ava-summary p,
+.sc-ava-grid span,
+.sc-ava-reset {
+  color: var(--wd-ink-2);
+}
+
+.sc-ava-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sc-ava-grid li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border-inline-start: 3px solid var(--wd-line-2);
+  background: var(--wd-paper-2);
+}
+
+.sc-ava-grid .is-planned {
+  border-color: var(--ava-jade);
+}
+
+.sc-ava-grid b {
+  margin-top: auto;
+}
+
+.sc-ava-warning,
+.sc-ava-grid b {
+  color: var(--ava-rust);
+}
+
+.sc-ava-reset {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.sc-ava-reset svg {
+  margin-top: 2px;
+}

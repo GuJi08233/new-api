@@ -255,6 +255,14 @@ import BeastSynergyAdvisorPanel from './doufa/BeastSynergyAdvisorPanel';
 import DefeatReview from './journey/DefeatReview';
 import DefeatReviewAdvisorPanel from './journey/DefeatReviewAdvisorPanel';
 import * as defeatReviewAdvisor from './journey/defeat_review_advisor';
+import SectThemePanel from '../sect/SectThemePanel';
+import SectThemeAdvisorPanel from '../sect/SectThemeAdvisorPanel';
+import * as sectThemeAdvisor from '../sect/sect_theme_advisor';
+import AllianceVaultAdvisorPanel from '../sect/AllianceVaultAdvisorPanel';
+import * as vaultAdvisor from '../sect/alliance_vault_advisor';
+import { LineageOverview } from '../sect/LineageDetails';
+import LineageAdvisorPanel from '../sect/LineageAdvisorPanel';
+import * as lineageAdvisor from '../sect/lineage_advisor';
 
 const i18n = i18next.createInstance();
 
@@ -1119,9 +1127,12 @@ test.each([
     act(() => {
       tree = create(page());
     });
-    const panel = tree.root
-      .findByType('main')
-      .find((node) => node.type === 'details' || node.type === 'section');
+    const panel =
+      Panel === AllianceVaultGuide
+        ? tree.root.findByProps({ 'data-testid': 'alliance-vault-guide' })
+        : tree.root
+            .findByType('main')
+            .find((node) => node.type === 'details' || node.type === 'section');
     const toggle = (open) =>
       act(() => {
         if (panel.type === 'details')
@@ -7532,6 +7543,219 @@ test('R33-FS 战败复盘折叠零派生，展开后父组件心跳和新回调�
     act(() => tree?.unmount());
     render.mockRestore();
     derive.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('宗门风物顾问折叠零派生，展开后跳过秒级心跳与忙碌状态，库存和主殿更新才刷新', () => {
+  const clock = testClock();
+  const render = spyOn(SectThemeAdvisorPanel, 'type');
+  const derive = spyOn(sectThemeAdvisor, 'deriveSectThemeAdvisor');
+  const sect = {
+    res: { stone: 1200, rep: 120 },
+    courtyard_themes: {
+      active: 'bamboo',
+      unlocked: ['bamboo'],
+      catalog: [
+        { key: 'bamboo', min_hall: 1, cost: {} },
+        { key: 'crimson', min_hall: 2, cost: { stone: 1200, rep: 120 } },
+      ],
+    },
+  };
+  function Parent(props) {
+    const time = useWendaoNow();
+    return (
+      <>
+        <time>{time}</time>
+        <SectThemePanel {...props} />
+      </>
+    );
+  }
+  const page = (snapshot, hall, busy = false) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent sect={snapshot} hall={hall} busy={busy} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(sect, 1));
+    });
+    act(() => tree.root.findByType('button').props.onClick());
+    const toggle = tree.root.findByProps({
+      'data-testid': 'sect-theme-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = tree.root.findByProps({
+      'data-testid': 'sect-theme-advisor-report',
+    });
+    const props = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    act(() => tree.update(page(sect, 1, true)));
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(props);
+    act(() => tree.update(page(sect, 2)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(tree.toJSON())).toContain('Ready to unlock');
+    act(() => tree.update(page({ ...sect, res: {} }, 2)));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Ready to unlock');
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(sect, 2)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+});
+
+test('R33-FO 仙盟宝库折叠零派生，指南资源随秒变化时展开的顾问零重绘', () => {
+  const clock = testClock();
+  const render = spyOn(AllianceVaultAdvisorPanel, 'type');
+  const derive = spyOn(vaultAdvisor, 'deriveAllianceVaultAdvisor');
+  const vault = [{ id: 'vault_qi', bought: 0, remaining: 3 }];
+  const sectPills = { qi: 95 };
+  function Parent({ contribution }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <AllianceVaultGuide
+          allianceLevel={1}
+          contribution={contribution}
+          vault={vault}
+          sectRes={{ herb: now }}
+          sectPills={sectPills}
+        />
+      </>
+    );
+  }
+  const page = (contribution) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent contribution={contribution} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(50));
+    });
+    clock.tick();
+    expect(derive).toHaveBeenCalledTimes(0);
+    const toggle = tree.root.findByProps({
+      'data-testid': 'alliance-vault-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[0].value.lots).toBe(1);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).toHaveBeenCalledTimes(0);
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(100)));
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(derive.mock.results[1].value.lots).toBe(2);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(150)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('谱系顾问折叠零派生，展开后心跳不重绘，结缘与师长占用各刷新一次', () => {
+  const clock = testClock();
+  const at = clock.getSnapshot();
+  const render = spyOn(LineageAdvisorPanel, 'type');
+  const derive = spyOn(lineageAdvisor, 'deriveLineageAdvisor');
+  const teacher = { id: 1, realm: 2, generation: 1, mission: 0, injured: 0 };
+  const disciples = [
+    teacher,
+    { id: 2, realm: 1, generation: 2, teacher_id: 1, teaching_pct: 15 },
+  ];
+  const lineage = {
+    teachers: [{ id: 1, students: [] }],
+    busy: [],
+    min_realm: 2,
+    slots: 2,
+    bonus_pct: 15,
+  };
+  function Parent({ roster, view }) {
+    const second = useWendaoNow();
+    return (
+      <>
+        <time>{second}</time>
+        <LineageOverview
+          sect={{ now: at, cap: 4, disciples: roster, power: second }}
+          lineage={view}
+        />
+      </>
+    );
+  }
+  const page = (roster, view = lineage) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent roster={roster} view={view} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(null));
+    });
+    act(() => tree.update(page([teacher])));
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'lineage-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(derive.mock.results[0].value.plan.free).toBe(2);
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual([String(at + 3)]);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    act(() => tree.update(page(disciples)));
+    expect(derive.mock.results[1].value).toMatchObject({
+      active: 1,
+      plan: { free: 1 },
+    });
+    act(() => tree.update(page(disciples, { ...lineage, busy: [1] })));
+    expect(derive.mock.results[2].value.plan.reason).toBe('away');
+    expect(render).toHaveBeenCalledTimes(2);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(null)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

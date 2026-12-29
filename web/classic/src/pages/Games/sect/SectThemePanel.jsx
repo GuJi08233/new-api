@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useId, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
@@ -29,6 +29,8 @@ import {
   Sunset,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import SectThemeAdvisorPanel from './SectThemeAdvisorPanel';
+import { readSectThemeHeader, readSectThemeView } from './sect_theme_advisor';
 
 const SEALS = {
   bamboo: Leaf,
@@ -37,18 +39,18 @@ const SEALS = {
   starlight: Sparkles,
 };
 
-const SectThemeOption = ({ spec, themes, res, hall, busy, act }) => {
+const SectThemeOption = ({ spec, view, busy, act }) => {
   const { t } = useTranslation();
   const detailsId = useId();
-  const { key, min_hall: minHall, cost = {} } = spec;
+  const { key, owned, minHall, cost } = spec;
   const name = t(`wendao.sectTheme.name.${key}`);
-  const current = (themes.active || 'bamboo') === key;
-  const owned = key === 'bamboo' || themes.unlocked?.includes(key);
-  const hallLocked = hall < minHall;
-  const shortStone = (res?.stone || 0) < cost.stone;
-  const shortRep = (res?.rep || 0) < cost.rep;
+  const current = view.active === key;
+  const hallLocked = !owned && view.canCompare && view.hall < minHall;
+  const shortStone = !owned && view.canCompare && view.res.stone < cost.stone;
+  const shortRep = !owned && view.canCompare && view.res.rep < cost.rep;
   const short = shortStone || shortRep;
-  const disabled = busy || current || (!owned && (hallLocked || short));
+  const disabled =
+    busy || current || (!owned && (!view.canCompare || hallLocked || short));
   let label = t('wendao.sectTheme.unlock');
   if (current) label = t('wendao.sectTheme.current');
   else if (owned) label = t('wendao.sectTheme.apply');
@@ -104,15 +106,22 @@ const SectThemeOption = ({ spec, themes, res, hall, busy, act }) => {
   );
 };
 
-const SectThemePanel = ({ sect, hall, busy, act }) => {
+const SectThemePanel = ({ sect, themeHeader, hall, busy, act }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const themes = sect?.courtyard_themes;
-  if (!themes?.catalog?.length) return null;
+  const header = useMemo(
+    () => (themeHeader === undefined ? readSectThemeHeader(sect) : themeHeader),
+    [sect, themeHeader],
+  );
+  const view = useMemo(
+    () => (open ? readSectThemeView(sect, hall, header) : null),
+    [open, sect, hall, header],
+  );
+  if (!header) return null;
 
-  const active = themes.active || 'bamboo';
-  const Seal = SEALS[active] || Leaf;
+  const active = header.active;
+  const Seal = SEALS[active];
 
   return (
     <section className='sc-theme-panel'>
@@ -137,14 +146,13 @@ const SectThemePanel = ({ sect, hall, busy, act }) => {
         {open && (
           <>
             <p className='sc-theme-hint'>{t('wendao.sectTheme.hint')}</p>
+            <SectThemeAdvisorPanel sect={view} />
             <div className='sc-theme-grid'>
-              {themes.catalog.map((spec) => (
+              {view.options.map((spec) => (
                 <SectThemeOption
                   key={spec.key}
                   spec={spec}
-                  themes={themes}
-                  res={sect.res}
-                  hall={hall}
+                  view={view}
                   busy={busy}
                   act={act}
                 />

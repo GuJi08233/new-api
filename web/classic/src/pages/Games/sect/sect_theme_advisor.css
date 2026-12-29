@@ -1,0 +1,152 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-theme-advisor {
+  --sta-paper: #fffbf2;
+  --sta-tint: #e3efe9;
+  --sta-ink: #322f29;
+  --sta-jade: #175745;
+  --sta-line: #bccfc4;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 10px 10px;
+  border: 1px solid var(--sta-line);
+  border-radius: 9px;
+  background: var(--sta-paper);
+  color: var(--sta-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:is(html.dark, body[theme-mode='dark']) .sc-theme-advisor {
+  --sta-paper: #202421;
+  --sta-tint: #2a3d36;
+  --sta-ink: #f2ebda;
+  --sta-jade: #abe5cb;
+  --sta-line: #506b5f;
+}
+
+.sc-theme-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--sta-jade);
+  font: 700 15px/1.45 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.sc-theme-advisor button:hover {
+  background: var(--sta-tint);
+}
+
+.sc-theme-advisor button:focus-visible {
+  outline: 2px solid var(--sta-jade);
+  outline-offset: -3px;
+}
+
+.sc-theme-advisor button svg {
+  flex: none;
+}
+
+.sc-theme-advisor button strong {
+  min-width: 0;
+  flex: 1;
+}
+
+.sc-theme-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.sc-sta-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 10px 12px;
+}
+
+.sc-sta-report p {
+  margin: 0;
+}
+
+.sc-sta-scenes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 8px;
+}
+
+.sc-sta-scenes > div {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--sta-tint);
+}
+
+.sc-sta-report ol {
+  list-style: decimal;
+  margin: 4px 0 8px;
+  padding-inline-start: 1.6em;
+}
+
+.sc-sta-report li {
+  padding-block: 4px;
+  border-bottom: 1px dashed var(--sta-line);
+}
+
+.sc-sta-progress,
+.sc-sta-report li:first-child strong,
+.sc-sta-report li::marker {
+  color: var(--sta-jade);
+}
+
+.sc-sta-gaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-theme-advisor button svg {
+    transition: transform 150ms ease;
+  }
+}
+
+[data-motion='lite'] .sc-theme-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-theme-advisor button svg {
+    transition: none;
+  }
+}

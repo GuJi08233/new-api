@@ -1671,6 +1671,65 @@ describe('M4 宗门移动端重构核心契约', () => {
     });
   });
 
+  test('风物舞台和总览共用一次安全读取，冲突的主殿等级不能开启解锁', async () => {
+    const { value } = makeShell();
+    const active = mock(() => {
+      throw Error('unreadable selection');
+    });
+    const themes = Object.defineProperty(
+      {
+        unlocked: ['bamboo'],
+        catalog: [
+          { key: 'bamboo' },
+          { key: 'crimson', min_hall: 2, cost: { stone: 1200, rep: 120 } },
+        ],
+      },
+      'active',
+      { get: active },
+    );
+    const sect = makeSect({
+      res: { stone: 1200, rep: 120 },
+      courtyard_themes: themes,
+    });
+    sect.buildings.push({ key: 'hall', level: 1 });
+    const page = (now) =>
+      wrap(<Sect />, {
+        ...value,
+        now,
+        sectState: { ...value.sectState, sect },
+      });
+    let tree;
+    try {
+      await act(async () => {
+        tree = create(page(BASE_NOW));
+      });
+      const stage = tree.root.findByProps({
+        className: 'games-stage sc-stage',
+      });
+      expect(stage.props['data-sect-theme']).toBe('bamboo');
+      act(() =>
+        stage.findByProps({ className: 'sc-theme-toggle' }).props.onClick(),
+      );
+      act(() =>
+        stage
+          .findByProps({ 'data-testid': 'sect-theme-advisor-toggle' })
+          .props.onClick(),
+      );
+      await act(async () => tree.update(page(BASE_NOW + 1)));
+      expect(active).toHaveBeenCalledTimes(1);
+      const option = stage.findByProps({ 'data-swatch': 'crimson' });
+      expect(option.findByType('button').props.disabled).toBe(true);
+      const report = stage.findByProps({
+        'data-testid': 'sect-theme-advisor-report',
+      });
+      expect(textOf(report)).toContain(
+        'games.wendao.sectThemeAdvisor.unavailable',
+      );
+    } finally {
+      await act(async () => tree?.unmount());
+    }
+  });
+
   test('宗门枢纽渲染 5x2 图标入口，点进子视图后显示返回头、注册返回栈并在操作后立即 patchState', async () => {
     const { value, backHandlers } = makeShell();
     let tree;
@@ -5235,6 +5294,7 @@ test('弟子堂授业顾问不替换传功选项、普通招募位置或亲传�
     slots: 2,
     min_realm: 2,
     bonus_pct: 15,
+    busy: [],
   };
   const page = (snapshot, now) =>
     wrap(
@@ -5263,8 +5323,18 @@ test('弟子堂授业顾问不替换传功选项、普通招募位置或亲传�
     act(() => toggle.props.onClick());
     const panel = form.findByProps({ 'data-testid': 'mentor-advisor-report' });
     const before = panel.props;
+    const overview = tree.root.findByProps({
+      'data-testid': 'lineage-advisor-toggle',
+    });
+    act(() => overview.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'lineage-advisor-report',
+    });
+    const reportBefore = report.props;
+    expect(textOf(report)).toContain('games.wendao.lineageAdvisor.extend');
     act(() => tree.update(page(sect, BASE_NOW + 1)));
     expect(panel.props).toBe(before);
+    expect(report.props).toBe(reportBefore);
     expect(form.findByProps({ value: 'craft' }).props.checked).toBe(true);
     expect(action).not.toHaveBeenCalled();
     expect(recruit).not.toHaveBeenCalled();
@@ -5286,6 +5356,24 @@ test('弟子堂授业顾问不替换传功选项、普通招募位置或亲传�
     expect(recruit.mock.calls).toEqual([
       ['recruit', { index: 1, teacher: 1, candidate_sum: candidate.sum }],
     ]);
+    // A sect-only refresh may arrive before the teacher list is refreshed.
+    const student = {
+      ...makeSect().disciples[1],
+      realm: 2,
+      teacher_id: 1,
+      generation: 2,
+      teaching_pct: 0,
+    };
+    const disciples = [
+      ...sect.disciples,
+      student,
+      { ...student, id: 3, realm: 1 },
+    ];
+    act(() => tree.update(page({ ...sect, disciples }, BASE_NOW + 2)));
+    expect(card.findByType(Select).props.optionList).toEqual([]);
+    expect(buttons.find((b) => textOf(b) === '收为亲传').props.disabled).toBe(
+      true,
+    );
     act(() => tree.update(page(sect, sect.mentor_teaching.reset_at)));
     expect(
       tree.root.findAllByProps({ 'data-testid': 'mentor-advisor-panel' }),
@@ -5488,6 +5576,88 @@ test('仙盟精简榜单展开后心跳零重绘，阵容与库存变化刷新�
     expect(textOf(report())).toContain('暂无可用的悬赏数据');
   } finally {
     act(() => tree?.unmount());
+  }
+});
+
+test('仙盟宝库沿用跨盟配额，普通心跳不重绘，服务器周一零点停用旧计划', async () => {
+  const { default: Alliance } = await import('./Alliance');
+  const { default: Guide } = await import('./AllianceVaultGuide');
+  const { default: Panel } = await import('./AllianceVaultAdvisorPanel');
+  const advisor = await import('./alliance_vault_advisor');
+  const { value } = makeShell();
+  // Monday midnight on a UTC+8 server, still Sunday in UTC.
+  const midnight = Date.UTC(2027, 0, 3, 16) / 1000;
+  const sect = makeSect({
+    pills: { qi: 93 },
+    daily: { day: '2027-01-03', reset_at: midnight },
+  });
+  const view = {
+    self: 1,
+    day: '2027-01-03',
+    week: '2026-W53',
+    alliance: { id: 7, level: 1, leader_id: 2 },
+    member: { contribution: 150 },
+    members: [],
+    rules: { bonus_per_level: 0.03 },
+    boss: { level: 1, hp: 0, max_hp: 100 },
+    vault: [
+      {
+        id: 'vault_qi',
+        kind: 'pill',
+        item: 'qi',
+        amount: 2,
+        cost: 50,
+        weekly_limit: 3,
+        bought: 0,
+        remaining: 3,
+        unlocked: true,
+      },
+    ],
+    vault_bought: { vault_qi: 2 },
+  };
+  getSpy.mockResolvedValueOnce({ data: { success: true, data: view } });
+  const post = mock();
+  const page = (now, data = sect) =>
+    wrap(<Alliance sect={data} now={now} post={post} />, value);
+  const guide = spyOn(Guide, 'type');
+  const render = spyOn(Panel, 'type');
+  const derive = spyOn(advisor, 'deriveAllianceVaultAdvisor');
+  let tree;
+  try {
+    await act(async () => {
+      tree = create(page(midnight - 3));
+    });
+    act(() => tree.update(page(midnight - 2)));
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({
+      'data-testid': 'alliance-vault-advisor-toggle',
+    });
+    act(() => toggle.props.onClick());
+    expect(derive.mock.results[0].value).toMatchObject({
+      reset: '2027-01-04',
+      lots: 1,
+      balance: 100,
+    });
+    guide.mockClear();
+    render.mockClear();
+    act(() => tree.update(page(midnight - 1)));
+    expect(guide).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = () =>
+      tree.root.findByProps({ 'data-testid': 'alliance-vault-advisor-report' });
+    act(() => tree.update(page(midnight)));
+    expect(textOf(report())).toContain('allianceVaultAdvisor.refresh');
+    const daily = { day: '2027-01-04', reset_at: midnight + 86400 };
+    act(() => tree.update(page(midnight + 1, { ...sect, daily })));
+    expect(textOf(report())).toContain('allianceVaultAdvisor.refresh');
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+    guide.mockRestore();
   }
 });
 

@@ -54,6 +54,7 @@ import { WendaoPanelContext, useWendao } from '../wendao/store';
 import { usePlayTurnstile } from '../common/usePlayTurnstile';
 import { useVisiblePolling } from '../common/useVisiblePolling';
 import Overview from './Overview';
+import { readSectThemeHeader } from './sect_theme_advisor';
 import Disciples from './Disciples';
 import Missions from './Missions';
 import Alchemy from './Alchemy';
@@ -730,9 +731,11 @@ const SectPage = () => {
   };
 
   const founded = sect?.founded === true;
-  const active = founded
-    ? sect.courtyard_themes?.active || 'bamboo'
-    : undefined;
+  const themeHeader = useMemo(
+    () => (founded ? readSectThemeHeader(sect) : null),
+    [founded, sect],
+  );
+  const active = founded ? (themeHeader?.active ?? 'bamboo') : undefined;
   const activeTab = founded
     ? VALID_TABS.has(tab)
       ? tab
@@ -1042,6 +1045,7 @@ const SectPage = () => {
             )}
             <Overview
               sect={sect}
+              themeHeader={themeHeader}
               onArrayRefresh={syncTravelHero}
               occupied={lineage?.busy ?? outposts?.busy}
               manualRules={info?.manuals}

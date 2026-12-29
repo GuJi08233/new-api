@@ -152,6 +152,7 @@ const EventCard = ({ sect, now, busy, act }) => {
 
 const Overview = ({
   sect,
+  themeHeader,
   onArrayRefresh,
   outposts,
   occupied,
@@ -218,7 +219,12 @@ const Overview = ({
     <div className='sc-overview'>
       {brief}
       <PendingStoryCard sect={journal} busy={busy} act={act} />
-      <SectThemePanel sect={sect} hall={hall} busy={busy} act={act} />
+      <SectThemePanel
+        sect={sect}
+        themeHeader={themeHeader}
+        busy={busy}
+        act={act}
+      />
       <SectEconomyPanel
         sect={sect}
         outposts={outposts}

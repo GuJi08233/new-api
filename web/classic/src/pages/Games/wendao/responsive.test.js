@@ -1411,3 +1411,91 @@ test('R33-FS 战败清单在窄屏可折行，双主题归因、序号和操作�
     return [colors['--defeat-accent'], colors['--defeat-focus']];
   });
 });
+
+test('山门景致和风物顾问在窄屏保留 44px 按钮，搭配和差额可换行', () => {
+  const themes = breakpointStyles('../sect/sect_theme.css');
+  const advisor = breakpointStyles('../sect/sect_theme_advisor.css');
+  for (const button of [
+    themes['.sc-theme-panel button'],
+    advisor['.sc-theme-advisor button'],
+  ]) {
+    expect(button).toMatchObject({
+      'min-height': '44px',
+      'min-width': '44px',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    });
+  }
+  expect(themes['.sc-theme-panel .sc-theme-action']['min-height']).toBe('44px');
+  // The parent stylesheet can load last. Keep the nested guide's type and focus ring.
+  expect(themes['.sc-theme-panel button'].font).toBeUndefined();
+  expect(themes['.sc-theme-panel button:focus-visible']).toBeUndefined();
+  expect(advisor['.sc-theme-advisor button'].font).toContain('15px');
+  expect(advisor['.sc-theme-advisor button:focus-visible'].outline).toContain(
+    'var(--sta-jade)',
+  );
+  expect(advisor['.sc-theme-advisor']).toMatchObject({
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(advisor['.sc-sta-scenes']['grid-template-columns']).toContain(
+    'minmax(min(100%,',
+  );
+  expect(advisor['.sc-sta-gaps']['flex-wrap']).toBe('wrap');
+});
+
+test('R33-FO 仙盟宝库窄屏换行、触控区、焦点和双主题可读性', () => {
+  const styles = breakpointStyles('../sect/alliance_vault_advisor.css');
+  const root = '.sc-alliance-vault-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.sc-ava-grid']['grid-template-columns']).toContain('min(100%,');
+  expect(styles['.sc-ava-grid li']['min-width']).toBe('0');
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--ava-jade'], colors['--ava-rust']];
+  });
+});
+
+test('谱系顾问窄屏允许长师徒名和标题换行，宽屏按容器扩展统计列', () => {
+  const file = '../sect/lineage_advisor.css';
+  const styles = breakpointStyles(file);
+  const root = '.sc-lineage-advisor';
+  expect(styles[root]).toMatchObject({
+    'container-type': 'inline-size',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles['.sc-la-generation li']['flex-wrap']).toBe('wrap');
+  expect(styles['.sc-la-generation li > *']['min-width']).toBe('0');
+  expect(styles['.sc-la-metrics']['grid-template-columns']).toBe(
+    'repeat(2, minmax(0, 1fr))',
+  );
+  const wide = breakpointStyles(file, 'container', '(min-width: 420px)');
+  expect(wide['.sc-la-metrics']['grid-template-columns']).toBe(
+    'repeat(3, minmax(0, 1fr))',
+  );
+});

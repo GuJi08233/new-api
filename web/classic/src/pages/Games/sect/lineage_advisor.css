@@ -1,0 +1,193 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.sc-lineage-advisor {
+  --la-paper: #faf6eb;
+  --la-tint: #e1ede3;
+  --la-ink: #322d26;
+  --la-jade: #20583f;
+  --la-seal: #903b24;
+  --la-line: #b6c5b2;
+  contain: layout style;
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--la-line);
+  border-radius: 10px;
+  background: var(--la-paper);
+  color: var(--la-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+html.dark .sc-lineage-advisor,
+body[theme-mode='dark'] .sc-lineage-advisor {
+  --la-paper: #201f1b;
+  --la-tint: #253b30;
+  --la-ink: #f4efdf;
+  --la-jade: #9fe1b6;
+  --la-seal: #ffbea0;
+  --la-line: #567460;
+}
+
+.sc-lineage-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  font: 700 15px/1.5 var(--wd-serif, serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--la-jade);
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sc-lineage-advisor button strong {
+  min-width: 0;
+  flex: 1;
+}
+
+.sc-lineage-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.sc-lineage-advisor button:hover {
+  background: var(--la-tint);
+}
+
+.sc-lineage-advisor button svg {
+  flex: none;
+}
+
+.sc-lineage-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sc-lineage-advisor button svg {
+    transition: transform 160ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-lineage-advisor button svg {
+    transition: none;
+  }
+}
+
+.sc-la-body {
+  padding: 0 10px 12px;
+}
+
+.sc-la-body :is(p, h5, dl, dd, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.sc-la-report,
+.sc-la-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+}
+
+.sc-la-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+
+@container (min-width: 420px) {
+  .sc-la-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.sc-la-metrics > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--la-line);
+  border-radius: 6px;
+  padding: 5px;
+}
+
+.sc-la-metrics dd {
+  font: 700 19px/1.4 var(--wd-serif, serif);
+  color: var(--la-jade);
+}
+
+.sc-la-plan {
+  padding: 8px 10px;
+  background: var(--la-tint);
+  border-radius: 6px;
+}
+
+.sc-la-generation {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--la-line);
+}
+
+.sc-la-generation h5 {
+  font: 700 15px/1.5 var(--wd-serif, serif);
+  color: var(--la-jade);
+}
+
+.sc-la-generation li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-block: 4px;
+}
+
+.sc-la-generation li > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sc-la-generation li + li {
+  border-block-start: 1px dashed var(--la-line);
+}
+
+.sc-la-plan strong,
+.sc-la-generation strong {
+  color: var(--la-jade);
+}
+
+.sc-la-gap,
+.sc-la-generation [data-status='departed'] {
+  color: var(--la-seal);
+}
