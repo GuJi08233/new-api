@@ -334,7 +334,7 @@ function normalizeBeasts(view, rules) {
 }
 
 function battleBonuses(beasts, history) {
-  const dex = {};
+  const dex = Object.create(null);
   for (const kind of BEAST_KINDS) {
     if (amount(history?.[kind])) dex[kind] = Math.min(3, history[kind]);
   }
@@ -343,7 +343,7 @@ function battleBonuses(beasts, history) {
   }
   const elements = ELEMENT_KINDS.filter((kind) => dex[kind]).length;
   const sages = Object.values(dex).filter((tier) => tier === 3).length;
-  const mods = {};
+  const mods = Object.create(null);
   const active_ids = [];
   let power_pct = 0;
   for (const spec of BATTLE_BONDS) {
@@ -370,6 +370,8 @@ function battleBonuses(beasts, history) {
 
 export {
   BATTLE_BONDS as BEAST_BATTLE_BONDS,
+  DEFAULT_BOND_RULES as BEAST_CULTIVATION_BONDS,
+  DEFAULT_STAGE_LEVELS as BEAST_STAGE_LEVELS,
   battleBonuses as beastBattleBonuses,
   currentBonds as currentBeastBonds,
 };
@@ -486,8 +488,13 @@ function materialsFor(cost, view) {
 // BeastBondsPanel. No feed catalogs or action simulations are needed there.
 export function fallbackBeastBonds(hero, info) {
   const beasts = ownedBeasts(hero?.beasts, DEFAULT_STAGE_LEVELS);
-  const bonds = currentBonds(beasts, cultivationRules(info?.beast_bonds));
-  const summary = {};
+  return beastBondsView(beasts, hero?.beast_dex, info?.beast_bonds);
+}
+
+// The scroll can also receive a validated compact roster without growth stats.
+export function beastBondsView(beasts, history, rules) {
+  const bonds = currentBonds(beasts, cultivationRules(rules));
+  const summary = Object.create(null);
   for (const bond of bonds) {
     if (!bond.unlocked) continue;
     for (const [key, value] of Object.entries(bond.bonus))
@@ -496,7 +503,7 @@ export function fallbackBeastBonds(hero, info) {
   return {
     bonds,
     summary,
-    dex: battleBonuses(beasts, hero?.beast_dex).dex,
+    dex: battleBonuses(beasts, history).dex,
     current_owned_count: new Set(
       beasts.filter((b) => b.hatched).map((b) => b.kind),
     ).size,

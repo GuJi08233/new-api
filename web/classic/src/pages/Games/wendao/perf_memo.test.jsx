@@ -133,6 +133,7 @@ import TowerSealCard from './journey/TowerSealCard';
 import * as towerSeal from './journey/tower_seal';
 import TribulationPanel from './journey/TribulationPanel';
 import BeastBondsPanel from './cave/BeastBondsPanel';
+import BeastBondsAdvisorPanel from './cave/BeastBondsAdvisorPanel';
 import BeastAdvisorPanel from './cave/BeastAdvisorPanel';
 import BeastPatrolAdvisorPanel from './cave/BeastPatrolAdvisorPanel';
 import * as beastPatrolAdvisor from './cave/beast_patrol_advisor';
@@ -1036,6 +1037,13 @@ test.each([
     BeastSynergyGuide,
     (watch) => ({
       hero: watch(hero, 'beasts'),
+    }),
+  ],
+  [
+    'R34-GH 万灵羁绊补齐顾问',
+    BeastBondsAdvisorPanel,
+    (watch) => ({
+      hero: watch({ beast_dex: { lu: 2 }, beasts: [] }, 'beast_dex'),
     }),
   ],
   [

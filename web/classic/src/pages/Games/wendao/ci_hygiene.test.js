@@ -358,6 +358,13 @@ test.each([
     '.cv-furnace-advisor',
     'button',
   ],
+  [
+    'cave',
+    'BeastBondsAdvisorPanel',
+    'beast_bonds_advisor',
+    '.wd-bba-panel',
+    'button',
+  ],
   ['cave', 'BeastAdvisorPanel', 'beast_advisor', '.wd-ba-panel', 'button'],
   [
     'cave',
@@ -614,6 +621,7 @@ test.each([
           name === 'journey_memoir_advisor' ||
           name === 'abyss_advisor' ||
           name === 'beast_synergy_advisor' ||
+          name === 'beast_bonds_advisor' ||
           name === 'defeat_review_advisor' ||
           name === 'artifact_compare_advisor' ||
           name === 'road_advisor' ||
@@ -665,7 +673,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
         }
-        if (name === 'beast_patrol_advisor' || name === 'lineage_advisor' || name === 'artifact_compare_advisor' || name === 'road_advisor' || name === 'gear_set_advisor')
+        if (name === 'beast_patrol_advisor' || name === 'lineage_advisor' || name === 'artifact_compare_advisor' || name === 'road_advisor' || name === 'gear_set_advisor' || name === 'beast_bonds_advisor')
           expect(source, file).not.toMatch(
             /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
           );
@@ -817,6 +825,7 @@ test.each([
       name === 'sect_steward_advisor' ||
       name === 'talisman_codex_advisor' ||
       name === 'gear_set_advisor' ||
+      name === 'beast_bonds_advisor' ||
       name === 'meridian_resonance_advisor' ||
       name === 'artifact_compare_advisor' ||
       name === 'road_advisor' ||
@@ -1505,6 +1514,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/abyss_advisor.js',
     'wendao/doufa/abyss_advisor.test.jsx',
     'wendao/cave/BeastBondsPanel.jsx',
+    'wendao/cave/BeastBondsAdvisorPanel.jsx',
+    'wendao/cave/beast_bonds_advisor.js',
+    'wendao/cave/beast_bonds_advisor.test.jsx',
     'wendao/cave/BeastAdvisorPanel.jsx',
     'wendao/cave/Beasts.jsx',
     'wendao/cave/beast_advisor.js',
@@ -1908,6 +1920,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/GearSetCodexAdvisorPanel.jsx',
     'wendao/cave/gear_set_advisor.js',
+    'wendao/cave/BeastBondsAdvisorPanel.jsx',
+    'wendao/cave/beast_bonds_advisor.js',
     'wendao/cave/ForgeAdvisorPanel.jsx',
     'wendao/cave/forge_advisor.js',
     'wendao/cave/MeridianAdvisorPanel.jsx',

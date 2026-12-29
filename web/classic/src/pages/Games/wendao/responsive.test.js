@@ -196,6 +196,7 @@ test('手机导航、页签、弹窗和高频面板的触控高度至少 40px', 
       '.beast-patrol-field select',
     ],
     ['./cave/beast_bonds.css', '.beast-bonds-details > summary'],
+    ['./cave/beast_bonds_advisor.css', '.wd-bba-panel button'],
     ['./doufa/mastery_trials.css', '.df-mastery-btn'],
     ['./doufa/rift_history.css', '.df-history-toggle'],
     ['../sect/sect_theme.css', '.sc-theme-panel .sc-theme-action'],
@@ -1397,6 +1398,29 @@ test('R33-FX 深渊顾问在窄屏单列换行并保留 44px 触控区域', () =
   for (const selector of ['.wd-aaa-enemies li', '.wd-aaa-affixes li']) {
     expect(mobile[selector]['flex-direction']).toBe('column');
   }
+});
+
+test('R34-GH 万灵羁绊顾问适应窄屏和长译文，双主题下正文和加成均可读', () => {
+  const css = breakpointStyles('./cave/beast_bonds_advisor.css');
+  const root = '.wd-bba-panel';
+  expect(css[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(css[root + ' button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css[root + ' button strong']['min-width']).toBe('0');
+  expect(css[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(css['.wd-bba-columns']['grid-template-columns']).toContain('min(100%,');
+  expect(css['.wd-bba-goal']['flex-wrap']).toBe('wrap');
+  expectPaperContrast((prefix) => [css[prefix + root]['--bba-accent']]);
 });
 
 test('R33-FQ 羁绊顾问窄屏单列换行，双主题增益与正文对比度达标', () => {

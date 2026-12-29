@@ -17,18 +17,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fallbackBeastBonds } from './beast_advisor';
+import { BEAST_KINDS as KIND_ORDER } from './beast_advisor';
+import BeastBondsAdvisorPanel from './BeastBondsAdvisorPanel';
+import { readBeastBondsSnapshot } from './beast_bonds_advisor';
 import './beast_bonds.css';
-
-const KIND_ORDER = ['baihu', 'lu', 'gui', 'que', 'yuan', 'hu'];
 
 const legacyNames = {
   element_trio: '五行聚灵',
   element_full: '五行圆满',
   fox_aura: '九尾灵韵',
-  sage_chorus: '圣兽齐鸣',
   awakened_echo: '觉醒回响',
   heart_companions: '同心相伴',
 };
@@ -50,16 +49,22 @@ const litKindsForBond = (bondId, beasts) => {
 };
 
 const bondName = (t, id) =>
-  t(`wendao.beastBonds.bond.${id}.name`, {
-    defaultValue: legacyNames[id] || id,
-  });
+  id === 'sage_chorus'
+    ? t('圣兽齐鸣')
+    : t(`wendao.beastBonds.bond.${id}.name`, {
+        defaultValue: Object.hasOwn(legacyNames, id) ? legacyNames[id] : id,
+      });
 
-const bondCondition = (t, id) =>
-  t(`wendao.beastBonds.bond.${id}.condition`, { defaultValue: '' });
+const bondCondition = (t, { id, unlocked }) => {
+  if (id === 'sage_chorus') return t('games.wendao.beastBondsAdvisor.sacred');
+  if (unlocked === undefined && id === 'element_trio')
+    return t('games.wendao.beastSynergyAdvisor.anyThree');
+  return t(`wendao.beastBonds.bond.${id}.condition`, { defaultValue: '' });
+};
 
 const bonusText = (t, bonus) => {
   const parts = [];
-  if (bonus?.cultivate_pct) {
+  if (bonus && Object.hasOwn(bonus, 'cultivate_pct') && bonus.cultivate_pct) {
     parts.push(
       t('wendao.beastBonds.bonusCultivate', {
         defaultValue: '闭关修为 +{{n}}%',
@@ -67,7 +72,7 @@ const bonusText = (t, bonus) => {
       }),
     );
   }
-  if (bonus?.travel_pct) {
+  if (bonus && Object.hasOwn(bonus, 'travel_pct') && bonus.travel_pct) {
     parts.push(
       t('wendao.beastBonds.bonusTravel', {
         defaultValue: '游历收益 +{{n}}%',
@@ -75,7 +80,7 @@ const bonusText = (t, bonus) => {
       }),
     );
   }
-  if (bonus?.feed_exp_pct) {
+  if (bonus && Object.hasOwn(bonus, 'feed_exp_pct') && bonus.feed_exp_pct) {
     parts.push(
       t('wendao.beastBonds.bonusFeed', {
         defaultValue: '喂养经验 +{{n}}%',
@@ -93,23 +98,16 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
   stages,
 }) {
   const { t } = useTranslation();
-  const snapshot = hero?.beast_bonds?.bonds;
-  const data =
-    Array.isArray(snapshot) &&
-    snapshot.length &&
-    snapshot.every(
-      (bond) =>
-        typeof bond?.id === 'string' &&
-        (!bond.required_kinds || Array.isArray(bond.required_kinds)),
-    )
-      ? hero.beast_bonds
-      : fallbackBeastBonds(hero, info);
+  const snapshot = useMemo(
+    () => readBeastBondsSnapshot(hero, info),
+    [hero, info],
+  );
+  const { data, beasts: currentBeasts } = snapshot;
   const bonds = data.bonds;
   const active = bonds.filter((bond) => bond.unlocked ?? bond.active).length;
-  const currentBeasts = Array.isArray(hero?.beasts) ? hero.beasts : [];
   const total = data.total_count || KIND_ORDER.length;
-  const owned = data.current_owned_count ?? data.owned_count ?? 0;
-  const summary = data.summary || {};
+  const owned = data.current_owned_count;
+  const summary = data.summary;
 
   return (
     <section className='beast-bonds-panel' data-testid='beast-dex-panel'>
@@ -137,10 +135,12 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
         </span>
       </div>
       <p className='cv-room-desc'>
-        {t('wendao.beastBonds.subtitle', {
-          defaultValue:
-            '羁绊由当前已孵化灵兽实时派生，放生后会重新计算。加成只作用于洞府修行，不进入九幽秘境。',
-        })}
+        {bonds.some((bond) => bond.unlocked === undefined)
+          ? t('games.wendao.beastBondsAdvisor.scope')
+          : t('wendao.beastBonds.subtitle', {
+              defaultValue:
+                '羁绊由当前已孵化灵兽实时派生，放生后会重新计算。加成只作用于洞府修行，不进入九幽秘境。',
+            })}
       </p>
       <details className='beast-bonds-details'>
         <summary>
@@ -148,7 +148,7 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
         </summary>
         <div className='beast-bonds-codex'>
           {KIND_ORDER.map((kind) => {
-            const tier = (data.dex ?? hero?.beast_dex)?.[kind] || 0;
+            const tier = data.dex[kind] || 0;
             const kindInfo = kinds?.[kind];
             const stage =
               tier > 0
@@ -177,7 +177,7 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
           {bonds.map((bond) => {
             const unlocked = bond.unlocked ?? bond.active;
             const requiredKinds = bond.required_kinds || [];
-            const condition = bondCondition(t, bond.id);
+            const condition = bondCondition(t, bond);
             const litKinds = litKindsForBond(bond.id, currentBeasts);
             return (
               <article
@@ -213,13 +213,14 @@ const BeastBondsPanel = React.memo(function BeastBondsPanel({
                   ))}
                 </div>
                 <span className='beast-bond-bonus'>
-                  {bonusText(t, bond.bonus || bond.mods)}
+                  {bonusText(t, bond.bonus)}
                 </span>
               </article>
             );
           })}
         </div>
       </details>
+      <BeastBondsAdvisorPanel snapshot={snapshot} />
     </section>
   );
 });
