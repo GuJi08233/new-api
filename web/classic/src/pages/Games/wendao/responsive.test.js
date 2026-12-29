@@ -2469,3 +2469,60 @@ test('R36-GW 游艺录 320px 单列、44px 控件、键盘焦点、减弱动效�
     return [colors['--hub-jade'], colors['--hub-cinnabar']];
   });
 });
+
+test('玉算归元在 320px 内保留四列触控区、算笼边框与明暗主题对比度', () => {
+  const css = breakpointStyles('./cave/rune_sum.css');
+  expect(css['.cv-rune-sum']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css['.cv-rune-sum-grid']).toMatchObject({
+    'grid-template-columns': 'repeat(4, minmax(44px, 1fr))',
+    gap: '0',
+    width: 'min(100%, 304px)',
+  });
+  expect(css['.cv-rune-sum button']).toMatchObject({
+    'min-height': '44px',
+    'min-width': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    transition: 'none',
+  });
+  expect(css['.cv-rune-sum button:focus-visible'].outline).toContain('solid');
+  expect(css['.cv-rune-sum button:disabled'].opacity).toBe('1');
+  for (const side of ['left', 'right', 'top', 'bottom']) {
+    const selector = `.cv-rune-sum .cv-rune-sum-cell[data-${side}='true']`;
+    expect(css[selector]['border-' + side]).toBe('2px solid var(--rs-accent)');
+  }
+  expect(css['.cv-rune-sum-clue'].position).toBe('absolute');
+  expect(css['.cv-rune-sum-digits']['grid-template-columns']).toBe(
+    'repeat(4, minmax(44px, 1fr))',
+  );
+  const palettes = Object.values(css).filter((s) => s['--rs-paper']);
+  expect(palettes).toHaveLength(2);
+  for (const palette of palettes) {
+    for (const fg of ['ink', 'muted', 'accent', 'warning']) {
+      expectTextContrast(
+        rgbChannels(palette['--rs-' + fg]),
+        rgbChannels(palette['--rs-paper']),
+      );
+    }
+    for (const selector of [
+      '.cv-rune-sum button',
+      '.cv-rune-sum button:disabled',
+      ".cv-rune-sum button[aria-disabled='true']",
+      ".cv-rune-sum .cv-rune-sum-cell[data-active='true']",
+      ".cv-rune-sum .cv-rune-sum-cell[aria-pressed='true']",
+      ".cv-rune-sum .cv-rune-sum-cell[data-conflict='true']",
+      ".cv-rune-sum .cv-rune-sum-cell[data-fixed='true']",
+      ".cv-rune-sum .cv-rune-sum-cell[aria-pressed='true'][data-conflict='true']",
+      '.cv-rune-sum .cv-rune-sum-submit:enabled',
+    ]) {
+      const { color, background } = css[selector];
+      expectTextContrast(
+        rgbChannels(palette[color.slice(4, -1)]),
+        rgbChannels(palette[background.slice(4, -1)]),
+      );
+    }
+  }
+});
