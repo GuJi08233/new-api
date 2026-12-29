@@ -30,7 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
 import { gameContextUserId } from '../../common/gameStorage';
 import { dailyPuzzleTransport } from '../world/qi_slide';
-import { useDailySeal } from '../journey/useDailySeal';
+import { useDailySeal, sealFocusProps } from '../journey/useDailySeal';
 import {
   canWeigh,
   pillBalancePuzzle,
@@ -366,13 +366,7 @@ function BalanceSession(props) {
     <div
       className='cv-balance-session'
       aria-busy={loading}
-      onFocusCapture={(event) => {
-        focused.current = event.target;
-      }}
-      onBlurCapture={(event) => {
-        // 后台读盘会暂时禁用控件。只有主动离开时才放弃恢复焦点。
-        if (event.relatedTarget) focused.current = null;
-      }}
+      {...sealFocusProps(focused)}
     >
       {view && !view.done && <p>{t('games.wendao.pillBalance.rules')}</p>}
       {view && !view.full && (

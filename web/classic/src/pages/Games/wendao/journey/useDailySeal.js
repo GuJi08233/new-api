@@ -79,6 +79,20 @@ export function useSealPanel() {
   };
 }
 
+// 点击空白与临时禁用控件都会产生 relatedTarget 为 null 的失焦事件。
+// 只在控件被移除或禁用时保留接续意图。
+export function sealFocusProps(focused) {
+  return {
+    onFocusCapture: ({ target }) => {
+      focused.current = target;
+    },
+    onBlurCapture: ({ target, relatedTarget }) => {
+      if (relatedTarget || (target.isConnected && !target.disabled))
+        focused.current = null;
+    },
+  };
+}
+
 export function useDailySeal(
   { userId, get, post, onRefresh, pending, confirmed, firstOpenEpoch, busy },
   puzzle,
@@ -108,7 +122,11 @@ export function useDailySeal(
       lastFocus.current = null;
       return;
     }
-    if (!expired && panel.contains(target) && !target.disabled) return;
+    if (!expired && panel.contains(target) && !target.disabled) {
+      if (activeElement === body && !busy && !loading && target.isConnected)
+        target.focus();
+      return;
+    }
     // 等待新盘时只承接到加载提示，历史战报永远不是本次提交的结果。
     let next = panel.querySelector('[data-recover]');
     if (!next && expired) next = panel;
@@ -388,15 +406,7 @@ export function useDailySeal(
 
   return {
     lastFocus,
-    focusProps: {
-      ref: root,
-      onFocusCapture: (event) => {
-        lastFocus.current = event.target;
-      },
-      onBlurCapture: (event) => {
-        if (event.relatedTarget) lastFocus.current = null;
-      },
-    },
+    focusProps: { ref: root, ...sealFocusProps(lastFocus) },
     view,
     loading,
     error: error === 'sync' ? t('同步失败，请重试') : error ? retry : '',

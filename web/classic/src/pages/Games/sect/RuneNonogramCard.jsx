@@ -30,7 +30,7 @@ import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../context/User';
 import { gameContextUserId } from '../common/gameStorage';
 import { dailyPuzzleTransport } from '../wendao/world/qi_slide';
-import { useDailySeal } from '../wendao/journey/useDailySeal';
+import { useDailySeal, sealFocusProps } from '../wendao/journey/useDailySeal';
 import { runeNonogramProgress, runeNonogramPuzzle } from './rune_nonogram';
 import './rune_nonogram.css';
 
@@ -259,9 +259,7 @@ function RuneNonogramSession(props) {
       className='sc-rune-session'
       ref={panel}
       aria-busy={loading && !expired}
-      onFocusCapture={(event) => {
-        lastFocus.current = event.target;
-      }}
+      {...sealFocusProps(lastFocus)}
     >
       {expired ? (
         <p role='alert' tabIndex={-1} data-recover>

@@ -33,6 +33,9 @@ import SwordStanceCard from '../doufa/SwordStanceCard';
 import YinYangFlipCard from '../cave/YinYangFlipCard';
 import JadeSortCard from '../cave/JadeSortCard';
 import LanternHallCard from '../world/LanternHallCard';
+import QiSlideCard from '../world/QiSlideCard';
+import PillBalanceCard from '../cave/PillBalanceCard';
+import RuneNonogramCard from '../../sect/RuneNonogramCard';
 import { validWardView, replayWard, wardRequest } from './tribulation_ward';
 import {
   validTowerSealView,
@@ -526,6 +529,86 @@ test.each([true, false])(
     expect(focus).toHaveBeenCalledTimes(inside ? 1 : 0);
   },
 );
+
+test.each([
+  ...cards.filter(([, Card]) => Card !== LanternHallCard),
+  [
+    'qi',
+    QiSlideCard,
+    { ...start, initial: [0, 1, 3, 4, 2, 6, 7, 5, 8], par: 4 },
+  ],
+  ['pill', PillBalanceCard, { ...start, probes: [] }],
+  [
+    'rune',
+    RuneNonogramCard,
+    {
+      ...start,
+      rowClues: [[1], [1], [1], [3]],
+      colClues: [[1], [1], [1, 1], [2]],
+    },
+  ],
+])(
+  '%s 点击卡外空白后换日，加载提示和新盘均不夺回焦点',
+  async (_, Card, view) => {
+    clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day));
+    const doc = new EventTarget();
+    override('document', doc);
+    const body = {};
+    const ownerDocument = { body, activeElement: body };
+    const focus = mock();
+    const cell = { ownerDocument, isConnected: true, disabled: false, focus };
+    const panel = { contains: () => false, querySelector: () => cell };
+    const get = mock(async () => ({
+      data: { ...view, day: nextDay },
+    })).mockResolvedValueOnce({ data: view });
+    mount(Card, { get }, ({ props }) =>
+      props['aria-busy'] !== undefined ? panel : cell,
+    );
+    await click(toggle());
+    const session = tree.root.find((node) => node.props['aria-busy'] === false);
+    session.props.onFocusCapture({ target: cell });
+    session.props.onBlurCapture?.({ target: cell, relatedTarget: null });
+    cell.isConnected = false;
+    clock.mockReturnValue(Date.parse(nextDay));
+    await act(async () => doc.dispatchEvent(new Event('visibilitychange')));
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(focus).not.toHaveBeenCalled();
+  },
+);
+
+test('外部忙碌暂时禁用按钮，解锁后恢复原控件焦点', async () => {
+  const body = {};
+  const ownerDocument = { body, activeElement: body };
+  const cell = {
+    ownerDocument,
+    isConnected: true,
+    disabled: false,
+    focus: mock(),
+  };
+  const panel = {
+    contains: (node) => node === cell,
+    querySelector: () => null,
+  };
+  const api = { get: async () => ({ data: ward }), post: mock() };
+  const page = (busy) => (
+    <I18nextProvider i18n={i18n}>
+      <TribulationWardCard {...api} busy={busy} />
+    </I18nextProvider>
+  );
+  act(() => {
+    tree = create(page(false), { createNodeMock: () => panel });
+  });
+  await click(toggle());
+  const session = tree.root.findByProps({ className: 'wd-ward-body' });
+  session.props.onFocusCapture({ target: cell });
+  cell.disabled = true;
+  act(() => tree.update(page(true)));
+  session.props.onBlurCapture({ target: cell, relatedTarget: null });
+  expect(cell.focus).not.toHaveBeenCalled();
+  cell.disabled = false;
+  act(() => tree.update(page(false)));
+  expect(cell.focus).toHaveBeenCalledTimes(1);
+});
 
 test('跨午夜断线重连后，昨日签收仅广播一次，连续重读不重复同步', async () => {
   clock = spyOn(Date, 'now').mockReturnValue(Date.parse(day));

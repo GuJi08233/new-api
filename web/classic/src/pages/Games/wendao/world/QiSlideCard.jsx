@@ -29,7 +29,7 @@ import { ChevronDown, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { UserContext } from '../../../../context/User';
 import { gameContextUserId } from '../../common/gameStorage';
-import { useDailySeal } from '../journey/useDailySeal';
+import { useDailySeal, sealFocusProps } from '../journey/useDailySeal';
 import {
   dailyPuzzleTransport,
   qiSlideAdjacent,
@@ -269,12 +269,7 @@ function QiSlideSession(props) {
       className='cv-qi-slide-session'
       aria-busy={loading}
       ref={root}
-      onFocusCapture={(event) => {
-        focused.current = event.target;
-      }}
-      onBlurCapture={(event) => {
-        if (event.relatedTarget) focused.current = null;
-      }}
+      {...sealFocusProps(focused)}
     >
       {view && !view.done && !view.full && (
         <QiSlideBoard

@@ -22,6 +22,7 @@ import { ArrowLeftRight, ChevronDown, ScrollText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   useDailySeal,
+  sealFocusProps,
   useSealUserId,
   useSealPanel,
 } from '../journey/useDailySeal';
@@ -63,16 +64,7 @@ function JadeSortBoard({ view, locked, submit }) {
     root.querySelector(solved ? '.cv-jade-submit' : 'button:enabled')?.focus();
   }, [locked, remaining, solved, swaps.length]);
   return (
-    <div
-      className='cv-jade-board'
-      ref={controls}
-      onFocusCapture={(event) => {
-        focused.current = event.target;
-      }}
-      onBlurCapture={(event) => {
-        if (event.relatedTarget) focused.current = null;
-      }}
-    >
+    <div className='cv-jade-board' ref={controls} {...sealFocusProps(focused)}>
       <p>{t('games.wendao.jadeSort.rules')}</p>
       <div className='cv-jade-progress' role='status'>
         <strong>
