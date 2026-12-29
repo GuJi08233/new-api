@@ -41,6 +41,7 @@ import {
   riftCoinTier,
   riftSimulation,
 } from './rift_codex';
+import RiftCodexAdvisorPanel from './RiftCodexAdvisorPanel';
 import './rift_codex.css';
 
 const categories = ['all', ...RIFT_CODEX_CATEGORIES];
@@ -207,7 +208,7 @@ function Rewards({ t, loot }) {
   );
 }
 
-function LootSimulator({ t, simulation, tiers }) {
+function LootSimulator({ t, simulation, tiers, core, blessings }) {
   const id = useId();
   const [floors, setFloors] = useState(String(simulation.floors));
   const [cleared, setCleared] = useState(String(simulation.cleared));
@@ -352,6 +353,12 @@ function LootSimulator({ t, simulation, tiers }) {
       </p>
       <p className='wd-rift-codex-note'>{t('wendao.riftCodex.settlement')}</p>
       <p className='wd-rift-codex-note'>{t('wendao.riftCodex.strategy')}</p>
+      <RiftCodexAdvisorPanel
+        simulation={result}
+        level={level}
+        core={core}
+        blessings={blessings}
+      />
     </section>
   );
 }
@@ -457,6 +464,8 @@ function CodexBody({
         t={t}
         simulation={simulation}
         tiers={tiers}
+        core={report.recommendation.core}
+        blessings={report.blessings}
       />
       <BlessingGuide t={t} report={report} names={names} />
       <HistoryInsight t={t} history={report.history} names={names} />
