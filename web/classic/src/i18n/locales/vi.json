@@ -23135,6 +23135,21 @@
     "games.kuroshiro.vertical": "Hàng {{row}}, cột {{col}}, cạnh bên dưới, {{state}}",
     "games.kuroshiro.violation": "Kiểm tra số lần rẽ trên đoạn màu đỏ",
     "games.kuroshiro.white": "vòng tròn trắng",
-    "games.kuroshiro.won": "Đã giải xong Kuroshiro!"
+    "games.kuroshiro.won": "Đã giải xong Kuroshiro!",
+    "games.wendao.tribulationAdvisor.title": "Tư vấn chuẩn bị và rủi ro khi độ kiếp",
+    "games.wendao.tribulationAdvisor.incomplete": "Thiếu dữ liệu chuẩn bị. Hãy tải lại để kiểm tra.",
+    "games.wendao.tribulationAdvisor.sealed": "Đã có đạo ấn của {{name}}. Đạo ấn tiếp theo cần lấy là {{next}}.",
+    "games.wendao.tribulationAdvisor.risk": "Nguy cơ không chịu nổi đạo sét này",
+    "games.wendao.tribulationAdvisor.failure": "Chịu sét thành công được 2 điểm tôi thể. Nếu thất bại, bạn phải hồi phục rồi bắt đầu lại từ đạo sét đầu tiên.",
+    "games.wendao.tribulationAdvisor.recovery": "Đang hồi phục. Sau đó bạn có thể lập trận mới.",
+    "games.wendao.tribulationAdvisor.included": "Tỷ lệ chịu sét đã bao gồm {{n}} điểm phần trăm từ trận tránh sét.",
+    "games.wendao.tribulationAdvisor.unwarded": "Chưa lập trận. Chỉ có thể lập trận trước khi bắt đầu độ kiếp.",
+    "games.wendao.tribulationAdvisor.pills": "Hồi Xuân Đan {{n}} / 1",
+    "games.wendao.tribulationAdvisor.stones": "Linh thạch {{n}} / {{cost}}",
+    "games.wendao.tribulationAdvisor.short": "Còn thiếu {{n}}",
+    "games.wendao.tribulationAdvisor.enough": "Đủ để lập trận",
+    "games.wendao.tribulationAdvisor.margins": "Còn thiếu {{hp}} sinh lực và {{defense}} lượt đỡ để đạt giới hạn khi lịch luyện.",
+    "games.wendao.tribulationAdvisor.priority": "Thứ tự ưu tiên chuẩn bị",
+    "games.wendao.tribulationAdvisor.readOnly": "Chỉ tư vấn, không tiêu hao vật phẩm hay tự động ứng phó với sét."
   }
 }

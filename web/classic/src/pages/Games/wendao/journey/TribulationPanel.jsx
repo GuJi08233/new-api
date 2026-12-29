@@ -17,7 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Check,
   ChevronDown,
@@ -32,6 +38,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import TribulationPrepCard from './TribulationPrepCard';
 import './tribulation.css';
+import { tribulationPanelSnapshot } from './tribulation_advisor';
+import TribulationAdvisorPanel from './TribulationAdvisorPanel';
 import TribulationWardCard from './TribulationWardCard';
 
 const sigils = [CloudLightning, Zap, Sun, Snowflake, Star, Orbit];
@@ -39,8 +47,13 @@ const sigils = [CloudLightning, Zap, Sun, Snowflake, Star, Orbit];
 function Preparation({ view, pills, stone, busy, onStart }) {
   const { t } = useTranslation();
   const [item, setItem] = useState('');
-  const noPill = !(pills?.heal > 0);
-  const noStone = !(stone >= view.ward_stone);
+  const heal = pills?.heal;
+  const noPill = !heal || !view.ward_bonus;
+  const noStone =
+    !view.ward_bonus ||
+    !Number.isSafeInteger(stone) ||
+    !view.ward_stone ||
+    stone < view.ward_stone;
   const unavailable =
     (item === 'heal' && noPill) || (item === 'stone' && noStone);
   return (
@@ -54,7 +67,7 @@ function Preparation({ view, pills, stone, busy, onStart }) {
           disabled={busy || (noPill && item !== 'heal')}
           onClick={() => setItem(item === 'heal' ? '' : 'heal')}
         >
-          {t('wendao.tribulation.pill', { n: pills?.heal || 0 })}
+          {t('wendao.tribulation.pill', { n: heal ?? 0 })}
         </button>
         <button
           type='button'
@@ -142,12 +155,12 @@ function StrikeChoices({ trial, busy, onStrike }) {
 
 export default function TribulationPanel({
   realm,
-  view,
-  prep,
+  view: rawView,
+  prep: rawPrep,
   wardApi,
   onWardRefresh,
   onGo,
-  pills,
+  pills: rawPills,
   stone,
   now,
   busy,
@@ -157,13 +170,12 @@ export default function TribulationPanel({
   const [selection, setSelection] = useState(null);
   const rite = useRef(null);
   const open = Boolean(selection);
-  const nextRealm =
-    Number.isInteger(prep?.realm) &&
-    prep.realm > 0 &&
-    prep.realm <= realm &&
-    !prep.locked
-      ? prep.realm
-      : realm;
+  const snapshot = useMemo(
+    () => tribulationPanelSnapshot(realm, rawView, rawPrep, rawPills),
+    [realm, rawView, rawPrep, rawPills],
+  );
+  const { view, prep, pills, earned } = snapshot ?? {};
+  const nextRealm = prep && !prep.locked && !prep.complete ? prep.realm : realm;
   const selected = selection?.realm || nextRealm;
   const prepare = useCallback(
     (tip) => setSelection({ realm: nextRealm, tip }),
@@ -175,18 +187,25 @@ export default function TribulationPanel({
       rite.current?.querySelector(`[data-prep="${selection.tip}"]`)?.focus();
     }
   }, [selection]);
-  if (
-    !Array.isArray(view?.trials) ||
-    view.trials.length > sigils.length ||
-    view.trials.some((entry) => !entry)
-  )
-    return null;
+  if (!snapshot) return null;
   const trial = view.trials[selected - 1];
-  const earned = view.trials.filter((entry) => entry.seal).length;
-  const { seal, strike, temper, ready_at: readyAt } = trial || {};
-  const validStrike = Number.isInteger(strike) && strike >= 0 && strike <= 3;
-  const passed = seal ? 3 : validStrike && strike ? strike - 1 : 0;
-  const waiting = readyAt > now;
+  const seal = trial?.seal;
+  const strike = trial?.strike;
+  const readyAt = trial?.ready_at;
+  const passed = seal ? 3 : strike ? strike - 1 : 0;
+  const validClock = Number.isSafeInteger(now) && now >= 0;
+  const waiting = readyAt > 0 && (!validClock || readyAt > now);
+  const actionable =
+    open &&
+    !seal &&
+    selected <= realm &&
+    trial &&
+    trial.step !== null &&
+    trial.temper !== null &&
+    strike !== null &&
+    readyAt !== null &&
+    typeof trial.warded === 'boolean' &&
+    (strike ? !readyAt && trial.body_chance !== null : !trial.warded);
   const quote = {
     expected_realm: realm,
     expected_step: trial?.step,
@@ -235,7 +254,7 @@ export default function TribulationPanel({
       ) : (
         <div className='jn-thunder-status' aria-live='polite'>
           <strong>{t(`wendao.tribulation.realm.${selected}`)}</strong>
-          <span>{t('wendao.tribulation.temper', { n: temper })}</span>
+          <span>{t('wendao.tribulation.temper', { n: trial?.temper })}</span>
           <div
             className='jn-thunder-track'
             role='progressbar'
@@ -250,7 +269,7 @@ export default function TribulationPanel({
           </div>
         </div>
       )}
-      {(!open || selected === prep?.realm || prep?.complete) && (
+      {prep && (!open || selected === prep.realm || prep.complete) && (
         <TribulationPrepCard
           prep={prep}
           wardBonus={view.ward_bonus}
@@ -260,7 +279,7 @@ export default function TribulationPanel({
           onGo={onGo}
         />
       )}
-      {open && (seal || validStrike) && (
+      {open && (seal || actionable) && (
         <div className='jn-thunder-rite' ref={rite}>
           {seal ? (
             <div role='status' className='jn-thunder-victory'>
@@ -284,6 +303,7 @@ export default function TribulationPanel({
                 <p role='status' className='jn-thunder-failed'>
                   {t('wendao.tribulation.failed')}{' '}
                   {waiting &&
+                    validClock &&
                     t('wendao.tribulation.cooldown', { n: readyAt - now })}
                 </p>
               )}
@@ -320,6 +340,15 @@ export default function TribulationPanel({
           </p>
         </div>
       )}
+      <TribulationAdvisorPanel
+        realm={realm}
+        selected={selected}
+        view={view}
+        prep={prep}
+        pills={pills}
+        stone={stone}
+        waiting={waiting}
+      />
       <TribulationWardCard
         get={wardApi?.get}
         post={wardApi?.post}

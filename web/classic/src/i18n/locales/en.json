@@ -22761,6 +22761,21 @@
     "games.kuroshiro.vertical": "Row {{row}}, column {{col}}, edge below, {{state}}",
     "games.kuroshiro.violation": "Check the number of turns on the red path",
     "games.kuroshiro.white": "white circle",
-    "games.kuroshiro.won": "Kuroshiro solved!"
+    "games.kuroshiro.won": "Kuroshiro solved!",
+    "games.wendao.tribulationAdvisor.title": "Trial preparation and risk advisor",
+    "games.wendao.tribulationAdvisor.incomplete": "Preparation data is incomplete. Refresh to check again.",
+    "games.wendao.tribulationAdvisor.sealed": "You have the seal for {{name}}. Next missing seal: {{next}}.",
+    "games.wendao.tribulationAdvisor.risk": "Risk of failing to endure this strike",
+    "games.wendao.tribulationAdvisor.failure": "Enduring a strike earns 2 Temper. If you fail, you must recover and start again at the first strike.",
+    "games.wendao.tribulationAdvisor.recovery": "Recovering. You can set a new ward after you heal.",
+    "games.wendao.tribulationAdvisor.included": "The endurance chance already includes the ward’s {{n}} percentage points.",
+    "games.wendao.tribulationAdvisor.unwarded": "No ward is active. You can only set one before the trial starts.",
+    "games.wendao.tribulationAdvisor.pills": "Rejuvenation Pills {{n}} / 1",
+    "games.wendao.tribulationAdvisor.stones": "Spirit Stones {{n}} / {{cost}}",
+    "games.wendao.tribulationAdvisor.short": "Need {{n}} more",
+    "games.wendao.tribulationAdvisor.enough": "Enough for a ward",
+    "games.wendao.tribulationAdvisor.margins": "Journey stats are {{hp}} HP and {{defense}} blocks below their caps.",
+    "games.wendao.tribulationAdvisor.priority": "Preparation priorities",
+    "games.wendao.tribulationAdvisor.readOnly": "Advice only. No items are used or strikes taken for you."
   }
 }

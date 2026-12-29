@@ -82,6 +82,8 @@ import SectStewardBriefPanel from '../sect/SectStewardBriefPanel';
 import SectWeeklyExamCard from '../sect/SectWeeklyExamCard';
 import CaveArt from './art/CaveArt';
 import DailyDivinationCard from './world/DivinationCard';
+import TribulationAdvisorPanel from './journey/TribulationAdvisorPanel';
+import * as tribulationAdvisor from './journey/tribulation_advisor';
 import TalismanCodexAdvisorPanel from './world/TalismanCodexAdvisorPanel';
 import * as talismanAdvisor from './world/talisman_codex_advisor';
 import SwordStanceCard from './doufa/SwordStanceCard';
@@ -6162,6 +6164,68 @@ test('R32-EW 灵兽巡游顾问折叠零派生，普通心跳零重绘并只跨�
     act(() => tree?.unmount());
     derive.mockRestore();
     render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R32-EX 渡劫顾问仅在展开和疗伤结束时派生，普通心跳零重绘', () => {
+  const clock = testClock(100);
+  const render = spyOn(TribulationAdvisorPanel, 'type');
+  const derive = spyOn(tribulationAdvisor, 'deriveTribulationAdvisor');
+  const view = {
+    ward_bonus: 8,
+    ward_stone: 40,
+    trials: Array.from({ length: 6 }, (_, i) => ({
+      strike: 0,
+      body_chance: 90,
+      ready_at: i === 0 ? 104 : 0,
+    })),
+  };
+  const pills = { heal: 1 };
+  function Parent() {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <TribulationPanel realm={1} now={now} view={view} pills={pills} stone={0} />
+      </>
+    );
+  }
+  let tree;
+  try {
+    act(() => {
+      tree = create(
+        <I18nextProvider i18n={i18n}>
+          <WendaoClockContext.Provider value={clock}>
+            <Parent />
+          </WendaoClockContext.Provider>
+        </I18nextProvider>,
+      );
+    });
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).not.toHaveBeenCalled();
+    const toggle = tree.root.findByProps({ 'data-testid': 'tribulation-advisor-toggle' });
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({ 'data-testid': 'tribulation-advisor-report' });
+    expect(report.findAllByType('ol')).toHaveLength(0);
+    const before = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['103']);
+    expect(render).not.toHaveBeenCalled();
+    expect(report.props).toBe(before);
+    expect(derive).toHaveBeenCalledTimes(1);
+    clock.tick();
+    expect(report.findAllByType('ol')).toHaveLength(1);
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

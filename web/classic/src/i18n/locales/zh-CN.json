@@ -22706,6 +22706,21 @@
     "games.kuroshiro.vertical": "第 {{row}} 行第 {{col}} 列下方竖边，{{state}}",
     "games.kuroshiro.violation": "检查红色路径上的转弯次数",
     "games.kuroshiro.white": "白圆",
-    "games.kuroshiro.won": "黑白拐角通关！"
+    "games.kuroshiro.won": "黑白拐角通关！",
+    "games.wendao.tribulationAdvisor.title": "渡劫筹备与风险顾问",
+    "games.wendao.tribulationAdvisor.incomplete": "筹备数据不完整，请刷新后再查看。",
+    "games.wendao.tribulationAdvisor.sealed": "{{name}}的道印已点亮，下一枚可补渡{{next}}。",
+    "games.wendao.tribulationAdvisor.risk": "本雷硬抗失败率",
+    "games.wendao.tribulationAdvisor.failure": "硬抗成功可得 2 点淬体。失败后需疗伤，再从第一雷开始。",
+    "games.wendao.tribulationAdvisor.recovery": "正在疗伤，恢复后可重新布阵。",
+    "games.wendao.tribulationAdvisor.included": "本雷的硬抗成功率已包含避雷阵的 {{n}} 个百分点加成。",
+    "games.wendao.tribulationAdvisor.unwarded": "本次未布阵，开劫后无法补阵。",
+    "games.wendao.tribulationAdvisor.pills": "回春丹 {{n}} / 1",
+    "games.wendao.tribulationAdvisor.stones": "灵石 {{n}} / {{cost}}",
+    "games.wendao.tribulationAdvisor.short": "还差 {{n}}",
+    "games.wendao.tribulationAdvisor.enough": "足够布阵",
+    "games.wendao.tribulationAdvisor.margins": "历练距上限还差 {{hp}} 点气血、{{defense}} 次护心。",
+    "games.wendao.tribulationAdvisor.priority": "筹备优先顺序",
+    "games.wendao.tribulationAdvisor.readOnly": "仅供参考，不会消耗物品或代你应雷。"
   }
 }

@@ -22667,6 +22667,21 @@
     "games.kuroshiro.vertical": "Строка {{row}}, столбец {{col}}, отрезок снизу, {{state}}",
     "games.kuroshiro.violation": "Проверьте число поворотов на красном участке",
     "games.kuroshiro.white": "белый круг",
-    "games.kuroshiro.won": "Куросиро решено!"
+    "games.kuroshiro.won": "Куросиро решено!",
+    "games.wendao.tribulationAdvisor.title": "Подготовка к испытанию и оценка риска",
+    "games.wendao.tribulationAdvisor.incomplete": "Данные о подготовке неполные. Обновите страницу.",
+    "games.wendao.tribulationAdvisor.sealed": "Печать испытания «{{name}}» получена. Следующая цель — «{{next}}».",
+    "games.wendao.tribulationAdvisor.risk": "Риск не выдержать этот удар",
+    "games.wendao.tribulationAdvisor.failure": "Выдержав удар, вы получите 2 очка закалки. При неудаче придётся восстановиться и начать с первого удара.",
+    "games.wendao.tribulationAdvisor.recovery": "Идёт восстановление. После него можно снова установить защиту.",
+    "games.wendao.tribulationAdvisor.included": "Бонус защиты в {{n}} п. п. уже учтён в шансе выдержать удар.",
+    "games.wendao.tribulationAdvisor.unwarded": "Защиты нет. Её можно установить только до начала испытания.",
+    "games.wendao.tribulationAdvisor.pills": "Пилюли омоложения {{n}} / 1",
+    "games.wendao.tribulationAdvisor.stones": "Духовные камни {{n}} / {{cost}}",
+    "games.wendao.tribulationAdvisor.short": "Не хватает {{n}}",
+    "games.wendao.tribulationAdvisor.enough": "Хватает на защиту",
+    "games.wendao.tribulationAdvisor.margins": "До предела в походе не хватает {{hp}} ед. здоровья и {{defense}} блоков.",
+    "games.wendao.tribulationAdvisor.priority": "Приоритеты подготовки",
+    "games.wendao.tribulationAdvisor.readOnly": "Советы не расходуют предметы и не выбирают ответ на удар."
   }
 }

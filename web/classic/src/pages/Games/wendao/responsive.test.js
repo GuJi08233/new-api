@@ -604,3 +604,62 @@ test('灵兽巡游顾问在窄屏可换行，触控区域和布局隔离符合�
     'minmax(0, 1fr)',
   );
 });
+
+test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和强调色均可读', () => {
+  const styles = breakpointStyles('./journey/tribulation_advisor.css');
+  const root = '.wd-tribulation-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles[root + ' button:disabled']).toMatchObject({
+    opacity: '1',
+    color: 'var(--wd-ink-2)',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles['.wd-trib-grid']['grid-template-columns']).toContain('min(100%,');
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--trib-accent'], colors['--trib-risk']];
+  });
+});
+
+function expectPaperContrast(highlights) {
+  const theme = breakpointStyles('./wendao.css');
+  const luminance = (hex) => {
+    const [r, g, b] = hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => {
+        const n = parseInt(pair, 16) / 255;
+        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      });
+    return r * 0.2126 + g * 0.7152 + b * 0.0722;
+  };
+  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
+    const palette = theme[prefix + '.wd-page'];
+    for (const ink of [
+      palette['--wd-ink'],
+      palette['--wd-ink-2'],
+      ...highlights(prefix),
+    ]) {
+      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
+        const a = luminance(ink);
+        const b = luminance(paper);
+        expect(
+          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  }
+}

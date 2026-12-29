@@ -22647,6 +22647,21 @@
     "games.kuroshiro.vertical": "Ligne {{row}}, colonne {{col}}, segment en dessous, {{state}}",
     "games.kuroshiro.violation": "Vérifiez le nombre de virages sur le tracé rouge",
     "games.kuroshiro.white": "cercle blanc",
-    "games.kuroshiro.won": "Kuroshiro résolu !"
+    "games.kuroshiro.won": "Kuroshiro résolu !",
+    "games.wendao.tribulationAdvisor.title": "Conseils de préparation et risques de l’épreuve",
+    "games.wendao.tribulationAdvisor.incomplete": "Données de préparation incomplètes. Actualisez la page pour les vérifier.",
+    "games.wendao.tribulationAdvisor.sealed": "Vous avez le sceau de {{name}}. Le prochain à obtenir est celui de {{next}}.",
+    "games.wendao.tribulationAdvisor.risk": "Risque d’échec en encaissant cet éclair",
+    "games.wendao.tribulationAdvisor.failure": "Encaisser un éclair rapporte 2 points d’endurcissement. En cas d’échec, il faut récupérer et repartir du premier éclair.",
+    "games.wendao.tribulationAdvisor.recovery": "Récupération en cours. Vous pourrez ensuite rétablir la protection.",
+    "games.wendao.tribulationAdvisor.included": "Les chances d’encaisser incluent déjà les {{n}} points de pourcentage de la protection.",
+    "games.wendao.tribulationAdvisor.unwarded": "Aucune protection active. Elle doit être mise en place avant l’épreuve.",
+    "games.wendao.tribulationAdvisor.pills": "Pilules de jouvence {{n}} / 1",
+    "games.wendao.tribulationAdvisor.stones": "Pierres spirituelles {{n}} / {{cost}}",
+    "games.wendao.tribulationAdvisor.short": "Il en manque {{n}}",
+    "games.wendao.tribulationAdvisor.enough": "De quoi se protéger",
+    "games.wendao.tribulationAdvisor.margins": "Il manque {{hp}} PV et {{defense}} blocages pour atteindre les plafonds du voyage.",
+    "games.wendao.tribulationAdvisor.priority": "Priorités de préparation",
+    "games.wendao.tribulationAdvisor.readOnly": "Conseils uniquement. Aucun objet utilisé ni éclair affronté à votre place."
   }
 }

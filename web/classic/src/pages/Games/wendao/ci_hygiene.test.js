@@ -328,6 +328,13 @@ test.each([
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
   ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
   [
+    'journey',
+    'TribulationAdvisorPanel',
+    'tribulation_advisor',
+    '.wd-tribulation-advisor',
+    'button',
+  ],
+  [
     'cave',
     'MeridianResonanceAdvisorPanel',
     'meridian_resonance_advisor',
@@ -419,6 +426,7 @@ test.each([
       } else {
         if (
           name === 'divination_advisor' ||
+          name === 'tribulation_advisor' ||
           name === 'talisman_codex_advisor' ||
           name === 'meridian_resonance_advisor'
         ) {
@@ -580,6 +588,7 @@ test.each([
       name === 'mastery_advisor' ||
       name === 'talisman_codex_advisor' ||
       name === 'meridian_resonance_advisor' ||
+      name === 'tribulation_advisor' ||
       name === 'divination_advisor'
     ) {
       expect(stylesheet).toStartWith(header);
@@ -954,6 +963,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/ArtifactComparePanel.jsx',
     'wendao/journey/artifact_compare.js',
     'wendao/journey/TribulationPrepCard.jsx',
+    'wendao/journey/TribulationAdvisorPanel.jsx',
+    'wendao/journey/tribulation_advisor.js',
+    'wendao/journey/tribulation_advisor.test.jsx',
     'wendao/journey/TribulationPanel.jsx',
     'wendao/journey/TribulationWardCard.jsx',
     'wendao/journey/tribulation_ward.js',
@@ -1323,6 +1335,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'wendao/journey/TribulationAdvisorPanel.jsx',
+    'wendao/journey/tribulation_advisor.js',
     'wendao/world/TalismanSealCard.jsx',
     'wendao/world/DivinationAdvisorPanel.jsx',
     'wendao/world/divination_advisor.js',

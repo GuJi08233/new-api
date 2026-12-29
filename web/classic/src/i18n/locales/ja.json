@@ -22607,6 +22607,21 @@
     "games.kuroshiro.vertical": "{{row}} 行目、{{col}} 列目から下に伸びる辺、{{state}}",
     "games.kuroshiro.violation": "赤い線が曲がる回数を確認してください",
     "games.kuroshiro.white": "白い丸",
-    "games.kuroshiro.won": "黒白の曲がり角をクリア！"
+    "games.kuroshiro.won": "黒白の曲がり角をクリア！",
+    "games.wendao.tribulationAdvisor.title": "渡劫の準備と危険度の案内",
+    "games.wendao.tribulationAdvisor.incomplete": "準備の情報が不足しています。更新してご確認ください。",
+    "games.wendao.tribulationAdvisor.sealed": "{{name}}の道印は獲得済みです。次は{{next}}に挑めます。",
+    "games.wendao.tribulationAdvisor.risk": "この雷に耐えられない確率",
+    "games.wendao.tribulationAdvisor.failure": "耐えると鍛錬値が2増えます。失敗すると回復後に最初の雷からやり直します。",
+    "games.wendao.tribulationAdvisor.recovery": "療養中です。回復後に避雷陣を敷き直せます。",
+    "games.wendao.tribulationAdvisor.included": "耐えられる確率には避雷陣の加算分（{{n}}ポイント）が含まれています。",
+    "games.wendao.tribulationAdvisor.unwarded": "避雷陣はありません。開始後に敷くことはできません。",
+    "games.wendao.tribulationAdvisor.pills": "回春丹の所持数 {{n}} / 1",
+    "games.wendao.tribulationAdvisor.stones": "霊石の所持数 {{n}} / {{cost}}",
+    "games.wendao.tribulationAdvisor.short": "あと{{n}}必要",
+    "games.wendao.tribulationAdvisor.enough": "陣を敷けます",
+    "games.wendao.tribulationAdvisor.margins": "冒険時の上限まで、体力はあと{{hp}}、防御はあと{{defense}}回です。",
+    "games.wendao.tribulationAdvisor.priority": "準備の優先順位",
+    "games.wendao.tribulationAdvisor.readOnly": "助言のみです。道具の使用や雷への対処は自動で行いません。"
   }
 }

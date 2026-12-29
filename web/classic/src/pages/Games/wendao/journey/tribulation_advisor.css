@@ -1,0 +1,152 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-tribulation-advisor {
+  --trib-accent: #24583e;
+  --trib-risk: #903c24;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .wd-tribulation-advisor,
+html.dark .wd-tribulation-advisor {
+  --trib-accent: #91d5af;
+  --trib-risk: #ffb69e;
+}
+
+.wd-tribulation-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: 700 16px/1.4 var(--wd-serif, serif);
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--trib-accent);
+  background: var(--wd-paper);
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.wd-tribulation-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-tribulation-advisor button:focus-visible {
+  outline: 2px solid var(--trib-accent);
+  outline-offset: -4px;
+}
+
+.wd-tribulation-advisor button:disabled {
+  opacity: 1;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+  cursor: default;
+}
+
+.wd-tribulation-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-tribulation-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-trib-report,
+.wd-trib-ward,
+.wd-trib-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.wd-trib-report {
+  padding: 0 12px 12px;
+}
+
+.wd-trib-report p {
+  color: var(--wd-ink);
+  margin: 0;
+}
+
+.wd-trib-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+
+.wd-trib-grid > div {
+  padding: 6px 8px;
+  background: var(--wd-paper-2);
+  border-radius: 8px;
+}
+
+.wd-trib-grid dd,
+.wd-trib-order li:first-child {
+  margin: 0;
+  color: var(--trib-accent);
+  font-weight: 700;
+}
+
+.wd-trib-grid dd[data-short='true'] {
+  color: var(--trib-risk);
+}
+
+.wd-trib-order {
+  margin: 4px 0 0;
+  padding-inline-start: 1.6em;
+  list-style: decimal;
+}
+
+.wd-trib-margin {
+  padding-top: 6px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-trib-report .wd-trib-note {
+  color: var(--wd-ink-2);
+}
+
+[data-motion='lite'] .wd-tribulation-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-tribulation-advisor button svg {
+    transition: none;
+  }
+}
