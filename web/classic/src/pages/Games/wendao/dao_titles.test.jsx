@@ -56,9 +56,12 @@ test('eight seals show server progress and hints, with actions only for unlocked
   expect(meters.map(({ props }) => [props.value, props.max])).toEqual(
     titles.map(({ progress, target }) => [progress, target]),
   );
-  const buttons = root.findAllByType('button');
+  const buttons = root
+    .findAllByType('button')
+    .filter(({ props }) => 'aria-pressed' in props);
+  expect(buttons).toHaveLength(2);
   expect(buttons.map(({ props }) => props['aria-label'])).toEqual([
-    'Remove Dao Initiate',
+    'Equipped · Remove · Dao Initiate',
     'Equip Starwalker',
   ]);
   expect(buttons.every(({ props }) => props.disabled)).toBe(true);
@@ -108,10 +111,10 @@ test('switching and removing use the equipped ID returned by the server', () => 
     renderer.root.findByProps({ 'aria-label': label }).props;
   act(() => action('Equip Starwalker').onClick());
   expect(onEquip).toHaveBeenCalledWith('dao_starwalker');
-  expect(action('Remove Dao Initiate')['aria-pressed']).toBe(true);
+  expect(action('Equipped · Remove · Dao Initiate')['aria-pressed']).toBe(true);
   act(() => renderer.update(panel('dao_starwalker')));
-  expect(action('Remove Starwalker')['aria-pressed']).toBe(true);
-  act(() => action('Remove Starwalker').onClick());
+  expect(action('Equipped · Remove · Starwalker')['aria-pressed']).toBe(true);
+  act(() => action('Equipped · Remove · Starwalker').onClick());
   expect(onEquip).toHaveBeenLastCalledWith('');
   act(() => renderer.update(panel('')));
   expect(renderer.root.findAllByProps({ 'aria-pressed': true })).toHaveLength(

@@ -21,6 +21,7 @@ import { BEAST_KINDS, beastBattleBonuses } from '../cave/beast_advisor';
 import { DEFAULT_CAVE_THEMES, MAX_ROOM } from '../cave/cave_advisor';
 import { EQUIP_SET_RULES, EQUIP_SLOTS, GEAR_MOD_CAPS } from '../cave/text';
 import { MAX_MERIDIAN_LEVEL, meridianSpecs } from '../cave/meridian_codex';
+import { DAO_TITLE_TARGETS as titleTargets } from '../dao_title_advisor';
 
 // pkg/wendao/journey.go MaxCards, JourneyNodes. Reject oversized lists before
 // iterating, including sparse arrays. Never sort or splice the source snapshot.
@@ -99,16 +100,6 @@ const cultivationBonds = {
   sacred_chorus: 2,
   awakened_echo: 1,
   heart_companions: 3,
-};
-const titleTargets = {
-  dao_initiate: 1,
-  dao_smith: 1,
-  dao_alchemist: 10,
-  dao_tamer: 6,
-  dao_starwalker: 5,
-  dao_pillar: 1,
-  dao_roamer: 9,
-  dao_evergreen: 30,
 };
 const dimensions = {
   travel_atlas: 6 * 3,

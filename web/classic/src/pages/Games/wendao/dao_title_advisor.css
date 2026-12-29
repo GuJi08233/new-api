@@ -1,0 +1,147 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-dao-title-advisor {
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  margin-block-end: 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 4px 10px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font: 13px/1.55 sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-dao-title-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.wd-dao-title-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.wd-dao-title-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.wd-dao-title-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-dao-title-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+[data-motion='lite'] .wd-dao-title-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-dao-title-advisor button svg {
+    transition: none;
+  }
+}
+
+.wd-dta-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.wd-dta-report :is(dl, dd, ol, p) {
+  margin: 0;
+}
+
+.wd-dta-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--wd-red);
+  border-radius: 4px;
+  background: var(--wd-paper-2);
+}
+
+.wd-dta-counts dd {
+  font: 700 18px/1.4 var(--wd-serif);
+}
+
+.wd-dta-worn,
+.wd-dta-goal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.wd-dta-worn {
+  grid-column: 1 / -1;
+  border-block-start: 1px solid var(--wd-line-2);
+  padding-block-start: 6px;
+}
+
+.wd-dta-worn dd {
+  font-size: 15px;
+}
+
+.wd-dta-order {
+  padding-inline-start: 1.6em;
+  list-style: decimal;
+}
+
+.wd-dta-order li {
+  padding-block: 6px;
+}
+
+.wd-dta-order li + li {
+  border-block-start: 1px solid var(--wd-line);
+}
+
+.wd-dta-order li::marker,
+.wd-dta-goal span {
+  font-weight: 700;
+}
+
+.wd-dta-order p {
+  color: var(--wd-ink-2);
+}

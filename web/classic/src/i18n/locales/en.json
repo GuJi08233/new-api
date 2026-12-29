@@ -22925,6 +22925,18 @@
     "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} pieces · Active",
     "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} pieces · {{n}} more needed",
     "games.wendao.gearSetCodexAdvisor.unavailable": "Bonus details unavailable",
-    "games.wendao.gearSetCodexAdvisor.readOnly": "Each slot counts once. Sets needing the fewest new pieces come first. Both bonuses stack. Swapping gear may break another set. No gear changes automatically."
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Each slot counts once. Sets needing the fewest new pieces come first. Both bonuses stack. Swapping gear may break another set. No gear changes automatically.",
+    "games.wendao.daoTitleAdvisor.title": "Unlocking and wearing Dao titles",
+    "games.wendao.daoTitleAdvisor.unlocked": "Unlocked",
+    "games.wendao.daoTitleAdvisor.locked": "Locked",
+    "games.wendao.daoTitleAdvisor.wearing": "Wearing",
+    "games.wendao.daoTitleAdvisor.codex": "Codex title “{{name}}”",
+    "games.wendao.daoTitleAdvisor.none": "No title equipped",
+    "games.wendao.daoTitleAdvisor.suggest": "You can equip “{{name}}” below.",
+    "games.wendao.daoTitleAdvisor.partial": "Some records are missing or invalid. Only verified titles are counted.",
+    "games.wendao.daoTitleAdvisor.complete": "All Dao titles unlocked.",
+    "games.wendao.daoTitleAdvisor.order": "Suggested unlock order (smallest gap first)",
+    "games.wendao.daoTitleAdvisor.remaining": "{{n}} to go",
+    "games.wendao.daoTitleAdvisor.empty": "No Dao title records available."
   }
 }

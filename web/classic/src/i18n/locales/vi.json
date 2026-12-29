@@ -23299,6 +23299,18 @@
     "games.wendao.gearSetCodexAdvisor.active": "Bộ {{pieces}} món · Đã kích hoạt",
     "games.wendao.gearSetCodexAdvisor.gap": "Bộ {{pieces}} món · Còn thiếu {{n}} món",
     "games.wendao.gearSetCodexAdvisor.unavailable": "Chưa đủ dữ liệu về hiệu ứng",
-    "games.wendao.gearSetCodexAdvisor.readOnly": "Mỗi vị trí chỉ tính một lần. Ưu tiên bộ cần ít món mới nhất. Hai hiệu ứng được cộng dồn. Đổi trang bị có thể làm mất hiệu ứng của bộ khác. Không tự động đổi trang bị."
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Mỗi vị trí chỉ tính một lần. Ưu tiên bộ cần ít món mới nhất. Hai hiệu ứng được cộng dồn. Đổi trang bị có thể làm mất hiệu ứng của bộ khác. Không tự động đổi trang bị.",
+    "games.wendao.daoTitleAdvisor.title": "Hướng dẫn mở khóa và đeo đạo hiệu",
+    "games.wendao.daoTitleAdvisor.unlocked": "Đã mở khóa",
+    "games.wendao.daoTitleAdvisor.locked": "Chưa mở khóa",
+    "games.wendao.daoTitleAdvisor.wearing": "Đang đeo",
+    "games.wendao.daoTitleAdvisor.codex": "Danh hiệu trong đồ giám “{{name}}”",
+    "games.wendao.daoTitleAdvisor.none": "Chưa đeo danh hiệu",
+    "games.wendao.daoTitleAdvisor.suggest": "Bạn có thể chọn đeo “{{name}}” ở bên dưới.",
+    "games.wendao.daoTitleAdvisor.partial": "Dữ liệu chưa đầy đủ. Chỉ tính các đạo hiệu đã xác minh.",
+    "games.wendao.daoTitleAdvisor.complete": "Đã mở khóa tất cả đạo hiệu.",
+    "games.wendao.daoTitleAdvisor.order": "Thứ tự mở khóa gợi ý (ưu tiên mục tiêu còn thiếu ít nhất)",
+    "games.wendao.daoTitleAdvisor.remaining": "Còn thiếu {{n}}",
+    "games.wendao.daoTitleAdvisor.empty": "Chưa có dữ liệu về đạo hiệu."
   }
 }

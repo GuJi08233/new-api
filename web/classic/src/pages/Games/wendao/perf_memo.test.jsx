@@ -97,6 +97,8 @@ import TreasurePavilionAdvisorPanel from './world/TreasurePavilionAdvisorPanel';
 import * as treasureAdvisor from './world/treasure_pavilion_advisor';
 import WorldMapSvg from './world/WorldMapSvg';
 import DaoTitlePanel from './DaoTitlePanel';
+import DaoTitleAdvisorPanel from './DaoTitleAdvisorPanel';
+import * as daoTitleAdvisor from './dao_title_advisor';
 import BuildGuidePanel from './doufa/BuildGuidePanel';
 import RiftHistoryPanel from './doufa/RiftHistoryPanel';
 import RiftCodexPanel from './doufa/RiftCodexPanel';
@@ -253,7 +255,7 @@ const hero = {
   meridians: {},
   beasts: [],
   beast_dex: {},
-  dao_titles: [{ id: 'dao_initiate', progress: 1, target: 3, unlocked: false }],
+  dao_titles: [{ id: 'dao_initiate', progress: 1, target: 1, unlocked: true }],
 };
 
 const atlas = {
@@ -6289,6 +6291,81 @@ test('R33-EZ 套装顾问折叠不推演，展开后隔离心跳和无关的材�
     act(() => tree?.unmount());
     derive.mockRestore();
     paint.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R33-FC 道号顾问折叠零派生，展开后忽略逐秒心跳和佩戴请求的忙碌状态', () => {
+  const clock = testClock();
+  const render = spyOn(DaoTitleAdvisorPanel, 'type');
+  const derive = spyOn(daoTitleAdvisor, 'deriveDaoTitleAdvisor');
+  const titles = [
+    ...hero.dao_titles,
+    { id: 'dao_smith', progress: 0, target: 1, unlocked: false },
+  ];
+  const unlocked = [
+    titles[0],
+    { ...titles[1], progress: 1, unlocked: true },
+  ];
+  function Parent({ rows, active, busy }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <DaoTitlePanel
+          titles={rows}
+          activeTitle={active}
+          busy={busy}
+          onEquip={noOp}
+        />
+      </>
+    );
+  }
+  const page = (rows, active = '', busy = false) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent rows={rows} active={active} busy={busy} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  const find = (id) =>
+    tree.root.findByProps({ 'data-testid': 'dao-title-advisor-' + id });
+  try {
+    act(() => {
+      tree = create(page(titles));
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => find('toggle').props.onClick());
+    expect(derive).toHaveBeenCalledTimes(1);
+    const report = find('report').props;
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(titles, '', true)));
+    clock.tick();
+    expect(tree.root.findByType('time').children).toEqual(['1700000003']);
+    expect(clock.listeners.size).toBe(1);
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(find('report').props).toBe(report);
+    act(() => tree.update(page(titles, 'dao_initiate')));
+    expect(derive).toHaveBeenCalledTimes(2);
+    expect(find('report').findAllByType('dd')[2].children).toEqual([
+      i18n.t('wendao.titles.dao_initiate.name'),
+    ]);
+    act(() => tree.update(page(unlocked, 'dao_initiate')));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(find('report').findAllByType('li')).toHaveLength(0);
+    act(() => find('toggle').props.onClick());
+    act(() => tree.update(page(titles)));
+    expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
   }
   expect(clock.listeners.size).toBe(0);
 });

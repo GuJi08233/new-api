@@ -697,3 +697,30 @@ test('R33-EZ 套装顾问在窄屏换行，双主题保留键盘焦点和禁用�
     expect(styles[selector]['grid-template-columns']).toContain('min(100%,');
   }
 });
+
+test('道号顾问的佩戴信息、解锁差额与长译文可换行，触控区域至少 44px', () => {
+  const panel = breakpointStyles('./dao_title_advisor.css');
+  expect(panel['.wd-dao-title-advisor']).toMatchObject({
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(panel['.wd-dao-title-advisor button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+  });
+  expect(panel['.wd-dao-title-advisor button strong']['min-width']).toBe('0');
+  expect(panel['.wd-dta-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(panel['.wd-dta-counts']['grid-template-columns']).toBe(
+    'repeat(2, minmax(0, 1fr))',
+  );
+  for (const row of ['.wd-dta-worn', '.wd-dta-goal'])
+    expect(panel[row]['flex-wrap']).toBe('wrap');
+  const stele = breakpointStyles('./dao_titles.css');
+  expect(stele['.wd-titles summary']['min-height']).toBe('44px');
+  expect(stele['.wd-title-tile button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+  });
+  expect(stele['.wd-title-tile button:disabled'].opacity).toBe('1');
+});

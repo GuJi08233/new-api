@@ -22831,6 +22831,18 @@
     "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} предмета · Бонус активен",
     "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} предмета · Не хватает ещё {{n}}",
     "games.wendao.gearSetCodexAdvisor.unavailable": "Недостаточно данных о бонусе",
-    "games.wendao.gearSetCodexAdvisor.readOnly": "Каждая ячейка учитывается один раз. В приоритете комплекты, для которых нужно меньше новых предметов. Бонусы складываются. При замене можно потерять бонусы другого комплекта. Экипировка не меняется автоматически."
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Каждая ячейка учитывается один раз. В приоритете комплекты, для которых нужно меньше новых предметов. Бонусы складываются. При замене можно потерять бонусы другого комплекта. Экипировка не меняется автоматически.",
+    "games.wendao.daoTitleAdvisor.title": "Как открыть и носить титулы Дао",
+    "games.wendao.daoTitleAdvisor.unlocked": "Открыто",
+    "games.wendao.daoTitleAdvisor.locked": "Закрыто",
+    "games.wendao.daoTitleAdvisor.wearing": "Текущий титул",
+    "games.wendao.daoTitleAdvisor.codex": "Титул Кодекса «{{name}}»",
+    "games.wendao.daoTitleAdvisor.none": "Титул не выбран",
+    "games.wendao.daoTitleAdvisor.suggest": "В списке ниже можно выбрать титул «{{name}}».",
+    "games.wendao.daoTitleAdvisor.partial": "Данные неполные. Учтены только проверенные титулы.",
+    "games.wendao.daoTitleAdvisor.complete": "Все титулы Дао открыты.",
+    "games.wendao.daoTitleAdvisor.order": "Рекомендуемый порядок (сначала ближайшие цели)",
+    "games.wendao.daoTitleAdvisor.remaining": "Осталось {{n}}",
+    "games.wendao.daoTitleAdvisor.empty": "Нет данных о титулах Дао."
   }
 }

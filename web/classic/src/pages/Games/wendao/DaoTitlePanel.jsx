@@ -17,8 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import DaoTitleAdvisorPanel from './DaoTitleAdvisorPanel';
+import { readDaoTitles } from './dao_title_advisor';
 import './dao_titles.css';
 
 // 山日、锤砧、丹鼎、兽面、星芒、山门、罗盘、长松。印框与印心均以单色篆线刻画。
@@ -41,7 +43,8 @@ const sealPaths = {
     'M24 9 13 20h7L10 31h11m6 0h11L28 20h7L24 9Zm0 12v16m-7 0h14m-12-9 5 4 5-4',
 };
 
-export const isDaoTitle = (id) => Object.hasOwn(sealPaths, id);
+export const isDaoTitle = (id) =>
+  typeof id === 'string' && Object.hasOwn(sealPaths, id);
 
 export const DaoTitleSeal = ({ id }) => (
   <svg
@@ -69,8 +72,8 @@ const DaoTitlePanel = React.memo(function DaoTitlePanel({
   busy = false,
 }) {
   const { t } = useTranslation();
-  const seals = titles?.filter(({ id }) => isDaoTitle(id));
-  if (!seals?.length) return null;
+  const seals = useMemo(() => readDaoTitles(titles), [titles]);
+  if (!seals.length) return null;
   const unlocked = seals.filter((seal) => seal.unlocked).length;
 
   return (
@@ -82,9 +85,10 @@ const DaoTitlePanel = React.memo(function DaoTitlePanel({
         </span>
       </summary>
       <p className='wd-titles-note'>{t('wendao.titles.honor')}</p>
+      <DaoTitleAdvisorPanel titles={seals} activeTitle={activeTitle} />
       <div className='wd-titles-grid'>
         {seals.map(({ id, progress, target, unlocked }) => {
-          const worn = activeTitle === id;
+          const worn = unlocked && activeTitle === id;
           const name = t(`wendao.titles.${id}.name`);
           return (
             <article
@@ -109,7 +113,7 @@ const DaoTitlePanel = React.memo(function DaoTitlePanel({
                   aria-pressed={worn}
                   aria-label={
                     worn
-                      ? t('wendao.titles.removeNamed', { name })
+                      ? `${t('wendao.titles.remove')} · ${name}`
                       : t('wendao.titles.equipNamed', { name })
                   }
                   onClick={() => onEquip(worn ? '' : id)}

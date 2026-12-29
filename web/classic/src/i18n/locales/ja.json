@@ -22771,6 +22771,18 @@
     "games.wendao.gearSetCodexAdvisor.active": "{{pieces}}点セット · 発動中",
     "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}}点セット · あと{{n}}点",
     "games.wendao.gearSetCodexAdvisor.unavailable": "効果の詳細が不足しています",
-    "games.wendao.gearSetCodexAdvisor.readOnly": "同じ部位は一度だけ数え、新たに集める部位が少ないセットを優先します。両方の効果は重複しますが、装備を替えると他のセット効果が消えることがあります。自動で装備は替わりません。"
+    "games.wendao.gearSetCodexAdvisor.readOnly": "同じ部位は一度だけ数え、新たに集める部位が少ないセットを優先します。両方の効果は重複しますが、装備を替えると他のセット効果が消えることがあります。自動で装備は替わりません。",
+    "games.wendao.daoTitleAdvisor.title": "道号の解放と名乗り方",
+    "games.wendao.daoTitleAdvisor.unlocked": "解放済みの道号",
+    "games.wendao.daoTitleAdvisor.locked": "未解放の道号",
+    "games.wendao.daoTitleAdvisor.wearing": "現在の称号",
+    "games.wendao.daoTitleAdvisor.codex": "図鑑の称号「{{name}}」",
+    "games.wendao.daoTitleAdvisor.none": "称号なし",
+    "games.wendao.daoTitleAdvisor.suggest": "下の一覧で「{{name}}」を名乗れます。",
+    "games.wendao.daoTitleAdvisor.partial": "道号の記録に抜けがあるため、確認できた分だけを集計しています。",
+    "games.wendao.daoTitleAdvisor.complete": "すべての道号を解放しました。",
+    "games.wendao.daoTitleAdvisor.order": "おすすめの解放順（残りが少ない順）",
+    "games.wendao.daoTitleAdvisor.remaining": "あと{{n}}で達成",
+    "games.wendao.daoTitleAdvisor.empty": "道号の記録がありません。"
   }
 }

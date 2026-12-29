@@ -22807,6 +22807,18 @@
     "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} 件套裝 · 已啟用",
     "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} 件套裝 · 還差 {{n}} 件",
     "games.wendao.gearSetCodexAdvisor.unavailable": "暫無完整的加成資料",
-    "games.wendao.gearSetCodexAdvisor.readOnly": "同一部位只計一次，優先補齊需新收集部位最少的套裝。兩階段效果可疊加，換裝可能使其他套裝失效。僅供參考，不會自動換裝。"
+    "games.wendao.gearSetCodexAdvisor.readOnly": "同一部位只計一次，優先補齊需新收集部位最少的套裝。兩階段效果可疊加，換裝可能使其他套裝失效。僅供參考，不會自動換裝。",
+    "games.wendao.daoTitleAdvisor.title": "道號解鎖與佩戴顧問",
+    "games.wendao.daoTitleAdvisor.unlocked": "已解鎖",
+    "games.wendao.daoTitleAdvisor.locked": "未解鎖",
+    "games.wendao.daoTitleAdvisor.wearing": "目前佩戴",
+    "games.wendao.daoTitleAdvisor.codex": "圖鑑稱號「{{name}}」",
+    "games.wendao.daoTitleAdvisor.none": "尚未佩戴",
+    "games.wendao.daoTitleAdvisor.suggest": "可在下方佩戴「{{name}}」。",
+    "games.wendao.daoTitleAdvisor.partial": "道號紀錄不完整，僅統計已確認的項目。",
+    "games.wendao.daoTitleAdvisor.complete": "已解鎖所有道號。",
+    "games.wendao.daoTitleAdvisor.order": "建議解鎖順序（依差額由小到大）",
+    "games.wendao.daoTitleAdvisor.remaining": "還差 {{n}}",
+    "games.wendao.daoTitleAdvisor.empty": "暫無可用的道號紀錄。"
   }
 }

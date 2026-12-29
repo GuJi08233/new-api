@@ -22811,6 +22811,18 @@
     "games.wendao.gearSetCodexAdvisor.active": "{{pieces}} pièces · Bonus actif",
     "games.wendao.gearSetCodexAdvisor.gap": "{{pieces}} pièces · Il en manque {{n}}",
     "games.wendao.gearSetCodexAdvisor.unavailable": "Détails du bonus indisponibles",
-    "games.wendao.gearSetCodexAdvisor.readOnly": "Chaque emplacement compte une seule fois. Les ensembles nécessitant le moins de nouvelles pièces sont prioritaires. Les deux bonus se cumulent. Un changement peut désactiver un autre ensemble. Aucun changement automatique."
+    "games.wendao.gearSetCodexAdvisor.readOnly": "Chaque emplacement compte une seule fois. Les ensembles nécessitant le moins de nouvelles pièces sont prioritaires. Les deux bonus se cumulent. Un changement peut désactiver un autre ensemble. Aucun changement automatique.",
+    "games.wendao.daoTitleAdvisor.title": "Débloquer et porter les titres du Dao",
+    "games.wendao.daoTitleAdvisor.unlocked": "Débloqués",
+    "games.wendao.daoTitleAdvisor.locked": "Verrouillés",
+    "games.wendao.daoTitleAdvisor.wearing": "Titre porté",
+    "games.wendao.daoTitleAdvisor.codex": "Titre du Codex « {{name}} »",
+    "games.wendao.daoTitleAdvisor.none": "Aucun titre porté",
+    "games.wendao.daoTitleAdvisor.suggest": "Vous pouvez porter « {{name}} » en le sélectionnant ci-dessous.",
+    "games.wendao.daoTitleAdvisor.partial": "Les données sont incomplètes. Seuls les titres vérifiés sont comptés.",
+    "games.wendao.daoTitleAdvisor.complete": "Tous les titres du Dao sont débloqués.",
+    "games.wendao.daoTitleAdvisor.order": "Ordre conseillé (du plus petit écart au plus grand)",
+    "games.wendao.daoTitleAdvisor.remaining": "Encore {{n}}",
+    "games.wendao.daoTitleAdvisor.empty": "Aucune donnée sur les titres du Dao."
   }
 }

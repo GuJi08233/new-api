@@ -46,6 +46,13 @@ function importsSemi(file) {
 
 test.each([
   [
+    '.',
+    'DaoTitleAdvisorPanel',
+    'dao_title_advisor',
+    '.wd-dao-title-advisor',
+    'button',
+  ],
+  [
     'world',
     'DivinationAdvisorPanel',
     'divination_advisor',
@@ -406,6 +413,7 @@ test.each([
         1,
       )[0] + '*/';
     const files = [component + '.jsx', companion, name + '.test.jsx'];
+    if (name === 'dao_title_advisor') files.push('dao_titles.css');
     if (name === 'meridian_resonance_advisor')
       files.push('MeridianResonancePanel.jsx', 'meridian_resonance.css');
     if (name === 'travel_advisor') files.push('travel_snapshot.js');
@@ -434,6 +442,7 @@ test.each([
         if (
           name === 'divination_advisor' ||
           name === 'tribulation_advisor' ||
+          name === 'dao_title_advisor' ||
           name === 'talisman_codex_advisor' ||
           name === 'gear_set_advisor' ||
           name === 'meridian_resonance_advisor'
@@ -594,6 +603,7 @@ test.each([
       name === 'array_advisor' ||
       name === 'activity_advisor' ||
       name === 'mastery_advisor' ||
+      name === 'dao_title_advisor' ||
       name === 'talisman_codex_advisor' ||
       name === 'gear_set_advisor' ||
       name === 'meridian_resonance_advisor' ||
@@ -671,6 +681,44 @@ function relativeLuminance(value) {
     });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+test('道号顾问两种主题的标题、统计与解锁提示对比度至少为 4.5:1', () => {
+  const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
+  const css = parse(
+    readFileSync(join(games, 'wendao/dao_title_advisor.css'), 'utf8'),
+  );
+  const styles = {};
+  css.walkRules((rule) => {
+    rule.walkDecls(/^(color|background)$/, ({ prop, value }) => {
+      (styles[rule.selector] ??= {})[prop] = value;
+    });
+  });
+  const panel = styles['.wd-dao-title-advisor'];
+  expect(styles['.wd-dao-title-advisor button']).toEqual({
+    color: 'inherit',
+    background: 'transparent',
+  });
+  let palettes = 0;
+  theme.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--wd-/, ({ prop, value }) => {
+      colors['var(' + prop + ')'] = value;
+    });
+    if (!colors['var(--wd-paper)']) return;
+    palettes++;
+    for (const [text, surface] of [
+      [panel.color, panel.background],
+      [panel.color, styles['.wd-dta-counts'].background],
+      [styles['.wd-dta-order p'].color, panel.background],
+    ]) {
+      const a = relativeLuminance(colors[text]);
+      const b = relativeLuminance(colors[surface]);
+      expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05))
+        .toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  expect(palettes).toBe(2);
+});
 
 test('灵兽巡游两种主题的正文、禁用项与高亮文字满足 4.5:1', () => {
   const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
@@ -935,6 +983,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
     'wendao/DaoTitlePanel.jsx',
+    'wendao/DaoTitleAdvisorPanel.jsx',
+    'wendao/dao_title_advisor.js',
+    'wendao/dao_title_advisor.test.jsx',
     'wendao/journey/ActivityChestsBar.jsx',
     'wendao/journey/ActivityAdvisorPanel.jsx',
     'wendao/journey/activity_advisor.js',
@@ -1363,6 +1414,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/world/talisman_codex_advisor.js',
     'wendao/world/TalismanCodexPanel.jsx',
     'wendao/world/talisman_codex.js',
+    'wendao/DaoTitleAdvisorPanel.jsx',
+    'wendao/dao_title_advisor.js',
     'wendao/cave/GearSetCodexPanel.jsx',
     'wendao/cave/gear_set_codex.js',
     'wendao/cave/GearSetCodexAdvisorPanel.jsx',
