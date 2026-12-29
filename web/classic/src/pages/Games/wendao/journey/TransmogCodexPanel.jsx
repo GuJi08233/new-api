@@ -21,7 +21,12 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getEquipQualityText } from '../cave/text';
 import TransmogAdvisorPanel from './TransmogAdvisorPanel';
-import { readAffixCodex, readTransmogView } from './transmog_advisor';
+import TransmogCodexAdvisorPanel from './TransmogCodexAdvisorPanel';
+import {
+  readAffixCodex,
+  readGearField,
+  readTransmogView,
+} from './transmog_advisor';
 import './transmog_codex.css';
 
 // Each motif is one side of the blade, reflected across the fuller.
@@ -132,13 +137,12 @@ function AffixCodex({ codex, done, total }) {
   );
 }
 
-export default function TransmogCodexPanel({
-  view: rawView,
-  codex: rawCodex,
-  stone: balance,
-  busy,
-  act,
-}) {
+export default function TransmogCodexPanel(props) {
+  const rawView = readGearField(props, 'view');
+  const rawCodex = readGearField(props, 'codex');
+  const balance = readGearField(props, 'stone');
+  const busy = readGearField(props, 'busy');
+  const act = readGearField(props, 'act');
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -264,6 +268,11 @@ export default function TransmogCodexPanel({
           </div>
           <p>{t('wendao.transmog.hint')}</p>
           <TransmogAdvisorPanel view={view} codex={codex} stone={stone} />
+          <TransmogCodexAdvisorPanel
+            view={view}
+            codex={codex}
+            skinId={selected.id}
+          />
           {codex && <AffixCodex codex={codex} done={done} total={total} />}
         </div>
       )}

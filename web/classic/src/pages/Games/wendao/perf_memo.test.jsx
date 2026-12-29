@@ -69,6 +69,8 @@ import * as journeyBuildAdvisor from './journey/build_advisor';
 import GearAdvisorPanel from './journey/GearAdvisorPanel';
 import * as gearAdvisor from './journey/gear_advisor';
 import TransmogCodexPanel from './journey/TransmogCodexPanel';
+import TransmogCodexAdvisorPanel from './journey/TransmogCodexAdvisorPanel';
+import * as transmogCodexAdvisor from './journey/transmog_codex_advisor';
 import TransmogAdvisorPanel from './journey/TransmogAdvisorPanel';
 import * as transmogAdvisor from './journey/transmog_advisor';
 import StepsAdvisorPanel from './journey/StepsAdvisorPanel';
@@ -3064,6 +3066,62 @@ test('幻形顾问折叠零派生，展开后忽略衣橱心跳和预览，灵�
     act(() => tree.update(page(59)));
     clock.tick();
     expect(derive).toHaveBeenCalledTimes(3);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R34-GL 幻化图鉴顾问折叠零派生，心跳、余额和忙碌变化不重绘', () => {
+  const clock = testClock();
+  const render = spyOn(TransmogCodexAdvisorPanel, 'type');
+  const derive = spyOn(transmogCodexAdvisor, 'deriveTransmogCodexAdvisor');
+  const view = { skins: [{ id: 'azure_frost' }] };
+  function Parent({ value }) {
+    const now = useWendaoNow();
+    return (
+      <TransmogCodexPanel
+        view={value}
+        stone={now}
+        busy={now % 2 === 0}
+        act={() => {}}
+      />
+    );
+  }
+  const page = (value) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent value={value} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(view));
+    });
+    act(() =>
+      tree.root.findByProps({ className: 'wd-tm-toggle' }).props.onClick(),
+    );
+    const toggle = tree.root.findByProps({
+      'data-testid': 'transmog-codex-advisor-toggle',
+    });
+    clock.tick();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    const unlocked = { id: 'jade_bamboo', unlocked: true };
+    act(() => tree.update(page({ skins: [...view.skins, unlocked] })));
+    expect(derive).toHaveBeenCalledTimes(2);
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(view)));
+    expect(derive).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());
     derive.mockRestore();

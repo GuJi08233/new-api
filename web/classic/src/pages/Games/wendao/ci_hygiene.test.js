@@ -543,6 +543,13 @@ test.each([
     '.jn-transmog-advisor',
     'button',
   ],
+  [
+    'journey',
+    'TransmogCodexAdvisorPanel',
+    'transmog_codex_advisor',
+    '.jn-transmog-codex-advisor',
+    'button',
+  ],
   ['journey', 'MapAdvisorPanel', 'map_advisor', '.jn-map-advisor', 'button'],
   [
     'journey',
@@ -620,6 +627,7 @@ test.each([
           name === 'damage_breakdown_advisor' ||
           name === 'newbie_track_advisor' ||
           name === 'daily_planner_advisor' ||
+          name === 'transmog_codex_advisor' ||
           name === 'agenda_report_advisor' ||
           name === 'tribulation_advisor' ||
           name === 'dao_title_advisor' ||
@@ -822,6 +830,7 @@ test.each([
       name === 'road_advisor' ||
       name === 'newbie_track_advisor' ||
       name === 'daily_planner_advisor' ||
+      name === 'transmog_codex_advisor' ||
       name === 'agenda_report_advisor' ||
       name === 'weekly_digest_advisor' ||
       name === 'journey_memoir_advisor' ||
@@ -1410,6 +1419,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/TransmogAdvisorPanel.jsx',
     'wendao/journey/transmog_advisor.js',
     'wendao/journey/transmog_advisor.test.jsx',
+    'wendao/journey/TransmogCodexAdvisorPanel.jsx',
+    'wendao/journey/transmog_codex_advisor.js',
+    'wendao/journey/transmog_codex_advisor.test.jsx',
     'wendao/journey/CollectionAdvisorPanel.jsx',
     'wendao/journey/collection_advisor.js',
     'wendao/journey/collection_advisor.test.jsx',
@@ -2037,6 +2049,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/artifact_compare_advisor.js',
     'wendao/journey/TransmogAdvisorPanel.jsx',
     'wendao/journey/transmog_advisor.js',
+    'wendao/journey/TransmogCodexAdvisorPanel.jsx',
+    'wendao/journey/transmog_codex_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',
     'wendao/journey/collection_advisor.js',
     'wendao/journey/ActivityAdvisorPanel.jsx',
