@@ -406,6 +406,9 @@ test('折叠不读取榜单，展开关联唯一标题和受控区域，切榜�
   const text = () =>
     region.findAllByType('dd').flatMap((node) => node.children);
   expect(text()).toEqual(['Rank gap · 1', 'Duel rating gap · 150']);
+  act(() => toggle.props.onClick());
+  act(() => toggle.props.onClick());
+  expect(rows).toHaveBeenCalledTimes(1);
   const gear = standings('gear', { score: 33 }, { score: 30 });
   act(() => tree.update(view(gear, 'gear')));
   expect(text()).toEqual(['Rank gap · 1', 'Score gap · 3']);

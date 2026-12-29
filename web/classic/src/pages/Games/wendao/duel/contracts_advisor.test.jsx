@@ -496,6 +496,7 @@ test('展开后随新榜单、占用与错日更新，不复用旧优先级或�
   expect(tree.root.findByProps({ className: 'dl-accept' }).props.disabled).toBe(
     true,
   );
+  act(() => tree.root.findByProps({ className: 'dl-accept' }).props.onClick());
   expect(start).not.toHaveBeenCalled();
   const forged = {
     ...board,
@@ -508,6 +509,33 @@ test('展开后随新榜单、占用与错日更新，不复用旧优先级或�
     status: 'stale',
     priority: null,
   });
+});
+
+test('换日收到新契约后收起旧报告，不沿用昨日的接取优先级', () => {
+  const start = mock();
+  const list = (day, contracts) => (
+    <I18nextProvider i18n={i18n}>
+      <ContractList
+        {...board}
+        day={day}
+        daily={{ day }}
+        contracts={contracts}
+        onStart={start}
+      />
+    </I18nextProvider>
+  );
+  act(() => {
+    tree = create(list(day, [bounty]));
+  });
+  toggle();
+  act(() => tree.update(list('2026-12-30', [task])));
+  const button = tree.root.findByProps({
+    'data-testid': 'contracts-advisor-toggle',
+  });
+  expect(button.props['aria-expanded']).toBe(false);
+  toggle();
+  expect(JSON.stringify(tree.toJSON())).toContain('每波约 30 贡献');
+  expect(start).not.toHaveBeenCalled();
 });
 
 test('按编号接取时，即使同号记录的档位、地域或种类损坏也不能推荐', () => {

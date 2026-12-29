@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { evaluateBeastSynergy } from '../doufa/beast_synergy';
+import { allianceWeekOffset } from '../../sect/alliance_advisor';
 import { content, FPS } from '../doufa/engine';
 import { BUILD_GUIDE_SLOTS } from '../doufa/build_guide';
 
@@ -38,6 +39,35 @@ const ids = (values) =>
 export const OUTPUT_SECONDS = 30;
 export const SURVIVAL_HITS = 5;
 
+const invalid = Symbol();
+export function towerSnapshotReader() {
+  const cache = new WeakMap();
+  return (source, key, array = false) => {
+    if (!source || typeof source !== 'object') return invalid;
+    let fields = cache.get(source);
+    if (!fields) {
+      fields = new Map();
+      cache.set(source, fields);
+    }
+    if (fields.has(key)) return fields.get(key);
+    let value = invalid;
+    try {
+      if (Array.isArray(source) === array)
+        value = Object.hasOwn(source, key) ? source[key] : undefined;
+    } catch {
+      // An unreadable field must not turn into a valid optional default.
+    }
+    fields.set(key, value);
+    return value;
+  };
+}
+
+export function towerRows(read, source, limit) {
+  const length = read(source, 'length', true);
+  if (!Number.isSafeInteger(length) || length < 0 || length > limit) return [];
+  return Array.from({ length }, (_, index) => read(source, index, true));
+}
+
 // A missing next_floor can also mean corrupted progress. Only the server
 // knows maxTowerFloor, which can exceed Number.MAX_SAFE_INTEGER.
 export function towerProgress(tower) {
@@ -52,11 +82,7 @@ export function towerProgress(tower) {
         : null,
     total: valid(tower.total_clear) ? tower.total_clear : null,
   };
-  if (
-    typeof week !== 'string' ||
-    !/^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(week) ||
-    (ends != null && !valid(ends, 1))
-  )
+  if (allianceWeekOffset(week) === null || (ends != null && !valid(ends, 1)))
     return progress;
   progress.week = week;
   if (tower.completed === true) {
@@ -73,21 +99,42 @@ export function towerProgress(tower) {
 
 // Both the claim button and the read-only report use the server's weekly
 // milestones. Jumped floors count, lifetime records do not.
-export function towerMilestones(tower) {
-  const tiers = new Set();
-  return list(tower?.milestones)
-    .filter((box) => {
+export function towerMilestones(tower, read = towerSnapshotReader()) {
+  const tiers = new Map();
+  for (const box of towerRows(read, read(tower, 'milestones'), 10)) {
+    const tier = read(box, 'tier');
+    if (!valid(tier, 1, 3)) continue;
+    const floor = read(box, 'floor');
+    const claimed = read(box, 'claimed');
+    const claimable = read(box, 'claimable');
+    if (tiers.has(tier)) {
+      const previous = tiers.get(tier);
       if (
-        !valid(box?.tier, 1, 3) ||
-        box.floor !== MILESTONE_FLOORS[box.tier - 1] ||
-        tiers.has(box.tier) ||
-        (box.claimed != null && typeof box.claimed !== 'boolean')
+        previous?.floor !== floor ||
+        previous?.claimed !== claimed ||
+        previous?.claimable !== claimable
       )
-        return false;
-      tiers.add(box.tier);
-      return true;
-    })
-    .sort((a, b) => a.tier - b.tier);
+        tiers.set(tier, null);
+      continue;
+    }
+    if (
+      floor !== MILESTONE_FLOORS[tier - 1] ||
+      (claimed != null && typeof claimed !== 'boolean')
+    ) {
+      tiers.set(tier, null);
+      continue;
+    }
+    const reward = read(box, 'reward');
+    tiers.set(tier, {
+      tier,
+      floor,
+      claimed,
+      claimable,
+      reward: { stone: read(reward, 'stone'), herb: read(reward, 'herb') },
+      exp: read(box, 'exp'),
+    });
+  }
+  return [...tiers.values()].filter(Boolean).sort((a, b) => a.tier - b.tier);
 }
 
 // HeroView.fight_mods already includes gear, worn relics, bonds and training.
@@ -346,7 +393,7 @@ export function analyzeTowerClimb(hero, info, team) {
     .filter((row) => row.floor > floor)
     .sort((a, b) => a.floor - b.floor);
   const boss = ladder.get(floor - (floor % BOSS_EVERY) + BOSS_EVERY);
-  const boxes = towerMilestones(tower).filter((box) => !box.claimed);
+  const boxes = towerMilestones(tower).filter((box) => box.claimed === false);
   const claim = boxes.find(
     (box) => box.claimable === true && box.floor <= floor,
   );

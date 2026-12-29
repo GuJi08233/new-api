@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Layers } from 'lucide-react';
+import { lazyAdvisorReport } from '../advisor_report';
 import { useTranslation } from 'react-i18next';
 import { formatGearModDelta, getBeastText } from '../cave/text';
 import { deriveBeastSynergyAdvisor } from './beast_synergy_advisor';
@@ -128,12 +129,7 @@ function BondGroup({ t, title, group, names, combat = false }) {
   );
 }
 
-function SynergyReport({ hero, snapshot }) {
-  const { t } = useTranslation();
-  const report = useMemo(
-    () => deriveBeastSynergyAdvisor(hero, snapshot),
-    [hero, snapshot],
-  );
+function SynergyReport({ report, t }) {
   if (!report)
     return <p>{t('games.wendao.beastSynergyAdvisor.unavailable')}</p>;
 
@@ -199,6 +195,10 @@ const BeastSynergyAdvisorPanel = React.memo(function BeastSynergyAdvisorPanel({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const id = useId();
+  const getReport = useMemo(
+    () => lazyAdvisorReport(deriveBeastSynergyAdvisor, hero, snapshot),
+    [hero, snapshot],
+  );
   return (
     <section
       className='df-bsa'
@@ -223,7 +223,7 @@ const BeastSynergyAdvisorPanel = React.memo(function BeastSynergyAdvisorPanel({
             className='df-bsa-report'
             data-testid='beast-synergy-advisor-report'
           >
-            <SynergyReport hero={hero} snapshot={snapshot} />
+            <SynergyReport report={getReport()} t={t} />
           </div>
         )}
       </div>

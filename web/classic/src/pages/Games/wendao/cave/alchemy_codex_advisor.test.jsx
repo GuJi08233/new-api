@@ -396,3 +396,17 @@ test.each(Object.keys(languages))(
     }
   },
 );
+
+test('an untrusted second argument cannot supply recipe rows or a reader', () => {
+  const read = mock(() => {
+    throw Error('untrusted reader');
+  });
+  expect(
+    advisor.deriveAlchemyCodexAdvisor(snapshot, {
+      get recipes() {
+        return read();
+      },
+    }),
+  ).toEqual(advisor.deriveAlchemyCodexAdvisor(snapshot));
+  expect(read).not.toHaveBeenCalled();
+});

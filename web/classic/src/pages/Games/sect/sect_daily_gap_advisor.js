@@ -142,10 +142,7 @@ export function deriveSectDailyGapAdvisor(
     typeof daily.chest !== 'boolean' ||
     !daily.tasks.every(
       (task) =>
-        Object.hasOwn(limits, task.key) &&
-        task.need <= limits[task.key] &&
-        typeof task.claimed === 'boolean' &&
-        (!daily.chest || task.claimed),
+        Object.hasOwn(limits, task.key) && task.need <= limits[task.key],
     )
   )
     return null;

@@ -17,8 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import { allianceWeekOffset } from '../../sect/alliance_advisor';
 import content from '../doufa/content.json';
-import { towerMilestones, towerScale } from './tower_advisor';
+import {
+  towerMilestones,
+  towerRows as rows,
+  towerScale,
+  towerSnapshotReader,
+} from './tower_advisor';
 
 // tower_intel.go emits one of these pairs. Only these IDs can reach i18n.
 const threats = new Map([
@@ -47,46 +53,17 @@ const offense = [
 const invalid = Symbol();
 const snapshots = new WeakMap();
 
-function snapshotReader() {
-  const cache = new WeakMap();
-  return (source, key, array = false) => {
-    if (!source || typeof source !== 'object') return invalid;
-    let fields = cache.get(source);
-    if (!fields) {
-      fields = new Map();
-      cache.set(source, fields);
-    }
-    if (fields.has(key)) return fields.get(key);
-    let value = invalid;
-    try {
-      if (Array.isArray(source) === array)
-        value = Object.hasOwn(source, key) ? source[key] : undefined;
-    } catch {
-      // An unreadable field must not turn into a valid optional default.
-    }
-    fields.set(key, value);
-    return value;
-  };
-}
-
-function rows(read, source, limit) {
-  const length = read(source, 'length', true);
-  if (!Number.isSafeInteger(length) || length < 0 || length > limit) return [];
-  return Array.from({ length }, (_, index) => read(source, index, true));
-}
-
 // The guide and the advisor share a snapshot. Keep next_floor and ladder
 // untouched until expansion, including when a field is an accessor.
 export function readTowerIntel(tower) {
   if (snapshots.has(tower)) return tower;
-  const read = snapshotReader();
+  const read = towerSnapshotReader();
   if (read(tower, 'unlocked') !== true) return null;
   const week = read(tower, 'week');
   const floor = read(tower, 'floor');
   const completed = read(tower, 'completed');
   if (
-    typeof week !== 'string' ||
-    !/^\d{4}-W(?:0[1-9]|[1-4]\d|5[0-3])$/.test(week) ||
+    allianceWeekOffset(week) === null ||
     !Number.isInteger(floor) ||
     floor < 0 ||
     (!Number.isSafeInteger(floor) && completed !== true)
@@ -132,18 +109,7 @@ export function readIntelMilestones(view) {
   const snapshot = snapshots.get(view);
   if (!snapshot) return [];
   const { tower, read } = snapshot;
-  const milestones = rows(read, read(tower, 'milestones'), 10).map((box) => {
-    const reward = read(box, 'reward');
-    return {
-      tier: read(box, 'tier'),
-      floor: read(box, 'floor'),
-      claimed: read(box, 'claimed'),
-      claimable: read(box, 'claimable'),
-      reward: { stone: read(reward, 'stone'), herb: read(reward, 'herb') },
-      exp: read(box, 'exp'),
-    };
-  });
-  return towerMilestones({ milestones });
+  return towerMilestones(tower, read);
 }
 
 // Ladder rows have no intel. Match TowerFloor.intel() in tower_intel.go

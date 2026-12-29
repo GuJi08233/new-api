@@ -470,7 +470,10 @@ test('缺少开箱状态、弟子身份明细或藏经阁持有记录时，不�
 });
 
 test('掌门的派遣功课与待领取奖励独立显示，不复用同名行', () => {
-  const tasks = [{ key: 'claim', need: 2, have: 1 }, daily.tasks[2]];
+  const tasks = [
+    { key: 'claim', need: 2, have: 1, claimed: false },
+    daily.tasks[2],
+  ];
   const view = advisor.sectDailyAdvisorView({
     ...snapshot,
     sect: { founded: true, daily: { ...daily, tasks } },
@@ -584,9 +587,9 @@ test('空、缺字段、非有限数、稀疏数组和极大值一律有界，�
 
 test('精简书册只累计已知部分，缺少俸禄或功课报价不补造资源，待做事项按剩余次数规划', () => {
   const tasks = [
-    { key: 'water', need: 2, have: 0 },
-    { key: 'journey', need: 2, have: 1 },
-    { key: 'travel', need: 1, have: 1 },
+    { key: 'water', need: 2, have: 0, claimed: false },
+    { key: 'journey', need: 2, have: 1, claimed: false },
+    { key: 'travel', need: 1, have: 1, claimed: false },
   ];
   const compact = {
     book: null,

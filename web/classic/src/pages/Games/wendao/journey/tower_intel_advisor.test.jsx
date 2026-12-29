@@ -497,3 +497,35 @@ test('里程碑缺少已领取标记时保持禁用，避免畸形快照触发�
   act(() => button.props.onClick());
   expect(send).not.toHaveBeenCalled();
 });
+
+test('冲突的同档记录不能触发领取，独立档位保留', () => {
+  const send = mock();
+  const available = { tier: 1, floor: 1, claimed: false, claimable: true };
+  const claimed = { ...available, claimed: true, claimable: false };
+  const other = { ...available, tier: 2, floor: 3, exp: 2 ** 53 };
+  for (const pair of [
+    [available, claimed],
+    [claimed, available],
+  ]) {
+    const root = mount({ ...tower, milestones: [...pair, other] }, send);
+    const first = root.findAllByProps({ 'data-testid': 'tower-milestone-1' });
+    for (const button of first) {
+      expect(button.props.disabled).toBe(true);
+      act(() => button.props.onClick());
+    }
+    const second = root.findByProps({ 'data-testid': 'tower-milestone-2' });
+    expect(second.props.disabled).toBe(false);
+    expect(text(second)).not.toMatch(/9,?007,?199/);
+  }
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('不存在的 ISO 第 53 周不能提供锦囊或领取，跨年有效周保留', () => {
+  const send = mock();
+  const milestones = [{ tier: 1, floor: 1, claimed: false, claimable: true }];
+  for (const week of ['2025-W53', '0000-W01']) {
+    mount({ ...tower, week, milestones }, send);
+    expect(tree.toJSON()).toBeNull();
+  }
+  expect(derive({ ...tower, week: '2026-W53' })).not.toBeNull();
+});

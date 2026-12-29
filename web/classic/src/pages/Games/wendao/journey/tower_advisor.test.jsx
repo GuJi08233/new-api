@@ -647,3 +647,17 @@ test('七语实装词条与动态敌名、配装、战技插值均可独立渲�
     });
   }
 });
+
+test('冲层建议必须有明确的未领取和可领标记，不能采用继承的档位或重复的冲突状态', () => {
+  const box = { tier: 1, floor: 1, claimable: true };
+  const ready = { ...box, claimed: false };
+  for (const milestones of [
+    [box],
+    [Object.create(ready)],
+    [ready, { ...ready, claimed: true, claimable: false }],
+  ]) {
+    expect(
+      analyzeTowerClimb({ tower: { ...tower, milestones } }).claim,
+    ).toBeUndefined();
+  }
+});

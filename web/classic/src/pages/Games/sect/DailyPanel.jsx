@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useContext, useEffect, useMemo, useRef } from 'react';
-import { Button } from '@douyinfe/semi-ui';
 import { ArrowRight, Check, Gift, ListTodo, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useWendaoState, WendaoPanelContext } from '../wendao/context';
@@ -167,7 +166,7 @@ const DailyPanel = ({
     />
   );
   const status = dailyClaimStatus(daily);
-  if (!status) return chests || null;
+  if (!status || typeof daily.chest !== 'boolean') return chests || null;
   const names = getDailyTaskText(t);
   if (!daily.tasks.every((task) => Object.hasOwn(names, task.key)))
     return chests || null;
@@ -231,14 +230,14 @@ const DailyPanel = ({
           )}
         </h4>
         {claimableCount >= 2 && (
-          <Button
-            size='small'
-            theme='solid'
+          <button
+            type='button'
+            className='sc-daily-action is-primary'
             disabled={busy}
-            onClick={() => act('daily_claim_all')}
+            onClick={() => !busy && act('daily_claim_all')}
           >
             {t('一键领赏')}
-          </Button>
+          </button>
         )}
       </div>
       <div className='sc-daily-list'>
@@ -273,21 +272,20 @@ const DailyPanel = ({
                       {t('已领')}
                     </span>
                   ) : done ? (
-                    <Button
-                      size='small'
-                      theme='solid'
+                    <button
+                      type='button'
+                      className='sc-daily-action is-primary'
                       disabled={busy}
-                      onClick={() => act('daily_claim', { index })}
+                      onClick={() => !busy && act('daily_claim', { index })}
                     >
                       {t('领取')}
-                    </Button>
+                    </button>
                   ) : (
                     <>
                       {target && (
-                        <Button
-                          size='small'
-                          type='tertiary'
-                          icon={<ArrowRight size={13} />}
+                        <button
+                          type='button'
+                          className='sc-daily-action'
                           onClick={() =>
                             go({
                               ...target,
@@ -295,20 +293,22 @@ const DailyPanel = ({
                             })
                           }
                         >
+                          <ArrowRight size={13} aria-hidden />
                           {t('去做')}
-                        </Button>
+                        </button>
                       )}
                       {daily.rerolls_left === 1 && (
-                        <Button
-                          size='small'
-                          type='tertiary'
-                          theme='borderless'
-                          icon={<RefreshCw size={13} />}
+                        <button
+                          type='button'
+                          className='sc-daily-action'
                           disabled={busy}
-                          onClick={() => act('daily_reroll', { index })}
+                          onClick={() =>
+                            !busy && act('daily_reroll', { index })
+                          }
                         >
+                          <RefreshCw size={13} aria-hidden />
                           {t('换一件')}
-                        </Button>
+                        </button>
                       )}
                     </>
                   )}
@@ -329,15 +329,14 @@ const DailyPanel = ({
           </span>
         )}
         <span className='sc-spacer' />
-        <Button
-          size='small'
-          theme={chestReady ? 'solid' : 'light'}
-          type='warning'
+        <button
+          type='button'
+          className='sc-daily-action is-primary'
           disabled={busy || !chestReady}
-          onClick={() => act('daily_chest')}
+          onClick={() => !busy && chestReady && act('daily_chest')}
         >
           {daily.chest ? t('今天的宝箱已开') : t('开宝箱')}
-        </Button>
+        </button>
       </div>
     </div>
   );

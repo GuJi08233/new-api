@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useMemo, useState } from 'react';
 import { CalendarDays, ChevronDown, Gem } from 'lucide-react';
+import { lazyAdvisorReport } from '../wendao/advisor_report';
 import { useTranslation } from 'react-i18next';
 import { deriveAllianceVaultAdvisor } from './alliance_vault_advisor';
 import './alliance_vault_advisor.css';
@@ -122,10 +123,11 @@ const AllianceVaultAdvisorPanel = React.memo(
     const { t, i18n } = useTranslation();
     const [expanded, setExpanded] = useState(false);
     const id = useId();
-    const report = useMemo(
-      () => (expanded ? deriveAllianceVaultAdvisor(props) : null),
-      [expanded, props],
+    const getReport = useMemo(
+      () => lazyAdvisorReport(deriveAllianceVaultAdvisor, props),
+      [props],
     );
+    const report = expanded ? getReport() : null;
     return (
       <section
         className='sc-alliance-vault-advisor'

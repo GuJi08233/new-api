@@ -446,6 +446,40 @@ test('共享快照保留套装进度，但不把畸形副词条当成空列表�
   }
 });
 
+test('读取失败的副词条不能按零条推荐注灵', async () => {
+  const i18n = await language('en');
+  const fail = mock(() => {
+    throw Error('affixes');
+  });
+  const gear = Object.defineProperty(
+    { ...gearBag[0], quality: 1, base: { stat: 'damage', val: 9 } },
+    'affixes',
+    { get: fail },
+  );
+  act(() => {
+    tree = create(
+      <I18nextProvider i18n={i18n}>
+        <GearSetCodexPanel
+          gearBag={[gear]}
+          equip={equip}
+          rules={rules}
+          level={1}
+          stone={999}
+          ore={999}
+          essence={999}
+        />
+      </I18nextProvider>,
+    );
+  });
+  click('toggle');
+  click('advisor-toggle');
+  expect(text(find('recommendation'))).toBe(
+    i18n.t('wendao.gearSetCodex.unavailable'),
+  );
+  expect(text(find('advisor-report'))).toContain('Equipped 1/4');
+  expect(fail).toHaveBeenCalledTimes(1);
+});
+
 test('图鉴与顾问安全共享快照，异常和重复 getter 各读一次，资源变化不再读', async () => {
   const i18n = await language('en');
   const damage = mock(() => 27);

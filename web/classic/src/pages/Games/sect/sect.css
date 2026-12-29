@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 /* 问道 · 宗门。统一水墨宣纸质感（--wd-paper*、--wd-ink*、--wd-red、--wd-jade、--wd-gold、--wd-serif），
    同时为独立展示提供 Semi 变量兜底；斗法里的受击抖动、伤害飘字与生命条变化保留过程动画。 */
 
@@ -2536,6 +2555,7 @@
 }
 
 .sc-daily-task-actions {
+  flex-wrap: wrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2545,15 +2565,15 @@
   border-color: color-mix(in srgb, var(--wd-gold, #b07a22) 55%, transparent);
 }
 
-.sc-daily-task.is-claimed {
-  opacity: 0.65;
+.sc-daily .sc-muted {
+  color: var(--wd-ink-2);
 }
 
 .sc-daily-claimed {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--wd-jade, var(--semi-color-success));
+  color: var(--wd-ink);
   font-size: 12px;
 }
 

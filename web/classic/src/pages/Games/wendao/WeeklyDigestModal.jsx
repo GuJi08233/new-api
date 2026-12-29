@@ -20,7 +20,9 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollText, Stamp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { dailyField } from '../sect/daily';
 import { getRealmNames } from '../sect/text';
+import { useWendaoNow, useWendaoState } from './context';
 import { getTitleNames } from './journey/text';
 import { PhoneOverlay } from './Sheet';
 import WeeklyDigestAdvisorPanel from './WeeklyDigestAdvisorPanel';
@@ -47,7 +49,7 @@ function weeklyDigestView(snapshot, t) {
     title:
       titles && Object.hasOwn(titles, value.title)
         ? titles[value.title]
-        : value.title || t('wendao.digest.noTitle'),
+        : t('wendao.digest.noTitle'),
     alliance:
       value.alliance_name ||
       (hasAllianceData ? t('wendao.digest.unnamedAlliance') : ''),
@@ -114,12 +116,34 @@ export const WeeklyDigestModal = ({
   digest: providedDigest,
 }) => {
   const { t, i18n } = useTranslation();
-  const [result, setResult] = useState(null);
   const load = open && providedDigest === undefined;
+  // The weekly report also contains today's activity. Never show or copy
+  // yesterday's response while a new one is in flight.
+  const shell = useWendaoState();
+  const sect = load && shell?.sectState?.sect;
+  const hero = load && shell?.heroState?.hero;
+  const midnight = useMemo(() => {
+    // Daily reset and weekly settlement both use server-local midnight.
+    // Keep the offset stable when tomorrow's snapshot replaces today's.
+    const reset = dailyField(dailyField(sect, 'daily'), 'reset_at');
+    if (Number.isSafeInteger(reset) && reset > 0) return reset % 86400;
+    for (const key of ['weekly', 'tower']) {
+      const ends = dailyField(dailyField(hero, key), 'ends');
+      if (Number.isSafeInteger(ends) && ends > 0) return ends % 86400;
+    }
+    return 0;
+  }, [sect, hero]);
+  const day = useWendaoNow((now) =>
+    load && Number.isSafeInteger(now)
+      ? Math.floor((now - midnight) / 86400)
+      : null,
+  );
+  const [response, setResponse] = useState(null);
+  const result = response?.day === day ? response : null;
 
   useEffect(() => {
     if (!load) {
-      setResult(null);
+      setResponse(null);
       return undefined;
     }
     let active = true;
@@ -130,15 +154,19 @@ export const WeeklyDigestModal = ({
       .then((response) => {
         if (!active) return;
         const { data, error } = response;
-        setResult({ data, error: typeof error === 'string' ? error : '' });
+        setResponse({
+          day,
+          data,
+          error: typeof error === 'string' ? error : '',
+        });
       })
       .catch(() => {
-        if (active) setResult({});
+        if (active) setResponse({ day });
       });
     return () => {
       active = false;
     };
-  }, [load, i18n]);
+  }, [load, day, i18n]);
 
   const digest = load ? result?.data : providedDigest;
   // React can replay a render in Strict Mode. Only the child invokes the
@@ -360,7 +388,7 @@ const WeeklyDigestDialog = React.memo(function WeeklyDigestDialog({
                   </p>
                 )}
               </div>
-              <WeeklyDigestAdvisorPanel digest={snapshot} />
+              <WeeklyDigestAdvisorPanel key={snapshot.week} digest={snapshot} />
               <WeeklyDigestCopy key={text} text={text} t={t} />
             </>
           )}

@@ -78,6 +78,7 @@ export function ContractList({
   return (
     <>
       <ContractsAdvisorPanel
+        key={view.calendar.day}
         view={view}
         period={period}
         busy={busy}
@@ -116,7 +117,9 @@ export function ContractList({
                   className='dl-accept'
                   aria-describedby={`${id} ${id}-reward`}
                   disabled={status !== 'ready'}
-                  onClick={() => onStart(c)}
+                  onClick={() => {
+                    if (status === 'ready') onStart(c);
+                  }}
                 >
                   {t('接下')}
                 </button>

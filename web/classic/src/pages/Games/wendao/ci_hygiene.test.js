@@ -594,6 +594,7 @@ test.each([
     if (name === 'dao_title_advisor') files.push('dao_titles.css');
     if (name === 'meridian_resonance_advisor')
       files.push('MeridianResonancePanel.jsx', 'meridian_resonance.css');
+    if (name === 'road_advisor') files.push('advisor_report.js');
     if (name === 'travel_advisor') files.push('travel_snapshot.js');
     if (name === 'sect_path_advisor') files.push('daily.js');
     for (const file of files) {
@@ -1538,6 +1539,11 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/cave_advisor.test.jsx',
     'wendao/cave/MeridianResonancePanel.jsx',
     'wendao/cave/HeartMirrorCard.jsx',
+    'wendao/advisor_report.js',
+    'wendao/CodexPanel.jsx',
+    'wendao/RoadPanel.jsx',
+    'wendao/RankingsPanel.jsx',
+    'sect/DailyPanel.jsx',
     'wendao/WeeklyDigestModal.jsx',
     'wendao/WeeklyDigestAdvisorPanel.jsx',
     'wendao/weekly_digest_advisor.js',

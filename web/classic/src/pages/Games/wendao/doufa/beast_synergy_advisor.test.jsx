@@ -25,6 +25,7 @@ import { I18nextProvider } from 'react-i18next';
 import zhCN from '../../../../i18n/locales/zh-CN.json';
 import en from '../../../../i18n/locales/en.json';
 import BeastSynergyAdvisorPanel from './BeastSynergyAdvisorPanel';
+import { beastSynergySnapshot } from './beast_synergy';
 import { deriveBeastSynergyAdvisor } from './beast_synergy_advisor';
 import DoufaPractice from './index';
 
@@ -342,6 +343,28 @@ describe('BeastSynergyAdvisorPanel', () => {
     tree.root.findByProps({ 'data-testid': 'beast-synergy-advisor' + id });
   const toggle = () => act(() => byId('-toggle').props.onClick());
   const text = () => JSON.stringify(tree.toJSON());
+
+  test('a foreign or forged snapshot cannot replace this hero or supply callbacks', () => {
+    const hero = { beasts: pair };
+    const injected = mock(() => {
+      throw Error('foreign callback');
+    });
+    for (const snapshot of [
+      beastSynergySnapshot({ beasts: trio }),
+      {
+        get available() {
+          return injected();
+        },
+      },
+      { available: true, combat: { map: injected } },
+      null,
+    ]) {
+      render(<BeastSynergyAdvisorPanel hero={hero} snapshot={snapshot} />);
+      if (!byId('-toggle').props['aria-expanded']) toggle();
+      expect(text()).toContain('白虎、青鹿、玄龟');
+    }
+    expect(injected).not.toHaveBeenCalled();
+  });
 
   test('practice, guide and disclosure share own reads across aliased entries and throwing getters', () => {
     const fail = mock(() => {

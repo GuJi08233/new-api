@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 /* 问道 · 水墨淡彩。宣纸底、墨色、朱砂点睛；深色主题换成夜色墨纸。所有素材(art/)与独立弹层(.wd-rank-modal)的颜色都取自这里的变量。 */
 .wd-page,
 .wd-phone-backdrop,
@@ -683,6 +702,9 @@ html.dark .wd-rank-modal {
   font-family: var(--wd-serif);
   letter-spacing: 2px;
 }
+.wd-rank-row .wd-dao-card-player {
+  min-height: 44px;
+}
 .wd-rank-tabs {
   display: flex;
   flex-wrap: nowrap;
@@ -704,7 +726,7 @@ html.dark .wd-rank-modal {
   justify-content: center;
   gap: 5px;
   flex: 1 0 auto;
-  min-height: 32px;
+  min-height: 44px;
   padding: 4px 12px;
   border: 0;
   border-radius: 7px;
@@ -807,18 +829,18 @@ html.dark .wd-rank-modal {
 }
 .wd-rank-row.is-top1 .wd-rank-num {
   border-color: var(--wd-gold);
-  background: var(--wd-gold);
-  color: var(--wd-paper);
+  background: color-mix(in srgb, var(--wd-gold) 20%, var(--wd-paper));
+  color: var(--wd-ink);
 }
 .wd-rank-row.is-top2 .wd-rank-num {
   border-color: var(--wd-acc-ice);
-  background: var(--wd-acc-ice);
-  color: var(--wd-paper);
+  background: color-mix(in srgb, var(--wd-acc-ice) 20%, var(--wd-paper));
+  color: var(--wd-ink);
 }
 .wd-rank-row.is-top3 .wd-rank-num {
   border-color: var(--wd-acc-fire);
-  background: var(--wd-acc-fire);
-  color: var(--wd-paper);
+  background: color-mix(in srgb, var(--wd-acc-fire) 20%, var(--wd-paper));
+  color: var(--wd-ink);
 }
 .wd-rank-info {
   display: flex;
@@ -852,18 +874,18 @@ html.dark .wd-rank-modal {
   font-variant-numeric: tabular-nums;
 }
 .wd-rank-score strong {
-  color: var(--wd-red);
+  color: var(--wd-ink);
   font-family: var(--wd-serif);
   font-size: 15px;
   font-weight: 700;
 }
 .wd-rank-score small {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
 }
 .wd-rank-empty {
   padding: 36px 16px;
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-family: var(--wd-serif);
   font-size: 14px;
   text-align: center;
@@ -1961,11 +1983,7 @@ html.dark .wd-phone .wd-toast-pill.is-success {
   .wd-confirm-btn,
   .wd-phone button[role='tab'],
   .wd-phone .semi-tabs-tab,
-  .wd-phone .wd-rank-tab,
-  .wd-phone .wd-codex-tab,
-  .wd-phone .wd-codex-title-chip,
-  .wd-phone .wd-sheet-panel .semi-button,
-  .wd-phone .wd-dao-card-player {
+  .wd-phone .wd-sheet-panel .semi-button {
     min-height: 40px;
   }
 
@@ -2476,8 +2494,65 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   white-space: nowrap;
 }
 
+/* 榜单、路引、图鉴与宗门功课共用原生操作按钮。 */
+.wd-codex-claim,
+.wd-road-claim,
+.wd-rank-action,
+.sc-daily-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 7px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-codex .wd-path-secondary {
+  min-height: 44px;
+  min-width: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-codex-claim,
+.wd-road-claim,
+.sc-daily-action.is-primary {
+  background: var(--wd-red-btn);
+  color: var(--wd-on-red);
+}
+
+.wd-codex-claim:disabled,
+.wd-road-claim:disabled,
+.wd-rank-action:disabled,
+.sc-daily-action:disabled {
+  background: var(--wd-paper);
+  color: var(--wd-ink-2);
+  cursor: default;
+}
+
+.wd-codex button:focus-visible,
+.wd-road-claim:focus-visible,
+.wd-rank-action:focus-visible,
+.sc-daily-action:focus-visible {
+  outline: 2px solid var(--wd-ink);
+  outline-offset: 2px;
+}
+
 /* ---------- 仙途图鉴与称号 (CodexPanel) ---------- */
 .wd-codex {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2497,6 +2572,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-codex-summary-top {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2615,7 +2691,8 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
+  min-height: 44px;
+  max-width: 100%;
   padding: 3px 10px;
   border: 1px solid var(--wd-line-2);
   border-radius: 999px;
@@ -2639,14 +2716,19 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 .wd-codex-title-chip.is-active {
   border-color: var(--wd-red);
   background: var(--wd-red-soft);
-  color: var(--wd-red);
+  color: var(--wd-ink);
 }
 
 .wd-codex-hint {
   margin: 0;
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.wd-phone .wd-rank-tabs button[role='tab'],
+.wd-phone .wd-codex button[role='tab'] {
+  min-height: 44px;
 }
 
 .wd-codex-tabs {
@@ -2672,7 +2754,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: 44px;
   padding: 4px 10px;
   border: 0;
   border-radius: 7px;
@@ -2735,10 +2817,6 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
     var(--wd-red-soft) 0%,
     var(--wd-paper-2) 60%
   );
-}
-
-.wd-codex-card.is-claimed {
-  opacity: 0.78;
 }
 
 .wd-codex-card-main {
@@ -2810,7 +2888,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   border: 1px solid color-mix(in srgb, var(--wd-gold) 50%, transparent);
   border-radius: 999px;
   background: var(--wd-gold-soft);
-  color: var(--wd-gold);
+  color: var(--wd-ink);
   font-family: var(--wd-serif);
   font-size: 10px;
   font-weight: 700;
@@ -2848,12 +2926,13 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-codex-step-num {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
 }
 
 .wd-codex-card-action {
   flex: none;
+  max-width: 42%;
 }
 
 .wd-codex-done-label {
@@ -2862,13 +2941,13 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--wd-jade-soft);
-  color: var(--wd-jade);
+  color: var(--wd-ink);
   font-size: 11px;
   font-weight: 700;
 }
 
 .wd-codex-lock-label {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
   font-weight: 600;
 }
@@ -2893,6 +2972,9 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .wd-rank-tab,
+  .wd-rank-row,
+  .wd-codex-title-chip,
   .wd-codex-progress-fill {
     transition: none !important;
   }
@@ -3114,6 +3196,8 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 
 /* ---------- 问道路引 · 10 档免费月度修仙通行证 ---------- */
 .wd-road {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -3134,6 +3218,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-road-summary-top {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3179,7 +3264,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   border: 1px solid color-mix(in srgb, var(--wd-jade) 45%, transparent);
   border-radius: 999px;
   background: var(--wd-jade-soft);
-  color: var(--wd-jade);
+  color: var(--wd-ink);
   font-size: 10px;
   font-weight: 700;
 }
@@ -3225,7 +3310,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 }
 
 .wd-road-source-chip strong {
-  color: var(--wd-jade);
+  color: var(--wd-ink);
   font-weight: 700;
 }
 
@@ -3265,10 +3350,6 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
     var(--wd-gold-soft) 0%,
     var(--wd-paper-2) 65%
   );
-}
-
-.wd-road-card.is-claimed {
-  opacity: 0.78;
 }
 
 .wd-road-card-main {
@@ -3346,7 +3427,7 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   border: 1px solid color-mix(in srgb, var(--wd-gold) 50%, transparent);
   border-radius: 999px;
   background: var(--wd-gold-soft);
-  color: var(--wd-gold);
+  color: var(--wd-ink);
   font-family: var(--wd-serif);
   font-size: 10px;
   font-weight: 700;
@@ -3370,12 +3451,13 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
 .wd-road-reward-chip.is-featured {
   border-color: color-mix(in srgb, var(--wd-gold) 55%, transparent);
   background: var(--wd-gold-soft);
-  color: var(--wd-gold);
+  color: var(--wd-ink);
   font-weight: 700;
 }
 
 .wd-road-card-action {
   flex: none;
+  max-width: 42%;
 }
 
 .wd-road-done-label {
@@ -3384,13 +3466,13 @@ body[theme-mode='dark'] .wd-enemy-img.is-fallen {
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--wd-jade-soft);
-  color: var(--wd-jade);
+  color: var(--wd-ink);
   font-size: 11px;
   font-weight: 700;
 }
 
 .wd-road-lock-label {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
   font-weight: 600;
 }

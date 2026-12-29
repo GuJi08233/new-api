@@ -18,7 +18,6 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Button, Spin } from '@douyinfe/semi-ui';
 import { Check, Crown, Flag, Gift, Lock, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { gamePostOnce } from '../common/api';
@@ -213,7 +212,7 @@ const RoadPanel = () => {
   if (!heroState?.loaded && !heroState?.error) {
     return (
       <div className='wd-quick-empty'>
-        <Spin spinning />
+        <span role='status'>{t('加载中')}</span>
       </div>
     );
   }
@@ -260,17 +259,19 @@ const RoadPanel = () => {
           </div>
 
           {claimable > 0 && (
-            <Button
-              theme='solid'
-              size='small'
-              icon={<Gift size={13} />}
-              loading={busyKey === 'all'}
+            <button
+              type='button'
+              className='wd-road-claim'
+              aria-busy={busyKey === 'all'}
               disabled={Boolean(busyKey)}
               data-testid='road-claim-all'
               onClick={() => claimRoad(-1)}
             >
-              {t('一键领取 ({{n}})', { n: claimable })}
-            </Button>
+              <Gift size={13} aria-hidden />
+              {busyKey === 'all'
+                ? t('加载中')
+                : t('一键领取 ({{n}})', { n: claimable })}
+            </button>
           )}
         </div>
 
@@ -301,7 +302,7 @@ const RoadPanel = () => {
         </div>
       </div>
 
-      <RoadAdvisorPanel road={snapshot} invalid={invalid} />
+      <RoadAdvisorPanel key={month} road={snapshot} invalid={invalid} />
 
       <ol className='wd-road-list' data-testid='road-tier-list'>
         {tiers.map((tier) => {
@@ -364,16 +365,16 @@ const RoadPanel = () => {
 
               <div className='wd-road-card-action'>
                 {state === 'claimable' ? (
-                  <Button
-                    theme='solid'
-                    size='small'
-                    loading={busyKey === String(tier.tier)}
+                  <button
+                    type='button'
+                    className='wd-road-claim'
+                    aria-busy={busyKey === String(tier.tier)}
                     disabled={Boolean(busyKey)}
                     data-testid={`road-claim-${tier.tier}`}
                     onClick={() => claimRoad(tier.tier)}
                   >
-                    {t('领取')}
-                  </Button>
+                    {busyKey === String(tier.tier) ? t('加载中') : t('领取')}
+                  </button>
                 ) : state === 'claimed' ? (
                   <span className='wd-road-done-label'>{t('已领')}</span>
                 ) : (
@@ -390,4 +391,4 @@ const RoadPanel = () => {
   );
 };
 
-export default RoadPanel;
+export default React.memo(RoadPanel);

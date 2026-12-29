@@ -608,3 +608,22 @@ for (const [lng, locale] of Object.entries(languages)) {
     }
   });
 }
+
+test('伪造或串档的图谱不可替换当前经脉，也不能调用外部集合方法', () => {
+  const hero = { meridians: { ren: 1 } };
+  const expected = advise(hero);
+  const fail = () => {
+    throw Error('untrusted chart');
+  };
+  for (const chart of [
+    null,
+    {
+      get sets() {
+        return fail();
+      },
+    },
+    { sets: { filter: fail } },
+    readMeridianResonance({ meridians: {} }),
+  ])
+    expect(advise(hero, chart)).toEqual(expected);
+});

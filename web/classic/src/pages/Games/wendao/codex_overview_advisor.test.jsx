@@ -482,3 +482,43 @@ test('折叠不读进度，切换语言和重开复用同一次读取，报告�
     act(() => tree?.unmount());
   }
 });
+
+test('同一奖励对象只读一次，未知称号和道号不进入旧图鉴衣柜', () => {
+  const stone = mock(() => 120);
+  const ore = mock(() => {
+    throw Error('ore');
+  });
+  const reward = Object.defineProperties(Object.create(null), {
+    stone: { get: stone },
+    ore: { get: ore },
+  });
+  const titles = ['future_title', 'dao_initiate', 'star_walker'];
+  const snapshot = readCodexItems([
+    { ...win, reward, title: titles[0] },
+    { ...steps, reward, title: titles[1] },
+  ]);
+  for (const item of snapshot.items) {
+    expect(item.reward).toEqual({ stone: 120 });
+    expect(item.title).toBe('');
+  }
+  expect(readCodexOverview({ achieves: { titles } }).unlockedTitles).toEqual([
+    'star_walker',
+  ]);
+  for (const read of [stone, ore]) expect(read).toHaveBeenCalledTimes(1);
+});
+
+test('已领与待领奖励的有效副本冲突时，不能按顺序决定可领项', () => {
+  const claimed = { ...win, claimed: true };
+  for (const copies of [
+    [win, claimed],
+    [claimed, win],
+  ]) {
+    const rows = [...copies, steps, { ...win }];
+    expect(readCodexItems(rows).items.map((row) => row.id)).toEqual([steps.id]);
+    expect(derive({ items: rows })).toMatchObject({
+      partial: true,
+      total: 1,
+      collected: 0,
+    });
+  }
+});

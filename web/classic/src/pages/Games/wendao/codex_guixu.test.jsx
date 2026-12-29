@@ -686,8 +686,9 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
     expect(renderer.root.findAllByType('article')).toHaveLength(0);
     const next = { ...hero, dao_titles: rows };
     Object.defineProperty(next, 'title', { get: broken });
+    // The store publishes a new provider value whenever heroState changes.
     ctx.heroState = { ...ctx.heroState, hero: next };
-    act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+    act(() => renderer.update(wrap({ ...ctx }, <CodexPanel />)));
     expect(broken).toHaveBeenCalledTimes(2);
     expect(active()).toEqual(['未佩戴（沿用默认）']);
     expect(renderer.root.findByProps({ 'aria-pressed': false })).toBeDefined();
@@ -699,14 +700,14 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
           title,
         }),
       };
-      act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+      act(() => renderer.update(wrap({ ...ctx }, <CodexPanel />)));
       expect(active()).toEqual(['未佩戴（沿用默认）']);
       expect(renderer.root.findAllByType('article')).toHaveLength(0);
     }
     ctx.heroState = Object.defineProperty({ loaded: true }, 'hero', {
       get: broken,
     });
-    act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+    act(() => renderer.update(wrap({ ...ctx }, <CodexPanel />)));
     expect(broken).toHaveBeenCalledTimes(3);
     expect(renderer.root.findByType('p').children).toEqual([
       '选定道途踏入仙途后，即可开启仙途图鉴与称号',
@@ -736,7 +737,7 @@ describe('仙途图鉴与归墟海先行篇前端交互', () => {
       const [data] = ctx.patchState.mock.calls.at(-1);
       expect(data.hero.title).toBe(title);
       ctx.heroState = { ...ctx.heroState, ...data };
-      act(() => renderer.update(wrap(ctx, <CodexPanel />)));
+      act(() => renderer.update(wrap({ ...ctx }, <CodexPanel />)));
     }
     renderer.unmount();
   });

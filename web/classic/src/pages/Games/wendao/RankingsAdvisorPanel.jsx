@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { useId, useMemo, useState } from 'react';
 import { ChevronDown, Target } from 'lucide-react';
+import { lazyAdvisorReport } from './advisor_report';
 import { useTranslation } from 'react-i18next';
 import { useWendaoDeadline } from './context';
 import { deriveRankingsAdvisor, rankingsWeekWindow } from './rankings_advisor';
@@ -148,9 +149,9 @@ const RankingsAdvisorPanel = React.memo(function RankingsAdvisorPanel({
   const { t } = useTranslation();
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  const report = useMemo(
-    () => (expanded ? deriveRankingsAdvisor(data, board, hero) : null),
-    [expanded, data, board, hero],
+  const getReport = useMemo(
+    () => lazyAdvisorReport(deriveRankingsAdvisor, data, board, hero),
+    [data, board, hero],
   );
 
   return (
@@ -178,7 +179,7 @@ const RankingsAdvisorPanel = React.memo(function RankingsAdvisorPanel({
             className='wd-rankings-report'
             data-testid='rankings-advisor-report'
           >
-            <SprintReport report={report} board={board} t={t} />
+            <SprintReport report={getReport()} board={board} t={t} />
           </div>
         )}
       </div>

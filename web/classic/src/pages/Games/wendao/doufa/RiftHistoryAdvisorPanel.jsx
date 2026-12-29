@@ -25,6 +25,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { lazyAdvisorReport } from '../advisor_report';
 import { useTranslation } from 'react-i18next';
 import * as riftHistoryAdvisor from './rift_history_advisor';
 import './rift_history_advisor.css';
@@ -42,12 +43,7 @@ function reviewTip(t, advice) {
   }
 }
 
-function RiftHistoryReport({ history }) {
-  const { t } = useTranslation();
-  const report = useMemo(
-    () => riftHistoryAdvisor.deriveRiftHistoryAdvisor(history),
-    [history],
-  );
+function RiftHistoryReport({ report, t }) {
   if (!report) return <p>{t('games.wendao.riftHistoryAdvisor.empty')}</p>;
 
   const { total, won, stopped, retreats, commonStop, trend } = report;
@@ -108,6 +104,11 @@ const RiftHistoryAdvisorPanel = React.memo(function RiftHistoryAdvisorPanel({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const id = useId();
+  const getReport = useMemo(
+    () =>
+      lazyAdvisorReport(riftHistoryAdvisor.deriveRiftHistoryAdvisor, history),
+    [history],
+  );
   return (
     <section
       className='wd-rift-history-advisor'
@@ -127,7 +128,7 @@ const RiftHistoryAdvisorPanel = React.memo(function RiftHistoryAdvisorPanel({
         <ChevronDown size={16} aria-hidden />
       </button>
       <div id={id} hidden={!open}>
-        {open && <RiftHistoryReport history={history} />}
+        {open && <RiftHistoryReport report={getReport()} t={t} />}
       </div>
     </section>
   );
