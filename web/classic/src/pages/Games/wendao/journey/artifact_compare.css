@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .artifact-compare-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -115,7 +134,7 @@
 
 .artifact-compare-arrow {
   align-self: center;
-  color: var(--wd-gold, #8d6b34);
+  color: var(--wd-ink-2, #625949);
   font-size: 1.2rem;
 }
 
@@ -172,7 +191,11 @@
 }
 
 .artifact-compare-panel .is-positive {
-  color: var(--wd-jade, #2f8068);
+  color: color-mix(
+    in srgb,
+    var(--wd-jade, #2f8068) 75%,
+    var(--wd-ink, #302b24)
+  );
 }
 
 .artifact-compare-panel .is-negative {
@@ -267,7 +290,11 @@
 }
 
 .artifact-compare-recommend {
-  color: var(--wd-gold, #8d6b34);
+  color: color-mix(
+    in srgb,
+    var(--wd-gold, #8d6b34) 55%,
+    var(--wd-ink, #302b24)
+  );
 }
 
 .artifact-compare-actions {

@@ -1,3 +1,22 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 /* 斗法：竖屏手机单屏战斗壳、顶部态势与首领血条、底部停靠式摇杆按键、流派与秘境卡。颜色全部取自 wendao.css 的 --wd-* 变量。 */
 .df-panel {
   display: flex;
@@ -2132,6 +2151,7 @@ button.df-choice:hover:not(:disabled) {
 .df-dmg-recap {
   display: flex;
   flex-direction: column;
+  overflow-wrap: anywhere;
   gap: 9px;
   margin: 10px 0 8px;
   padding: 10px 12px;
@@ -2150,7 +2170,7 @@ button.df-choice:hover:not(:disabled) {
   color: var(--wd-ink);
 }
 .df-dmg-recap-head small {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
   font-weight: 600;
 }
@@ -2172,7 +2192,7 @@ button.df-choice:hover:not(:disabled) {
   grid-column: span 2;
 }
 .df-dmg-kpi small {
-  color: var(--wd-ink-3);
+  color: var(--wd-ink-2);
   font-size: 11px;
 }
 .df-dmg-kpi strong {

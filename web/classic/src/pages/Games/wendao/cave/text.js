@@ -457,13 +457,53 @@ const ENHANCE_BASE_STONE = [80, 140, 240, 380, 560];
 const ENHANCE_BASE_ORE = [40, 70, 120, 190, 280];
 const ENHANCE_STEP_PCT = [100, 140, 190, 250, 320];
 
+// Snapshot fields must be own properties. Strict readers pass a sentinel to
+// distinguish an unreadable field from an omitted optional value.
+export function ownGearField(source, key, invalid) {
+  if (source === undefined) return undefined;
+  try {
+    if (
+      !source ||
+      typeof source !== 'object' ||
+      Array.isArray(source) !== (key === 'length' || typeof key === 'number')
+    )
+      return invalid;
+    return Object.hasOwn(source, key) ? source[key] : undefined;
+  } catch {
+    return invalid;
+  }
+}
+
+// Cache even failed reads. Two affixes or rule entries can share an object.
+export function gearSnapshotReader(invalid) {
+  const seen = new WeakMap();
+  return (source, key) => {
+    if (!source || typeof source !== 'object')
+      return ownGearField(source, key, invalid);
+    let fields = seen.get(source);
+    if (!fields) {
+      fields = new Map();
+      seen.set(source, fields);
+    }
+    if (!fields.has(key)) fields.set(key, ownGearField(source, key, invalid));
+    return fields.get(key);
+  };
+}
+
+export function gearRows(source, limit, read = ownGearField) {
+  const length = read(source, 'length');
+  if (!Number.isSafeInteger(length) || length < 0 || length > limit)
+    return null;
+  return Array.from({ length }, (_, i) => read(source, i));
+}
+
 // 对齐 Hero.gearByID。行囊包含穿戴中的法器，重复编号只认第一件。
-export function indexGearBag(bag) {
+export function indexGearBag(bag, read = ownGearField) {
   const byId = new Map();
-  if (!Array.isArray(bag)) return byId;
-  for (const gear of bag) {
-    if (Number.isSafeInteger(gear?.id) && gear.id > 0 && !byId.has(gear.id)) {
-      byId.set(gear.id, gear);
+  for (const gear of gearRows(bag, 40, read) ?? []) {
+    const id = read(gear, 'id');
+    if (Number.isSafeInteger(id) && id > 0 && !byId.has(id)) {
+      byId.set(id, gear);
     }
   }
   return byId;
@@ -668,26 +708,36 @@ export function gearDisplayName(t, gear) {
 }
 
 // Gear.Mods 先分别缩放主副词条，再加未缩放的灵纹，最后限制斗法属性。
-export function gearModsMap(gear, rules) {
-  const mods = {};
+export function gearModsMap(gear, rules, read = gearSnapshotReader()) {
+  const mods = Object.create(null);
   if (!gear) return mods;
-  const affixes = Array.isArray(gear.affixes) ? gear.affixes : [];
-  for (const affix of [gear.base, ...affixes]) {
-    const stat = affix?.stat;
+  const enhance = read(gear, 'enhance');
+  const affixes = gearRows(
+    read(gear, 'affixes'),
+    Math.max(...GEAR_AFFIX_COUNTS),
+    read,
+  );
+  for (const affix of [read(gear, 'base'), ...(affixes ?? [])]) {
+    const stat = read(affix, 'stat');
     if (typeof stat !== 'string' || !Object.hasOwn(GEAR_MOD_CAPS, stat))
       continue;
     mods[stat] = Math.min(
       GEAR_MOD_CAPS[stat],
-      (mods[stat] ?? 0) + scaleGearVal(affix.val, gear.enhance),
+      (mods[stat] ?? 0) + scaleGearVal(read(affix, 'val'), enhance),
     );
   }
-  const key = gear.enchant;
+  const key = read(gear, 'enchant');
   if (typeof key !== 'string' || !Object.hasOwn(ENCHANTS, key)) return mods;
-  const enchant = Array.isArray(rules?.enchants)
-    ? rules.enchants.find((item) => item?.key === key)?.mods
-    : null;
-  for (const [stat, value] of Object.entries(enchant ?? ENCHANTS[key])) {
-    if (!Object.hasOwn(GEAR_MOD_CAPS, stat)) continue;
+  const enchants = gearRows(
+    read(rules, 'enchants'),
+    Object.keys(ENCHANTS).length,
+    read,
+  );
+  const enchant = enchants?.find((item) => read(item, 'key') === key);
+  const bonus = read(enchant, 'mods') ?? ENCHANTS[key];
+  for (const stat of Object.keys(GEAR_MOD_CAPS)) {
+    const value = read(bonus, stat);
+    if (value === undefined) continue;
     mods[stat] = Math.min(
       GEAR_MOD_CAPS[stat],
       (mods[stat] ?? 0) + Math.max(0, gearInteger(value)),
@@ -699,7 +749,7 @@ export function gearModsMap(gear, rules) {
 export function gearModDiff(t, candidate, current) {
   if (!candidate) return [];
   const next = gearModsMap(candidate);
-  const prev = current ? gearModsMap(current) : {};
+  const prev = gearModsMap(current);
   const keys = Array.from(
     new Set([...Object.keys(next), ...Object.keys(prev)]),
   );

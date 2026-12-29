@@ -850,10 +850,9 @@ export default function DoufaPractice({
 
   const renderDamageRecap = (res) => {
     if (!res) return null;
-    const dealt = res.dealt || 0;
-    const hits = res.hits || 0;
+    const { dealt, hits, kills, maxHit } = res;
     const peakCombo = res.peakCombo || 0;
-    const dps = calcDps(dealt, res.tick || 0);
+    const dps = calcDps(dealt || 0, res.tick || 0);
     return (
       <div className='df-dmg-recap' data-testid='doufa-damage-recap'>
         <div className='df-dmg-recap-head'>
@@ -865,7 +864,7 @@ export default function DoufaPractice({
         <div className='df-dmg-kpis na-tabular-nums'>
           <div className='df-dmg-kpi'>
             <small>{t('总伤害')}</small>
-            <strong>{dealt}</strong>
+            <strong>{dealt || 0}</strong>
           </div>
           <div className='df-dmg-kpi is-accent'>
             <small>{t('秒伤 DPS')}</small>
@@ -880,16 +879,16 @@ export default function DoufaPractice({
           </div>
           <div className='df-dmg-kpi'>
             <small>{t('总命中')}</small>
-            <strong>{hits}</strong>
+            <strong>{hits || 0}</strong>
           </div>
           <div className='df-dmg-kpi'>
             <small>{t('wendao.practiceTarget.maxHit')}</small>
-            <strong>{res.maxHit || 0}</strong>
+            <strong>{maxHit || 0}</strong>
           </div>
           {target === 'swarm' && (
             <div className='df-dmg-kpi'>
               <small>{t('wendao.practiceTarget.kills')}</small>
-              <strong>{res.kills || 0}</strong>
+              <strong>{kills || 0}</strong>
             </div>
           )}
           {target === 'armored' && (
@@ -903,6 +902,11 @@ export default function DoufaPractice({
           weaponDmg={res.weaponDmg}
           skillDmg={res.skillDmg}
           beastDmg={res.beastDmg}
+          dealt={dealt}
+          hits={hits}
+          kills={kills}
+          maxHit={maxHit}
+          skillKind={skill}
         />
       </div>
     );

@@ -384,7 +384,7 @@ const ActivityStrip = React.memo(function ActivityStrip({
     </div>
   );
   return (
-    <NewbieTrack track={agenda?.newbie_track} go={go} paused={hasActivity}>
+    <NewbieTrack agenda={agenda} go={go} paused={hasActivity}>
       {strip}
     </NewbieTrack>
   );

@@ -1,0 +1,101 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+/* 完整复盘的占比和诊断共用正文色，保持战斗和历史紧凑条的样式。 */
+.df-dmg-breakdown:not(.is-compact) .df-dmg-legend-item small {
+  color: var(--wd-ink-2);
+}
+
+.wd-damage-advisor {
+  --damage-accent: #22634e;
+  display: block;
+  contain: layout style;
+  min-width: 0;
+  margin-top: 4px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 9px;
+  background: var(--wd-paper);
+  color: var(--wd-ink);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+html.dark .wd-damage-advisor,
+body[theme-mode='dark'] .wd-damage-advisor {
+  --damage-accent: #96d7b4;
+}
+
+.wd-damage-advisor button {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--wd-ink);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-damage-advisor button:focus-visible {
+  outline: 2px solid var(--damage-accent);
+  outline-offset: -3px;
+}
+
+.wd-damage-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--wd-serif);
+}
+
+.wd-damage-advisor button svg {
+  flex: none;
+  color: var(--damage-accent);
+}
+
+.wd-damage-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-damage-report:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.wd-damage-lead {
+  color: var(--damage-accent);
+}
+
+.wd-damage-overkill {
+  padding-top: 6px;
+  border-top: 1px solid var(--wd-line);
+  color: var(--wd-ink-2);
+}

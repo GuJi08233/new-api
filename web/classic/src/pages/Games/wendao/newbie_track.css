@@ -1,9 +1,30 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
 .wd-newbie-track {
   grid-area: strip;
   display: flex;
   flex: none;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  max-height: 54dvh;
+  overflow-y: auto;
+  gap: 4px;
   min-width: 0;
   padding: 8px 10px 8px 14px;
   border-bottom: 1px solid var(--wd-line);
@@ -13,6 +34,14 @@
   color: var(--wd-ink-2);
   font-size: 12px;
   line-height: 1.45;
+}
+
+.wd-newbie-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .wd-newbie-copy {
@@ -48,19 +77,38 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--wd-ink-3);
+  box-shadow: inset 0 0 0 1px var(--wd-ink-2);
 }
 
 .wd-newbie-dots > [data-done='true'] {
-  background: var(--wd-jade);
+  background: var(--nta-accent);
   box-shadow: none;
 }
 
 .wd-newbie-dots > [aria-current='step'] {
-  background: var(--wd-red);
+  background: var(--nta-blocked);
   box-shadow:
     0 0 0 2px var(--wd-paper),
-    0 0 0 3px var(--wd-red);
+    0 0 0 3px var(--nta-blocked);
+}
+
+/* 畸形引导快照下仍保留普通目标和收起按钮。 */
+.wd-newbie-track .wd-context-strip button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.wd-newbie-track .wd-context-toggle,
+.wd-newbie-track .wd-context-go,
+.wd-newbie-track .wd-context-icon {
+  color: var(--wd-ink-2);
+}
+
+.wd-newbie-go:focus-visible,
+.wd-newbie-collapse:focus-visible,
+.wd-newbie-track .wd-context-strip button:focus-visible {
+  outline: 2px solid var(--nta-accent);
+  outline-offset: 1px;
 }
 
 .wd-newbie-go,
@@ -69,7 +117,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
@@ -77,6 +126,7 @@
 
 .wd-newbie-go {
   max-width: 36%;
+  white-space: normal;
   overflow-wrap: anywhere;
   padding: 6px 12px;
   background: var(--wd-red-btn);
@@ -86,12 +136,12 @@
 }
 
 .wd-newbie-go:hover {
-  background: var(--wd-red-btn-hover);
+  background: #982f21;
 }
 
 .wd-newbie-collapse {
   flex: none;
-  width: 40px;
+  width: 44px;
   background: transparent;
   color: var(--wd-ink-2);
 }
@@ -102,12 +152,17 @@
 
 .wd-newbie-complete {
   justify-content: center;
-  color: var(--wd-jade);
+  flex-direction: row;
+  align-items: center;
+  color: var(--wd-ink);
 }
 
 @container wendao-phone (max-width: 480px) {
-  .wd-newbie-track {
+  .wd-newbie-row {
     gap: 4px;
+  }
+
+  .wd-newbie-track {
     padding: 6px 4px 6px 10px;
   }
 

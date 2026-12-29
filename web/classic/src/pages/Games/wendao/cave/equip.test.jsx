@@ -603,6 +603,31 @@ describe('本命法器前端 UI（Forge / Gear / StatSheet）', () => {
     ).toHaveLength(0);
   });
 
+  test('Gear 列表过滤损坏行后，试穿仍排除与其同编号的法器', () => {
+    const hero = makeGearHero();
+    hero.gear_bag.push({ id: 3 });
+    act(() => {
+      rendered = create(
+        wrap(
+          <Gear
+            info={makeEquipInfo()}
+            hero={hero}
+            res={{}}
+            busy={false}
+            act={mock()}
+          />,
+        ),
+      );
+    });
+    const picker = rendered.root.findByProps({
+      'data-testid': 'artifact-compare-select',
+    });
+    expect(picker.props.disabled).toBe(true);
+    expect(
+      picker.findAllByType('option').map((option) => option.props.value),
+    ).toEqual([0]);
+  });
+
   test('Gear 行囊展示四槽位纸娃娃、五行套装徽章、属性对比与一键操作', async () => {
     const actFn = mock(() => Promise.resolve({ events: [] }));
     const info = makeEquipInfo();

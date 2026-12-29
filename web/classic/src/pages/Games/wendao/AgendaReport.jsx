@@ -17,10 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { formatAmount, formatLeft } from '../sect/format';
-import { RESOURCES } from '../sect/text';
-import { REGION_IDS } from './duel/text';
+import { getResourceNames } from '../sect/text';
+import { getRegionText, REGION_IDS } from './duel/text';
+import { travelNumberOptions } from './world/travel_snapshot';
+import AgendaReportAdvisorPanel, {
+  agendaReportLabel,
+} from './AgendaReportAdvisorPanel';
+import {
+  REPORT_MATERIALS,
+  returnReportSnapshot,
+} from './agenda_report_advisor';
 
 // 目标与待办共用跳转协议；地域零是青岚山，不能因为 falsy 被丢掉。
 export function agendaTarget(item) {
@@ -245,83 +253,68 @@ export function selectSummitRecommendation({
   };
 }
 
-const reportResources = (res, text, t) =>
-  RESOURCES.filter((key) => res?.[key] > 0)
-    .map((key) => `${text.resources[key]} +${formatAmount(res[key])}`)
-    .join(' · ') || t('没有');
+function reportGains({ kind, seconds, gains }, resources, t) {
+  const time = seconds === null ? '—' : formatLeft(seconds, t);
+  const n = gains.exp?.toLocaleString(undefined, travelNumberOptions) ?? '—';
+  if (kind === 'cave' || kind === 'vein')
+    return t('补算 {{time}} · 修为 +{{n}}', { time, n });
 
-// 已入账的自然闭关、宗门产出与整次游历待领取分开说明，不能把行程快照写成已经到账。
+  const keys =
+    kind === 'travel' ? [...REPORT_MATERIALS, 'essence'] : REPORT_MATERIALS;
+  const materials = keys
+    .filter((key) => gains[key] > 0)
+    .map((key) => `${resources[key]} +${formatAmount(gains[key])}`)
+    .join(' · ');
+  const amounts =
+    materials || (keys.every((key) => gains[key] === 0) ? t('没有') : '—');
+  return kind === 'travel'
+    ? t('累计 {{time}} · 修为 +{{n}} · {{gains}}', { time, n, gains: amounts })
+    : t('补算 {{time}} · {{gains}}', { time, gains: amounts });
+}
+
+// Share the validated snapshot with the advisor. Whole-trip gains remain pending.
 export function ReturnReport({ report, text, t, onClose }) {
-  const cultivation = report.cultivation;
-  const sect = report.sect;
-  const travel = report.travel;
-  const cap = formatLeft(report.cap_seconds, t);
+  const snapshot = useMemo(() => returnReportSnapshot(report), [report]);
+  const { away, rows, partial } = snapshot;
+  const resources = text?.resources ?? getResourceNames(t);
+  const regions = text?.regions ?? getRegionText(t);
   return (
-    <div className='wd-back' role='status'>
-      <div className='wd-back-text'>
+    <div className='wd-back'>
+      <div className='wd-back-text' role='status'>
         <strong>
-          {t('离开了 {{time}}，这次回流结算如下：', {
-            time: formatLeft(Math.max(report.at - report.since, 0), t),
-          })}
+          {away === null
+            ? t('收益')
+            : t('离开了 {{time}}，这次回流结算如下：', {
+                time: formatLeft(away, t),
+              })}
         </strong>
         <ul className='wd-back-items'>
-          {cultivation && (
-            <li>
-              <span className='wd-back-label'>
-                {cultivation.kind === 'vein'
-                  ? t('{{region}}灵脉闭关（已入账）', {
-                      region:
-                        text.regions[REGION_IDS[cultivation.region ?? 0]]?.name,
-                    })
-                  : t('洞府闭关（已入账）')}
-              </span>
-              <span>
-                {t('补算 {{time}} · 修为 +{{n}}', {
-                  time: formatLeft(cultivation.seconds, t),
-                  n: formatAmount(cultivation.exp),
-                })}
-              </span>
-              {cultivation.capped && (
-                <em>{t('已达 {{time}}补算上限', { time: cap })}</em>
-              )}
-            </li>
-          )}
-          {sect && (
-            <li>
-              <span className='wd-back-label'>{t('宗门产出（已入账）')}</span>
-              <span>
-                {t('补算 {{time}} · {{gains}}', {
-                  time: formatLeft(sect.seconds, t),
-                  gains: reportResources(sect.res, text, t),
-                })}
-              </span>
-              {sect.capped && (
-                <em>{t('已达 {{time}}补算上限', { time: cap })}</em>
-              )}
-            </li>
-          )}
-          {travel && (
-            <li>
-              <span className='wd-back-label'>
-                {t('{{region}}游历（累计待领取）', {
-                  region: text.regions[REGION_IDS[travel.region ?? 0]]?.name,
-                })}
-              </span>
-              <span>
-                {t('累计 {{time}} · 修为 +{{n}} · {{gains}}', {
-                  time: formatLeft(travel.elapsed, t),
-                  n: formatAmount(travel.exp),
-                  gains: reportResources(travel.res, text, t),
-                })}
-              </span>
-              <em>
-                {travel.capped
-                  ? t('已达本次行程上限，结束游历后入账')
-                  : t('结束游历后入账')}
-              </em>
-            </li>
-          )}
-          {!cultivation && !sect && !travel && (
+          {rows.map((row) => {
+            const { kind, capped, cap } = row;
+            return (
+              <li key={kind}>
+                <span className='wd-back-label'>
+                  {agendaReportLabel(row, regions, t)}
+                </span>
+                <span>{reportGains(row, resources, t)}</span>
+                {kind === 'travel' ? (
+                  <em>
+                    {capped
+                      ? t('已达本次行程上限，结束游历后入账')
+                      : t('结束游历后入账')}
+                  </em>
+                ) : (
+                  capped && (
+                    <em>
+                      {t('已达 {{time}}补算上限', { time: formatLeft(cap, t) })}
+                    </em>
+                  )
+                )}
+              </li>
+            );
+          })}
+          {partial && <li>{t('games.wendao.agendaReportAdvisor.partial')}</li>}
+          {!rows.length && !partial && (
             <li>{t('这次没有可入账或待领取的收益。')}</li>
           )}
         </ul>
@@ -329,6 +322,7 @@ export function ReturnReport({ report, text, t, onClose }) {
       <button type='button' className='wd-back-close' onClick={onClose}>
         {t('知道了')}
       </button>
+      <AgendaReportAdvisorPanel snapshot={snapshot} />
     </div>
   );
 }

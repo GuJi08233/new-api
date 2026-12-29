@@ -268,9 +268,19 @@ test('父状态连刷不重绘十个轻量面板，忙碌状态仍能更新操�
   const spark = { id: 'spark', expires_at: 200 };
   const track = {
     step: 1,
-    total: 1,
+    total: 5,
+    done_count: 0,
     current_key: 'create_hero',
-    steps: [{ key: 'create_hero' }],
+    target_part: 'journey',
+    target_view: 'create',
+    completed: false,
+    steps: [
+      'create_hero',
+      'first_battle',
+      'cave_awakening',
+      'craft_or_brew',
+      'enter_sect',
+    ].map((key) => ({ key, done: false })),
   };
   const chests = {
     day: '2026-12-24',

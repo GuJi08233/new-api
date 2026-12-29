@@ -1,0 +1,198 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.rd-road-advisor {
+  contain: layout style;
+  min-width: 0;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 12px;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rd-road-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: 700 16px/1.4 var(--wd-serif);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.rd-road-advisor button:focus-visible {
+  outline: 2px solid var(--wd-ink-2);
+  outline-offset: 2px;
+}
+
+.rd-road-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.rd-road-advisor svg {
+  flex: none;
+  color: var(--wd-ink-2);
+}
+
+.rd-road-advisor button svg {
+  transition: transform 150ms ease;
+}
+
+.rd-road-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.rd-road-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 0 10px 10px;
+}
+
+.rd-road-report :is(p, ol) {
+  margin: 0;
+}
+
+.rd-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 1.4fr);
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.rd-progress strong,
+.rd-points {
+  min-width: 0;
+}
+
+.rd-progress progress {
+  width: 100%;
+  min-width: 0;
+  height: 7px;
+  accent-color: var(--wd-ink-2);
+}
+
+.rd-points {
+  grid-column: 1 / -1;
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.rd-milestone {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--wd-paper);
+}
+
+.rd-milestone > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rd-milestone span,
+.rd-muted {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.rd-order {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rd-order ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+}
+
+.rd-order li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--wd-paper);
+}
+
+.rd-order li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rd-order li span:last-child {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+  text-align: end;
+}
+
+.rd-order li.is-pending span:last-child {
+  color: var(--wd-ink-2);
+}
+
+@media (max-width: 380px) {
+  .rd-progress {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rd-progress progress {
+    grid-row: 2;
+  }
+
+  .rd-points {
+    grid-column: auto;
+  }
+
+  .rd-order ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd-road-advisor button svg {
+    transition: none;
+  }
+}

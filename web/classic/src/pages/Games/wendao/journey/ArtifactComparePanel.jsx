@@ -25,25 +25,15 @@ import {
   getEquipSetNames,
   getEquipSlotText,
 } from '../cave/text';
+import { artifactGearScore } from './artifact_compare';
+import ArtifactCompareAdvisorPanel from './ArtifactCompareAdvisorPanel';
 import {
-  ARTIFACT_COMPARE_SLOTS,
-  artifactGearScore,
-  compareArtifact,
-} from './artifact_compare';
+  ARTIFACT_STATS,
+  artifactCompareView,
+  artifactSelection,
+  readArtifactLoadout,
+} from './artifact_compare_advisor';
 import './artifact_compare.css';
-
-const METRICS = [
-  ['damage', 'wendao.artifactCompare.stats.attack', '%'],
-  ['vigor', 'wendao.artifactCompare.stats.hp'],
-  ['speed', 'wendao.artifactCompare.stats.speed', '%'],
-  ['ward', 'wendao.artifactCompare.stats.block'],
-  ['haste', 'wendao.workbench.haste', '%'],
-  ['focus', 'wendao.workbench.focus', '%'],
-  ['dodge', 'wendao.workbench.dodge', '%'],
-  ['regen', 'wendao.workbench.regen', '%'],
-  ['reach', 'wendao.workbench.reach', '%'],
-  ['pierce', 'wendao.workbench.pierce'],
-];
 
 function signed(value) {
   return value > 0 ? `+${value}` : String(value);
@@ -76,41 +66,29 @@ const ArtifactComparePanel = React.memo(function ArtifactComparePanel({
 }) {
   const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState(0);
-  const gearBag = hero?.gear_bag;
-  const equipped = hero?.equip;
-  const rules = info?.equip;
+  const { gearBag, equipped, rules } = useMemo(
+    () => artifactCompareView({ hero, info }),
+    [hero, info],
+  );
+  const loadout = useMemo(
+    () => readArtifactLoadout({ gearBag, equipped, rules }),
+    [gearBag, equipped, rules],
+  );
   const candidates = useMemo(() => {
-    if (!Array.isArray(gearBag)) return [];
-    return gearBag
-      .filter(
-        (gear) =>
-          Number.isSafeInteger(gear?.id) &&
-          gear.id > 0 &&
-          ARTIFACT_COMPARE_SLOTS.includes(gear.slot) &&
-          equipped?.[gear.slot] !== gear.id,
-      )
+    return loadout.candidates
       .map((gear) => ({
         id: gear.id,
-        score: artifactGearScore(gear, rules),
+        score: artifactGearScore(gear, loadout.rules),
         name:
           gearDisplayName(t, gear) + (gear.enhance ? ` +${gear.enhance}` : ''),
       }))
       .sort((a, b) => b.score - a.score || b.id - a.id);
-  }, [gearBag, equipped, rules, t]);
-  const validSelectedId = candidates.some((gear) => gear.id === selectedId)
-    ? selectedId
-    : 0;
-  const preview = useMemo(
-    () =>
-      validSelectedId
-        ? compareArtifact(
-            { gear_bag: gearBag, equip: equipped },
-            validSelectedId,
-            { equip: rules },
-          )
-        : null,
-    [gearBag, equipped, validSelectedId, rules],
+  }, [loadout, t]);
+  const selection = useMemo(
+    () => artifactSelection(loadout, selectedId),
+    [loadout, selectedId],
   );
+  const { preview, candidateId: validSelectedId } = selection;
   const selected = preview?.candidate;
   const setNames = selected ? getEquipSetNames(t) : null;
 
@@ -155,6 +133,8 @@ const ArtifactComparePanel = React.memo(function ArtifactComparePanel({
         </select>
       </label>
 
+      <ArtifactCompareAdvisorPanel selection={selection} />
+
       {selected ? (
         <>
           <div className='artifact-compare-versus'>
@@ -189,7 +169,7 @@ const ArtifactComparePanel = React.memo(function ArtifactComparePanel({
             className='artifact-compare-stats'
             data-testid='artifact-compare-stats'
           >
-            {METRICS.map(([key, label, unit = '']) => {
+            {ARTIFACT_STATS.map(([key, label, unit = '']) => {
               const current = preview.currentMods[key];
               const next = preview.previewMods[key];
               const value = preview.modDelta[key];
@@ -305,7 +285,7 @@ const ArtifactComparePanel = React.memo(function ArtifactComparePanel({
             </p>
           ))}
 
-          {preview.recommendedUpgrade && (
+          {preview.recommendedUpgrade && preview.strictUpgrade && (
             <p
               className='artifact-compare-recommend'
               data-testid='artifact-compare-recommend'
@@ -341,9 +321,11 @@ const ArtifactComparePanel = React.memo(function ArtifactComparePanel({
           className='artifact-compare-empty'
           data-testid='artifact-compare-empty'
         >
-          {candidates.length
-            ? t('wendao.artifactCompare.emptyHint')
-            : t('wendao.artifactCompare.noCandidates')}
+          {selection.state === 'incomplete'
+            ? t('games.wendao.artifactCompareAdvisor.incomplete')
+            : candidates.length
+              ? t('wendao.artifactCompare.emptyHint')
+              : t('wendao.artifactCompare.noCandidates')}
         </p>
       )}
     </section>

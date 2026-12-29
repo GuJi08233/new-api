@@ -72,20 +72,32 @@ export function practiceHistoryReducer(state, { type, target, record, id }) {
   };
 }
 
+function roundedDamagePercent(damage, total) {
+  // 常规战斗走数值快路径。大数在半个百分点附近可能先被浮点运算进位。
+  if (Number.isSafeInteger(total * 200))
+    return Math.round((damage * 100) / total);
+  const sum = BigInt(total);
+  return Number((BigInt(damage) * 200n + sum) / (2n * sum));
+}
+
 // 只在展示时换算。舍入两条分界线，避免三段各自四舍五入后合计为 99% 或 101%。
 export function practiceDamageShares(weapon = 0, skill = 0, beast = 0) {
-  const total = weapon + skill + beast;
   if (
-    !Number.isSafeInteger(total) ||
-    total <= 0 ||
+    !Number.isSafeInteger(weapon) ||
+    !Number.isSafeInteger(skill) ||
+    !Number.isSafeInteger(beast) ||
     weapon < 0 ||
     skill < 0 ||
     beast < 0
   ) {
     return { weaponPct: 0, skillPct: 0, beastPct: 0 };
   }
-  const weaponPct = Math.round((weapon * 100) / total);
-  const throughSkill = Math.round(((weapon + skill) * 100) / total);
+  const total = weapon + skill + beast;
+  if (!Number.isSafeInteger(total) || total === 0) {
+    return { weaponPct: 0, skillPct: 0, beastPct: 0 };
+  }
+  const weaponPct = roundedDamagePercent(weapon, total);
+  const throughSkill = roundedDamagePercent(weapon + skill, total);
   return {
     weaponPct,
     skillPct: throughSkill - weaponPct,

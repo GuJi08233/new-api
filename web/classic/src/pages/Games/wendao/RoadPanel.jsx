@@ -27,6 +27,12 @@ import { formatAmount } from '../sect/format';
 import { getPillText, getRareText, getResourceNames } from '../sect/text';
 import { getEquipQualityText, getEquipSlotText } from './cave/text';
 import { useWendaoConfirm } from './confirm';
+import RoadAdvisorPanel from './RoadAdvisorPanel';
+import {
+  DEFAULT_ROAD_MAX_POINTS,
+  roadAdvisorView,
+  roadPanelSnapshot,
+} from './road_advisor';
 import { useWendao } from './store';
 
 const formatTierRewards = (tier, t, resNames, pillText, rareNames, bagFull) => {
@@ -88,30 +94,26 @@ const RoadPanel = () => {
   const busyRef = useRef(false);
 
   const hero = heroState?.hero || null;
-  const road = hero?.road || null;
+  const {
+    road,
+    rules: roadRules,
+    journey,
+    invalid,
+  } = useMemo(() => roadAdvisorView({ info, hero }), [info, hero]);
   const bagFull =
-    (hero?.gear_bag?.length || 0) >= (info?.journey?.equip?.max_bag || 40);
-  const roadRules = info?.journey?.road || null;
+    (hero?.gear_bag?.length || 0) >= (journey?.equip?.max_bag || 40);
+  const snapshot = useMemo(
+    () => roadPanelSnapshot(road, roadRules),
+    [road, roadRules],
+  );
 
   const resNames = useMemo(() => getResourceNames(t), [t]);
   const pillText = useMemo(() => getPillText(t), [t]);
   const rareNames = useMemo(() => getRareText(t), [t]);
 
-  const points = road?.points || 0;
-  const maxPoints = road?.max_points || roadRules?.max_points || 1000;
-  const tierReached = road?.tier || 0;
-  const claimable = road?.claimable || 0;
-  const month = road?.month || '';
-  const tiers = useMemo(() => {
-    if (Array.isArray(road?.tiers) && road.tiers.length > 0) {
-      return road.tiers;
-    }
-    return (roadRules?.tiers || []).map((spec) => ({
-      ...spec,
-      unlocked: points >= spec.points,
-      claimed: Boolean((road?.claimed || 0) & (1 << spec.tier)),
-    }));
-  }, [points, road?.claimed, road?.tiers, roadRules?.tiers]);
+  const points = snapshot.points ?? 0;
+  const maxPoints = snapshot.max_points ?? DEFAULT_ROAD_MAX_POINTS;
+  const { tier: tierReached, claimable, month, tiers } = snapshot;
 
   const needsOverflowConfirmation =
     bagFull &&
@@ -121,7 +123,7 @@ const RoadPanel = () => {
     maxPoints > 0 ? Math.min(100, Math.round((points / maxPoints) * 100)) : 0;
 
   const sources = useMemo(() => {
-    const src = roadRules?.sources || {};
+    const src = snapshot.sources;
     return [
       { label: t('历练/爬塔胜'), pts: src.battle || 30 },
       { label: t('每日奇遇'), pts: src.tide || 40 },
@@ -129,7 +131,7 @@ const RoadPanel = () => {
       { label: t('聚宝盆'), pts: src.basin || 15 },
       { label: t('远征/日常'), pts: src.activity || 25 },
     ];
-  }, [roadRules?.sources, t]);
+  }, [snapshot.sources, t]);
 
   const claimRoad = useCallback(
     async (index) => {
@@ -298,6 +300,8 @@ const RoadPanel = () => {
           ))}
         </div>
       </div>
+
+      <RoadAdvisorPanel road={snapshot} invalid={invalid} />
 
       <ol className='wd-road-list' data-testid='road-tier-list'>
         {tiers.map((tier) => {

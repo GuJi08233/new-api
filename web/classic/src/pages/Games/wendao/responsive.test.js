@@ -1050,3 +1050,179 @@ function expectPuzzleContrast(css, name) {
     }
   }
 }
+
+test('R33-FH 法宝对比顾问允许长标题和差值换行，触控与键盘焦点可见', () => {
+  const styles = breakpointStyles('./journey/artifact_compare_advisor.css');
+  const panel = '.jn-artifact-compare-advisor';
+  expect(styles[panel]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[panel + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+  });
+  expect(styles[panel + ' button strong']['min-width']).toBe('0');
+  expect(styles[panel + ' button:focus-visible'].outline).toContain('currentColor');
+  expect(styles['.jn-aca-report']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.jn-aca-deltas']['grid-template-columns']).toContain('min(100%, 12rem)');
+  expect(styles['.jn-aca-deltas dd']['flex-wrap']).toBe('wrap');
+});
+
+test('R33-FM 道途顾问在 320px 窄屏换行，双主题沿用高对比正文和 44px 控件', () => {
+  const styles = breakpointStyles('./road_advisor.css');
+  const root = '.rd-road-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain(
+    'solid var(--wd-ink-2)',
+  );
+  const reduced = breakpointStyles(
+    './road_advisor.css',
+    'media',
+    '(prefers-reduced-motion: reduce)',
+  );
+  for (const [selector, style] of Object.entries(styles)) {
+    if (style.transition) expect(reduced[selector]?.transition).toBe('none');
+  }
+  expect(styles['.rd-order ol']['grid-template-columns']).toContain('min(100%,');
+  expectPaperContrast(() => []);
+});
+
+test('R33-FR 伤害顾问窄屏换行，双主题文字和焦点对比度至少 4.5', () => {
+  const recap = breakpointStyles('./doufa/doufa.css');
+  expect(recap['.df-dmg-recap']['overflow-wrap']).toBe('anywhere');
+  expect(recap['.df-dmg-recap-head small'].color).toBe('var(--wd-ink-2)');
+  expect(recap['.df-dmg-kpi small'].color).toBe('var(--wd-ink-2)');
+  const css = breakpointStyles('./doufa/damage_breakdown_advisor.css');
+  const root = '.wd-damage-advisor';
+  expect(css['.df-dmg-breakdown:not(.is-compact) .df-dmg-legend-item small'].color)
+    .toBe('var(--wd-ink-2)');
+  expect(css[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(css[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(css[root + ' button strong']['min-width']).toBe('0');
+  expect(css[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(css['.wd-damage-overkill'].color).toBe('var(--wd-ink-2)');
+  expect(css['.wd-damage-lead'].color).toBe('var(--damage-accent)');
+  expectPaperContrast((prefix) => [css[prefix + root]['--damage-accent']]);
+});
+
+test('R33-FT 新手进阶触控区至少 44px，里程碑可换行且双主题对比度达标', () => {
+  const strip = breakpointStyles('./newbie_track.css');
+  const styles = breakpointStyles('./newbie_track_advisor.css');
+  const root = '.wd-newbie-track-advisor';
+  expect(strip['.wd-newbie-track']['overflow-y']).toBe('auto');
+  for (const button of [
+    strip['.wd-newbie-go'],
+    strip['.wd-newbie-collapse'],
+    strip['.wd-newbie-track .wd-context-strip button'],
+    styles[root + ' button'],
+  ]) {
+    expect(button).toMatchObject({ 'min-width': '44px', 'min-height': '44px' });
+  }
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button span']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  for (const selector of [
+    '.wd-newbie-go',
+    '.wd-newbie-collapse',
+    '.wd-newbie-track .wd-context-strip button',
+  ]) {
+    expect(strip[selector + ':focus-visible'].outline).toContain('solid');
+  }
+  expect(strip['.wd-newbie-track .wd-context-toggle'].color).toBe(
+    'var(--wd-ink-2)',
+  );
+  expect(strip['.wd-newbie-dots > span']['box-shadow']).toContain(
+    'var(--wd-ink-2)',
+  );
+  expect(strip[".wd-newbie-dots > [data-done='true']"].background).toBe(
+    'var(--nta-accent)',
+  );
+  expect(strip[".wd-newbie-dots > [aria-current='step']"].background).toBe(
+    'var(--nta-blocked)',
+  );
+  expect(styles[root + ' button:disabled']).toMatchObject({
+    opacity: '1',
+    color: 'var(--wd-ink-2)',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles['.wd-nta-counts']['grid-template-columns']).toContain(
+    'minmax(0, 1fr)',
+  );
+  expectPaperContrast((prefix) => {
+    const palette = styles[prefix + root];
+    const dots = styles[prefix + '.wd-newbie-track'];
+    return [
+      palette['--nta-accent'],
+      palette['--nta-blocked'],
+      dots['--nta-accent'],
+      dots['--nta-blocked'],
+    ];
+  });
+});
+
+test('R33-FY 日程效率顾问可换行，战报按钮和双主题文字满足触控与对比度要求', () => {
+  const styles = breakpointStyles('./agenda_report_advisor.css');
+  const root = '.wd-agenda-report-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  for (const button of [root + ' button', '.wd-back .wd-back-close']) {
+    expect(styles[button]).toMatchObject({
+      'min-width': '44px',
+      'min-height': '44px',
+      'white-space': 'normal',
+      'overflow-wrap': 'anywhere',
+    });
+  }
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(
+    styles[".wd-sheet-panel[data-sheet-id='return-report'] .wd-sheet-close"],
+  ).toMatchObject({ 'min-width': '44px', 'min-height': '44px' });
+  expect(styles['.wd-ara-item']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles['.wd-ara-item dl > div']['flex-wrap']).toBe('wrap');
+  expect(styles['.wd-ara-heading']['flex-wrap']).toBe('wrap');
+  expectPaperContrast((prefix) => {
+    const colors = styles[prefix + root];
+    return [colors['--ara-accent'], colors['--ara-pending']];
+  });
+});

@@ -1,0 +1,170 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-back {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wd-sheet-panel[data-sheet-id='return-report'] .wd-sheet-close,
+.wd-back .wd-back-close {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.wd-back .wd-back-close,
+.wd-back .wd-back-items em {
+  color: var(--wd-ink-2);
+}
+
+.wd-agenda-report-advisor {
+  --ara-accent: #24583e;
+  --ara-pending: #903c24;
+  flex: 1 1 100%;
+  contain: layout style;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .wd-agenda-report-advisor,
+html.dark .wd-agenda-report-advisor {
+  --ara-accent: #91d5af;
+  --ara-pending: #ffb69e;
+}
+
+.wd-agenda-report-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: 700 16px/1.4 var(--wd-serif, serif);
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--ara-accent);
+  background: var(--wd-paper);
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.wd-agenda-report-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-agenda-report-advisor button:focus-visible {
+  outline: 2px solid var(--ara-accent);
+  outline-offset: -4px;
+}
+
+.wd-agenda-report-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-agenda-report-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-ara-report,
+.wd-ara-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.wd-ara-report p,
+.wd-ara-item dl,
+.wd-ara-item dd {
+  margin: 0;
+}
+
+.wd-ara-item {
+  gap: 4px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--wd-paper-2);
+}
+
+.wd-ara-heading,
+.wd-ara-item dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.wd-ara-heading,
+.wd-ara-legend,
+.wd-ara-item [data-best='true'] dd {
+  color: var(--ara-accent);
+  font-weight: 700;
+}
+
+.wd-ara-item[data-source='travel'] .wd-ara-heading {
+  color: var(--ara-pending);
+}
+
+.wd-ara-item progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--ara-accent);
+}
+
+.wd-ara-item[data-source='travel'] progress {
+  accent-color: var(--ara-pending);
+}
+
+.wd-ara-tip {
+  padding-top: 4px;
+  border-top: 1px solid var(--wd-line);
+}
+
+.wd-ara-note {
+  color: var(--wd-ink-2);
+}
+
+[data-motion='lite'] .wd-agenda-report-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-agenda-report-advisor button svg {
+    transition: none;
+  }
+}

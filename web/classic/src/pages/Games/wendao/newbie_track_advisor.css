@@ -1,0 +1,186 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-newbie-track,
+.wd-newbie-track-advisor {
+  --nta-accent: #24583e;
+  --nta-blocked: #903c24;
+}
+
+.wd-newbie-track-advisor {
+  contain: layout style;
+  flex: none;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+body[theme-mode='dark'] .wd-newbie-track,
+html.dark .wd-newbie-track,
+body[theme-mode='dark'] .wd-newbie-track-advisor,
+html.dark .wd-newbie-track-advisor {
+  --nta-accent: #91d5af;
+  --nta-blocked: #ffb69e;
+}
+
+.wd-newbie-track-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  font: 700 15px/1.4 var(--wd-serif, serif);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  color: var(--nta-accent);
+  background: var(--wd-paper);
+  border: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.wd-newbie-track-advisor button span {
+  flex: 1;
+  min-width: 0;
+}
+
+.wd-newbie-track-advisor button:focus-visible {
+  outline: 2px solid var(--nta-accent);
+  outline-offset: -4px;
+}
+
+.wd-newbie-track-advisor button:disabled {
+  opacity: 1;
+  color: var(--wd-ink-2);
+  background: var(--wd-paper-2);
+  cursor: default;
+}
+
+.wd-newbie-track-advisor button svg {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.wd-newbie-track-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.wd-nta-report,
+.wd-nta-counts,
+.wd-nta-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.wd-nta-report {
+  padding: 0 10px 10px;
+}
+
+.wd-nta-counts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.wd-nta-counts > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px;
+  background: var(--wd-paper-2);
+  border-radius: 7px;
+  text-align: center;
+}
+
+.wd-nta-counts dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.wd-nta-next {
+  border-inline-start: 3px solid var(--nta-accent);
+  padding-inline-start: 8px;
+}
+
+.wd-nta-report p {
+  margin: 0;
+}
+
+.wd-nta-list {
+  gap: 4px;
+  list-style: none;
+}
+
+.wd-nta-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.wd-nta-list span {
+  flex: 1;
+}
+
+.wd-nta-list b {
+  max-width: 44%;
+  text-align: end;
+}
+
+.wd-nta-list [aria-current='step'],
+.wd-nta-next strong,
+.wd-nta-counts dd {
+  color: var(--nta-accent);
+  font-weight: 700;
+}
+
+.wd-nta-report [data-blocked='true'] {
+  color: var(--nta-blocked);
+}
+
+.wd-nta-note {
+  padding-top: 6px;
+  border-top: 1px solid var(--wd-line);
+  color: var(--wd-ink-2);
+}
+
+[data-motion='lite'] .wd-newbie-track-advisor button svg {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-newbie-track-advisor button svg {
+    transition: none;
+  }
+}

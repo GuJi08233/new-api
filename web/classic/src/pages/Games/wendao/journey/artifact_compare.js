@@ -31,7 +31,10 @@ import {
   gearAffixWeight,
   gearInteger as safeInt,
   gearModsMap,
+  gearRows,
+  gearSnapshotReader,
   indexGearBag,
+  ownGearField,
   MAX_GEAR_ENHANCE as MAX_ENHANCE,
   scaleGearVal,
 } from '../cave/text';
@@ -76,59 +79,83 @@ export function scaleArtifactValue(value, enhance = 0) {
   return scaleGearVal(value, safeInt(enhance));
 }
 
-function addCappedMods(target, source) {
+// Read only the fields in GearView. The legacy comparison accepts numeric
+// strings, while the advisor validates these values before giving advice.
+export function readArtifactGear(source, id, read) {
+  const base = read(source, 'base');
+  const affixes = read(source, 'affixes');
+  const affix = (row) => ({ stat: read(row, 'stat'), val: read(row, 'val') });
+  return {
+    id,
+    slot: read(source, 'slot'),
+    quality: read(source, 'quality'),
+    element: read(source, 'element'),
+    realm: read(source, 'realm'),
+    enhance: read(source, 'enhance'),
+    enchant: read(source, 'enchant'),
+    score: read(source, 'score'),
+    base: base === undefined ? undefined : affix(base),
+    affixes:
+      affixes == null
+        ? []
+        : gearRows(affixes, Math.max(...AFFIX_COUNTS), read)?.map(affix),
+  };
+}
+
+function addCappedMods(target, source, read = ownGearField) {
   if (!source) return;
   for (const key of Object.keys(CAPS)) {
-    target[key] = clamp((target[key] || 0) + safeInt(source[key]), CAPS[key]);
+    const bonus = safeInt(read(source, key));
+    target[key] = clamp((target[key] ?? 0) + bonus, CAPS[key]);
   }
 }
 
-export function artifactGearMods(gear, rules) {
-  const result = {};
+export function artifactGearMods(gear, rules, read) {
+  const result = Object.create(null);
   if (!gear) return result;
-  addCappedMods(result, gearModsMap(gear, rules));
+  addCappedMods(result, gearModsMap(gear, rules, read));
   return result;
 }
 
 export function modsScore(mods) {
   return Object.keys(CAPS).reduce(
     (score, stat) =>
-      score + clamp(mods?.[stat], CAPS[stat]) * gearAffixWeight(stat),
+      score +
+      clamp(ownGearField(mods, stat), CAPS[stat]) * gearAffixWeight(stat),
     0,
   );
 }
 
-function summaryFor(byId, equippedIds, rules) {
-  const mods = {};
+function summaryFor(byId, equippedIds, rules, read) {
+  const mods = Object.create(null);
   const counts = Array(ELEMENTS).fill(0);
-  const equipped = {};
+  const equipped = Object.create(null);
   let score = 0;
 
   for (const slot of ARTIFACT_COMPARE_SLOTS) {
-    const gear = byId.get(equippedIds?.[slot]);
+    if (!equippedIds || !Object.hasOwn(equippedIds, slot)) continue;
+    const gear = byId.get(equippedIds[slot]);
     if (!gear || gear.slot !== slot) continue;
     const gearScore = artifactGearScore(gear, rules);
     equipped[slot] = { ...gear, score: gearScore };
     score += gearScore;
-    addCappedMods(mods, artifactGearMods(gear, rules));
+    addCappedMods(mods, artifactGearMods(gear, rules, read));
     const element = safeInt(gear.element, -1);
     if (element >= 0 && element < ELEMENTS) counts[element]++;
   }
   const gearMods = { ...mods };
 
   const sets = [];
-  const setMods = {};
+  const setMods = Object.create(null);
   counts.forEach((count, element) => {
     if (count < 2) return;
-    const rule = Array.isArray(rules?.sets)
-      ? rules.sets.find((item) => item?.element === element)
-      : null;
+    const rule = rules.sets?.find((item) => read(item, 'element') === element);
     for (const pieces of [2, 4]) {
       if (count < pieces) continue;
       const key = pieces === 2 ? 'two' : 'four';
-      const bonus = rule?.[key] ?? SET_RULES[element][key];
+      const bonus = read(rule, key) ?? SET_RULES[element][key];
       sets.push({ element, count, pieces, mods: bonus });
-      addCappedMods(setMods, bonus);
+      addCappedMods(setMods, bonus, read);
     }
   });
   addCappedMods(mods, setMods);
@@ -153,7 +180,7 @@ export function gearBuildRatings(totalMods) {
     let possible = 0;
     for (const [stat, weight] of Object.entries(rule.weight)) {
       const target = rule.target[stat];
-      got += Math.min(Math.max(safeInt(totalMods?.[stat]), 0), target) * weight;
+      got += clamp(ownGearField(totalMods, stat), target) * weight;
       possible += target * weight;
     }
     return {
@@ -257,17 +284,27 @@ function delta(a, b) {
 }
 
 export function compareArtifact(hero, candidateId, info) {
-  const byId = indexGearBag(hero?.gear_bag);
+  const read = gearSnapshotReader();
+  const byId = indexGearBag(read(hero, 'gear_bag'), read);
+  const equipped = read(hero, 'equip');
+  const ids = Object.create(null);
+  for (const slot of ARTIFACT_COMPARE_SLOTS) ids[slot] = read(equipped, slot);
+  for (const id of new Set([...Object.values(ids), candidateId])) {
+    const gear = byId.get(id);
+    if (gear) byId.set(id, readArtifactGear(gear, id, read));
+  }
+  const rawRules = read(info, 'equip');
+  const rules = {
+    enchant_score: read(rawRules, 'enchant_score'),
+    enchants: read(rawRules, 'enchants'),
+    sets: gearRows(read(rawRules, 'sets'), ELEMENTS, read),
+  };
   const item = byId.get(candidateId);
   const candidate = ARTIFACT_COMPARE_SLOTS.includes(item?.slot) ? item : null;
-  const currentSummary = summaryFor(byId, hero?.equip, info?.equip);
+  const currentSummary = summaryFor(byId, ids, rules, read);
   const currentRating = ratingFor(currentSummary);
   const previewSummary = candidate
-    ? summaryFor(
-        byId,
-        { ...hero.equip, [candidate.slot]: candidate.id },
-        info?.equip,
-      )
+    ? summaryFor(byId, { ...ids, [candidate.slot]: candidate.id }, rules, read)
     : currentSummary;
   const previewRating = candidate ? ratingFor(previewSummary) : currentRating;
   const changes = [];
@@ -284,6 +321,8 @@ export function compareArtifact(hero, candidateId, info) {
   const previewStats = projection(previewSummary.totalMods);
   const scoreDelta = previewSummary.score - currentSummary.score;
   const ratingScoreDelta = previewRating.score - currentRating.score;
+  const modDelta = delta(currentSummary.totalMods, previewSummary.totalMods);
+  const effects = Object.values(modDelta);
   return {
     slot: candidate?.slot ?? '',
     candidateId: candidate?.id ?? 0,
@@ -293,7 +332,7 @@ export function compareArtifact(hero, candidateId, info) {
     previewSummary,
     currentMods: currentSummary.totalMods,
     previewMods: previewSummary.totalMods,
-    modDelta: delta(currentSummary.totalMods, previewSummary.totalMods),
+    modDelta,
     currentStats,
     previewStats,
     delta: delta(currentStats, previewStats),
@@ -307,5 +346,10 @@ export function compareArtifact(hero, candidateId, info) {
     previewRating,
     ratingScoreDelta,
     recommendedUpgrade: scoreDelta > 0 || ratingScoreDelta > 0,
+    // The Go score flag alone can recommend breaking a set or losing stats.
+    strictUpgrade:
+      effects.some((value) => value > 0) &&
+      !effects.some((value) => value < 0) &&
+      !changes.some((change) => !change.preview),
   };
 }

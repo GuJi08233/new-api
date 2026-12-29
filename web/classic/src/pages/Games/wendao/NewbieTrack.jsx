@@ -17,25 +17,41 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ArrowRight from 'lucide-react/dist/esm/icons/arrow-right';
 import ChevronUp from 'lucide-react/dist/esm/icons/chevron-up';
 import Sparkles from 'lucide-react/dist/esm/icons/sparkles';
 import { useTranslation } from 'react-i18next';
+import NewbieTrackAdvisorPanel from './NewbieTrackAdvisorPanel';
+import { agendaNewbieTrack, readNewbieTrack } from './newbie_track_advisor';
 import './newbie_track.css';
 
 // 仅在本次进入问道期间记住收起状态。首次加载已毕业的存档时不弹完成提示。
-function NewbieTrack({ track, go, paused = false, children = null }) {
+function NewbieTrack(props) {
   const { t } = useTranslation();
-  const active = Boolean(track && !track.completed);
+  const { agenda, go, children = null } = props;
+  const track = Object.hasOwn(props, 'track') ? props.track : undefined;
+  // A pending agenda has no completion information. The legacy track-only
+  // caller still signals graduation by omitting its track.
+  const paused =
+    props.paused ||
+    (track === undefined && Object.hasOwn(props, 'agenda') && agenda == null);
+  const source = useMemo(
+    () => (track === undefined ? agendaNewbieTrack(agenda) : track),
+    [track, agenda],
+  );
+  const snapshot = useMemo(() => readNewbieTrack(source), [source]);
+  const invalid = source !== undefined && !snapshot;
+  const active = Boolean(snapshot && !snapshot.completed);
   const [phase, setPhase] = useState(active && !paused ? 'started' : 'idle');
 
   useEffect(() => {
     // 活动结束后可以继续引导，但已显示过的完成提示不再重播。
     if (!paused && active && phase === 'idle') setPhase('started');
-    if (!paused && !active && phase === 'started') setPhase('completed');
+    if (!paused && !active && !invalid && phase === 'started')
+      setPhase('completed');
     if (paused && phase === 'completed') setPhase('hidden');
-  }, [active, paused, phase]);
+  }, [active, invalid, paused, phase]);
 
   useEffect(() => {
     if (phase !== 'completed') return;
@@ -52,6 +68,14 @@ function NewbieTrack({ track, go, paused = false, children = null }) {
       </div>
     );
   }
+  if (invalid) {
+    return (
+      <div className='wd-newbie-track'>
+        <NewbieTrackAdvisorPanel track={null} />
+        {children}
+      </div>
+    );
+  }
   if (!active) return children;
 
   const {
@@ -60,55 +84,55 @@ function NewbieTrack({ track, go, paused = false, children = null }) {
     current_key: key,
     target_part: part,
     target_view: view,
-  } = track;
+    hint,
+  } = snapshot;
   const progress = t('wendao.newbie.progress', { step, total });
-  let hint = 'hint';
-  if (key === 'craft_or_brew') {
-    if (view === 'rooms') hint = 'build';
-    if (view === 'forge') hint = 'refine';
-  }
 
   return (
     <section className='wd-newbie-track' aria-label={progress}>
-      <div className='wd-newbie-copy'>
-        <div className='wd-newbie-heading'>
-          <span
-            className='wd-newbie-dots'
-            role='progressbar'
-            aria-label={progress}
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={track.done_count}
-          >
-            {track.steps.map(({ key: id, done }) => (
-              <span
-                key={id}
-                data-done={done}
-                aria-current={id === key ? 'step' : undefined}
-              />
-            ))}
-          </span>
-          <span className='na-tabular-nums'>{progress}</span>
-          <strong>{t(`wendao.newbie.${key}.title`)}</strong>
+      <div className='wd-newbie-row'>
+        <div className='wd-newbie-copy'>
+          <div className='wd-newbie-heading'>
+            <span
+              className='wd-newbie-dots'
+              role='progressbar'
+              aria-label={t('games.wendao.newbieTrackAdvisor.done')}
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={snapshot.done_count}
+              aria-valuetext={`${snapshot.done_count} / ${total}`}
+            >
+              {snapshot.steps.map(({ key: id, done }) => (
+                <span
+                  key={id}
+                  data-done={done}
+                  aria-current={id === key ? 'step' : undefined}
+                />
+              ))}
+            </span>
+            <span className='na-tabular-nums'>{progress}</span>
+            <strong>{t(`wendao.newbie.${key}.title`)}</strong>
+          </div>
+          <p>{t(`wendao.newbie.${key}.${hint}`)}</p>
         </div>
-        <p>{t(`wendao.newbie.${key}.${hint}`)}</p>
+        <button
+          type='button'
+          className='wd-newbie-go'
+          onClick={() => go({ part, view })}
+        >
+          {t('wendao.newbie.go')}
+          <ArrowRight size={14} aria-hidden />
+        </button>
+        <button
+          type='button'
+          className='wd-newbie-collapse'
+          aria-label={t('wendao.newbie.collapse')}
+          onClick={() => setPhase('hidden')}
+        >
+          <ChevronUp size={16} aria-hidden />
+        </button>
       </div>
-      <button
-        type='button'
-        className='wd-newbie-go'
-        onClick={() => go({ part, view })}
-      >
-        {t('wendao.newbie.go')}
-        <ArrowRight size={14} aria-hidden />
-      </button>
-      <button
-        type='button'
-        className='wd-newbie-collapse'
-        aria-label={t('wendao.newbie.collapse')}
-        onClick={() => setPhase('hidden')}
-      >
-        <ChevronUp size={16} aria-hidden />
-      </button>
+      <NewbieTrackAdvisorPanel track={snapshot} agenda={agenda} />
     </section>
   );
 }

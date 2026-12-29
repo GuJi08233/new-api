@@ -52,6 +52,7 @@ const SECT_BRIEF_KEY_COUNT = 63;
 const BEAST_ADVISOR_PREFIX = 'wendao.beastAdvisor.';
 const BEAST_ADVISOR_KEY_COUNT = 68;
 const RIFT_CODEX_PREFIX = 'wendao.riftCodex.';
+const ROAD_ADVISOR_PREFIX = 'games.wendao.roadAdvisor.';
 const RIFT_CODEX_KEY_COUNT = 59;
 const MEDITATION_ADVISOR_PREFIX = 'games.wendao.meditationAdvisor.';
 const INTERPOLATION_RE = /{{\s*([^{}]+?)\s*}}/g;
@@ -15705,6 +15706,226 @@ test('Kuroshuto localizes every clue, control and receipt in all seven languages
       } else if (lang === 'zh-TW') {
         expect(text, label).not.toMatch(
           /[弯号画点个转处长两总从断图实显记续联换对邻红绿标达难盘线侧选关连边页储奖额币规则这过认请题数码键横进简头复开闭环区签读预览设余级门条涂应损坏谜弃确载继满网张试发游戏账圆异让与仅间]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('R33-FH 法宝对比顾问七语键与组件一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.artifactCompareAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/journey/ArtifactCompareAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(source.match(/games\.wendao\.artifactCompareAdvisor\.\w+/g));
+  expect(used.size).toBe(14);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(all.indexOf(GAME_END_KEY));
+    expect(gameKeysFrom(translation), lang).toHaveLength(EXPECTED_GAME_KEY_COUNT);
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key].trim();
+      expect(value.length, label).toBeGreaterThan(0);
+      expect(value, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(value, label).toMatch(/\p{Script=Han}/u);
+        expect(value, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        expect(value, label).not.toMatch(/[顾问换变议损净灵纹暂备]/u);
+      } else if (lang === 'zh-TW') {
+        expect(value, label).toMatch(/\p{Script=Han}/u);
+        expect(value, label).not.toMatch(/[宝对与换装顾问属变词条净无鸣议损优仅强后数计灵纹备据暂]/u);
+      } else if (lang !== 'zh-CN') {
+        expect(value, label).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      }
+    }
+  }
+});
+
+test('RoadAdvisor has complete seven-language translations after the protected game keys', () => {
+  const locales = Object.fromEntries(
+    LOCALES.map((lang) => [lang, readLocale(lang).data.translation]),
+  );
+  const expected = Object.keys(locales['zh-CN']).filter((key) =>
+    key.startsWith(ROAD_ADVISOR_PREFIX),
+  );
+  expect(expected).toHaveLength(12);
+  for (const lang of LOCALES) {
+    const all = Object.keys(locales[lang]);
+    const keys = all.filter((key) => key.startsWith(ROAD_ADVISOR_PREFIX));
+    expect(keys, lang).toEqual(expected);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    for (const key of expected) {
+      const context = `${lang} · ${key}`;
+      const value = locales[lang][key];
+      expect(typeof value, context).toBe('string');
+      expect(value.trim().length, context).toBeGreaterThan(0);
+      expect(interpolationVariables(value), context).toEqual(
+        interpolationVariables(locales['zh-CN'][key]),
+      );
+      const text = value.replace(INTERPOLATION_RE, '');
+      expect(text, context).not.toMatch(/[{}]/);
+      if (lang === 'ja') {
+        expect(text, context).toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
+      } else if (lang === 'zh-TW') {
+        expect(text, context).not.toMatch(
+          /[个为产关单层应时数无来满灵约纳线经结维观议试辉达还钟长门闭问顾锁级节领档进点开顺荐资请与]/,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, context).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+  expect(locales.ja[`${ROAD_ADVISOR_PREFIX}title`]).toMatch(/\p{Script=Han}/u);
+  expect(locales.ja[`${ROAD_ADVISOR_PREFIX}title`]).toMatch(
+    /[\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  );
+});
+
+test('R33-FR 伤害构成诊断七语键、字形与插值一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.damageBreakdownAdvisor.';
+  const source = fs.readFileSync(
+    path.join(
+      CLASSIC_ROOT,
+      'src/pages/Games/wendao/doufa/DamageBreakdownAdvisorPanel.jsx',
+    ),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.damageBreakdownAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(14);
+  const variables = {
+    leader: ['pct', 'source'],
+    tie: ['amount', 'sources'],
+    weak: ['pct', 'source'],
+    overkill: ['amount'],
+  };
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const labels = keys.filter((key) => key.startsWith(prefix));
+    expect(new Set(labels), lang).toEqual(used);
+    expect(keys.indexOf(labels[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of labels) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationVariables(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toBe('');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[伤构与诊断记录冲暂场让宝击标为占总并点种疗计达显灵术却时围内续顾满实费对残轻个败够]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('R33-FT 新手顾问七语键、插值与字形一致，追加在受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.newbieTrackAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/NewbieTrackAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(
+        /\bt\(\s*['"](games\.wendao\.newbieTrackAdvisor\.\w+)['"]/g,
+      ),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(11);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const labels = keys.filter((key) => key.startsWith(prefix));
+    expect(new Set(labels), lang).toEqual(used);
+    expect(keys.indexOf(labels[0]), lang).toBeGreaterThan(
+      keys.indexOf(GAME_END_KEY),
+    );
+    for (const key of labels) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        key === prefix + 'next' ? ['name'] : [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toBe('');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[与点关门领个标当过骤时开辟况暂确认数仅参计课奖励禄进资讯荐顾问]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('R33-FY 日程效率与收益归因顾问七语键、插值和字形一致，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.agendaReportAdvisor.';
+  const panel = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/AgendaReportAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      panel.matchAll(/\bt\(\s*['"](games\.wendao\.agendaReportAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  expect(used.size).toBe(14);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const keys = Object.keys(translation);
+    const labels = keys.filter((key) => key.startsWith(prefix));
+    expect(new Set(labels), lang).toEqual(used);
+    expect(keys.indexOf(labels[0]), lang).toBeGreaterThan(keys.indexOf(GAME_END_KEY));
+    for (const key of labels) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      const timed = ['trip', 'capped', 'room', 'together'].includes(key.slice(prefix.length));
+      expect(interpolationVariables(value), label).toEqual(timed ? ['time'] : []);
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text, label).not.toBe('');
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).not.toMatch(
+          /[与归顾问计时项门产历统种标暂较达议结领战报还积满尽内间这为没长闭关调数仅显确会]/u,
         );
       } else if (lang !== 'zh-CN') {
         expect(text, label).not.toMatch(/\p{Script=Han}/u);

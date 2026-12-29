@@ -99,7 +99,7 @@ const click = (node) =>
     await node.props.onClick();
   });
 
-function mountRoad(bagSize, grandClaimed = false) {
+function mountRoad(bagSize, grandClaimed = false, overrides = {}) {
   const road = {
     month: '2026-12',
     points: 1000,
@@ -126,6 +126,7 @@ function mountRoad(bagSize, grandClaimed = false) {
     refreshAgenda: mock(),
     syncTravelHero: mock(),
     triggerCelebrate: mock(),
+    ...overrides,
   };
   act(() => {
     rendered = create(
@@ -140,6 +141,62 @@ function mountRoad(bagSize, grandClaimed = false) {
   });
   return ctx;
 }
+
+test('路引和顾问共用一次快照读取，坏档位不影响其他档位，也不触发领取', async () => {
+  const good = Object.freeze({
+    tier: 0,
+    points: 100,
+    claimed: false,
+    unlocked: true,
+  });
+  const bad = Object.freeze({
+    tier: 1,
+    points: 200,
+    get claimed() {
+      throw new Error('missing state');
+    },
+  });
+  const tiers = mock(() =>
+    Object.freeze([
+      good,
+      bad,
+      good,
+      { tier: 2, points: 100 },
+      { id: 3, points: 100, unlocked: true, claimed: false },
+    ]),
+  );
+  const road = mock(() => ({
+    points: 200,
+    get tiers() {
+      return tiers();
+    },
+  }));
+  const journey = mock(() => ({ road: {} }));
+  mountRoad(0, false, {
+    info: {
+      get journey() {
+        return journey();
+      },
+    },
+    heroState: {
+      loaded: true,
+      hero: {
+        get road() {
+          return road();
+        },
+      },
+    },
+  });
+  expect(byId('road-claim-0')).toBeDefined();
+  await click(byId('road-advisor-toggle'));
+  expect(textOf(byId('road-advisor-report'))).toContain(
+    '已领 0 · 待领 1 · 未解锁 0',
+  );
+  expect(road).toHaveBeenCalledTimes(1);
+  expect(journey).toHaveBeenCalledTimes(1);
+  expect(tiers).toHaveBeenCalledTimes(1);
+  expect(post).not.toHaveBeenCalled();
+});
 
 for (const index of [9, -1]) {
   const id = index === 9 ? 'road-claim-9' : 'road-claim-all';

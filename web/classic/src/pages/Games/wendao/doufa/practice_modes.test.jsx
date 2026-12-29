@@ -310,14 +310,13 @@ describe('damage breakdown', () => {
     },
   );
 
-  test('zero and invalid source totals never produce non-finite percentages', () => {
-    for (const value of [0, NaN, Infinity, -1, 1e307]) {
-      expect(practiceDamageShares(value, 0, 0)).toEqual({
-        weaponPct: 0,
-        skillPct: 0,
-        beastPct: 0,
-      });
+  test('invalid damage sources and zero totals yield zero shares without coercion', () => {
+    const empty = { weaponPct: 0, skillPct: 0, beastPct: 0 };
+    for (const value of [0, NaN, Infinity, -1, 1e307, 1n, Symbol()]) {
+      expect(practiceDamageShares(value, 0, 0)).toEqual(empty);
     }
+    expect(practiceDamageShares(0.5, 0.5, 0)).toEqual(empty);
+    expect(practiceDamageShares(Number.MAX_SAFE_INTEGER, 0, 1)).toEqual(empty);
   });
 
   test('recap and compact bars expose the same safe percentages', async () => {

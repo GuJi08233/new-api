@@ -388,6 +388,35 @@ test.each([
     '.wd-mastery-advisor',
     'button',
   ],
+  [
+    'journey',
+    'ArtifactCompareAdvisorPanel',
+    'artifact_compare_advisor',
+    '.jn-artifact-compare-advisor',
+    'button',
+  ],
+  ['', 'RoadAdvisorPanel', 'road_advisor', '.rd-road-advisor', 'button'],
+  [
+    'doufa',
+    'DamageBreakdownAdvisorPanel',
+    'damage_breakdown_advisor',
+    '.wd-damage-advisor',
+    'button',
+  ],
+  [
+    '.',
+    'NewbieTrackAdvisorPanel',
+    'newbie_track_advisor',
+    '.wd-newbie-track-advisor',
+    'button',
+  ],
+  [
+    '.',
+    'AgendaReportAdvisorPanel',
+    'agenda_report_advisor',
+    '.wd-agenda-report-advisor',
+    'button',
+  ],
   ['cave', 'ForgeAdvisorPanel', 'forge_advisor', '.wd-fa-panel', 'button'],
   ['cave', 'MeridianAdvisorPanel', 'meridian_advisor', '.wd-ma-panel', 'button'],
   [
@@ -490,6 +519,11 @@ test.each([
       } else {
         if (
           name === 'divination_advisor' ||
+          name === 'artifact_compare_advisor' ||
+          name === 'road_advisor' ||
+          name === 'damage_breakdown_advisor' ||
+          name === 'newbie_track_advisor' ||
+          name === 'agenda_report_advisor' ||
           name === 'tribulation_advisor' ||
           name === 'dao_title_advisor' ||
           name === 'tower_intel_advisor' ||
@@ -533,7 +567,7 @@ test.each([
             /\b(?:WendaoClockContext|useWendao|Date\.now|setTimeout|gameGet|gamePost\w*|fetch|localStorage|sessionStorage)\b/,
           );
         }
-        if (name === 'beast_patrol_advisor' || name === 'gear_set_advisor')
+        if (name === 'beast_patrol_advisor' || name === 'artifact_compare_advisor' || name === 'road_advisor' || name === 'gear_set_advisor')
           expect(source, file).not.toMatch(
             /\b(?:gameGet|gamePost\w*|fetch|localStorage|sessionStorage|Date\.now|setTimeout)\b|@douyinfe\/semi-/,
           );
@@ -546,6 +580,10 @@ test.each([
     if (['rift_codex', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
+    if (name === 'damage_breakdown_advisor') {
+      expect(stylesheet).toStartWith(header);
+      expect(unguardedAnimations(css)).toEqual([]);
+    }
     if (name === 'rift_history_advisor') expect(unguardedAnimations(css)).toEqual([]);
     if (
       name === 'collection_advisor' ||
@@ -562,6 +600,7 @@ test.each([
       name === 'sect_market_advisor' ||
       name === 'treasure_pavilion_advisor' ||
       name === 'bounty_advisor' ||
+      name === 'road_advisor' ||
       name === 'beast_patrol_advisor'
     ) {
       expect(unguardedAnimations(css)).toEqual([]);
@@ -671,6 +710,10 @@ test.each([
       name === 'talisman_codex_advisor' ||
       name === 'gear_set_advisor' ||
       name === 'meridian_resonance_advisor' ||
+      name === 'artifact_compare_advisor' ||
+      name === 'road_advisor' ||
+      name === 'newbie_track_advisor' ||
+      name === 'agenda_report_advisor' ||
       name === 'tribulation_advisor' ||
       name === 'divination_advisor'
     ) {
@@ -823,6 +866,36 @@ test('道号顾问两种主题的标题、统计与解锁提示对比度至少�
     }
   });
   expect(palettes).toBe(2);
+});
+
+test('R33-FH 法宝对比顾问两种主题的标题、正文与说明对比度至少为 4.5:1', () => {
+  const theme = parse(readFileSync(join(games, 'wendao/wendao.css'), 'utf8'));
+  const css = parse(readFileSync(join(games, 'wendao/journey/artifact_compare_advisor.css'), 'utf8'));
+  const panel = '.jn-artifact-compare-advisor';
+  const styles = {};
+  css.walkRules((rule) => {
+    const style = (styles[rule.selector] ??= {});
+    rule.walkDecls(/^(color|background)$/, ({ prop, value }) => {
+      style[prop] = value;
+    });
+  });
+  let themes = 0;
+  theme.walkRules((rule) => {
+    const colors = {};
+    rule.walkDecls(/^--wd-(paper|paper-2|ink|ink-2)$/, ({ prop, value }) => {
+      colors['var(' + prop + ')'] = value;
+    });
+    if (!colors['var(--wd-paper)']) return;
+    themes++;
+    for (const selector of [panel, panel + ' button', '.jn-aca-note']) {
+      const { color, background = styles[panel].background } = styles[selector];
+      const fg = relativeLuminance(colors[color]);
+      const bg = relativeLuminance(colors[background]);
+      const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      expect(ratio, selector).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  expect(themes).toBe(2);
 });
 
 test('灵兽巡游两种主题的正文、禁用项与高亮文字满足 4.5:1', () => {
@@ -1001,6 +1074,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
   const components = [
     'wendao/SparkCard.jsx',
     'wendao/NewbieTrack.jsx',
+    'wendao/NewbieTrackAdvisorPanel.jsx',
+    'wendao/newbie_track_advisor.js',
+    'wendao/newbie_track_advisor.test.jsx',
     'wendao/journey/BuildWorkbench.jsx',
     'wendao/journey/RelicDigCard.jsx',
     'wendao/journey/relic_dig.test.jsx',
@@ -1094,6 +1170,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/cave/ArrayTuningCard.jsx',
     'wendao/DaoCardModal.jsx',
     'wendao/DaoTitlePanel.jsx',
+    'wendao/RoadAdvisorPanel.jsx',
+    'wendao/road_advisor.js',
+    'wendao/road_advisor.test.jsx',
     'wendao/DaoTitleAdvisorPanel.jsx',
     'wendao/dao_title_advisor.js',
     'wendao/dao_title_advisor.test.jsx',
@@ -1138,8 +1217,15 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/journey/collection_advisor.test.jsx',
     'wendao/journey/GearRatingCard.jsx',
     'wendao/journey/ArtifactComparePanel.jsx',
+    'wendao/journey/ArtifactCompareAdvisorPanel.jsx',
+    'wendao/journey/artifact_compare_advisor.js',
+    'wendao/journey/artifact_compare_advisor.test.jsx',
     'wendao/journey/artifact_compare.js',
     'wendao/journey/TribulationPrepCard.jsx',
+    'wendao/AgendaReport.jsx',
+    'wendao/AgendaReportAdvisorPanel.jsx',
+    'wendao/agenda_report_advisor.js',
+    'wendao/agenda_report_advisor.test.jsx',
     'wendao/RankingsAdvisorPanel.jsx',
     'wendao/rankings_advisor.js',
     'wendao/rankings_advisor.test.jsx',
@@ -1160,6 +1246,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/BeastSynergyGuide.jsx',
     'wendao/doufa/beast_synergy.js',
     'wendao/doufa/DamageBreakdown.jsx',
+    'wendao/doufa/DamageBreakdownAdvisorPanel.jsx',
+    'wendao/doufa/damage_breakdown_advisor.js',
+    'wendao/doufa/damage_breakdown_advisor.test.jsx',
     'wendao/doufa/DoufaButton.jsx',
     'sect/AllianceBanquetPanel.jsx',
     'sect/AllianceWishPanel.jsx',
@@ -1529,6 +1618,11 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
   const leaks = [];
   for (const file of [
     ...tests,
+    'wendao/NewbieTrackAdvisorPanel.jsx',
+    'wendao/newbie_track_advisor.js',
+    'wendao/AgendaReport.jsx',
+    'wendao/AgendaReportAdvisorPanel.jsx',
+    'wendao/agenda_report_advisor.js',
     'wendao/journey/TowerIntelAdvisorPanel.jsx',
     'wendao/journey/tower_intel_advisor.js',
     'wendao/doufa/RiftHistoryAdvisorPanel.jsx',
@@ -1655,6 +1749,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/build_advisor.js',
     'wendao/journey/GearAdvisorPanel.jsx',
     'wendao/journey/gear_advisor.js',
+    'wendao/journey/ArtifactCompareAdvisorPanel.jsx',
+    'wendao/journey/artifact_compare_advisor.js',
     'wendao/journey/TransmogAdvisorPanel.jsx',
     'wendao/journey/transmog_advisor.js',
     'wendao/journey/CollectionAdvisorPanel.jsx',

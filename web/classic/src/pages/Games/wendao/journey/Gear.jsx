@@ -173,10 +173,6 @@ const Gear = React.memo(function Gear({
     (refineBonus.hp > 0 || refineBonus.block > 0 || refineBonus.strength > 0);
 
   const gearBag = useMemo(() => gearPageBag(hero.gear_bag), [hero.gear_bag]);
-  const gearHero = useMemo(
-    () => ({ gear_bag: gearBag, equip: hero.equip }),
-    [gearBag, hero.equip],
-  );
   const equipMap = hero.equip || {};
   const equipSummary = hero.equip_summary || {
     equipped: {},
@@ -479,12 +475,9 @@ const Gear = React.memo(function Gear({
       </div>
 
       <GearRatingCard rating={hero.gear_rating} />
-      <ArtifactComparePanel
-        hero={gearHero}
-        info={info}
-        busy={busy}
-        equip={equip}
-      />
+      {/* The comparison needs the original IDs, including malformed duplicates
+          omitted from the display list. */}
+      <ArtifactComparePanel hero={hero} info={info} busy={busy} equip={equip} />
 
       <div className='eq-section' data-testid='gear-equip-section'>
         <div className='jn-gear-head'>

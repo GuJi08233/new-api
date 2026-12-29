@@ -1,0 +1,129 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.jn-artifact-compare-advisor {
+  contain: layout style;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  overflow-wrap: anywhere;
+  font: 13px/1.55 sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.jn-artifact-compare-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: inherit;
+  background: var(--wd-paper-2);
+  color: var(--wd-ink);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.jn-artifact-compare-advisor button strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.jn-artifact-compare-advisor button svg {
+  flex: none;
+}
+
+.jn-artifact-compare-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.jn-artifact-compare-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.jn-aca-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+}
+
+.jn-aca-report p,
+.jn-aca-report dl,
+.jn-aca-report dd {
+  margin: 0;
+}
+
+.jn-aca-advice {
+  padding-inline-start: 8px;
+  border-inline-start: 3px solid var(--wd-gold);
+}
+
+.jn-aca-advice.is-upgrade {
+  border-color: var(--wd-jade);
+}
+
+.jn-aca-advice.is-risk,
+.jn-aca-advice.is-keep {
+  border-color: var(--wd-red);
+}
+
+.jn-aca-deltas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 8px;
+}
+
+.jn-aca-deltas > div {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 8px;
+}
+
+.jn-aca-deltas dt {
+  font-weight: 700;
+  margin-block-end: 4px;
+}
+
+.jn-aca-deltas dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.jn-aca-note {
+  color: var(--wd-ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jn-artifact-compare-advisor button svg {
+    transition: none;
+  }
+}

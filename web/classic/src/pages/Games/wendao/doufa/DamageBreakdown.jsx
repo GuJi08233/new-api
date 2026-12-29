@@ -19,18 +19,20 @@ For commercial licensing, please contact support@quantumnous.com
 
 import React, { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import DamageBreakdownAdvisorPanel from './DamageBreakdownAdvisorPanel';
 import { practiceDamageShares } from './practice_history';
 
 const damageAmount = (value) =>
   Number.isSafeInteger(value) && value > 0 ? value : 0;
 
 // HUD 计时、冷却和移动均不改变来源。只有伤害变化时才重新换算百分比。
-export default memo(function DamageBreakdown({
-  weaponDmg: weapon,
-  skillDmg: skill,
-  beastDmg: beast,
-  compact = false,
-}) {
+export default memo(function DamageBreakdown(props) {
+  const {
+    weaponDmg: weapon,
+    skillDmg: skill,
+    beastDmg: beast,
+    compact,
+  } = props;
   const { t } = useTranslation();
   const weaponDmg = damageAmount(weapon);
   const skillDmg = damageAmount(skill);
@@ -80,6 +82,7 @@ export default memo(function DamageBreakdown({
           <small>{beastPct}%</small>
         </span>
       </span>
+      {!compact && <DamageBreakdownAdvisorPanel snapshot={props} />}
     </span>
   );
 });
