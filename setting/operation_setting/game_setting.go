@@ -147,6 +147,7 @@ type GameSetting struct {
 	Suguru       SkillRule `json:"suguru"`
 	Nanro        SkillRule `json:"nanro"`
 	Shingoki     SkillRule `json:"shingoki"`
+	Geradeweg    SkillRule `json:"geradeweg"`
 	BalanceLoop  SkillRule `json:"balanceloop"`
 	MidLoop      SkillRule `json:"midloop"`
 	DoubleBack   SkillRule `json:"doubleback"`
@@ -451,6 +452,7 @@ var gameRuleSpecs = map[string]gameRuleSpec{
 	"suguru":       {Kind: GameKindSkill, MaxTierScore: 3},
 	"nanro":        {Kind: GameKindSkill, MaxTierScore: 3},
 	"shingoki":     {Kind: GameKindSkill, MaxTierScore: 3},
+	"geradeweg":    {Kind: GameKindSkill, MaxTierScore: 3},
 	"balanceloop":  {Kind: GameKindSkill, MaxTierScore: 3},
 	"midloop":      {Kind: GameKindSkill, MaxTierScore: 3},
 	"doubleback":   {Kind: GameKindSkill, MaxTierScore: 3},
@@ -940,6 +942,7 @@ func DefaultGameSetting() *GameSetting {
 		Suguru:       dailyCoinRule(2, 180),
 		Nanro:        dailyCoinRule(2, 180),
 		Shingoki:     dailyCoinRule(2, 180),
+		Geradeweg:    dailyCoinRule(2, 180),
 		BalanceLoop:  dailyCoinRule(2, 180),
 		MidLoop:      dailyCoinRule(2, 180),
 		DoubleBack:   dailyCoinRule(2, 180),
@@ -1199,6 +1202,8 @@ func (s *GameSetting) SkillRuleOf(game string) (SkillRule, bool) {
 		return s.Nanro, true
 	case "shingoki":
 		return s.Shingoki, true
+	case "geradeweg":
+		return s.Geradeweg, true
 	case "balanceloop":
 		return s.BalanceLoop, true
 	case "midloop":

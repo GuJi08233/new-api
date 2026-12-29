@@ -122,8 +122,8 @@ func gameInfoHandler(def *gameDefinition) gin.HandlerFunc {
 		}
 		info, err := def.Info(ctx)
 		if err != nil {
-			if def.Key == gameTracks {
-				common.SysError("failed to load tracks info: " + err.Error())
+			if def.Key == gameTracks || def.Key == gameGeradeweg {
+				common.SysError("failed to load " + def.Key + " info: " + err.Error())
 				common.ApiErrorI18n(c, i18n.MsgGamePlayFailed)
 				return
 			}

@@ -333,6 +333,11 @@ export const getGameLevelNames = (t) => ({
     t('games.shingoki.medium'),
     t('games.shingoki.hard'),
   ],
+  geradeweg: [
+    t('games.geradeweg.easy'),
+    t('games.geradeweg.medium'),
+    t('games.geradeweg.hard'),
+  ],
   balanceloop: [
     t('games.balanceloop.easy'),
     t('games.balanceloop.medium'),
@@ -560,6 +565,7 @@ export const GAME_ORDER = [
   'suguru',
   'nanro',
   'shingoki',
+  'geradeweg',
   'balanceloop',
   'midloop',
   'doubleback',
@@ -716,6 +722,7 @@ export const GAME_SECTIONS = [
       'suguru',
       'nanro',
       'shingoki',
+      'geradeweg',
       'balanceloop',
       'midloop',
       'doubleback',
@@ -1423,6 +1430,14 @@ export const getGameMetaMap = (t) => ({
     description: t('games.shingoki.description'),
     score: 'level',
     scoreName: t('games.shingoki.score'),
+    isNew: true,
+  },
+  geradeweg: {
+    kind: 'skill',
+    name: t('games.geradeweg.name'),
+    description: t('games.geradeweg.description'),
+    score: 'level',
+    scoreName: t('games.geradeweg.score'),
     isNew: true,
   },
   balanceloop: {

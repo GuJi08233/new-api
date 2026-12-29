@@ -100,6 +100,7 @@ export const GAME_PAGES = {
   suguru: lazy(() => import('./suguru')),
   nanro: lazy(() => import('./nanro')),
   shingoki: lazy(() => import('./shingoki')),
+  geradeweg: lazy(() => import('./geradeweg')),
   balanceloop: lazy(() => import('./balanceloop')),
   midloop: lazy(() => import('./midloop')),
   doubleback: lazy(() => import('./doubleback')),

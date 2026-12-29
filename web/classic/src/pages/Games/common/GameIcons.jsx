@@ -2277,6 +2277,22 @@ export const SuguruIcon = createGameIcon('SuguruIcon', (id) => (
   </>
 ));
 
+// 直弯等距：围绕格心的单一折线回路与等距标记。
+export const GeradewegIcon = createGameIcon('GeradewegIcon', () => (
+  <>
+    <rect x='1' y='1' width='30' height='30' rx='7' fill='#102b3b' stroke='#74d7c7' />
+    <path
+      d='M7 7H25V16H16V25H7Z'
+      fill='none'
+      stroke='#74d7c7'
+      strokeWidth='2.5'
+      strokeLinejoin='round'
+    />
+    <circle cx='25' cy='7' r='3.2' fill='#ffd166' />
+    <circle cx='16' cy='16' r='2.6' fill='#ffd166' />
+  </>
+));
+
 // 信号环路：双轨上的数字圆与翠绿信号灯。
 export const ShingokiIcon = createGameIcon('ShingokiIcon', (id) => (
   <>
@@ -5689,6 +5705,7 @@ export const BESPOKE_GAME_ICONS = {
   suguru: SuguruIcon,
   nanro: NanroIcon,
   shingoki: ShingokiIcon,
+  geradeweg: GeradewegIcon,
   balanceloop: BalanceLoopIcon,
   midloop: MidLoopIcon,
   doubleback: DoubleBackIcon,
