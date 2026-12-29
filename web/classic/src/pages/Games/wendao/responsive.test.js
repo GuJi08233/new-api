@@ -811,6 +811,45 @@ test('R33-FJ 战史复盘窄屏可换行，保留触控尺寸、键盘焦点和�
   expectPaperContrast((prefix) => [styles[prefix + root]['--rift-accent']]);
 });
 
+test('R34-GK 图鉴顾问窄屏单列，保留触控尺寸、键盘焦点、减弱动效与 4.5:1 对比度', () => {
+  const file = './doufa/rift_codex_advisor.css';
+  const styles = breakpointStyles(file);
+  const root = '.wd-rift-codex-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'container-type': 'inline-size',
+    'min-width': '0',
+    'max-width': '100%',
+    'overflow-wrap': 'anywhere',
+    color: 'var(--wd-ink)',
+    background: 'var(--wd-paper)',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles[root + ' dl']['grid-template-columns']).toBe('minmax(0, 1fr)');
+  expect(styles[root + ' dl > div']['min-width']).toBe('0');
+  for (const [width, columns] of [[440, 2], [860, 4]]) {
+    const wide = breakpointStyles(file, 'container', `(min-width: ${width}px)`);
+    expect(wide[root + ' dl']['grid-template-columns']).toBe(
+      `repeat(${columns}, minmax(0, 1fr))`,
+    );
+  }
+  const reduced = breakpointStyles(file, 'media', '(prefers-reduced-motion: reduce)');
+  expect(reduced[root + ' button svg'].transition).toBe('none');
+  for (const { color, background } of Object.values(styles)) {
+    if (color) expect(['var(--wd-ink)', 'var(--wd-ink-2)']).toContain(color);
+    if (background)
+      expect(['var(--wd-paper)', 'var(--wd-paper-2)']).toContain(background);
+  }
+  expectPaperContrast(() => []);
+});
+
 test('R33-FL 榜单顾问的标题和差距可换行，触控、焦点及双主题文字均可读', () => {
   const styles = breakpointStyles('./rankings_advisor.css');
   const root = '.wd-rankings-advisor';

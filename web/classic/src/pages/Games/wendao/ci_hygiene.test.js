@@ -376,6 +376,13 @@ test.each([
   ['doufa', 'RiftCodexPanel', 'rift_codex', '.wd-rift-codex-panel', 'button'],
   [
     'doufa',
+    'RiftCodexAdvisorPanel',
+    'rift_codex_advisor',
+    '.wd-rift-codex-advisor',
+    'button',
+  ],
+  [
+    'doufa',
     'RiftHistoryAdvisorPanel',
     'rift_history_advisor',
     '.wd-rift-history-advisor',
@@ -610,6 +617,7 @@ test.each([
           name === 'dao_title_advisor' ||
           name === 'tower_intel_advisor' ||
           name === 'rift_history_advisor' ||
+          name === 'rift_codex_advisor' ||
           name === 'forge_codex_advisor' ||
           name === 'talisman_codex_advisor' ||
           name === 'gear_set_advisor' ||
@@ -659,7 +667,7 @@ test.each([
       }
     }
     const stylesheet = readFileSync(join(directory, name + '.css'), 'utf8');
-    if (['rift_codex', 'abyss_advisor', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
+    if (['rift_codex', 'rift_codex_advisor', 'abyss_advisor', 'rift_history_advisor', 'trials_advisor', 'mission_advisor', 'map_advisor', 'meditation_advisor', 'treasure_pavilion_advisor', 'beast_patrol_advisor'].includes(name))
       expect(stylesheet).toStartWith(header);
     const css = parse(stylesheet);
     if (name === 'codex_overview_advisor') {
@@ -682,6 +690,7 @@ test.each([
       name === 'mission_advisor' ||
       name === 'meditation_advisor' ||
       name === 'rift_codex' ||
+      name === 'rift_codex_advisor' ||
       name === 'abyss_advisor' ||
       name === 'cave_advisor' ||
       name === 'trials_advisor' ||
@@ -1480,6 +1489,9 @@ test('Round 9–27 轻量组件不直接引入 Semi UI', () => {
     'wendao/doufa/RiftCodexPanel.jsx',
     'wendao/doufa/rift_codex.js',
     'wendao/doufa/rift_codex.test.jsx',
+    'wendao/doufa/RiftCodexAdvisorPanel.jsx',
+    'wendao/doufa/rift_codex_advisor.js',
+    'wendao/doufa/rift_codex_advisor.test.jsx',
     'wendao/doufa/AbyssAdvisorPanel.jsx',
     'wendao/doufa/abyss_advisor.js',
     'wendao/doufa/abyss_advisor.test.jsx',
@@ -1856,6 +1868,8 @@ test('无 DOM 测试与仙途手札不通过静态导入链加载 Semi UI', () =
     'wendao/journey/tower_intel_advisor.js',
     'wendao/doufa/RiftHistoryAdvisorPanel.jsx',
     'wendao/doufa/rift_history_advisor.js',
+    'wendao/doufa/RiftCodexAdvisorPanel.jsx',
+    'wendao/doufa/rift_codex_advisor.js',
     'wendao/RankingsAdvisorPanel.jsx',
     'wendao/rankings_advisor.js',
     'wendao/journey/TribulationAdvisorPanel.jsx',

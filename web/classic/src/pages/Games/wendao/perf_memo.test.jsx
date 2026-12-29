@@ -123,6 +123,8 @@ import RiftHistoryAdvisorPanel from './doufa/RiftHistoryAdvisorPanel';
 import * as riftHistoryAdvisor from './doufa/rift_history_advisor';
 import RiftCodexPanel from './doufa/RiftCodexPanel';
 import * as riftCodex from './doufa/rift_codex';
+import RiftCodexAdvisorPanel from './doufa/RiftCodexAdvisorPanel';
+import * as riftCodexAdvisor from './doufa/rift_codex_advisor';
 import BeastLureCard from './cave/BeastLureCard';
 import TribulationWardCard from './journey/TribulationWardCard';
 import TowerSealCard from './journey/TowerSealCard';
@@ -6683,6 +6685,72 @@ test('R33-FJ 战史复盘折叠零派生，展开后心跳零重绘，新战报�
     expect(report.findAllByType('dd')[0].children.join('')).toBe('50%');
     act(() => toggle.props.onClick());
     act(() => tree.update(page(history)));
+    expect(derive).toHaveBeenCalledTimes(2);
+  } finally {
+    act(() => tree?.unmount());
+    derive.mockRestore();
+    render.mockRestore();
+  }
+  expect(clock.listeners.size).toBe(0);
+});
+
+test('R34-GK 图鉴顾问折叠零派生，心跳不重绘，切换试算劫数才更新对比', () => {
+  const clock = testClock();
+  const { simulation, recommendation, blessings } = riftCodex.deriveRiftCodex({
+    classId: 'ranger',
+  });
+  const render = spyOn(RiftCodexAdvisorPanel, 'type');
+  const derive = spyOn(riftCodexAdvisor, 'deriveRiftCodexAdvisor');
+  function Parent({ level }) {
+    const now = useWendaoNow();
+    return (
+      <>
+        <time>{now}</time>
+        <RiftCodexAdvisorPanel
+          simulation={simulation}
+          level={level}
+          core={recommendation.core}
+          blessings={blessings}
+        />
+      </>
+    );
+  }
+  const page = (level) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <Parent level={level} />
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(1));
+    });
+    const toggle = tree.root.findByProps({
+      'data-testid': 'rift-codex-advisor-toggle',
+    });
+    render.mockClear();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    act(() => toggle.props.onClick());
+    const report = tree.root.findByProps({
+      'data-testid': 'rift-codex-advisor-report',
+    });
+    const initial = report.props;
+    render.mockClear();
+    clock.tick();
+    clock.tick();
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).toHaveBeenCalledTimes(1);
+    expect(report.props).toBe(initial);
+    act(() => tree.update(page(3)));
+    expect(derive).toHaveBeenCalledTimes(2);
+    const selected = report.findByProps({ 'aria-current': 'true' });
+    expect(selected.findByType('dt').children.join('')).toContain(i18n.t('三劫'));
+    act(() => toggle.props.onClick());
+    act(() => tree.update(page(0)));
     expect(derive).toHaveBeenCalledTimes(2);
   } finally {
     act(() => tree?.unmount());
