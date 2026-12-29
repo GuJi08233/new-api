@@ -702,7 +702,7 @@ func (h *Hero) forgeGear(s *Sect, slot, option string) ([]Ev, error) {
 	if !ok {
 		return nil, ErrAction
 	}
-	if h.Cave[RoomForge] < 1 || len(h.GearBag) >= MaxGearBag {
+	if h.Cave[RoomForge] < 1 || len(h.GearBag) >= MaxGearBag || h.NextGear == math.MaxInt {
 		return nil, ErrUnavailable
 	}
 	cost := ForgeGearCostAt(h.Realm, activeTideDay(h, s))
@@ -1164,8 +1164,9 @@ func (h *Hero) rollGearDrop(s *Sect, realm int, tier string, minQuality int) []E
 	slot := EquipSlots[s.Rng.Intn(len(EquipSlots))]
 	g := rollGear(&s.Rng, slot, r, quality)
 
-	if len(h.GearBag) >= MaxGearBag {
+	if len(h.GearBag) >= MaxGearBag || h.NextGear == math.MaxInt {
 		essence, _ := DismantleYield(g)
+		essence = stockGain(h.Essence, essence)
 		h.Essence += essence
 		return []Ev{
 			{K: "hero_gear_overflow", S: g.Slot, N: essence, V: g.Quality},

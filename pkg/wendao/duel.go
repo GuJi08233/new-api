@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -212,9 +213,11 @@ func (b *DuelBook) contract(kind, id string) *Contract {
 	list := b.Bounties
 	if kind == DuelTask {
 		list = b.Tasks
+	} else if kind != DuelBounty {
+		return nil
 	}
 	for _, c := range list {
-		if c != nil && c.Id == id {
+		if c != nil && c.Id == id && c.Kind == kind && c.Tier >= 1 && c.Tier <= MaxTier {
 			return c
 		}
 	}
@@ -355,7 +358,7 @@ func SparSetup(target SparTarget) doufa.Setup {
 
 // SparReward 返回当日有奖镜像切磋获胜时的宗门资源与器魂(不发游戏币)。
 func SparReward(targetRealm int) (Cost, int) {
-	realm := max(targetRealm, 0)
+	realm := min(max(targetRealm, 0), MaxRealm)
 	return Cost{Stone: 120 + realm*40, Rep: SparRewardRep}, SparRewardEssence
 }
 
@@ -370,6 +373,9 @@ func (sv *Save) StartSpar(target SparTarget, seed uint32, now int64) (*Duel, err
 	}
 	realm := min(max(target.Realm, 0), MaxRealm)
 	setup := sv.Hero.duelSetup(SparSetup(target))
+	if !setup.Valid() {
+		return nil, ErrUnavailable
+	}
 	b.Active = &Duel{
 		Kind:        DuelKindSpar,
 		Id:          strconv.Itoa(target.UserId),
@@ -388,12 +394,20 @@ func (sv *Save) StartSpar(target SparTarget, seed uint32, now int64) (*Duel, err
 func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 	b := sv.book()
 	duel := b.Active
-	if duel == nil || !f.Over {
+	if duel == nil || f == nil || !f.Over || now < duel.Issued {
 		return nil, ErrUnavailable
 	}
 	// 旧档可能在任务中途退宗，保留场次供放弃，避免只发灵石却漏掉贡献。
 	if f.Won && duel.Kind == DuelTask && sv.Identity() != "disciple" {
 		return nil, ErrUnavailable
+	}
+	// 最后一次挑战会用尽次数，结算只复核榜单目标和地域，不重复扣次。
+	var c *Contract
+	if f.Won && duel.Kind != DuelKindSpar && duel.Kind != DuelTrial {
+		c = b.contract(duel.Kind, duel.Id)
+		if c == nil || c.Done || sv.Hero == nil || sv.Sect == nil || !sv.Hero.RegionOpen(c.Region) {
+			return nil, ErrUnavailable
+		}
 	}
 	b.Active = nil
 	if !f.Won {
@@ -408,9 +422,10 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 			b.SparWins++
 			reward, essence := SparReward(duel.TargetRealm)
 			if sv.Sect != nil {
-				evs = append(evs, sv.Sect.gain(reward)...)
+				evs = append(evs, sv.Sect.gain(reward.cappedByStock(sv.Sect.Res))...)
 			}
-			if essence > 0 && sv.Hero != nil {
+			if sv.Hero != nil && sv.Hero.Essence < math.MaxInt {
+				essence = stockGain(sv.Hero.Essence, essence)
 				sv.Hero.Essence += essence
 				evs = append(evs, Ev{K: "essence", N: essence})
 			}
@@ -423,10 +438,6 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 		}
 		return append(evs, Ev{K: "path_join", S: duel.Id}), nil
 	}
-	c := b.contract(duel.Kind, duel.Id)
-	if c == nil || c.Done {
-		return nil, ErrUnavailable
-	}
 	c.Done = true
 	sv.refreshDailyEligibility()
 	if duel.Kind == DuelBounty {
@@ -434,8 +445,13 @@ func (sv *Save) FinishDuel(f *doufa.Fight, now int64) ([]Ev, error) {
 	} else {
 		sv.Sect.Progress(TaskSect, 1)
 	}
-	evs = append(evs, sv.Sect.gain(c.Reward)...)
-	return append(evs, sv.GrantMerit(c.Merit)...), nil
+	evs = append(evs, sv.Sect.gain(c.Reward.cappedByStock(sv.Sect.Res))...)
+	if duel.Kind == DuelTask {
+		p := sv.Hero.Path
+		merit := stockGain(max(p.Merit, p.Earned), c.Merit)
+		evs = append(evs, sv.GrantMerit(merit)...)
+	}
+	return evs, nil
 }
 
 // GiveUpDuel 放弃进行中的一场：用掉的那次挑战不退。

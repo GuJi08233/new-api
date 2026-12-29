@@ -91,6 +91,9 @@ type RefineStep struct {
 
 // RefineStepOf 返回祭炼到 level 级的花费与成功率：玄铁与灵石每级涨 55%，6 级起要一份九叶灵芝，9 级起换成七彩莲。
 func RefineStepOf(level int) RefineStep {
+	if level < 1 || level > MaxRefine {
+		return RefineStep{}
+	}
 	f := math.Pow(1.55, float64(level-1))
 	step := RefineStep{Level: level, Cost: Cost{Stone: 100, Ore: 50}.scale(f), Chance: refineChance[level]}
 	switch {
@@ -222,10 +225,11 @@ func (h *Hero) refine(s *Sect, relic string) ([]Ev, error) {
 	if !slices.Contains(h.Relics, relic) {
 		return nil, ErrAction
 	}
-	next := h.Refine[relic] + 1
-	if next > MaxRefine || next > h.Cave[RoomForge] {
+	current := h.Refine[relic]
+	if current < 0 || current >= MaxRefine || current >= h.Cave[RoomForge] {
 		return nil, ErrUnavailable
 	}
+	next := current + 1
 	step := RefineStepOf(next)
 	if step.Rare != "" && s.Rare[step.Rare] < 1 {
 		return nil, ErrCost
@@ -238,8 +242,9 @@ func (h *Hero) refine(s *Sect, relic string) ([]Ev, error) {
 		s.Rare[step.Rare]--
 		evs = append(evs, Ev{K: "rare", S: step.Rare, N: -1})
 	}
-	if !s.Rng.Chance(min(step.Chance+h.Bless[relic], 100)) {
-		h.Bless[relic] += refineBless
+	bless := min(max(h.Bless[relic], 0), 100)
+	if !s.Rng.Chance(min(step.Chance+bless, 100)) {
+		h.Bless[relic] = bless + refineBless
 		return append(evs, Ev{K: "hero_refine_fail", S: relic, N: h.Bless[relic]}), nil
 	}
 	h.Refine[relic] = next

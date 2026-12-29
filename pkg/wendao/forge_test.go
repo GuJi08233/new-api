@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -114,4 +115,42 @@ func TestRefineBonusFromWornRelics(t *testing.T) {
 	heroAct(t, save, HeroAction{Type: "fight", Node: "c1_backhill"})
 	require.NotNil(t, h.Battle)
 	assert.Equal(t, (7*RefineBlock)/12, h.Battle.Fight.Setup.Mods.Ward, "guard refinement provides opening protection")
+}
+
+func TestRefineBoundaries(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h, s := save.Hero, save.Sect
+	h.Cave[RoomForge] = 1
+	relic := h.Relics[0]
+	s.Res = Cost{Stone: 500, Ore: 500}
+	stock, rng := s.Res, s.Rng
+	for _, level := range []int{-1, -2, math.MaxInt} {
+		h.Refine[relic] = level
+		_, err := save.HeroApply(HeroAction{Type: "refine", Item: relic}, 0, "d1", 0)
+		require.ErrorIs(t, err, ErrUnavailable)
+		assert.Equal(t, stock, s.Res)
+		assert.Equal(t, rng, s.Rng)
+	}
+	h.Refine[relic], h.Bless[relic] = 0, math.MaxInt
+	heroAct(t, save, HeroAction{Type: "refine", Item: relic})
+	assert.Equal(t, 1, h.Refine[relic])
+	assert.Zero(t, h.Bless[relic])
+}
+
+func TestForgeExhaustedGearIDs(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h, s := save.Hero, save.Sect
+	h.Cave[RoomForge], h.NextGear, h.ForgePity = 1, math.MaxInt, ForgePityMax
+	s.Res = Cost{Stone: 50000, Ore: 50000, Herb: 50000}
+	stock, rng := s.Res, s.Rng
+	_, err := save.HeroApply(HeroAction{Type: "forge_gear", Item: EquipBoots}, 0, "d1", 1)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, stock, s.Res)
+	assert.Equal(t, rng, s.Rng)
+	assert.Equal(t, ForgePityMax, h.ForgePity)
+	evs := h.RollGearDrop(s, 1, NodeBoss)
+	assert.True(t, hasEv(evs, "hero_gear_overflow"))
+	assert.Positive(t, h.Essence)
+	assert.Empty(t, h.GearBag)
+	assert.Equal(t, math.MaxInt, h.NextGear)
 }

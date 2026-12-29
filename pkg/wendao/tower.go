@@ -5,7 +5,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
 )
@@ -316,18 +315,8 @@ func (h *Hero) TowerWeekFloor(week string) int {
 	return h.Tower.Floor
 }
 
-// aheadOf 只比较规范的 ISO 周，避免损坏的旧存档阻止后续切周。
 func (t *StarTower) aheadOf(week string) bool {
-	if t == nil || week == "" || t.Week <= week {
-		return false
-	}
-	var year, n int
-	if _, err := fmt.Sscanf(t.Week, "%d-W%d", &year, &n); err != nil || year < 1000 || year > 9999 {
-		return false
-	}
-	// 12 月 28 日必在当年最后一个 ISO 周。
-	_, last := time.Date(year, time.December, 28, 0, 0, 0, 0, time.UTC).ISOWeek()
-	return n >= 1 && n <= last && t.Week == fmt.Sprintf("%d-W%02d", year, n)
+	return t != nil && isoWeekAhead(t.Week, week)
 }
 
 // towerSnapshot 返回星渊状态快照，不回退已记录的周次，进行中的战斗保留开战当周状态。
@@ -375,7 +364,7 @@ func (h *Hero) rollTower(week string) {
 
 // jumpReward 仅在本周尚未通层时开放，取严格低于历史最高层的最近星枢。
 func (t *StarTower) jumpReward() (to, stone, essence int) {
-	if t == nil || t.Week == "" || t.Floor != 0 || t.BestFloor <= TowerBossEvery {
+	if t == nil || t.Week == "" || t.Floor != 0 || t.BestFloor <= TowerBossEvery || t.BestFloor > maxTowerFloor {
 		return 0, 0, 0
 	}
 	to = min((t.BestFloor-1)/TowerBossEvery*TowerBossEvery, towerJumpCap)
@@ -508,11 +497,11 @@ func (h *Hero) clearTowerFloor(s *Sect, spec *TowerFloor) []Ev {
 		evs = append(evs, Ev{K: "hero_essence", N: essence})
 	}
 	if spec.Boss {
-		if spec.Pill != "" {
+		if spec.Pill != "" && s.Pills[spec.Pill] < math.MaxInt {
 			s.Pills[spec.Pill]++
 			evs = append(evs, Ev{K: "pill", S: spec.Pill, N: 1})
 		}
-		if spec.Rare != "" {
+		if spec.Rare != "" && s.Rare[spec.Rare] < math.MaxInt {
 			s.Rare[spec.Rare]++
 			evs = append(evs, Ev{K: "rare", S: spec.Rare, N: 1})
 		}

@@ -1,9 +1,11 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 	"time"
 
+	"github.com/QuantumNous/new-api/pkg/doufa"
 	"github.com/QuantumNous/new-api/pkg/dungeon"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -208,4 +210,104 @@ func TestWeeklyStaleTrialDoesNotSpendPotions(t *testing.T) {
 	assert.Equal(t, []string{dungeon.PotionFire}, h.Battle.Carried)
 	assert.Zero(t, h.Potions[dungeon.PotionFire])
 	assert.Equal(t, 2, h.Buffs[ElixirGuard].Left)
+}
+
+func TestWeeklyRollbackAcrossISOYear(t *testing.T) {
+	const sunday, monday = "2027-01-03", "2027-01-04"
+	week, index := WeekOf(sunday)
+	require.Equal(t, "2026-W53", week)
+	next, nextIndex := WeekOf(monday)
+	require.Equal(t, "2027-W01", next)
+	assert.Equal(t, index+1, nextIndex)
+	save := newHeroSave(t, dungeon.ClassMage)
+	h := save.Hero
+	clearChapters(h, 1)
+	// 旧档只有试炼周次，没有主角日键或星渊塔进度。
+	h.Weekly = newWeekly(next, nextIndex, 0)
+	h.Weekly.Cleared[0] = true
+	before, err := save.Encode()
+	require.NoError(t, err)
+	view := h.View(save.Sect, 0, sunday).Weekly
+	require.NotNil(t, view)
+	assert.Equal(t, next, view.Week)
+	assert.Zero(t, view.Ends)
+	for _, a := range []HeroAction{{Type: "sync"}, {Type: "trial", Index: 1, ExpectedWeek: &week}} {
+		_, err = save.HeroApply(a, 3600, sunday, 1)
+		require.ErrorIs(t, err, ErrStaleState)
+	}
+	after, err := save.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	// 不存在的第 53 周不应卡住旧档。
+	h.Weekly.Week = "2027-W53"
+	trialAct(t, save, HeroAction{Type: "sync"}, monday)
+	assert.Equal(t, next, h.Weekly.Week)
+}
+
+func TestWeeklyInvalidSnapshotCannotStart(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+	clearChapters(h, 1)
+	trialAct(t, save, HeroAction{Type: "sync"}, weekMonday)
+	h.Weekly.Cleared = []bool{true}
+	h.Potions[dungeon.PotionHeal] = 1
+	_, err := save.HeroApply(HeroAction{Type: "trial", Index: 2}, 0, weekMonday, 7)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Nil(t, h.Battle)
+	assert.Equal(t, 1, h.Potions[dungeon.PotionHeal])
+}
+
+func TestWeeklyInvalidSettlementIsAtomic(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*Hero)
+	}{
+		{"wrong week", func(h *Hero) { h.Battle.Week = "2026-W44" }},
+		{"different trial", func(h *Hero) { h.Battle.Trial = 1 }},
+		{"already cleared", func(h *Hero) { h.Weekly.Cleared[2] = true }},
+		{"truncated flags", func(h *Hero) { h.Weekly.Cleared = h.Weekly.Cleared[:2] }},
+		{"missing trial", func(h *Hero) { h.Weekly.Trials = h.Weekly.Trials[:2] }},
+		{"missing week", func(h *Hero) { h.Weekly = nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newHeroSave(t, dungeon.ClassMage)
+			clearChapters(save.Hero, 1)
+			trialAct(t, save, HeroAction{Type: "trial", Index: 3}, weekSunday)
+			tc.change(save.Hero)
+			before, err := save.Encode()
+			require.NoError(t, err)
+			evs, err := save.FinishHeroFight(&doufa.Fight{Over: true, Won: true}, 100)
+			require.ErrorIs(t, err, ErrBattleMoved)
+			assert.Empty(t, evs)
+			after, err := save.Encode()
+			require.NoError(t, err)
+			assert.Equal(t, before, after)
+		})
+	}
+}
+
+func TestWeeklyChestAtCapacity(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassMage)
+	h, s := save.Hero, save.Sect
+	clearChapters(h, 1)
+	trialAct(t, save, HeroAction{Type: "trial", Index: 3}, weekSunday)
+	h.Weekly.Cleared = []bool{true, true, false}
+	h.Weekly.Weeks = math.MaxInt
+	s.Res = Cost{Stone: math.MaxInt - 1, Herb: math.MaxInt, Ore: math.MaxInt, Rep: math.MaxInt}
+	s.Pills[PillMarrow], s.Pills[PillBreak] = math.MaxInt, math.MaxInt
+	for _, key := range RareKeys {
+		s.Rare[key] = math.MaxInt
+	}
+	evs := winTrial(t, save, weekSunday)
+	assert.Equal(t, Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt, Rep: math.MaxInt}, s.Res)
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: 1})
+	assert.Equal(t, math.MaxInt, h.Weekly.Weeks)
+	assert.True(t, hasEv(evs, "hero_trial_week"))
+	assert.False(t, hasEv(evs, "pill"))
+	assert.False(t, hasEv(evs, "rare"))
+	assert.Equal(t, math.MaxInt, s.Pills[PillMarrow])
+	assert.Equal(t, math.MaxInt, s.Pills[PillBreak])
+	for _, key := range RareKeys {
+		assert.Equal(t, math.MaxInt, s.Rare[key])
+	}
 }

@@ -2,6 +2,7 @@ package wendao
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"time"
 )
@@ -85,6 +86,20 @@ var weekEpoch = time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 func ISOWeekKey(at time.Time) string {
 	year, week := at.ISOWeek()
 	return fmt.Sprintf("%d-W%02d", year, week)
+}
+
+// 星渊塔与周天试炼只比较规范的 ISO 周，避免损坏的旧存档阻止后续切周。
+func isoWeekAhead(saved, week string) bool {
+	if week == "" || saved <= week {
+		return false
+	}
+	var year, n int
+	if _, err := fmt.Sscanf(saved, "%d-W%d", &year, &n); err != nil || year < 1000 || year > 9999 {
+		return false
+	}
+	// 12 月 28 日必在当年最后一个 ISO 周。
+	_, last := time.Date(year, time.December, 28, 0, 0, 0, 0, time.UTC).ISOWeek()
+	return n >= 1 && n <= last && saved == fmt.Sprintf("%d-W%02d", year, n)
 }
 
 // WeekOf 返回 day(服务器本地日期，2006-01-02)所在的 ISO 周(如 2026-W45)与从 weekEpoch 起的第几周，day 不是日期时周为空。
@@ -184,7 +199,7 @@ func (h *Hero) weeklyFor(week string, index int) *Weekly {
 	if week == "" {
 		return nil
 	}
-	if h.Weekly != nil && (h.Weekly.Week == week || (h.Battle != nil && h.Battle.Trial > 0)) {
+	if h.Weekly != nil && (h.Weekly.Week == week || isoWeekAhead(h.Weekly.Week, week) || (h.Battle != nil && h.Battle.Trial > 0)) {
 		return h.Weekly
 	}
 	chapter := h.trialChapter()
@@ -214,6 +229,12 @@ func (h *Hero) rollWeekly(day string) {
 	}
 }
 
+// 开战和结算都要求完整的三关快照，缺失的进度不能视作未通关。
+func (w *Weekly) pendingTrial(week string, index int) bool {
+	return w != nil && week != "" && w.Week == week && index >= 1 && index <= WeeklyTrials &&
+		len(w.Trials) == WeeklyTrials && len(w.Cleared) == WeeklyTrials && !w.Cleared[index-1]
+}
+
 // trial 挑战这一周的第 index 关(从 1 起)：打赢过的关不能再打；空明天象不带随行弟子。
 func (h *Hero) trial(s *Sect, a HeroAction, seed uint64, now int64) error {
 	w := h.Weekly
@@ -224,10 +245,10 @@ func (h *Hero) trial(s *Sect, a HeroAction, seed uint64, now int64) error {
 		return ErrStaleState
 	}
 	index, team := a.Index, a.Team
-	if index < 1 || index > len(w.Trials) {
+	if index < 1 || index > WeeklyTrials {
 		return ErrAction
 	}
-	if w.Cleared[index-1] {
+	if !w.pendingTrial(w.Week, index) {
 		return ErrUnavailable
 	}
 	t := w.Trials[index-1]
@@ -239,26 +260,28 @@ func (h *Hero) trial(s *Sect, a HeroAction, seed uint64, now int64) error {
 	return h.startBattle(s, &HeroBattle{Trial: index, Week: w.Week}, t.Kind, t.Enemies, t.HP, t.Dmg, team, rules, seed, now)
 }
 
-// clearTrial 记下打赢周天试炼的一关并发奖励，三关都过了另开宝箱。返回这一关的种类与章节(给出战的灵兽算经验)。只认开战
-// 那一周、还没打赢过的关，别的情况(不会发生：有试炼没打完时不换周)什么都不给。
+// clearTrial 按 FinishHeroFight 已核对的开战周进度发奖，三关都过了另开宝箱。
 func (h *Hero) clearTrial(s *Sect, battle *HeroBattle) ([]Ev, string, int) {
 	w := h.Weekly
-	if w == nil || w.Week != battle.Week || battle.Trial < 1 || battle.Trial > len(w.Trials) || w.Cleared[battle.Trial-1] {
-		return nil, NodeCombat, 0
-	}
 	t := w.Trials[battle.Trial-1]
 	w.Cleared[battle.Trial-1] = true
-	evs := append([]Ev{{K: "hero_trial", S: t.Sign, N: battle.Trial}}, s.gain(t.Reward)...)
-	if t.Pill != "" {
+	evs := append([]Ev{{K: "hero_trial", S: t.Sign, N: battle.Trial}}, s.gain(t.Reward.cappedByStock(s.Res))...)
+	if t.Pill != "" && s.Pills[t.Pill] < math.MaxInt {
 		s.Pills[t.Pill]++
 		evs = append(evs, Ev{K: "pill", S: t.Pill, N: 1})
 	}
 	if !slices.Contains(w.Cleared, false) {
-		w.Weeks++
+		w.Weeks += stockGain(w.Weeks, 1)
 		rare := RareKeys[pickWeighted(&s.Rng, chestRares)]
-		s.Pills[PillMarrow]++
-		s.Rare[rare]++
-		evs = append(evs, Ev{K: "hero_trial_week", N: w.Weeks}, Ev{K: "pill", S: PillMarrow, N: 1}, Ev{K: "rare", S: rare, N: 1})
+		evs = append(evs, Ev{K: "hero_trial_week", N: w.Weeks})
+		if s.Pills[PillMarrow] < math.MaxInt {
+			s.Pills[PillMarrow]++
+			evs = append(evs, Ev{K: "pill", S: PillMarrow, N: 1})
+		}
+		if s.Rare[rare] < math.MaxInt {
+			s.Rare[rare]++
+			evs = append(evs, Ev{K: "rare", S: rare, N: 1})
+		}
 	}
 	return evs, t.Kind, w.Chapter
 }

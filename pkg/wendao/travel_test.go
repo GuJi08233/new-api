@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -229,4 +230,50 @@ func TestTravelGuixuRegionGrantsBonusEssence(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, r5.Essence*2, loot.Essence)
 	assert.Equal(t, essenceBefore+loot.Essence, h.Essence)
+}
+
+func TestTravelReturnCannotRewindSettlement(t *testing.T) {
+	save := newTravelSave(t)
+	require.NoError(t, save.StartTravel(0, 100))
+	token := save.Hero.Travel.Token
+	save.TickHero(3700)
+	_, err := save.FinishTravel(token, 1900)
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.NotNil(t, save.Hero.Travel)
+	assert.Equal(t, token, save.Hero.Travel.Token)
+	assert.Zero(t, save.Hero.AtlasMask)
+	assert.Empty(t, save.Sect.Res)
+	loot, err := save.FinishTravel(token, 3700)
+	require.NoError(t, err)
+	assert.Equal(t, int64(3600), loot.Seconds)
+	assert.Equal(t, 24, loot.Res.Stone)
+}
+
+func TestTravelInvalidStoredTrip(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*Travel)
+	}{
+		{"unknown region", func(tr *Travel) { tr.Region = len(Regions) }},
+		{"negative rate", func(tr *Travel) { tr.Rate.Res.Stone = -10 }},
+		{"overflowing rate", func(tr *Travel) { tr.Rate.Essence = math.MaxInt }},
+		{"invalid start", func(tr *Travel) { tr.Started = math.MinInt64 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := newTravelSave(t)
+			require.NoError(t, save.StartTravel(0, 100))
+			save.Sect.Res.Stone = 20
+			tc.change(save.Hero.Travel)
+			preview := save.TravelView(3700).Active
+			require.NotNil(t, preview)
+			assert.Empty(t, preview.Res)
+			assert.Zero(t, preview.Essence)
+			_, err := save.FinishTravel(save.Hero.Travel.Token, 3700)
+			require.ErrorIs(t, err, ErrUnavailable)
+			assert.NotNil(t, save.Hero.Travel)
+			assert.Zero(t, save.Hero.AtlasMask)
+			assert.Zero(t, save.Hero.Essence)
+			assert.Equal(t, Cost{Stone: 20}, save.Sect.Res)
+		})
+	}
 }

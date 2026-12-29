@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/dungeon"
@@ -179,4 +180,34 @@ func TestBasinUnlockRatesCapAndCollect(t *testing.T) {
 	// 收取后立即再次收取被拒绝。
 	_, err = save.HeroApply(HeroAction{Type: "collect_basin"}, collectAt+60, "2026-12-25", 0)
 	assert.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestCaveInvalidRoomLevels(t *testing.T) {
+	for _, level := range []int{-1, math.MaxInt} {
+		save := newHeroSave(t, dungeon.ClassWarrior)
+		save.Hero.Cave[RoomForge] = level
+		save.Sect.Res = Cost{Stone: 500, Ore: 500}
+		before := save.Sect.Res
+		_, err := save.HeroApply(HeroAction{Type: "room", Item: RoomForge}, 0, "d1", 0)
+		require.ErrorIs(t, err, ErrUnavailable)
+		assert.Equal(t, level, save.Hero.Cave[RoomForge])
+		assert.Equal(t, before, save.Sect.Res)
+		assert.False(t, save.Hero.BasinUnlocked())
+	}
+}
+
+func TestBasinCapacityMatchesPreview(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h, s := save.Hero, save.Sect
+	h.Cave[RoomForge], h.BasinAt = 4, 100
+	h.Essence = math.MaxInt - 2
+	s.Res = Cost{Stone: math.MaxInt - 3, Herb: math.MaxInt, Ore: math.MaxInt - 1}
+	view := h.View(s, 3700, weekMonday).Basin
+	assert.Equal(t, BasinYield{Stone: 3, Ore: 1, Essence: 2}, view.Pending)
+	evs, err := save.HeroApply(HeroAction{Type: "collect_basin"}, 3700, weekMonday, 0)
+	require.NoError(t, err)
+	assert.Contains(t, evs, Ev{K: "basin", N: 2, V: 3})
+	assert.Equal(t, Cost{Stone: math.MaxInt, Herb: math.MaxInt, Ore: math.MaxInt}, s.Res)
+	assert.Equal(t, math.MaxInt, h.Essence)
+	assert.Equal(t, int64(3700), h.BasinAt)
 }

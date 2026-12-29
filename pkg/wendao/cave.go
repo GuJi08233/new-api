@@ -64,10 +64,10 @@ func (h *Hero) buildRoom(s *Sect, room string, expectedLevel *int) ([]Ev, error)
 	if expectedLevel != nil && *expectedLevel != current {
 		return nil, ErrStaleState
 	}
-	next := current + 1
-	if next > RoomCap(h.Realm) {
+	if current < 0 || current >= RoomCap(h.Realm) {
 		return nil, ErrUnavailable
 	}
+	next := current + 1
 	cost := RoomCost(room, next)
 	if err := s.pay(cost); err != nil {
 		return nil, err
@@ -160,7 +160,7 @@ func (h *Hero) CaveTotalLevels() int {
 	}
 	total := 0
 	for _, room := range RoomOrder {
-		if lv := h.Cave[room]; lv > 0 {
+		if lv := h.Cave[room]; lv > 0 && lv <= MaxRoomLevel {
 			total += lv
 		}
 	}
@@ -202,6 +202,11 @@ func (h *Hero) ensureBasinStarted(now int64) {
 
 // BasinView 返回主角在 now 时刻的洞府灵脉聚宝盆视图（不修改存档）。
 func (h *Hero) BasinView(now int64) *BasinView {
+	return h.basinView(now, Cost{})
+}
+
+// 主角面板和实际收取共用库存余量。单独查看洞府时没有宗门库存。
+func (h *Hero) basinView(now int64, stock Cost) *BasinView {
 	totalLevels := h.CaveTotalLevels()
 	unlocked := totalLevels >= BasinUnlockLevels
 	v := &BasinView{
@@ -226,10 +231,10 @@ func (h *Hero) BasinView(now int64) *BasinView {
 	v.FillPct = min(int(elapsed*100/BasinCapSeconds), 100)
 	v.Full = elapsed >= BasinCapSeconds
 	v.Pending = BasinYield{
-		Stone:   int(int64(v.Rates.Stone) * elapsed / 3600),
-		Herb:    int(int64(v.Rates.Herb) * elapsed / 3600),
-		Ore:     int(int64(v.Rates.Ore) * elapsed / 3600),
-		Essence: int(int64(v.Rates.Essence) * elapsed / 3600),
+		Stone:   stockGain(stock.Stone, int(int64(v.Rates.Stone)*elapsed/3600)),
+		Herb:    stockGain(stock.Herb, int(int64(v.Rates.Herb)*elapsed/3600)),
+		Ore:     stockGain(stock.Ore, int(int64(v.Rates.Ore)*elapsed/3600)),
+		Essence: stockGain(h.Essence, int(int64(v.Rates.Essence)*elapsed/3600)),
 	}
 	hasYield := v.Pending.Stone > 0 || v.Pending.Herb > 0 || v.Pending.Ore > 0 || v.Pending.Essence > 0
 	v.CanCollect = elapsed >= BasinMinSeconds && hasYield
@@ -241,7 +246,7 @@ func (h *Hero) collectBasin(s *Sect, now int64) ([]Ev, error) {
 	if h == nil || s == nil || !h.BasinUnlocked() {
 		return nil, ErrUnavailable
 	}
-	view := h.BasinView(now)
+	view := h.basinView(now, s.Res)
 	if !view.CanCollect {
 		return nil, ErrUnavailable
 	}

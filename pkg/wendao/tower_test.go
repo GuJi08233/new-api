@@ -228,6 +228,7 @@ func TestTowerRejectsMismatchedBattleAtomically(t *testing.T) {
 		{"missing tower", func(h *Hero) { h.Tower = nil }},
 		{"empty week", func(h *Hero) { h.Tower.Week, h.Battle.Week = "", "" }},
 		{"wrong week", func(h *Hero) { h.Battle.Week = "2026-W44" }},
+		{"wrong battle kind", func(h *Hero) { h.Battle.Fight.Kind = NodeCombat }},
 		{"skipped floor", func(h *Hero) { h.Tower.Floor = 3 }},
 		{"already cleared", func(h *Hero) { h.Tower.Floor = 5 }},
 		{"negative progress", func(h *Hero) { h.Tower.Floor = -1 }},
@@ -660,4 +661,61 @@ func TestTowerJumpInventoryLimit(t *testing.T) {
 	assert.Equal(t, []Ev{{K: "hero_tower_jump", N: 15, Stone: 10, Essence: 2}}, evs)
 	assert.Equal(t, math.MaxInt, save.Sect.Res.Stone)
 	assert.Equal(t, math.MaxInt, h.Essence)
+}
+
+func TestTowerStaleDailyBoardAndFrozenDeadline(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h := save.Hero
+	week := "2026-W53"
+	h.Steps = TowerUnlockSteps
+	h.Tower = &StarTower{Week: week, BestFloor: 18}
+	save.Sect.Daily.Day = "2027-01-04"
+	before, err := save.Encode()
+	require.NoError(t, err)
+	_, err = save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: &week}, 3600, "2027-01-03", 0)
+	require.ErrorIs(t, err, ErrStaleState)
+	after, err := save.Encode()
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+	h.Battle = &HeroBattle{TowerFloor: 1, Week: week}
+	view := h.View(save.Sect, 3600, "2027-01-04").Tower
+	assert.Equal(t, week, view.Week)
+	assert.Zero(t, view.Ends)
+}
+
+func TestTowerJumpRejectsImpossibleRecord(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassRanger)
+	h := save.Hero
+	h.Steps = TowerUnlockSteps
+	h.Tower = &StarTower{Week: "2026-W45", Floor: maxTowerFloor + 1}
+	week := "2026-W46"
+	assert.False(t, h.TowerView(week).CanJump)
+	stone := save.Sect.Res.Stone
+	_, err := save.HeroApply(HeroAction{Type: "tower_jump", ExpectedWeek: &week}, 0, nextMonday, 0)
+	require.ErrorIs(t, err, ErrUnavailable)
+	assert.Equal(t, stone, save.Sect.Res.Stone)
+	assert.Zero(t, h.Essence)
+}
+
+func TestTowerBossOverflowAfterBaseReward(t *testing.T) {
+	save := newHeroSave(t, dungeon.ClassWarrior)
+	h, s := save.Hero, save.Sect
+	h.Steps = TowerUnlockSteps
+	h.Tower = &StarTower{Week: "2026-W45", Floor: 4}
+	for i := 1; i <= MaxGearBag; i++ {
+		h.GearBag = append(h.GearBag, &Gear{Id: i, Slot: EquipRobe})
+	}
+	h.NextGear = MaxGearBag
+	h.Essence = math.MaxInt - 33
+	s.Pills[PillBreak], s.Rare[RareFruit] = math.MaxInt, math.MaxInt
+	trialAct(t, save, HeroAction{Type: "tower"}, weekMonday)
+	evs := winHeroBattle(t, save, 0)
+	assert.Equal(t, 5, h.Tower.Floor)
+	assert.Equal(t, math.MaxInt, h.Essence)
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: 32})
+	assert.Contains(t, evs, Ev{K: "hero_essence", N: 1})
+	assert.Equal(t, math.MaxInt, s.Pills[PillBreak])
+	assert.Equal(t, math.MaxInt, s.Rare[RareFruit])
+	assert.False(t, hasEv(evs, "pill"))
+	assert.False(t, hasEv(evs, "rare"))
 }

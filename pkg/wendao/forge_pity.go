@@ -18,6 +18,10 @@ type ForgePityView struct {
 
 func (h *Hero) forgePityView(s *Sect, now int64) ForgePityView {
 	day := time.Unix(now, 0).UTC().Format(time.DateOnly)
+	// 已结算到下一个 UTC 日时，不能再补领前一天的温炉奖励。
+	if h.Last > now && time.Unix(h.Last, 0).UTC().Format(time.DateOnly) > day {
+		day = ""
+	}
 	return ForgePityView{
 		Points: h.ForgePity, Max: ForgePityMax, Day: day,
 		Tempered: h.ForgeTemperDay >= day,

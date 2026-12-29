@@ -1,6 +1,7 @@
 package wendao
 
 import (
+	"math"
 	"testing"
 
 	"github.com/QuantumNous/new-api/pkg/doufa"
@@ -110,6 +111,10 @@ func TestInvalidDuelSetupPreservesTries(t *testing.T) {
 	_, err = sv.StartDuel(DuelTrial, "taixu", 78, 501)
 	require.ErrorIs(t, err, ErrUnavailable)
 	assert.Zero(t, sv.Duels.Trials["taixu"])
+	assert.Nil(t, sv.Duels.Active)
+
+	_, err = sv.StartSpar(SparTarget{UserId: 88, Class: dungeon.ClassMage}, 79, 502)
+	require.ErrorIs(t, err, ErrUnavailable)
 	assert.Nil(t, sv.Duels.Active)
 }
 
@@ -394,4 +399,58 @@ func TestSparHetiSnapshotAndReward(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, tc.stone, restored.Sect.Res.Stone-before, "realm %d", tc.realm)
 	}
+}
+
+func TestDuelInvalidSettlementKeepsContract(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*Save)
+	}{
+		{"future issue", func(s *Save) { s.Duels.Active.Issued = 1201 }},
+		{"unknown kind", func(s *Save) { s.Duels.Active.Kind = "missing" }},
+		{"invalid region", func(s *Save) { s.Duels.Bounties[0].Region = -1 }},
+		{"mismatched kind", func(s *Save) { s.Duels.Bounties[0].Kind = DuelTask }},
+		{"invalid tier", func(s *Save) { s.Duels.Bounties[0].Tier = MaxTier + 1 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			save := looseSave(t)
+			save.RollDuels(weekMonday)
+			_, err := save.StartDuel(DuelBounty, "b1", 7, 1100)
+			require.NoError(t, err)
+			tc.change(save)
+			before, err := save.Encode()
+			require.NoError(t, err)
+			_, err = save.FinishDuel(duelWon, 1200)
+			require.ErrorIs(t, err, ErrUnavailable)
+			after, err := save.Encode()
+			require.NoError(t, err)
+			assert.Equal(t, before, after)
+		})
+	}
+}
+
+func TestDuelActualRewardAtCapacity(t *testing.T) {
+	save, task := startSectTask(t)
+	save.Sect.Res.Stone = math.MaxInt - 1
+	save.Hero.Path.Merit, save.Hero.Path.Earned = math.MaxInt-10, math.MaxInt-2
+	evs, err := save.FinishDuel(duelWon, 1200)
+	require.NoError(t, err)
+	assert.True(t, task.Done)
+	assert.Equal(t, math.MaxInt, save.Sect.Res.Stone)
+	assert.Contains(t, evs, Ev{K: "res", S: "stone", N: 1})
+	assert.Equal(t, math.MaxInt, save.Hero.Path.Earned)
+	assert.Equal(t, math.MaxInt-8, save.Hero.Path.Merit)
+	assert.Contains(t, evs, Ev{K: "path_merit", N: 2})
+
+	save.Hero.Essence, save.Sect.Res.Rep = math.MaxInt-1, math.MaxInt
+	_, err = save.StartSpar(SparTarget{UserId: 88, Class: dungeon.ClassMage}, 9, 1300)
+	require.NoError(t, err)
+	evs, err = save.FinishDuel(duelWon, 1400)
+	require.NoError(t, err)
+	assert.Equal(t, math.MaxInt, save.Hero.Essence)
+	assert.Equal(t, math.MaxInt, save.Sect.Res.Stone)
+	assert.Equal(t, math.MaxInt, save.Sect.Res.Rep)
+	assert.Contains(t, evs, Ev{K: "essence", N: 1})
+	assert.False(t, hasEv(evs, "res"))
+	assert.Equal(t, 1, save.Duels.SparWins)
 }
