@@ -502,6 +502,118 @@ test('原图鉴显式数据优先，黄历、顾问、网格独立开关，原�
   expect(toggle.props['aria-expanded']).toBe(false);
 });
 
+test('原图鉴和顾问共用一次读取，异常标记不能在第二次读取时变成已核实未领', () => {
+  const claimed = mock(() => false).mockImplementationOnce(() => {
+    throw new Error('unreadable claim');
+  });
+  const milestone = Object.defineProperty({ ...master }, 'claimed', {
+    get: claimed,
+  });
+  const entries = mock(() => [
+    { key: 'lotus', count: 30, milestones: [milestone] },
+  ]);
+  const almanac = Object.defineProperty(Object.create(null), 'entries', {
+    get: entries,
+  });
+  const root = render(<GardenAlmanacPanel almanac={almanac} />);
+  const panel = root.findByProps({
+    'data-testid': 'garden-almanac-advisor-panel',
+  });
+  click(panel.findByType('button'));
+  expect(textOf(panel)).toContain('已核实未领 0 档');
+  expect(textOf(panel)).toContain('领取状态待核实 · 初识 · 熟稔 · 宗师');
+  expect(entries).toHaveBeenCalledTimes(1);
+  expect(claimed).toHaveBeenCalledTimes(1);
+});
+
+test('宗门与药圃原型上的图鉴和田块不能变成顾问的自有快照', () => {
+  const { almanac, plots } = snapshot();
+  const inherited = mock(() => almanac);
+  const proto = Object.defineProperty({}, 'garden_almanac', { get: inherited });
+  const root = render(<GardenAlmanacPanel sect={Object.create(proto)} />);
+  const panel = root.findByProps({
+    'data-testid': 'garden-almanac-advisor-panel',
+  });
+  click(panel.findByType('button'));
+  expect(textOf(panel)).toContain('暂无可核实');
+  expect(inherited).not.toHaveBeenCalled();
+  const garden = Object.assign(Object.create({ plots }), { almanac });
+  const getGarden = mock(() => garden);
+  render(
+    <GardenAlmanacPanel
+      sect={Object.defineProperty({ day, now: at }, 'garden', {
+        get: getGarden,
+      })}
+    />,
+  );
+  click(panel.findByType('button'));
+  expect(textOf(panel)).toContain('已核实未领 3 档');
+  expect(textOf(panel)).toContain('暂不推算季产');
+  expect(getGarden).toHaveBeenCalledTimes(1);
+});
+
+test('父组件忽略原型上的图鉴参数，建筑等级首次读取失败后不再推测可种作物', () => {
+  const { almanac, crops } = snapshot();
+  const level = mock(() => 8).mockImplementationOnce(() => {
+    throw new Error('unreadable field');
+  });
+  const sect = {
+    now: at,
+    daily: { day },
+    buildings: [
+      Object.defineProperty({ key: 'field' }, 'level', { get: level }),
+    ],
+    garden: { crops, plots: [{}] },
+  };
+  const previous = Object.getOwnPropertyDescriptor(Object.prototype, 'almanac');
+  try {
+    Object.defineProperty(Object.prototype, 'almanac', {
+      value: almanac,
+      configurable: true,
+      writable: true,
+    });
+    const root = render(<GardenAlmanacPanel sect={sect} />);
+    const panel = root.findByProps({
+      'data-testid': 'garden-almanac-advisor-panel',
+    });
+    click(panel.findByType('button'));
+    expect(textOf(panel)).toContain('暂无可核实');
+    render(<GardenAlmanacPanel sect={sect} almanac={almanac} />);
+    click(panel.findByType('button'));
+    expect(textOf(panel)).toContain('暂不推算季产');
+    expect(level).toHaveBeenCalledTimes(1);
+  } finally {
+    if (previous) Object.defineProperty(Object.prototype, 'almanac', previous);
+    else delete Object.prototype.almanac;
+  }
+});
+
+test('节气不可读或缺失时，换宗门和精简图鉴跨日仍收起并保留原按钮', () => {
+  const { entries } = snapshot().almanac;
+  const bad = {
+    entries,
+    get term() {
+      throw new Error('unreadable term');
+    },
+  };
+  const show = (created, almanac) =>
+    render(<GardenAlmanacPanel sect={{ created }} almanac={almanac} />);
+  const root = show(1, bad);
+  const button = root.findByProps({
+    'data-testid': 'garden-almanac-advisor-toggle',
+  });
+  click(button);
+  show(2, bad);
+  expect(button.props['aria-expanded']).toBe(false);
+  show(2, { day, entries });
+  click(button);
+  show(2, { day: '2026-12-26', entries });
+  expect(button.props['aria-expanded']).toBe(false);
+  expect(
+    root.findByProps({ 'data-testid': 'garden-almanac-advisor-toggle' }),
+  ).toBe(button);
+});
+
 test.each(['zh-CN', 'zh-TW', 'ja', 'en', 'fr', 'ru', 'vi'])(
   'R34-GN %s 在保护区之后提供完整插值、当地字形及可读的灵植和季节名称',
   async (lang) => {

@@ -31,12 +31,18 @@ const MAX_PLOTS = 7;
 const DAY = 86400;
 const invalid = Symbol('unreadable');
 const valid = (n) => Number.isSafeInteger(n) && n >= 0;
-const record = (value) =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function record(value) {
+  try {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  } catch {
+    return false;
+  }
+}
 
 // Read each own field at most once per report, including shared array slots.
 // An unreadable field must not be treated as an empty plot or a false flag.
-function snapshotReader() {
+export function gardenSnapshotReader() {
   const cache = new WeakMap();
   return (source, key) => {
     if (!source || typeof source !== 'object') return undefined;
@@ -57,10 +63,77 @@ function snapshotReader() {
 }
 
 function rows(source, limit, read) {
-  if (!Array.isArray(source)) return null;
+  try {
+    if (!Array.isArray(source)) return null;
+  } catch {
+    return null;
+  }
   const length = read(source, 'length');
   if (!valid(length) || length > limit) return null;
   return Array.from({ length }, (_, i) => read(source, i));
+}
+
+function almanacEntries(almanac, read) {
+  const entries = read(almanac, 'entries');
+  if (entries === invalid) return null;
+  try {
+    const source = Array.isArray(entries) ? entries : read(almanac, 'herbs');
+    return rows(source, SPECIES, read);
+  } catch {
+    // A revoked entries proxy is unreadable, not a compact herbs list.
+    return null;
+  }
+}
+
+function almanacDate(almanac, read) {
+  const term = read(almanac, 'term');
+  return {
+    day: read(almanac, 'day'),
+    term: record(term)
+      ? {
+          key: read(term, 'key'),
+          harvest_pct: read(term, 'harvest_pct'),
+          herb_flat_bonus: read(term, 'herb_flat_bonus'),
+        }
+      : null,
+  };
+}
+
+// The grid already needs these fields while the advisor is closed. Keep the
+// original flags (including unreadable ones) for both consumers, before the
+// grid applies its compact-view defaults. Only the grid reads rewards.
+export function gardenAlmanacSnapshot(almanac) {
+  if (!record(almanac)) return { day: undefined, term: null, entries: [] };
+  const read = gardenSnapshotReader();
+  const date = almanacDate(almanac, read);
+  const entries = almanacEntries(almanac, read);
+  return {
+    ...date,
+    entries: entries?.map((entry) => {
+      const key = record(entry) && read(entry, 'key');
+      if (!isGardenCrop(key)) return null;
+      const tiers = rows(
+        read(entry, 'milestones'),
+        GARDEN_ALMANAC_TIERS.length,
+        read,
+      );
+      return {
+        key,
+        count: read(entry, 'count'),
+        milestones: tiers?.map((item) =>
+          record(item)
+            ? {
+                key: read(item, 'key'),
+                target: read(item, 'target'),
+                claimed: read(item, 'claimed'),
+                claimable: read(item, 'claimable'),
+                source: item,
+              }
+            : null,
+        ),
+      };
+    }),
+  };
 }
 
 // Duplicate records cannot establish a unique count, claim state or duration.
@@ -112,20 +185,12 @@ function collectionProgress(entry, key, read) {
 
 function seasonalPlan(snapshot, almanac, progress, read) {
   const at = read(snapshot, 'snapshotAt');
-  const term = read(almanac, 'term');
-  if (!valid(at) || !record(term)) return null;
+  if (!valid(at)) return null;
   const field = read(snapshot, 'field');
   const hall = read(snapshot, 'hall');
   const level = read(field, 'level');
   const calendar = almanacCalendar(
-    {
-      day: read(almanac, 'day'),
-      term: {
-        key: read(term, 'key'),
-        harvest_pct: read(term, 'harvest_pct'),
-        herb_flat_bonus: read(term, 'herb_flat_bonus'),
-      },
-    },
+    almanacDate(almanac, read),
     {
       founded: read(snapshot, 'founded'),
       day: read(snapshot, 'day'),
@@ -213,13 +278,10 @@ function seasonalPlan(snapshot, almanac, progress, read) {
 export function deriveGardenAlmanacAdvisor(snapshot) {
   try {
     if (!record(snapshot)) return null;
-    const read = snapshotReader();
+    const read = gardenSnapshotReader();
     const almanac = read(snapshot, 'almanac');
     if (!record(almanac)) return null;
-    const entries = read(almanac, 'entries');
-    if (entries === invalid) return null;
-    const source = Array.isArray(entries) ? entries : read(almanac, 'herbs');
-    const index = byKey(rows(source, SPECIES, read), read);
+    const index = byKey(almanacEntries(almanac, read), read);
     const progress = [];
     let collected = 0;
     let reached = 0;

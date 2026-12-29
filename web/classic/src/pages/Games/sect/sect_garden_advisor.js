@@ -43,12 +43,18 @@ const amount = (n, max) => (valid(n, 1, max) ? n : 0);
 
 // Preserve plot indices even if an array slot or one of its fields throws.
 export function gardenRows(rows, limit, read) {
-  if (!Array.isArray(rows)) return [];
   const result = [];
-  const size = Math.min(rows.length, limit);
+  let size;
+  try {
+    if (!Array.isArray(rows)) return result;
+    size = Math.min(rows.length, limit);
+  } catch {
+    return result;
+  }
   for (let i = 0; i < size; i++) {
     try {
-      result.push(read ? read(rows[i]) : rows[i]);
+      const row = Object.hasOwn(rows, i) ? rows[i] : undefined;
+      result.push(read ? read(row) : row);
     } catch {
       result.push(null);
     }
@@ -111,39 +117,53 @@ export function gardenBoard(garden) {
   };
 }
 
-export function gardenAlmanacOf(input) {
+const own = (source, key) =>
+  source != null && Object.hasOwn(source, key) ? source[key] : undefined;
+
+export function gardenAlmanacOf(input, read = own) {
   try {
-    const sect = input?.sect ?? input;
+    const nested = read(input, 'sect');
+    const sect = nested ?? input;
     return (
-      input?.almanac ??
-      input?.sect?.almanac ??
-      sect?.garden_almanac ??
-      sect?.garden?.almanac
+      read(input, 'almanac') ??
+      read(nested, 'almanac') ??
+      read(sect, 'garden_almanac') ??
+      read(read(sect, 'garden'), 'almanac')
     );
   } catch {
     return undefined;
   }
 }
 
+// The almanac needs only the board and calendar fields. The grid supplies
+// one cached reader for this view and the nested almanac.
+export function gardenAlmanacView(sect, read = own) {
+  const garden = read(sect, 'garden');
+  const buildings = gardenRows(read(sect, 'buildings'), 6); // content.go BuildingOrder
+  const bumper = read(sect, 'bumper') ?? read(garden, 'bumper');
+  const waterBumper = read(sect, 'waterBumper') ?? read(garden, 'water_bumper');
+  return {
+    founded: read(sect, 'founded'),
+    snapshotAt: read(sect, 'snapshotAt') ?? read(sect, 'now'),
+    field:
+      read(sect, 'field') ?? buildings.find((b) => read(b, 'key') === 'field'),
+    hall:
+      read(sect, 'hall') ?? buildings.find((b) => read(b, 'key') === 'hall'),
+    res: read(sect, 'res'),
+    plots: read(sect, 'plots') ?? read(garden, 'plots'),
+    crops: read(sect, 'crops') ?? read(garden, 'crops'),
+    bumper: valid(bumper, 0, 100) ? bumper || 0 : 10,
+    waterBumper: valid(waterBumper, 0, 100) ? waterBumper || 0 : 5,
+    day: read(sect, 'day') ?? read(read(sect, 'daily'), 'day'),
+  };
+}
+
 // Only server snapshot references and scalar values cross React.memo.
 export function sectGardenAdvisorView(input) {
   try {
-    const sect = input?.sect ?? input;
-    const garden = sect?.garden;
-    const buildings = gardenRows(sect?.buildings, 6); // content.go BuildingOrder
-    const bumper = sect?.bumper ?? garden?.bumper;
-    const waterBumper = sect?.waterBumper ?? garden?.water_bumper;
+    const sect = own(input, 'sect') ?? input;
     return {
-      founded: sect?.founded,
-      snapshotAt: sect?.snapshotAt ?? sect?.now,
-      field: sect?.field ?? buildings.find((b) => b?.key === 'field'),
-      hall: sect?.hall ?? buildings.find((b) => b?.key === 'hall'),
-      res: sect?.res,
-      plots: sect?.plots ?? garden?.plots,
-      crops: sect?.crops ?? garden?.crops,
-      bumper: valid(bumper, 0, 100) ? bumper || 0 : 10,
-      waterBumper: valid(waterBumper, 0, 100) ? waterBumper || 0 : 5,
-      day: sect?.day ?? sect?.daily?.day,
+      ...gardenAlmanacView(sect),
       term: sect?.term ?? gardenAlmanacOf(sect)?.term,
       // officers.go OfficerGarden, chronicle.go shelter and sect_array.go wood.
       timeCut: amount(

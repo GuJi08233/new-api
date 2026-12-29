@@ -22,40 +22,50 @@ import { useTranslation } from 'react-i18next';
 import AlmanacAdvisorPanel from './AlmanacAdvisorPanel';
 import { almanacCalendar } from './almanac_advisor';
 import GardenAlmanacAdvisorPanel from './GardenAlmanacAdvisorPanel';
-import { GARDEN_ALMANAC_TIERS as TIERS } from './garden_almanac_advisor';
+import {
+  gardenAlmanacSnapshot,
+  gardenSnapshotReader,
+  GARDEN_ALMANAC_TIERS as TIERS,
+} from './garden_almanac_advisor';
 import {
   gardenAlmanacOf,
+  gardenAlmanacView,
   gardenRows,
   isGardenCrop,
-  sectGardenAdvisorView,
 } from './sect_garden_advisor';
 import './garden_almanac.css';
 
 const amount = (value) =>
   Number.isSafeInteger(value) && value > 0 ? value : 0;
 
+function ownValue(source, key) {
+  try {
+    return source == null
+      ? undefined
+      : Object.getOwnPropertyDescriptor(source, key)?.value;
+  } catch {
+    return undefined;
+  }
+}
+
 // garden_almanac.go identifies a reward by crop and its original tier index.
 // Compact lists can omit tiers or contain holes, so array position is unsafe.
 function almanacEntries(data) {
-  let rows;
-  try {
-    rows = Array.isArray(data?.entries) ? data.entries : data?.herbs;
-  } catch {
-    return [];
-  }
   const seen = new Set();
-  return gardenRows(rows, 6, (row) => {
+  const read = gardenSnapshotReader();
+  return gardenRows(data.entries, 6, (row) => {
     const key = row?.key;
     if (!isGardenCrop(key) || seen.has(key)) return null;
     const count = amount(row.count);
     const milestones = [];
-    const list = gardenRows(row.milestones, TIERS.length);
+    const list = row.milestones ?? [];
     for (const [index, tier] of TIERS.entries()) {
       const item = list.find(
         (m) => m?.key === tier.key && m.target === tier.target,
       );
       if (!item) continue;
-      const { claimed, claimable, reward } = item;
+      const { claimed, claimable } = item;
+      const reward = read(item.source, 'reward');
       milestones.push({
         ...tier,
         index,
@@ -65,10 +75,10 @@ function almanacEntries(data) {
           (claimed === false || claimed === undefined) &&
           count >= tier.target,
         reward: {
-          herb: amount(reward?.herb),
-          stone: amount(reward?.stone),
-          ore: amount(reward?.ore),
-          rep: amount(reward?.rep),
+          herb: amount(read(reward, 'herb')),
+          stone: amount(read(reward, 'stone')),
+          ore: amount(read(reward, 'ore')),
+          rep: amount(read(reward, 'rep')),
         },
       });
     }
@@ -105,31 +115,36 @@ const SolarBadge = ({ term }) => (
   </svg>
 );
 
-const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
-  sect,
-  almanac,
-  utcDayIndex,
-  busy = false,
-  act,
-  onClaim,
-}) {
+const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel(props) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
-  const view = sectGardenAdvisorView(sect);
-  const data = almanac ?? gardenAlmanacOf(sect);
+  const sect = ownValue(props, 'sect');
+  const almanac = ownValue(props, 'almanac');
+  const utcDayIndex = ownValue(props, 'utcDayIndex');
+  const busy = ownValue(props, 'busy') ?? false;
+  const act = ownValue(props, 'act');
+  const onClaim = ownValue(props, 'onClaim');
+  const { view, raw, targetKey } = useMemo(() => {
+    const read = gardenSnapshotReader();
+    const target = read(sect, 'sect') ?? sect;
+    return {
+      view: gardenAlmanacView(target, read),
+      raw: almanac ?? gardenAlmanacOf(sect, read),
+      targetKey: ownValue(target, 'created'),
+    };
+  }, [sect, almanac]);
+  const { field, hall } = view;
+  const levels = useMemo(() => {
+    const readLevel = gardenSnapshotReader();
+    return {
+      field: field == null ? null : { level: readLevel(field, 'level') },
+      hall: hall == null ? null : { level: readLevel(hall, 'level') },
+    };
+  }, [field, hall]);
+  const data = useMemo(() => gardenAlmanacSnapshot(raw), [raw]);
   const entries = useMemo(() => almanacEntries(data), [data]);
-  let termKey;
-  let dayKey;
-  let targetKey;
-  try {
-    const calendar = almanacCalendar(data, view, utcDayIndex);
-    termKey = calendar.term?.key;
-    if (utcDayIndex == null) dayKey = calendar.day;
-    if (sect)
-      targetKey = Object.getOwnPropertyDescriptor(sect, 'created')?.value;
-  } catch {
-    // An unreadable term must not hide independently earned rewards.
-  }
+  const termKey = almanacCalendar(data, { ...view, ...levels }, utcDayIndex)
+    .term?.key;
 
   const claim = async (entry, index) => {
     if (onClaim) {
@@ -170,8 +185,8 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
         snapshotAt={view.snapshotAt}
         utcDayIndex={utcDayIndex}
         day={view.day}
-        field={view.field}
-        hall={view.hall}
+        field={levels.field}
+        hall={levels.hall}
         plots={view.plots}
         crops={view.crops}
         bumper={view.bumper}
@@ -181,14 +196,14 @@ const GardenAlmanacPanel = React.memo(function GardenAlmanacPanel({
 
       <GardenAlmanacAdvisorPanel
         almanac={data}
-        dayKey={dayKey}
+        dayKey={utcDayIndex == null ? data.day : undefined}
         targetKey={targetKey}
         utcDayIndex={utcDayIndex}
         day={view.day}
         snapshotAt={view.snapshotAt}
         founded={view.founded}
-        field={view.field}
-        hall={view.hall}
+        field={levels.field}
+        hall={levels.hall}
         plots={view.plots}
         crops={view.crops}
       />
