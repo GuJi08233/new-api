@@ -195,6 +195,7 @@ test('跃层后的里程碑按本周档位提交一次，成功更新礼箱，�
   const box = {
     tier: 2,
     floor: 3,
+    claimed: false,
     claimable: true,
     reward: { stone: 80, herb: 20 },
     exp: 50,
@@ -207,6 +208,7 @@ test('跃层后的里程碑按本周档位提交一次，成功更新礼箱，�
       {
         tier: 1,
         floor: 1,
+        claimed: false,
         claimable: true,
         reward: { stone: 40, herb: 10 },
         exp: 25,
@@ -266,6 +268,7 @@ test('塔页停留到周界时撤下旧箱，刷新后只展示新周进度', as
   const box = {
     tier: 1,
     floor: 1,
+    claimed: false,
     claimable: true,
     reward: { stone: 40, herb: 10 },
     exp: 25,
