@@ -14550,7 +14550,6 @@ test('R32-ET 剑意辨势七语覆盖五行、逐轮反馈和结算，保留原�
   }
 });
 
-
 test('R32-EU 灵符收集与研习顾问七语键、字形与插值保持一致且不动受保护的 63 键', () => {
   const prefix = 'games.wendao.talismanCodexAdvisor.';
   const source = fs.readFileSync(
@@ -17201,6 +17200,64 @@ test('Lighthouses localizes every clue, control and receipt in all seven languag
         );
       } else if (lang !== 'zh-CN') {
         expect(text, label).not.toMatch(/\p{Script=Han}/u);
+      }
+    }
+  }
+});
+
+test('R34-GE 图鉴补全顾问七语键与插值齐全，位于受保护的 63 键之后', () => {
+  const prefix = 'games.wendao.codexHubAdvisor.';
+  const source = fs.readFileSync(
+    path.join(CLASSIC_ROOT, 'src/pages/Games/wendao/CodexHubAdvisorPanel.jsx'),
+    'utf8',
+  );
+  const used = new Set(
+    Array.from(
+      source.matchAll(/\bt\(\s*['"](games\.wendao\.codexHubAdvisor\.\w+)['"]/g),
+      (match) => match[1],
+    ),
+  );
+  const variables = {
+    progress: ['collected', 'percent', 'total'],
+    next: ['n', 'name'],
+    ready: ['n', 'name'],
+    nearest: ['gap', 'name', 'progress', 'target'],
+    gap: ['n', 'name'],
+  };
+  expect(used.size).toBe(12);
+  for (const lang of LOCALES) {
+    const { translation } = readLocale(lang).data;
+    const all = Object.keys(translation);
+    const keys = all.filter((key) => key.startsWith(prefix));
+    expect(new Set(keys), lang).toEqual(used);
+    expect(all.indexOf(keys[0]), lang).toBeGreaterThan(
+      all.indexOf(GAME_END_KEY),
+    );
+    expect(gameKeysFrom(translation), lang).toHaveLength(
+      EXPECTED_GAME_KEY_COUNT,
+    );
+    for (const key of keys) {
+      const label = lang + ' · ' + key;
+      const value = translation[key];
+      expect(interpolationMultiset(value), label).toEqual(
+        variables[key.slice(prefix.length)] ?? [],
+      );
+      const text = value.replace(INTERPOLATION_RE, '').trim();
+      expect(text.length, label).toBeGreaterThan(0);
+      expect(text, label).not.toMatch(/[{}]/u);
+      if (lang === 'ja') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).toMatch(/[ぁ-んァ-ヶ]/u);
+        expect(text, label).not.toMatch(/[图鉴补顾问馆领奖进还项]/u);
+      } else if (lang === 'zh-TW') {
+        expect(text, label).toMatch(/\p{Script=Han}/u);
+        expect(text, label).not.toMatch(
+          /[图鉴补顾问馆数据暂时无评进项级实记录领为奖励乐标还优仅参]/u,
+        );
+      } else if (lang !== 'zh-CN') {
+        expect(text, label).not.toMatch(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+        );
       }
     }
   }

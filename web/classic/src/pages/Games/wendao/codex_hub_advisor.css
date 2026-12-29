@@ -1,0 +1,136 @@
+/*
+Copyright (C) 2025 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+
+.wd-codex-hub-advisor {
+  contain: layout style;
+  flex: none;
+  min-width: 0;
+  margin: 0 20px 12px;
+  border: 1px solid var(--wd-line-2);
+  border-radius: 10px;
+  color: var(--wd-ink);
+  background: var(--wd-paper);
+  font: 13px/1.55 sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wd-codex-hub-advisor button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.wd-codex-hub-advisor button strong {
+  flex: 1;
+  min-width: 0;
+  font: 700 15px/1.4 var(--wd-serif);
+}
+
+.wd-codex-hub-advisor button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.wd-codex-hub-advisor button svg {
+  flex: none;
+}
+
+.wd-codex-hub-advisor button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wd-codex-hub-advisor button svg {
+    transition: transform 150ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wd-codex-hub-advisor button svg {
+    transition: none;
+  }
+}
+
+.wd-cha-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.wd-cha-report p,
+.wd-cha-report ol,
+.wd-cha-report dl,
+.wd-cha-report dd {
+  margin: 0;
+}
+
+.wd-cha-goal {
+  padding-inline-start: 9px;
+  border-inline-start: 3px solid var(--wd-jade);
+}
+
+.wd-cha-report ol {
+  list-style: decimal;
+  padding-inline-start: 1.6em;
+}
+
+.wd-cha-note {
+  color: var(--wd-ink-2);
+  font-size: 12px;
+}
+
+.wd-cha-report dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 6px;
+}
+
+.wd-cha-report dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--wd-paper-2);
+}
+
+@media (max-width: 430px) {
+  .wd-codex-hub-advisor {
+    margin-inline: 12px;
+  }
+}

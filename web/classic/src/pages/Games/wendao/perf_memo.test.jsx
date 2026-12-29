@@ -23,7 +23,7 @@ import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { beforeAll, expect, mock, spyOn, test } from 'bun:test';
 import en from '../../../i18n/locales/en.json';
-import { WendaoClockContext, useWendaoNow } from './context';
+import { WendaoClockContext, WendaoContext, useWendaoNow } from './context';
 import RankingsAdvisorPanel from './RankingsAdvisorPanel';
 import * as rankingsAdvisor from './rankings_advisor';
 import DailyPlannerModal, { DailyPlannerCard } from './DailyPlannerModal';
@@ -274,6 +274,9 @@ import ContractsAdvisorPanel from './duel/ContractsAdvisorPanel';
 import * as contractsAdvisor from './duel/contracts_advisor';
 import CodexOverviewAdvisorPanel from './CodexOverviewAdvisorPanel';
 import * as codexOverview from './codex_overview_advisor';
+import CodexHubModal from './CodexHubModal';
+import CodexHubAdvisorPanel from './CodexHubAdvisorPanel';
+import * as codexHub from './codex_hub_advisor';
 
 const i18n = i18next.createInstance();
 
@@ -6010,7 +6013,6 @@ test('问卦以服务器记账日结算，跨 UTC 零点不重绘，到实际换
   expect(clock.listeners.size).toBe(0);
 });
 
-
 test.each([
   [
     '剑意辨势',
@@ -8083,4 +8085,84 @@ test('R33-FG 玉简归序折叠零读盘与校验，展开后每秒心跳零重�
     'cv-jade',
     'cv-jade-swaps',
   );
+});
+
+test('R34-GE 图鉴总汇折叠零派生，同日心跳不重绘，跨日或更换快照才重算', () => {
+  const clock = testClock(86397);
+  const render = spyOn(CodexHubAdvisorPanel, 'type');
+  const derive = spyOn(codexHub, 'deriveCodexHubAdvisor');
+  const dimensions = Object.entries({
+    travel_atlas: 18,
+    gazette: 14,
+    affix_codex: 10,
+    beast_bonds: 6,
+    meridian: 24,
+    dao_titles: 8,
+    garden_almanac: 6,
+    manuals: 3,
+  }).map(([key, total]) => ({ key, total, collected: total }));
+  const hub = { dimensions };
+  const page = (codex_hub, achieves, open = true) => (
+    <I18nextProvider i18n={i18n}>
+      <WendaoClockContext.Provider value={clock}>
+        <WendaoContext.Provider
+          value={{ heroState: { hero: { codex_hub, achieves } } }}
+        >
+          <CodexHubModal open={open} />
+        </WendaoContext.Provider>
+      </WendaoClockContext.Provider>
+    </I18nextProvider>
+  );
+  let tree;
+  try {
+    act(() => {
+      tree = create(page(hub));
+    });
+    const find = (id) =>
+      tree.root.findByProps({ 'data-testid': 'codex-hub-advisor-' + id });
+    const toggle = () => act(() => find('toggle').props.onClick());
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(hub)));
+    expect(render).not.toHaveBeenCalled();
+    expect(derive).not.toHaveBeenCalled();
+    toggle();
+    expect(derive).toHaveBeenCalledTimes(1);
+    const open = find('report').props;
+    render.mockClear();
+    clock.tick();
+    act(() => tree.update(page(hub)));
+    expect(render).not.toHaveBeenCalled();
+    expect(find('report').props).toBe(open);
+    expect(derive).toHaveBeenCalledTimes(1);
+    clock.tick();
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(derive).toHaveBeenCalledTimes(2);
+    toggle();
+    toggle();
+    expect(derive).toHaveBeenCalledTimes(2);
+    const achieves = {
+      items: [
+        { category: 'journey', id: 'j_first_win', done: true, claimed: false },
+      ],
+    };
+    act(() => tree.update(page(hub, achieves)));
+    expect(derive).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(tree.toJSON())).toContain(i18n.t('首战告捷'));
+    act(() => tree.update(page({ dimensions: [] }, achieves)));
+    expect(derive).toHaveBeenCalledTimes(4);
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      i18n.t('games.wendao.codexHubAdvisor.incomplete'),
+    );
+    toggle();
+    clock.tick(86400);
+    act(() => tree.update(page(hub)));
+    expect(derive).toHaveBeenCalledTimes(4);
+    act(() => tree.update(page(hub, null, false)));
+    expect(clock.listeners.size).toBe(0);
+  } finally {
+    act(() => tree?.unmount());
+    render.mockRestore();
+    derive.mockRestore();
+  }
 });

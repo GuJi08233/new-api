@@ -465,7 +465,6 @@ test('剑意辨势窄屏可换行，触控至少 44px，明暗主题所有文字
   }
 });
 
-
 test('灵符顾问允许窄屏标题、品阶与长译文换行并保留 44px 触控区域', () => {
   const panel = breakpointStyles('./world/talisman_codex_advisor.css');
   expect(panel['.wd-talisman-advisor']).toMatchObject({
@@ -633,36 +632,6 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     return [colors['--trib-accent'], colors['--trib-risk']];
   });
 });
-
-function expectPaperContrast(highlights) {
-  const theme = breakpointStyles('./wendao.css');
-  const luminance = (hex) => {
-    const [r, g, b] = hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => {
-        const n = parseInt(pair, 16) / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-    return r * 0.2126 + g * 0.7152 + b * 0.0722;
-  };
-  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
-    const palette = theme[prefix + '.wd-page'];
-    for (const ink of [
-      palette['--wd-ink'],
-      palette['--wd-ink-2'],
-      ...highlights(prefix),
-    ]) {
-      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
-        const a = luminance(ink);
-        const b = luminance(paper);
-        expect(
-          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  }
-}
 
 test('R33-EZ 套装顾问在窄屏换行，双主题保留键盘焦点和禁用态墨色', () => {
   const styles = breakpointStyles('./cave/gear_set_advisor.css');
@@ -897,36 +866,6 @@ test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和�
     return [colors['--trib-accent'], colors['--trib-risk']];
   });
 });
-
-function expectPaperContrast(highlights) {
-  const theme = breakpointStyles('./wendao.css');
-  const luminance = (hex) => {
-    const [r, g, b] = hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => {
-        const n = parseInt(pair, 16) / 255;
-        return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
-      });
-    return r * 0.2126 + g * 0.7152 + b * 0.0722;
-  };
-  for (const prefix of ['', 'html.dark ', "body[theme-mode='dark'] "]) {
-    const palette = theme[prefix + '.wd-page'];
-    for (const ink of [
-      palette['--wd-ink'],
-      palette['--wd-ink-2'],
-      ...highlights(prefix),
-    ]) {
-      for (const paper of [palette['--wd-paper'], palette['--wd-paper-2']]) {
-        const a = luminance(ink);
-        const b = luminance(paper);
-        expect(
-          (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  }
-}
 
 test('R32-EX 渡劫顾问的资源缺口可换行，双主题正文、禁用和强调色均可读', () => {
   const styles = breakpointStyles('./journey/tribulation_advisor.css');
@@ -1676,4 +1615,41 @@ test('玉简归序在窄屏保留四个触控区和换行，启用、禁用及�
     }
     expectTextContrast(rgbChannels(palette['--jade-paper']), rgbChannels(palette['--jade-accent']));
   }
+});
+
+test('R34-GE 图鉴补全顾问窄屏换行、焦点可见，双主题文字对比度至少 4.5', () => {
+  const file = './codex_hub_advisor.css';
+  const styles = breakpointStyles(file);
+  const root = '.wd-codex-hub-advisor';
+  expect(styles[root]).toMatchObject({
+    contain: 'layout style',
+    'min-width': '0',
+    'overflow-wrap': 'anywhere',
+    background: 'var(--wd-paper)',
+    color: 'var(--wd-ink)',
+  });
+  expect(breakpointStyles(file, 'media', '(max-width: 430px)')[root]).toEqual({
+    'margin-inline': '12px',
+  });
+  expect(styles[root + ' button']).toMatchObject({
+    'min-width': '44px',
+    'min-height': '44px',
+    'white-space': 'normal',
+    'overflow-wrap': 'anywhere',
+    color: 'inherit',
+  });
+  expect(styles[root + ' button strong']['min-width']).toBe('0');
+  expect(styles[root + ' button:focus-visible'].outline).toContain('solid');
+  expect(styles['.wd-cha-report']['grid-template-columns']).toBe(
+    'minmax(0, 1fr)',
+  );
+  expect(styles['.wd-cha-report dl']['grid-template-columns']).toContain(
+    'min(100%,',
+  );
+  expect(styles['.wd-cha-report dl > div']).toMatchObject({
+    'flex-wrap': 'wrap',
+    background: 'var(--wd-paper-2)',
+  });
+  expect(styles['.wd-cha-note'].color).toBe('var(--wd-ink-2)');
+  expectPaperContrast(() => []);
 });

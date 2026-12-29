@@ -33,7 +33,9 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PhoneOverlay } from './Sheet';
-import { WendaoContext } from './context';
+import { WendaoContext, useWendaoNow } from './context';
+import CodexHubAdvisorPanel from './CodexHubAdvisorPanel';
+import { codexHubField, readCodexHub } from './codex_hub_advisor';
 import './codex_hub.css';
 
 const DIMENSION_META = {
@@ -62,9 +64,7 @@ const clampPercent = (value) =>
     : 0;
 
 const safeTarget = (target) =>
-  target && typeof target === 'object' && typeof target.part === 'string'
-    ? target
-    : null;
+  typeof codexHubField(target, 'part') === 'string' ? target : null;
 
 const ProgressRing = ({ percent, t }) => {
   const radius = 51;
@@ -102,19 +102,34 @@ const ProgressRing = ({ percent, t }) => {
   );
 };
 
-const CodexHubModal = ({ open, onClose, hub: providedHub }) => {
+const CodexHubModal = ({ open, ...props }) =>
+  open ? <CodexHubContent {...props} /> : null;
+
+const CodexHubContent = ({ onClose, hub: providedHub }) => {
   const { t } = useTranslation();
   const shell = useContext(WendaoContext);
-  const hub = providedHub || shell?.heroState?.hero?.codex_hub || EMPTY_HUB;
-  const dimensions = Array.isArray(hub.dimensions) ? hub.dimensions : [];
-  const hints = Array.isArray(hub.next_hints) ? hub.next_hints.slice(0, 3) : [];
-  const rank = Math.max(0, Math.min(4, Number(hub.rank) || 0));
+  const heroState = codexHubField(shell, 'heroState');
+  const { source, achieves } = useMemo(() => {
+    // Never combine a standalone hub with another hero's claim status.
+    if (providedHub) return { source: providedHub, achieves: null };
+    const hero = codexHubField(heroState, 'hero');
+    return {
+      source: codexHubField(hero, 'codex_hub'),
+      achieves: codexHubField(hero, 'achieves'),
+    };
+  }, [providedHub, heroState]);
+  const hub = useMemo(() => readCodexHub(source, true) ?? EMPTY_HUB, [source]);
+  const { dimensions, next_hints: hints } = hub;
+  const rank = Math.min(4, hub.rank ?? 0);
+  const day = useWendaoNow((seconds) =>
+    Number.isSafeInteger(seconds) && seconds >= 0
+      ? Math.floor(seconds / 86400)
+      : null,
+  );
   const labelFor = useMemo(
     () => (key) => t(`wendao.codexHub.dimension.${key}`),
     [t],
   );
-
-  if (!open) return null;
 
   const openTarget = (target) => {
     const next = safeTarget(target);
@@ -175,6 +190,8 @@ const CodexHubModal = ({ open, onClose, hub: providedHub }) => {
               <small>{t('wendao.codexHub.seal')}</small>
             </div>
           </div>
+
+          <CodexHubAdvisorPanel hub={hub} achieves={achieves} day={day} />
 
           <section
             className='wd-codex-hub-dimensions'
@@ -248,11 +265,11 @@ const CodexHubModal = ({ open, onClose, hub: providedHub }) => {
                   </button>
                 ))}
               </div>
-            ) : (
+            ) : hub.total > 0 && hub.collected === hub.total ? (
               <p className='wd-codex-hub-hint-complete'>
                 {t('wendao.codexHub.allComplete')}
               </p>
-            )}
+            ) : null}
           </section>
         </section>
       </div>
