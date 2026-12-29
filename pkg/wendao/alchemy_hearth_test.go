@@ -257,3 +257,41 @@ func TestDamagedDailyReceiptsCannotExposeNonFiniteExperience(t *testing.T) {
 	s.TomeStudy = &TomeStudyRecord{Day: day, Days: 1, Exp: math.NaN()}
 	assert.Nil(t, s.TomeStudyView(100))
 }
+
+func TestDailyRewardsCannotPredateSectCreation(t *testing.T) {
+	const day = "1970-01-01"
+	t.Run("hearth_tune", func(t *testing.T) {
+		// 旧宗门可以没有主角，温养仍须等到开宗时刻。
+		sv := &Save{Sect: NewSect(91, 101)}
+		tune := Action{Type: "hearth_tune", ExpectedDay: day, RequestId: "heat", Flame: FireSteady}
+		before, err := sv.Encode()
+		require.NoError(t, err)
+		_, err = sv.TuneAlchemyHearth(1, tune, 100)
+		require.ErrorIs(t, err, ErrStaleState)
+		after, err := sv.Encode()
+		require.NoError(t, err)
+		assert.Equal(t, before, after)
+		_, err = sv.TuneAlchemyHearth(1, tune, 101)
+		require.NoError(t, err)
+	})
+
+	// 主角时钟正常且资源充足，请求早于开宗时也不能扣费、领礼或消耗次数。
+	for _, action := range []HeroAction{
+		incenseAction(2, day),
+		{Type: "open_curio_box", ExpectedDay: day, RequestId: "box"},
+	} {
+		t.Run(action.Type, func(t *testing.T) {
+			save := newHearthSave(t, 101)
+			save.Hero.Last = 100
+			before, err := save.Encode()
+			require.NoError(t, err)
+			_, err = save.HeroApply(action, 100, day, 0)
+			require.ErrorIs(t, err, ErrStaleState)
+			after, err := save.Encode()
+			require.NoError(t, err)
+			assert.Equal(t, before, after)
+			_, err = save.HeroApply(action, 101, day, 0)
+			require.NoError(t, err)
+		})
+	}
+}
